@@ -33,6 +33,8 @@ interface InputSearchProps {
     showSearchButton?: boolean; // Mostrar botón de búsqueda manual
     onSearchButtonClick?: (query: string) => void; // Callback cuando se hace click en el botón de búsqueda
     isSelected?: boolean; // Indicar si hay una selección válida (para cambiar color del input a verde)
+    compact?: boolean; // Versión compacta del estado "sin resultados" (mensaje y botón más pequeños)
+    openOnFocus?: boolean; // Al enfocar con el campo vacío, llama a onSearch('') y muestra las sugerencias iniciales
 }
 
 export default function InputSearch({
@@ -57,7 +59,9 @@ export default function InputSearch({
     displayValue,
     showSearchButton = false,
     onSearchButtonClick,
-    isSelected = false
+    isSelected = false,
+    compact = false,
+    openOnFocus = false,
 }: InputSearchProps) {
     const [query, setQuery] = useState('');
     const [options, setOptions] = useState<SearchOption[]>([]);
@@ -204,6 +208,30 @@ export default function InputSearch({
         }, 100);
     };
 
+    // Al enfocar: si hay texto (≥2) reabre los resultados actuales; si está vacío y openOnFocus,
+    // carga las sugerencias iniciales y las muestra
+    const handleFocus = async () => {
+        if (query.length >= 2) {
+            if (options.length > 0 || (showCreateButton && !!onCreateClick)) setIsOpen(true);
+            return;
+        }
+        if (!openOnFocus || disabled || selectedOption) return;
+
+        setLoading(true);
+        try {
+            const results = await onSearch('');
+            setOptions(results);
+            setIsOpen(results.length > 0);
+            setSelectedIndex(-1);
+        } catch (error) {
+            console.error('Error cargando sugerencias iniciales:', error);
+            setOptions([]);
+            setIsOpen(false);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const handleSelectOption = (option: SearchOption) => {
         isUserTypingRef.current = false; // No es escritura del usuario
         setSelectedOption(option);
@@ -346,7 +374,7 @@ export default function InputSearch({
                         value={query}
                         onChange={handleInputChange}
                         onKeyDown={handleKeyDown}
-                        onFocus={() => query.length >= 2 && (options.length > 0 || (showCreateButton && !!onCreateClick)) && setIsOpen(true)}
+                        onFocus={handleFocus}
                         placeholder={!label ? placeholder : ''}
                         disabled={disabled}
                         autoComplete="off" // ✅ Desabilita autocompletado del navegador
@@ -439,50 +467,65 @@ export default function InputSearch({
                         {/* Contenedor de resultados con scroll mejorado */}
                         <div className="max-h-80 overflow-y-auto">
                             {options.length === 0 && !loading ? (
-                                <div className="px-4 py-4 text-center">
+                                <div className={compact ? 'px-3 py-2 text-center' : 'px-4 py-4 text-center'}>
                                     {/* Banner de advertencia si hay búsqueda pero sin resultados */}
                                     {query.length >= 2 && showCreateButton && onCreateClick && (
-                                        <div className="mb-3 p-2.5 bg-destructive/5 border-l-4 border-destructive rounded-r">
+                                        <div
+                                            className={
+                                                compact
+                                                    ? 'mb-2 px-2 py-1.5 bg-destructive/5 border-l-2 border-destructive rounded-r'
+                                                    : 'mb-3 p-2.5 bg-destructive/5 border-l-4 border-destructive rounded-r'
+                                            }
+                                        >
                                             <div className="flex items-start space-x-2">
-                                                <div className="text-lg">⚠️</div>
+                                                {!compact && <div className="text-lg">⚠️</div>}
                                                 <div className="flex-1 text-left">
-                                                    <p className="text-xs font-semibold text-foreground">
+                                                    <p className={`${compact ? 'text-[11px]' : 'text-xs'} font-semibold text-foreground truncate`}>
                                                         No encontramos "{query}"
                                                     </p>
-                                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                                    <p className={`${compact ? 'text-[10px]' : 'text-xs'} text-muted-foreground mt-0.5`}>
                                                         Puedes crearlo con el botón de abajo.
                                                     </p>
                                                 </div>
                                             </div>
                                         </div>
                                     )}
-                                    <div className="w-10 h-10 mx-auto mb-2 bg-muted rounded-full flex items-center justify-center">
-                                        <Search className="h-5 w-5 text-muted-foreground" />
-                                    </div>
-                                    <p className="text-xs text-foreground font-medium">
-                                        {emptyText}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground mt-0.5">
-                                        Intenta con otros términos
-                                    </p>
+                                    {!compact && (
+                                        <div className="w-10 h-10 mx-auto mb-2 bg-muted rounded-full flex items-center justify-center">
+                                            <Search className="h-5 w-5 text-muted-foreground" />
+                                        </div>
+                                    )}
+                                    {/* En modo compacto, el banner ya dice que no hubo resultados: no repetir el texto genérico */}
+                                    {!(compact && query.length >= 2 && showCreateButton && onCreateClick) && (
+                                        <>
+                                            <p className={`${compact ? 'text-[11px]' : 'text-xs'} text-foreground font-medium`}>
+                                                {emptyText}
+                                            </p>
+                                            <p className={`${compact ? 'text-[10px]' : 'text-xs'} text-muted-foreground mt-0.5`}>
+                                                Intenta con otros términos
+                                            </p>
+                                        </>
+                                    )}
 
                                     {/* Botón para crear nuevo elemento */}
                                     {showCreateButton && query.length >= 2 && onCreateClick && (
-                                        <div className="mt-3 pt-3 border-t border-border">
+                                        <div className={compact ? 'mt-2 pt-2 border-t border-border' : 'mt-3 pt-3 border-t border-border'}>
                                             <button
                                                 type="button"
                                                 onClick={() => {
                                                     console.log('🖱️ Botón crear clickeado con query:', query);
                                                     onCreateClick(query);
                                                 }}
-                                                className="w-full inline-flex items-center justify-center px-3 py-1.5 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-md transition-colors duration-150"
+                                                className={`w-full inline-flex items-center justify-center font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-md transition-colors duration-150 ${compact ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'}`}
                                             >
-                                                <span className="mr-1.5">➕</span>
+                                                <span className="mr-1">➕</span>
                                                 {createButtonText}
                                             </button>
-                                            <p className="text-xs text-muted-foreground mt-2 text-center">
-                                                Crear elemento con este nombre
-                                            </p>
+                                            {!compact && (
+                                                <p className="text-xs text-muted-foreground mt-2 text-center">
+                                                    Crear elemento con este nombre
+                                                </p>
+                                            )}
                                         </div>
                                     )}
                                 </div>

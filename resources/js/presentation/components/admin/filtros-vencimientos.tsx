@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 
 interface Filtros {
     tipo: string[];
@@ -13,16 +13,16 @@ interface FiltrosVencimientosProps {
 }
 
 const tiposDisponibles = [
-    { value: 'prestamos', label: '📦 Préstamos' },
-    { value: 'cuentas', label: '💰 Cuentas por Cobrar' },
+    { value: 'prestamos', label: 'Préstamos', icon: '📦' },
+    { value: 'cuentas', label: 'Cuentas por cobrar', icon: '💰' },
 ];
 
 const estadosDisponibles = [
-    { value: 'activo', label: '✅ Activo' },
-    { value: 'devuelto', label: '✔️ Devuelto' },
-    { value: 'vencido', label: '⚠️ Vencido' },
-    { value: 'pendiente', label: '📋 Pendiente' },
-    { value: 'pagado', label: '💳 Pagado' },
+    { value: 'activo', label: 'Activo', icon: '✅' },
+    { value: 'devuelto', label: 'Devuelto', icon: '✔️' },
+    { value: 'vencido', label: 'Vencido', icon: '⚠️' },
+    { value: 'pendiente', label: 'Pendiente', icon: '📋' },
+    { value: 'pagado', label: 'Pagado', icon: '💳' },
 ];
 
 export default function FiltrosVencimientos({ filtros, onFiltrosChange }: FiltrosVencimientosProps) {
@@ -56,76 +56,80 @@ export default function FiltrosVencimientos({ filtros, onFiltrosChange }: Filtro
         });
     };
 
+    // Cuántos filtros se apartan del valor por defecto
+    const activos = (busqueda ? 1 : 0) + (filtros.tipo.length < 2 ? 1 : 0) + (filtros.estado.length > 0 ? 1 : 0);
+
+    const chipClase = (activo: boolean) =>
+        `inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition ${
+            activo
+                ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+        }`;
+
     return (
-        <div className="space-y-4 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
-            {/* Búsqueda */}
-            <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    🔍 Buscar
-                </label>
-                <input
-                    type="text"
-                    value={busqueda}
-                    onChange={(e) => handleBusqueda(e.target.value)}
-                    placeholder="Cliente, proveedor, referencia..."
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white"
-                />
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+            {/* Fila 1: búsqueda y limpiar */}
+            <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[220px] flex-1">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                        type="text"
+                        value={busqueda}
+                        onChange={(e) => handleBusqueda(e.target.value)}
+                        placeholder="Cliente, proveedor, referencia..."
+                        className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-slate-100 dark:focus:ring-slate-100"
+                    />
+                </div>
+
+                {activos > 0 && (
+                    <button
+                        type="button"
+                        onClick={limpiarFiltros}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-900/20"
+                    >
+                        <X className="h-3.5 w-3.5" />
+                        Limpiar
+                        <span className="rounded bg-rose-100 px-1.5 text-[10px] font-semibold tabular-nums text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">
+                            {activos}
+                        </span>
+                    </button>
+                )}
             </div>
 
-            {/* Tipos */}
-            <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Tipo de Vencimiento
-                </label>
-                <div className="flex flex-wrap gap-2">
+            {/* Fila 2: tipo y estado como chips */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Tipo</span>
                     {tiposDisponibles.map((tipo) => (
                         <button
                             key={tipo.value}
+                            type="button"
                             onClick={() => toggleTipo(tipo.value)}
-                            className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                                filtros.tipo.includes(tipo.value)
-                                    ? 'bg-blue-600 text-white'
-                                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-zinc-700 dark:text-gray-300 dark:hover:bg-zinc-600'
-                            }`}
+                            aria-pressed={filtros.tipo.includes(tipo.value)}
+                            className={chipClase(filtros.tipo.includes(tipo.value))}
                         >
+                            <span>{tipo.icon}</span>
                             {tipo.label}
                         </button>
                     ))}
                 </div>
-            </div>
 
-            {/* Estados */}
-            <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Estado
-                </label>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Estado</span>
                     {estadosDisponibles.map((estado) => (
                         <button
                             key={estado.value}
+                            type="button"
                             onClick={() => toggleEstado(estado.value)}
-                            className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                                filtros.estado.includes(estado.value)
-                                    ? 'bg-blue-600 text-white'
-                                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-zinc-700 dark:text-gray-300 dark:hover:bg-zinc-600'
-                            }`}
+                            aria-pressed={filtros.estado.includes(estado.value)}
+                            className={chipClase(filtros.estado.includes(estado.value))}
                         >
+                            <span>{estado.icon}</span>
                             {estado.label}
                         </button>
                     ))}
                 </div>
             </div>
-
-            {/* Botón Limpiar */}
-            {(busqueda || filtros.tipo.length < 2 || filtros.estado.length > 0) && (
-                <button
-                    onClick={limpiarFiltros}
-                    className="flex items-center gap-2 px-3 py-2 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors"
-                >
-                    <X className="h-4 w-4" />
-                    Limpiar filtros
-                </button>
-            )}
         </div>
     );
 }

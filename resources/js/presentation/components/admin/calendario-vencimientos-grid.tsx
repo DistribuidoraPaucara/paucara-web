@@ -60,25 +60,31 @@ export default function CalendarioVencimientosGrid({ vencimientos, mes }: Calend
         diasCompletos.push(fecha);
     }
 
-    const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const diasSemana = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+    // Total de vencimientos del mes visible (para el encabezado de la cuadrícula)
+    const totalDelMes = diasDelMes.reduce((s, d) => s + (vencimientosPorFecha.get(format(d, 'yyyy-MM-dd'))?.length || 0), 0);
 
     return (
-        <div className="space-y-4">
-            {/* Encabezado */}
-            <div className="grid grid-cols-7 gap-2">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2 dark:border-slate-800">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {totalDelMes} vencimiento{totalDelMes !== 1 ? 's' : ''} este mes
+                </span>
+            </div>
+
+            {/* Encabezado de días */}
+            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
                 {diasSemana.map((dia) => (
-                    <div
-                        key={dia}
-                        className="rounded-lg border border-gray-200 bg-gray-50 p-2 text-center font-semibold text-gray-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300"
-                    >
-                        {dia.substring(0, 3)}
+                    <div key={dia} className="py-1.5 text-center text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        {dia}
                     </div>
                 ))}
             </div>
 
-            {/* Días del mes */}
-            <div className="grid grid-cols-7 gap-2 auto-rows-max">
-                {diasCompletos.map((dia, idx) => {
+            {/* Días */}
+            <div className="grid grid-cols-7">
+                {diasCompletos.map((dia) => {
                     const esDelMes = isSameMonth(dia, mesActualObj);
                     const esHoy = isToday(dia);
                     const fechaStr = format(dia, 'yyyy-MM-dd');
@@ -87,26 +93,29 @@ export default function CalendarioVencimientosGrid({ vencimientos, mes }: Calend
                     return (
                         <div
                             key={fechaStr}
-                            className={`rounded-lg border-2 p-2 min-h-[220px] overflow-y-auto ${
-                                esDelMes
-                                    ? esHoy
-                                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-950'
-                                        : 'border-gray-200 bg-white dark:border-zinc-700 dark:bg-zinc-900'
-                                    : 'border-gray-100 bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950'
-                            }`}
+                            className={`min-h-[120px] overflow-y-auto border-b border-r border-slate-100 p-1.5 dark:border-slate-800 ${
+                                esDelMes ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/60 dark:bg-slate-950/40'
+                            } ${esHoy ? 'ring-1 ring-inset ring-slate-900 dark:ring-slate-100' : ''}`}
                         >
-                            {/* Número del día */}
-                            <p
-                                className={`text-sm font-semibold mb-2 ${
-                                    esDelMes
-                                        ? 'text-gray-900 dark:text-white'
-                                        : 'text-gray-400 dark:text-gray-600'
-                                } ${esHoy ? 'text-blue-600 dark:text-blue-400 text-base' : ''}`}
-                            >
-                                {format(dia, 'd')}
-                            </p>
+                            <div className="mb-1 flex items-center justify-between">
+                                <span
+                                    className={`text-xs font-semibold tabular-nums ${
+                                        esHoy
+                                            ? 'rounded bg-slate-900 px-1.5 text-white dark:bg-slate-100 dark:text-slate-900'
+                                            : esDelMes
+                                              ? 'text-slate-700 dark:text-slate-300'
+                                              : 'text-slate-300 dark:text-slate-700'
+                                    }`}
+                                >
+                                    {format(dia, 'd')}
+                                </span>
+                                {vencimientosDelDia.length > 0 && (
+                                    <span className="text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                                        {vencimientosDelDia.length}
+                                    </span>
+                                )}
+                            </div>
 
-                            {/* Vencimientos del día */}
                             <div className="space-y-1">
                                 {vencimientosDelDia.map((vencimiento) => (
                                     <VencimientoCard key={`${vencimiento.tipo}-${vencimiento.id}`} vencimiento={vencimiento} compact />

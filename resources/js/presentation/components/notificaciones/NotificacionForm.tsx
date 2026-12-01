@@ -154,10 +154,10 @@ interface NotificacionFormProps {
 
 function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion?: string; children: ReactNode }) {
     return (
-        <section className="space-y-4 border-b pb-6 last:border-b-0">
+        <section className="space-y-3 border-b border-slate-200 pb-5 last:border-b-0 dark:border-slate-800">
             <div>
-                <h2 className="text-lg font-semibold">{titulo}</h2>
-                {descripcion && <p className="text-sm text-muted-foreground">{descripcion}</p>}
+                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{titulo}</h2>
+                {descripcion && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{descripcion}</p>}
             </div>
             {children}
         </section>
@@ -272,13 +272,13 @@ export function NotificacionForm({
         rolesElegidos.length > 0 ? rolesElegidos.map((r) => r.display_name || r.name).join(', ') : 'todos los usuarios';
 
     return (
-        <Card>
-            <CardContent className="pt-6">
-                <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div>
+                <form onSubmit={handleSubmit} className="space-y-5">
                     <Seccion titulo="Contenido">
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                             <div className="md:col-span-2">
-                                <label className="mb-2 block text-sm font-medium">
+                                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
                                     Título <Requerido />
                                 </label>
                                 <Input
@@ -292,7 +292,7 @@ export function NotificacionForm({
                                 <ErrorCampo mensaje={errors.titulo} />
                             </div>
                             <div>
-                                <label className="mb-2 block text-sm font-medium">
+                                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
                                     Tipo <Requerido />
                                 </label>
                                 <Select
@@ -314,7 +314,7 @@ export function NotificacionForm({
                         </div>
 
                         <div>
-                            <label className="mb-2 block text-sm font-medium">
+                            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
                                 Descripción <Requerido />
                             </label>
                             <Textarea
@@ -352,7 +352,7 @@ export function NotificacionForm({
                     <Seccion titulo="Vigencia">
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div>
-                                <label className="mb-2 block text-sm font-medium">
+                                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
                                     Fecha de Inicio <Requerido />
                                 </label>
                                 <Input
@@ -364,7 +364,7 @@ export function NotificacionForm({
                                 <ErrorCampo mensaje={errors.fecha_inicio} />
                             </div>
                             <div>
-                                <label className="mb-2 block text-sm font-medium">
+                                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400">
                                     Fecha de Fin <span className="text-muted-foreground">(Opcional)</span>
                                 </label>
                                 <Input
@@ -426,7 +426,8 @@ export function NotificacionForm({
                         </label>
                     </Seccion>
 
-                    <div className="flex flex-wrap justify-end gap-3 border-t pt-6">
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+                        {hayCambios && <span className="mr-auto text-xs text-amber-700 dark:text-amber-400">Cambios sin guardar</span>}
                         <Button type="button" variant="outline" asChild>
                             <Link href="/notificaciones">Cancelar</Link>
                         </Button>
@@ -436,7 +437,7 @@ export function NotificacionForm({
                         </Button>
                     </div>
                 </form>
-            </CardContent>
-        </Card>
+            </div>
+        </div>
     );
 }

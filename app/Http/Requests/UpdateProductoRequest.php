@@ -175,6 +175,15 @@ class UpdateProductoRequest extends FormRequest
             'almacenes.*.cantidad_disponible' => ['nullable', 'numeric', 'min:0'],
             'almacenes.*.cantidad_reservada' => ['nullable', 'numeric', 'min:0'],
             'almacenes.*.lote'         => ['nullable', 'string', 'max:255'],
+
+            // ✨ Prestables relacionados (productos_relacionado_prestables). prestables_sync indica que la lista
+            // se reemplaza completa, incluso si llega vacía (FormData no envía arrays vacíos)
+            'prestables_sync'                  => ['nullable', 'boolean'],
+            'prestables'                       => ['nullable', 'array'],
+            'prestables.*.prestable_id'        => ['required_with:prestables', 'integer', 'distinct', 'exists:prestables,id'],
+            'prestables.*.descripcion'         => ['nullable', 'string', 'max:500'],
+            'prestables.*.es_principal'        => ['nullable', 'boolean'],
+            'prestables.*.orden'               => ['nullable', 'integer', 'min:0'],
             'almacenes.*.fecha_vencimiento' => ['nullable', 'date'],
 
             'activo'                   => ['nullable', 'boolean'],

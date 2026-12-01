@@ -643,6 +643,15 @@ class ProductoController extends Controller
         return redirect()->route('productos.index')->with('success', 'Producto creado correctamente');
     }
 
+    /**
+     * ✨ Resumen de stock de prestables (tabla prestable_stock). Lógica en el modelo Prestable.
+     */
+    private function resumenStockPrestables(): array
+    {
+        return \App\Models\Prestable::resumenStockPorPrestable();
+    }
+
+
     public function edit(Producto $producto): Response
     {
         // ✨ NUEVO: Verificar que el producto pertenece a la empresa del usuario autenticado
@@ -824,6 +833,20 @@ class ProductoController extends Controller
 
         $payload['es_fraccionado'] = (bool) $producto->es_fraccionado;
         $payload['es_combo']       = (bool) $producto->es_combo;
+
+        // ✨ Prestables relacionados a este producto (tabla productos_relacionado_prestables)
+        $stockPrestables = $this->resumenStockPrestables();
+
+        $payload['prestables'] = $producto->prestables()->get()->map(fn($p) => [
+            'prestable_id' => $p->id,
+            'nombre'       => $p->nombre,
+            'codigo'       => $p->codigo,
+            'tipo'         => $p->tipo,
+            'descripcion'  => $p->pivot->descripcion,
+            'es_principal' => (bool) $p->pivot->es_principal,
+            'orden'        => (int) $p->pivot->orden,
+            'stock'        => $stockPrestables[$p->id] ?? null,
+        ])->values()->toArray();
         $payload['almacen_principal_id'] = (int) (auth()->user()?->empresa?->almacen_id_principal ?? config('inventario.almacen_principal_id', 1));
         $payload['capacidad_combo'] = $producto->es_combo
             ? ComboStockService::calcularCapacidadConDetalles($producto->id, $payload['almacen_principal_id'])['capacidad_total']
@@ -865,6 +888,17 @@ class ProductoController extends Controller
 
         return Inertia::render('productos/form', [
             'producto'                       => $payload,
+            'prestables_disponibles'         => \App\Models\Prestable::where('activo', true)
+                ->orderBy('nombre')
+                ->get(['id', 'nombre', 'codigo', 'tipo'])
+                ->map(fn($p) => [
+                    'id'     => $p->id,
+                    'nombre' => $p->nombre,
+                    'codigo' => $p->codigo,
+                    'tipo'   => $p->tipo,
+                    'stock'  => $stockPrestables[$p->id] ?? null,
+                ])
+                ->values(),
             'categorias'                     => Categoria::orderBy('nombre')->get(['id', 'nombre']),
             'marcas'                         => Marca::orderBy('nombre')->get(['id', 'nombre']),
             'proveedores'                    => \App\Models\Proveedor::orderBy('nombre')->get(['id', 'nombre', 'razon_social']),
@@ -911,6 +945,20 @@ class ProductoController extends Controller
                     'visible_app'             => $data['visible_app'] ?? $producto->visible_app,                         // ✨ NUEVO - Visible en app
                     'activo'                  => $data['activo'] ?? $producto->activo,
                 ]);
+
+                // Prestables relacionados: si el formulario envía prestables_sync, la lista reemplaza
+                // la anterior (también cuando llega vacía, para permitir quitar todos)
+                if ($request->boolean('prestables_sync')) {
+                    $prestablesSync = [];
+                    foreach (($data['prestables'] ?? []) as $index => $item) {
+                        $prestablesSync[(int) $item['prestable_id']] = [
+                            'descripcion'  => $item['descripcion'] ?? null,
+                            'es_principal' => (bool) ($item['es_principal'] ?? false),
+                            'orden'        => $item['orden'] ?? $index,
+                        ];
+                    }
+                    $producto->prestables()->sync($prestablesSync);
+                }
 
                 // Codigos sólo si vienen
                 if ($request->has('codigos')) {

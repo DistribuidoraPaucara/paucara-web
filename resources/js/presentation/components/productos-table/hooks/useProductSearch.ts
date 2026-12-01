@@ -190,6 +190,9 @@ export function useProductSearch({
             uso_de_medicacion: p.uso_de_medicacion || null
         };
 
+        // ✅ Conservar prestables relacionados (se usan para avisar del préstamo al vender)
+        (resultado as any).prestables = Array.isArray(p.prestables) ? p.prestables : [];
+
         // 🔍 Logging de salida - mostrar resumen
         if (p.nombre && (p.nombre.includes('Paceña') || p.nombre.includes('Corona'))) {
             console.log(`📤 [transformarProductoAPI] SALIDA: ${p.nombre}`, {

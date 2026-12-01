@@ -115,8 +115,8 @@ export function HorariosNotificacionInput({
     return (
         <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-sm font-medium">
-                    Horarios de Envío <span className="text-red-600 dark:text-red-400">*</span>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Horarios de envío <span className="text-red-600 dark:text-red-400">*</span>
                 </label>
                 <div className="flex flex-wrap gap-2">
                     <Button
@@ -147,7 +147,7 @@ export function HorariosNotificacionInput({
                             type="button"
                             disabled={yaExiste}
                             onClick={() => agregarHoras([hora])}
-                            className="rounded-full border px-2.5 py-0.5 text-xs transition hover:bg-muted disabled:cursor-default disabled:border-blue-200 disabled:bg-blue-50 disabled:text-blue-700 dark:disabled:border-blue-800 dark:disabled:bg-blue-900/30 dark:disabled:text-blue-300"
+                            className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] transition hover:bg-slate-50 disabled:cursor-default disabled:border-emerald-200 disabled:bg-emerald-50 disabled:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:disabled:border-emerald-900 dark:disabled:bg-emerald-900/30 dark:disabled:text-emerald-300"
                         >
                             {yaExiste ? '✓ ' : '+ '}
                             {hora}
@@ -195,8 +195,8 @@ export function HorariosNotificacionInput({
             )}
 
             {horarios.length === 0 ? (
-                <div className="rounded-lg bg-gray-50 p-4 text-center text-gray-600 dark:bg-gray-900 dark:text-gray-400">
-                    <p className="text-sm">No hay horarios agregados</p>
+                <div className="rounded-md border border-dashed border-slate-300 p-4 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                    <p className="text-xs">No hay horarios agregados</p>
                 </div>
             ) : (
                 <>
@@ -228,12 +228,12 @@ export function HorariosNotificacionInput({
                             return (
                                 <div
                                     key={horario.id ?? `nuevo-${index}`}
-                                    className={`flex items-center gap-3 rounded-lg border p-2 ${
+                                    className={`flex items-center gap-2 rounded-md border p-2 ${
                                         esDuplicada
                                             ? 'border-red-400 bg-red-50 dark:border-red-500/60 dark:bg-red-900/20'
                                             : horario.activo
-                                              ? 'bg-muted/50'
-                                              : 'bg-gray-50 opacity-60 dark:bg-gray-900'
+                                              ? 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'
+                                              : 'border-slate-200 bg-slate-50 opacity-60 dark:border-slate-800 dark:bg-slate-900'
                                     }`}
                                 >
                                     <Checkbox
@@ -279,7 +279,7 @@ export function HorariosNotificacionInput({
             {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
             {activos.length > 0 && (
-                <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+                <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-900/20 dark:text-sky-200">
                     📌 Se enviará <strong>{activos.length} {activos.length === 1 ? 'vez' : 'veces'}</strong>{' '}
                     {describirCuando(frecuencia, diasSemana, diaMes, fechaInicio)} a las{' '}
                     <strong>{activos.map((h) => h.hora).join(', ')}</strong>

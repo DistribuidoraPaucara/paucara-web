@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/presentation/compone
 import { usePage } from '@inertiajs/react';
 import axios from 'axios';
 import { AlertCircle, Calendar, ChevronDown, ChevronUp, MapPin, Trash2, User } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { type BreadcrumbItem } from '@/types';
 
 interface PrestamoEventoShow {
@@ -38,6 +38,16 @@ interface PrestamoEventoShow {
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Préstamos', href: '/prestamos/eventos' },
 ];
+
+/** Celda del bento de datos: etiqueta pequeña en mayúsculas y valor debajo */
+function Dato({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="min-w-0 bg-white p-3 dark:bg-gray-900">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{label}</p>
+            <div className="mt-1 truncate text-sm font-semibold text-gray-900 dark:text-white">{children}</div>
+        </div>
+    );
+}
 
 export default function PrestamosEventosShow() {
     const { url } = usePage();
@@ -179,107 +189,97 @@ export default function PrestamosEventosShow() {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <div className="space-y-6 px-4 py-6">
-                {/* AUDITORÍA DEL PRÉSTAMO */}
-                <Card className="border-l-4 border-purple-500 bg-purple-50 p-4 dark:bg-purple-900/20">
-                    <h2 className="flex items-center gap-2 text-lg font-bold">
-                        <User className="h-5 w-5" />
-                        {prestamo.nombre_evento || 'N/D'} {getEstadoBadge(prestamo.estado)}
-                        <p className="text-xs text-gray-500">{new Date(prestamo.fecha_prestamo).toLocaleDateString('es-ES')}</p>
-                    </h2>
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-5">
-                        <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-300">Creado por</p>
-                            <p className="text-lg font-bold">{prestamo.creador?.name || 'Sistema'}</p>                            
-                            <p className="text-sm">
-                                <span className="text-gray-600 dark:text-gray-300">Devolución:</span>
-                                <span className="ml-2 font-medium">{new Date(prestamo.fecha_esperada_devolucion).toLocaleDateString('es-ES')}</span>
-                            </p>
-                        </div>
-                        {prestamo.observaciones && (
-                            <div>
-                                <p className="text-sm text-gray-600 dark:text-gray-300">Observaciones Generales</p>
-                                <p className="text-sm font-bold text-gray-700 dark:text-gray-300">{prestamo.observaciones || 'Ninguna'}</p>
+                {/* ENCABEZADO: evento como título principal */}
+                <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">Evento</p>
+                            <h1 className="mt-1 flex items-center gap-2 truncate text-2xl font-semibold text-gray-900 dark:text-white">
+                                <User className="h-6 w-6 shrink-0 text-gray-400" />
+                                <span className="truncate">{prestamo.nombre_evento || 'Evento sin nombre'}</span>
+                            </h1>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
+                                {prestamo.telefono_uno && (
+                                    <span>
+                                        Tel. <strong className="font-mono text-gray-900 dark:text-white">{prestamo.telefono_uno}</strong>
+                                    </span>
+                                )}
+                                {prestamo.telefono_dos && (
+                                    <span>
+                                        Tel. 2 <strong className="font-mono text-gray-900 dark:text-white">{prestamo.telefono_dos}</strong>
+                                    </span>
+                                )}
+                                <span>
+                                    Préstamo <strong className="text-gray-900 dark:text-white">#{prestamo.id}</strong>
+                                </span>
+                                <span>{new Date(prestamo.fecha_prestamo).toLocaleDateString('es-ES')}</span>
                             </div>
-                        )}
-                        <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-300">Almacén</p>
-                            <p className="font-bold">{prestamo.almacen?.nombre || 'N/D'}</p>
                         </div>
-                        <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-300">Chofer</p>
-                            <p className="font-bold">{prestamo.chofer?.name || 'N/D'}</p>
-                        </div>
-                        <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-300">Vehículo Asignado</p>
-                            <p className="font-bold">{prestamo.vehiculo_asignado || 'N/D'}</p>
-                        </div>
-                        <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-300">Garantía Total</p>
-                            <p className="text-lg font-bold">Bs {Number(prestamo.monto_garantia || 0).toFixed(2)}</p>
-                        </div>                        
+                        <div className="flex items-center gap-2">{getEstadoBadge(prestamo.estado)}</div>
                     </div>
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
-                        {prestamo.telefono_uno && (
-                            <div>
-                                <p className="text-sm text-gray-600 dark:text-gray-300">Teléfono 1</p>
-                                <p className="font-medium">{prestamo.telefono_uno}</p>
-                            </div>
-                        )}
-                        {prestamo.telefono_dos && (
-                            <div>
-                                <p className="text-sm text-gray-600 dark:text-gray-300">Teléfono 2</p>
-                                <p className="font-medium">{prestamo.telefono_dos}</p>
-                            </div>
-                        )}
+
+                    {/* BENTO: datos operativos */}
+                    <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-200 dark:border-gray-800 dark:bg-gray-800 md:grid-cols-4 xl:grid-cols-8">
+                        <Dato label="Creado por">{prestamo.creador?.name || 'Sistema'}</Dato>
+                        <Dato label="Almacén">{prestamo.almacen?.nombre || 'N/D'}</Dato>
+                        <Dato label="Chofer">{prestamo.chofer?.name || 'N/D'}</Dato>
+                        <Dato label="Vehículo">{prestamo.vehiculo_asignado || 'N/D'}</Dato>
+                        <Dato label="Garantía total">
+                            <span className="tabular-nums">Bs {Number(prestamo.monto_garantia || 0).toFixed(2)}</span>
+                        </Dato>
+                        <Dato label="Devolución esperada">
+                            <span className="tabular-nums">{new Date(prestamo.fecha_esperada_devolucion).toLocaleDateString('es-ES')}</span>
+                        </Dato>
+                        <Dato label="Localidad">{prestamo.ubicacion?.localidad?.nombre || (prestamo.ubicacion ? 'No especificada' : 'N/D')}</Dato>
+                        <Dato label="Ubicación">
+                            {prestamo.ubicacion ? (prestamo.ubicacion.es_ubicacion_manual ? '📍 Manual' : 'Registrada') : 'Sin ubicación'}
+                        </Dato>
                         {prestamo.ubicacion && (
-                            <>
-                                <div>
-                                    <p className="text-sm text-gray-600 dark:text-gray-300">Localidad</p>
-                                    <p className="font-medium">{prestamo.ubicacion.localidad?.nombre || 'No especificada'}</p>
-                                    {prestamo.ubicacion.es_ubicacion_manual && (
-                                        <Badge variant="outline" className="w-fit">
-                                            📍 Ubicación Manual
-                                        </Badge>
-                                    )}
-                                </div>
-                                <div>
-                                    <p className="text-sm text-gray-600 dark:text-gray-300">Dirección</p>
-                                    <p className="font-medium">{prestamo.ubicacion.direccion || 'No especificada'}</p>
+                            <div className="col-span-2 bg-white p-3 dark:bg-gray-900 md:col-span-4 xl:col-span-6">
+                                <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">Dirección</p>
+                                <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                                        {prestamo.ubicacion.direccion || 'No especificada'}
+                                    </p>
                                     {prestamo.ubicacion.latitud && prestamo.ubicacion.longitud && (
-                                        <Button
-                                            onClick={() => setModalUbicacionOpen(true)}
-                                            variant="outline"
-                                            size="sm"
-                                            className="mt-2 w-fit gap-2"
-                                        >
+                                        <Button onClick={() => setModalUbicacionOpen(true)} variant="outline" size="sm" className="gap-2">
                                             <MapPin className="h-4 w-4" />
-                                            Ver en Mapa
+                                            Ver en mapa
                                         </Button>
                                     )}
                                 </div>
-                            </>
+                            </div>
+                        )}
+                        {prestamo.observaciones && (
+                            <div className="col-span-2 bg-white p-3 dark:bg-gray-900 md:col-span-4 xl:col-span-8">
+                                <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">Observaciones</p>
+                                <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{prestamo.observaciones}</p>
+                            </div>
                         )}
                     </div>
-                </Card>
+                </section>
 
-                {/* RESUMEN DE PRÉSTAMO (KPIs) */}
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-                    <div className="rounded-md border-blue-200 bg-blue-50 p-2 dark:bg-blue-900/20">
-                        <p className="text-sm text-gray-600 dark:text-gray-300">Total Prestado</p>
-                        <p className="text-3xl font-bold text-blue-700 dark:text-blue-300">{resumenData.total}</p>
+                {/* BENTO: KPIs del préstamo */}
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+                    <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-900/20">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-blue-700/80 dark:text-blue-300/80">Total prestado</p>
+                        <p className="mt-1 text-3xl font-semibold tabular-nums text-blue-700 dark:text-blue-300">{resumenData.total}</p>
                     </div>
-                    <div className="rounded-md border-green-200 bg-green-50 p-2 dark:bg-green-900/20">
-                        <p className="text-sm text-gray-600 dark:text-gray-300">Devuelto</p>
-                        <p className="text-3xl font-bold text-green-700 dark:text-green-300">{resumenData.devuelto}</p>
+                    <div className="rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-900 dark:bg-green-900/20">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-green-700/80 dark:text-green-300/80">Devuelto</p>
+                        <p className="mt-1 text-3xl font-semibold tabular-nums text-green-700 dark:text-green-300">{resumenData.devuelto}</p>
                     </div>
-                    <div className="rounded-md border-red-200 bg-red-50 p-2 dark:bg-red-900/20">
-                        <p className="text-sm text-gray-600 dark:text-gray-300">Faltante</p>
-                        <p className="text-3xl font-bold text-red-700 dark:text-red-300">{resumenData.faltante}</p>
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-900/20">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-red-700/80 dark:text-red-300/80">Faltante</p>
+                        <p className="mt-1 text-3xl font-semibold tabular-nums text-red-700 dark:text-red-300">{resumenData.faltante}</p>
                     </div>
-                    {/* <div className="rounded-md border-purple-200 bg-purple-50 p-2 dark:bg-purple-900/20">
-                        <p className="text-sm text-gray-600 dark:text-gray-300">Tasa Devolución</p>
-                        <p className="text-3xl font-bold text-purple-700 dark:text-purple-300">{resumenData.tasa}%</p>
-                    </div> */}
+                    <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">Avance de devolución</p>
+                        <p className="mt-1 text-3xl font-semibold tabular-nums text-gray-900 dark:text-white">{resumenData.tasa}%</p>
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
+                            <div className="h-full rounded-full bg-green-500" style={{ width: `${Math.min(100, resumenData.tasa)}%` }} />
+                        </div>
+                    </div>
                 </div>
 
                 {/* TABS */}
@@ -289,88 +289,152 @@ export default function PrestamosEventosShow() {
                         <TabsTrigger value="detalles">Artículos Prestados ({prestamo.detalles?.length || 0})</TabsTrigger>
                     </TabsList>
 
-                    {/* TAB: DETALLES */}
                     <TabsContent value="detalles" className="space-y-4">
                         {prestamo.detalles && prestamo.detalles.length > 0 ? (
-                            prestamo.detalles.map((detalle: any) => {
-                                const totalDevuelto = calcularTotalDevueltoDetalle(detalle);
-                                const faltante = Math.max(0, detalle.cantidad_prestada - totalDevuelto);
-                                const isExpanded = expandedDetalles.includes(detalle.id);
+                            <Card className="overflow-hidden p-0">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Artículo</TableHead>
+                                            <TableHead>Tipo</TableHead>
+                                            <TableHead className="text-right">Prestado</TableHead>
+                                            <TableHead className="text-right">Devuelto</TableHead>
+                                            <TableHead className="text-right">Faltante</TableHead>
+                                            <TableHead className="w-48">Avance</TableHead>
+                                            <TableHead className="text-right">Garantía</TableHead>
+                                            <TableHead>Estado</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {prestamo.detalles.map((detalle: any) => {
+                                            const prestado = Number(detalle.cantidad_prestada || 0);
+                                            const totalDevuelto = calcularTotalDevueltoDetalle(detalle.id);
+                                            const faltante = Math.max(0, prestado - totalDevuelto);
+                                            const avance = prestado > 0 ? Math.min(100, Math.round((totalDevuelto / prestado) * 100)) : 0;
+                                            const garantiaUnit = Number(detalle.prestable?.condiciones?.[0]?.monto_garantia || 0);
+                                            const garantiaTotal = garantiaUnit * prestado;
+                                            const isExpanded = expandedDetalles.includes(detalle.id);
 
-                                return (
-                                    <Card key={detalle.id} className="overflow-hidden p-0">
-                                        {/* HEADER */}
-                                        <div
-                                            className="cursor-pointer border-b bg-gray-50 p-4 transition hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600"
-                                            onClick={() => toggleDetalle(detalle.id)}
-                                        >
-                                            <div className="flex items-start justify-between">
-                                                <div className="flex-1">
-                                                    <div className="flex items-center gap-2">
-                                                        {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                                                        <h3 className="font-bold">{detalle.prestable?.nombre || 'N/D'}</h3>
-                                                        <Badge variant="outline">{detalle.prestable?.tipo}</Badge>
-                                                    </div>
-                                                    <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                                                        Prestado: <span className="font-bold">{detalle.cantidad_prestada}</span>
-                                                        {' | '}
-                                                        Devuelto: <span className="font-bold text-green-600">{totalDevuelto}</span>
-                                                        {' | '}
-                                                        Falta:{' '}
-                                                        <span className={`font-bold ${faltante > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                            return (
+                                                <Fragment key={detalle.id}>
+                                                    <TableRow className="cursor-pointer" onClick={() => toggleDetalle(detalle.id)}>
+                                                        <TableCell>
+                                                            <div className="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
+                                                                {isExpanded ? (
+                                                                    <ChevronUp className="h-4 w-4 shrink-0 text-gray-400" />
+                                                                ) : (
+                                                                    <ChevronDown className="h-4 w-4 shrink-0 text-gray-400" />
+                                                                )}
+                                                                {detalle.prestable?.nombre || 'N/D'}
+                                                            </div>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <Badge variant="outline">{detalle.prestable?.tipo || '—'}</Badge>
+                                                        </TableCell>
+                                                        <TableCell className="text-right font-semibold tabular-nums">{prestado}</TableCell>
+                                                        <TableCell className="text-right font-semibold tabular-nums text-green-600 dark:text-green-400">
+                                                            {totalDevuelto}
+                                                        </TableCell>
+                                                        <TableCell
+                                                            className={`text-right font-semibold tabular-nums ${
+                                                                faltante > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-400'
+                                                            }`}
+                                                        >
                                                             {faltante}
-                                                        </span>
-                                                    </p>
-                                                </div>
-                                                <div className="text-right">{getEstadoBadge(detalle.estado)}</div>
-                                            </div>
-                                        </div>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800">
+                                                                    <div className="h-full rounded-full bg-green-500" style={{ width: `${avance}%` }} />
+                                                                </div>
+                                                                <span className="w-10 text-right text-xs tabular-nums text-gray-500 dark:text-gray-400">
+                                                                    {avance}%
+                                                                </span>
+                                                            </div>
+                                                        </TableCell>
+                                                        <TableCell className="text-right tabular-nums">Bs {garantiaTotal.toFixed(2)}</TableCell>
+                                                        <TableCell>{getEstadoBadge(detalle.estado)}</TableCell>
+                                                    </TableRow>
 
-                                        {/* DETALLES EXPANDIDOS */}
-                                        {isExpanded && (
-                                            <div className="space-y-4 p-4">
-                                                {/* POR ALMACÉN */}
-                                                {detalle.almacenes && detalle.almacenes.length > 0 && (
-                                                    <div>
-                                                        <h4 className="mb-2 text-sm font-bold">📦 Distribución por Almacén</h4>
-                                                        <div className="overflow-x-auto rounded bg-gray-50 dark:bg-gray-700">
-                                                            <Table>
-                                                                <TableHeader>
-                                                                    <TableRow>
-                                                                        <TableHead>Almacén</TableHead>
-                                                                        <TableHead className="text-right">Cantidad</TableHead>
-                                                                    </TableRow>
-                                                                </TableHeader>
-                                                                <TableBody>
-                                                                    {detalle.almacenes.map((almacen: any, idx: number) => (
-                                                                        <TableRow key={idx}>
-                                                                            <TableCell>
-                                                                                {almacen.almacen?.nombre ||
-                                                                                    `Almacén ${almacen.almacenes_prestables_id}`}
-                                                                            </TableCell>
-                                                                            <TableCell className="text-right">{almacen.cantidad}</TableCell>
-                                                                        </TableRow>
-                                                                    ))}
-                                                                </TableBody>
-                                                            </Table>
-                                                        </div>
-                                                    </div>
-                                                )}
+                                                    {isExpanded && (
+                                                        <TableRow className="bg-gray-50 hover:bg-gray-50 dark:bg-gray-800/40 dark:hover:bg-gray-800/40">
+                                                            <TableCell colSpan={8} className="p-4">
+                                                                <div className="grid gap-6 md:grid-cols-3">
+                                                                    {detalle.almacenes && detalle.almacenes.length > 0 && (
+                                                                        <div className="md:col-span-2">
+                                                                            <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                                                                Distribución por almacén
+                                                                            </p>
+                                                                            <Table>
+                                                                                <TableHeader>
+                                                                                    <TableRow>
+                                                                                        <TableHead>Almacén</TableHead>
+                                                                                        <TableHead className="text-right">Cantidad</TableHead>
+                                                                                    </TableRow>
+                                                                                </TableHeader>
+                                                                                <TableBody>
+                                                                                    {detalle.almacenes.map((almacen: any, idx: number) => (
+                                                                                        <TableRow key={idx}>
+                                                                                            <TableCell>
+                                                                                                {almacen.almacen?.nombre ||
+                                                                                                    `Almacén ${almacen.almacenes_prestables_id}`}
+                                                                                            </TableCell>
+                                                                                            <TableCell className="text-right tabular-nums">
+                                                                                                {almacen.cantidad}
+                                                                                            </TableCell>
+                                                                                        </TableRow>
+                                                                                    ))}
+                                                                                </TableBody>
+                                                                            </Table>
+                                                                        </div>
+                                                                    )}
+                                                                    <div className="space-y-3">
+                                                                        <p className="text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                                                            Garantía
+                                                                        </p>
+                                                                        <div className="text-sm">
+                                                                            <span className="text-gray-600 dark:text-gray-300">Por unidad: </span>
+                                                                            <span className="font-semibold tabular-nums">Bs {garantiaUnit.toFixed(2)}</span>
+                                                                        </div>
+                                                                        <div className="text-sm">
+                                                                            <span className="text-gray-600 dark:text-gray-300">Total ({prestado} u.): </span>
+                                                                            <span className="font-semibold tabular-nums">Bs {garantiaTotal.toFixed(2)}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    )}
+                                                </Fragment>
+                                            );
+                                        })}
 
-                                                {/* GARANTÍA */}
-                                                <div className="rounded bg-blue-50 p-3 dark:bg-blue-900">
-                                                    <p className="text-sm">
-                                                        <span className="text-gray-700 dark:text-gray-300">Garantía por unidad:</span>
-                                                        <span className="ml-2 font-bold text-blue-700 dark:text-blue-300">
-                                                            Bs {Number(detalle.prestable?.condiciones?.[0]?.monto_garantia || 0).toFixed(2)}
-                                                        </span>
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </Card>
-                                );
-                            })
+                                        {/* Totales */}
+                                        <TableRow className="border-t-2 bg-gray-50 font-semibold hover:bg-gray-50 dark:bg-gray-800/60">
+                                            <TableCell>Total</TableCell>
+                                            <TableCell />
+                                            <TableCell className="text-right tabular-nums">{resumenData.total}</TableCell>
+                                            <TableCell className="text-right tabular-nums text-green-600 dark:text-green-400">{resumenData.devuelto}</TableCell>
+                                            <TableCell className="text-right tabular-nums text-red-600 dark:text-red-400">{resumenData.faltante}</TableCell>
+                                            <TableCell>
+                                                <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400">{resumenData.tasa}% devuelto</span>
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">
+                                                Bs{' '}
+                                                {prestamo.detalles
+                                                    .reduce(
+                                                        (sum: number, d: any) =>
+                                                            sum +
+                                                            Number(d.prestable?.condiciones?.[0]?.monto_garantia || 0) * Number(d.cantidad_prestada || 0),
+                                                        0,
+                                                    )
+                                                    .toFixed(2)}
+                                            </TableCell>
+                                            <TableCell />
+                                        </TableRow>
+                                    </TableBody>
+                                </Table>
+                            </Card>
                         ) : (
                             <Card className="p-6 text-center text-gray-600 dark:text-gray-300">Sin artículos</Card>
                         )}

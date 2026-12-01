@@ -1,10 +1,7 @@
 import { Head } from '@inertiajs/react';
 import React, { useCallback, useEffect, useState } from 'react';
 import AppLayout from '@/layouts/app-layout';
-import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
-import { Badge } from '@/presentation/components/ui/badge';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 
 interface Movimiento {
     id: number;
@@ -55,38 +52,42 @@ interface PaginationData {
     total: number;
 }
 
-const getTipoBadgeStyle = (tipo: string) => {
-    const styles: Record<string, { bg: string; text: string }> = {
-        AJUSTE_DIRECTO: { bg: 'bg-blue-100', text: 'text-blue-700' },
-        AJUSTE_RELATIVO: { bg: 'bg-amber-100', text: 'text-amber-700' },
-        ENTRADA: { bg: 'bg-green-100', text: 'text-green-700' },
-        SALIDA: { bg: 'bg-red-100', text: 'text-red-700' },
-        CONSUMO_RESERVA: { bg: 'bg-purple-100', text: 'text-purple-700' },
-        DISTRIBUCION_RESERVA: { bg: 'bg-indigo-100', text: 'text-indigo-700' },
-        LIBERACION_RESERVA: { bg: 'bg-cyan-100', text: 'text-cyan-700' },
-        DEVOLUCION_EVENTO: { bg: 'bg-orange-100', text: 'text-orange-700' },
-        DEVOLUCION_CLIENTE: { bg: 'bg-pink-100', text: 'text-pink-700' },
-        DEVOLUCION_PROVEEDOR: { bg: 'bg-teal-100', text: 'text-teal-700' },
-        VENTA_PRESTABLE: { bg: 'bg-lime-100', text: 'text-lime-700' },
-        COMPRA_PRESTABLE: { bg: 'bg-sky-100', text: 'text-sky-700' },
+const inputClase =
+    'h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-slate-100 dark:focus:ring-slate-100';
+
+// Colores suaves por tipo de movimiento (texto + fondo tenue)
+const getTipoEstilo = (tipo: string): string => {
+    const estilos: Record<string, string> = {
+        AJUSTE_DIRECTO: 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+        AJUSTE_RELATIVO: 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+        ENTRADA: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+        SALIDA: 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
+        CONSUMO_RESERVA: 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300',
+        DISTRIBUCION_RESERVA: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300',
+        LIBERACION_RESERVA: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300',
+        DEVOLUCION_EVENTO: 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
+        DEVOLUCION_CLIENTE: 'bg-pink-50 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300',
+        DEVOLUCION_PROVEEDOR: 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300',
+        VENTA_PRESTABLE: 'bg-lime-50 text-lime-700 dark:bg-lime-900/30 dark:text-lime-300',
+        COMPRA_PRESTABLE: 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300',
     };
-    return styles[tipo] || { bg: 'bg-gray-100', text: 'text-gray-700' };
+    return estilos[tipo] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
 };
 
 const getTipoLabel = (tipo: string) => {
     const labels: Record<string, string> = {
-        AJUSTE_DIRECTO: '📊 Ajuste Directo',
-        AJUSTE_RELATIVO: '➕➖ Ajuste Relativo',
+        AJUSTE_DIRECTO: '📊 Ajuste directo',
+        AJUSTE_RELATIVO: '➕➖ Ajuste relativo',
         ENTRADA: '📦 Entrada',
         SALIDA: '📤 Salida',
         CONSUMO_RESERVA: '🔴 Consumo',
         DISTRIBUCION_RESERVA: '📍 Distribución',
         LIBERACION_RESERVA: '🔵 Liberación',
-        DEVOLUCION_EVENTO: '🎉 Devolución Evento',
-        DEVOLUCION_CLIENTE: '👥 Devolución Cliente',
-        DEVOLUCION_PROVEEDOR: '🚚 Devolución Proveedor',
-        VENTA_PRESTABLE: '💰 Venta Prestable',
-        COMPRA_PRESTABLE: '📥 Compra Prestable',
+        DEVOLUCION_EVENTO: '🎉 Devolución evento',
+        DEVOLUCION_CLIENTE: '👥 Devolución cliente',
+        DEVOLUCION_PROVEEDOR: '🚚 Devolución proveedor',
+        VENTA_PRESTABLE: '💰 Venta prestable',
+        COMPRA_PRESTABLE: '📥 Compra prestable',
     };
     return labels[tipo] || tipo;
 };
@@ -98,125 +99,64 @@ interface DetalleValor {
     posterior: number;
 }
 
-const obtenerDetalles = (movimiento: Movimiento): { cliente: DetalleValor[]; evento: DetalleValor[]; proveedor: DetalleValor[]; disponible: DetalleValor[]; vendida: DetalleValor[] } => {
+const obtenerDetalles = (movimiento: Movimiento): { cliente: DetalleValor[]; evento: DetalleValor[]; proveedor: DetalleValor[]; disponible: DetalleValor[] } => {
     return {
         cliente: [
-            {
-                label: 'Prestado a Cliente',
-                icon: '👥',
-                anterior: movimiento.prestamo_cliente_anterior,
-                posterior: movimiento.prestamo_cliente_posterior,
-            },
-            {
-                label: 'Dañadas (Cliente)',
-                icon: '❌',
-                anterior: movimiento.cantidad_cliente_dañada_anterior,
-                posterior: movimiento.cantidad_cliente_dañada_posterior,
-            },
+            { label: 'Prestado a cliente', icon: '👥', anterior: movimiento.prestamo_cliente_anterior, posterior: movimiento.prestamo_cliente_posterior },
+            { label: 'Dañadas (cliente)', icon: '❌', anterior: movimiento.cantidad_cliente_dañada_anterior, posterior: movimiento.cantidad_cliente_dañada_posterior },
         ],
         evento: [
-            {
-                label: 'Prestado a Evento',
-                icon: '🎉',
-                anterior: movimiento.prestamo_evento_anterior ?? 0,
-                posterior: movimiento.prestamo_evento_posterior ?? 0,
-            },
-            {
-                label: 'Dañadas (Evento)',
-                icon: '🎉❌',
-                anterior: movimiento.cantidad_evento_dañada_anterior ?? 0,
-                posterior: movimiento.cantidad_evento_dañada_posterior ?? 0,
-            },
+            { label: 'Prestado a evento', icon: '🎉', anterior: movimiento.prestamo_evento_anterior ?? 0, posterior: movimiento.prestamo_evento_posterior ?? 0 },
+            { label: 'Dañadas (evento)', icon: '🎉❌', anterior: movimiento.cantidad_evento_dañada_anterior ?? 0, posterior: movimiento.cantidad_evento_dañada_posterior ?? 0 },
         ],
         proveedor: [
-            {
-                label: 'Deudor a Proveedor',
-                icon: '🚚',
-                anterior: movimiento.prestamo_proveedor_anterior,
-                posterior: movimiento.prestamo_proveedor_posterior,
-            },
-            {
-                label: 'Dañadas (Proveedor)',
-                icon: '⚠️',
-                anterior: movimiento.cantidad_proveedor_dañada_anterior,
-                posterior: movimiento.cantidad_proveedor_dañada_posterior,
-            },
+            { label: 'Deudor a proveedor', icon: '🚚', anterior: movimiento.prestamo_proveedor_anterior, posterior: movimiento.prestamo_proveedor_posterior },
+            { label: 'Dañadas (proveedor)', icon: '⚠️', anterior: movimiento.cantidad_proveedor_dañada_anterior, posterior: movimiento.cantidad_proveedor_dañada_posterior },
         ],
         disponible: [
-            {
-                label: 'Disponible',
-                icon: '📦',
-                anterior: movimiento.disponible_anterior,
-                posterior: movimiento.disponible_posterior,
-            },
-            {
-                label: 'Sin Líquido',
-                icon: '🏜️',
-                anterior: movimiento.cantidad_sin_liquido_anterior ?? 0,
-                posterior: movimiento.cantidad_sin_liquido_posterior ?? 0,
-            },
+            { label: 'Disponible', icon: '📦', anterior: movimiento.disponible_anterior, posterior: movimiento.disponible_posterior },
+            { label: 'Sin líquido', icon: '🏜️', anterior: movimiento.cantidad_sin_liquido_anterior ?? 0, posterior: movimiento.cantidad_sin_liquido_posterior ?? 0 },
         ],
-        // vendida: [
-        //     {
-        //         label: 'Vendidas',
-        //         icon: '💰',
-        //         anterior: movimiento.vendida_anterior,
-        //         posterior: movimiento.vendida_posterior,
-        //     },
-        //     {
-        //         label: 'En Compra',
-        //         icon: '📥',
-        //         anterior: movimiento.compra_anterior ?? 0,
-        //         posterior: movimiento.compra_posterior ?? 0,
-        //     },
-        // ],
     };
 };
 
 const TablaDetalles = ({ titulo, icon, items }: { titulo: string; icon: string; items: DetalleValor[] }) => (
-    <div className="mb-4 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
-        <div className="flex items-center gap-2 bg-slate-100 px-4 py-2 dark:bg-slate-800">
-            <span className="text-lg">{icon}</span>
-            <h4 className="font-semibold text-slate-900 dark:text-slate-100">{titulo}</h4>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+            <span className="text-sm">{icon}</span>
+            <h4 className="text-[11px] font-medium uppercase tracking-wider text-slate-600 dark:text-slate-300">{titulo}</h4>
         </div>
-        <table className="w-full text-sm">
+        <table className="w-full text-xs tabular-nums">
             <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/50">
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">Concepto</th>
-                    <th className="px-3 py-2 text-center font-semibold text-blue-700 dark:text-blue-400">Antes</th>
-                    <th className="px-3 py-2 text-center font-semibold text-amber-700 dark:text-amber-400">Después</th>
-                    <th className="px-3 py-2 text-center font-semibold text-slate-700 dark:text-slate-300">Diferencia</th>
+                <tr className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="px-3 py-1.5 text-left font-medium">Concepto</th>
+                    <th className="px-3 py-1.5 text-right font-medium">Antes</th>
+                    <th className="px-3 py-1.5 text-right font-medium">Después</th>
+                    <th className="px-3 py-1.5 text-right font-medium">Δ</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {items.map((item) => {
                     const diferencia = item.posterior - item.anterior;
                     return (
-                        <tr key={item.label} className="border-b border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/30">
-                            <td className="px-3 py-2">
-                                <div className="flex items-center gap-2">
-                                    <span>{item.icon}</span>
-                                    <span className="text-slate-700 dark:text-slate-300">{item.label}</span>
-                                </div>
+                        <tr key={item.label}>
+                            <td className="px-3 py-1.5 text-slate-700 dark:text-slate-300">
+                                <span className="mr-1.5">{item.icon}</span>
+                                {item.label}
                             </td>
-                            <td className="px-3 py-2 text-center">
-                                <span className={`font-semibold ${item.anterior > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`}>
-                                    {item.anterior}
-                                </span>
-                            </td>
-                            <td className="px-3 py-2 text-center">
-                                <span className={`font-semibold ${item.posterior > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}>
-                                    {item.posterior}
-                                </span>
-                            </td>
-                            <td className="px-3 py-2 text-center">
-                                <span className={`inline-block rounded px-2 py-1 text-xs font-bold ${
-                                    diferencia > 0 ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                                    diferencia < 0 ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' :
-                                    'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                                }`}>
-                                    {diferencia > 0 ? '+' : ''}{diferencia}
-                                </span>
+                            <td className="px-3 py-1.5 text-right text-slate-600 dark:text-slate-400">{item.anterior}</td>
+                            <td className="px-3 py-1.5 text-right font-semibold text-slate-900 dark:text-slate-100">{item.posterior}</td>
+                            <td
+                                className={`px-3 py-1.5 text-right font-semibold ${
+                                    diferencia > 0
+                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                        : diferencia < 0
+                                          ? 'text-rose-600 dark:text-rose-400'
+                                          : 'text-slate-400'
+                                }`}
+                            >
+                                {diferencia > 0 ? '+' : ''}
+                                {diferencia}
                             </td>
                         </tr>
                     );
@@ -251,29 +191,13 @@ export default function MovimientosPrestables() {
             });
 
             const result = await response.json();
-            console.log('%c📡 RESPUESTA DEL BACKEND', 'color: #0066cc; font-weight: bold; font-size: 12px');
-            console.log(result);
+            console.log('📡 RESPUESTA DEL BACKEND', result);
 
             if (result.success) {
-                console.log('%c✅ MOVIMIENTOS CARGADOS', 'color: #00aa00; font-weight: bold; font-size: 12px');
-                console.log(`Total: ${result.data.total} movimientos`);
-
-                if (result.data.data && result.data.data.length > 0) {
-                    console.log('%c📊 DETALLES DE MOVIMIENTOS', 'color: #ff6600; font-weight: bold; font-size: 12px');
-                    result.data.data.forEach((mov: Movimiento, idx: number) => {
-                        console.log(`%c[${idx + 1}] Movimiento #${mov.id}`, 'color: #aa00aa; font-weight: bold');
-                        console.table({
-                            Prestable: mov.prestable_stock?.prestable?.nombre,
-                            Tipo: mov.tipo,
-                            Cantidad: mov.cantidad,
-                            'Dañada Registrada': mov.cantidad_dañada_registrada,
-                        });
-                    });
-                }
-
+                console.log(`✅ Movimientos cargados: ${result.data.total}`);
                 setMovimientos(result.data);
             } else {
-                console.error('%c❌ ERROR EN RESPUESTA', 'color: #cc0000; font-weight: bold; font-size: 12px');
+                console.error('❌ Error en respuesta de movimientos');
             }
         } catch (error) {
             console.error('Error cargando movimientos:', error);
@@ -286,245 +210,281 @@ export default function MovimientosPrestables() {
         cargarMovimientos();
     }, [cargarMovimientos]);
 
+    const filas = movimientos?.data ?? [];
+    const hayFiltros = Boolean(buscar || tipoFiltro || soloActivos);
+
+    // Indicadores de la página visible
+    const entradas = filas.filter((m) => m.cantidad > 0).length;
+    const salidas = filas.filter((m) => m.cantidad < 0).length;
+    const anulados = filas.filter((m) => m.anulado).length;
+    const danadasPagina = filas.reduce((s, m) => s + (m.cantidad_dañada_registrada || 0), 0);
+
+    const limpiarFiltros = () => {
+        setBuscar('');
+        setTipoFiltro('');
+        setSoloActivos(false);
+        setPage(1);
+    };
+
     return (
         <AppLayout breadcrumbs={[{ title: 'Préstamos', href: '/prestamos' }, { title: 'Movimientos de Stock', href: '/prestamos/ajustes/movimientos' }]}>
             <Head title="Movimientos de Stock" />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-2">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">📈 Movimientos de Stock</h1>
-                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                            Registro detallado de todos los movimientos de prestables
+            <div className="flex h-full flex-1 flex-col gap-4 p-2">
+                {/* Encabezado */}
+                <div>
+                    <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">📈 Movimientos de stock</h1>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Registro detallado de todos los movimientos de prestables</p>
+                </div>
+
+                {/* Indicadores (bento) de la página visible */}
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:grid-cols-5">
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Total</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">{movimientos?.total ?? 0}</p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Entradas (página)</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{entradas}</p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Salidas (página)</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-rose-700 dark:text-rose-300">{salidas}</p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Dañadas (página)</p>
+                        <p className={`mt-1 text-2xl font-semibold tabular-nums ${danadasPagina > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}>
+                            {danadasPagina}
                         </p>
                     </div>
-                </div>
-
-                <div className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900/50">
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-2">
-                        <div>
-                            <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                                Buscar prestable
-                            </label>
-                            <Input
-                                type="text"
-                                placeholder="Nombre o código..."
-                                value={buscar}
-                                onChange={(e) => {
-                                    setBuscar(e.target.value);
-                                    setPage(1);
-                                }}
-                                className="w-full"
-                            />
-                        </div>
-                        <div>
-                            <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                                Tipo de movimiento
-                            </label>
-                            <select
-                                value={tipoFiltro}
-                                onChange={(e) => {
-                                    setTipoFiltro(e.target.value);
-                                    setPage(1);
-                                }}
-                                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-                            >
-                                <option value="">Todos los tipos</option>
-                                <option value="AJUSTE_DIRECTO">Ajuste Directo</option>
-                                <option value="AJUSTE_RELATIVO">Ajuste Relativo</option>
-                                <option value="ENTRADA">Entrada</option>
-                                <option value="SALIDA">Salida</option>
-                                <option value="CONSUMO_RESERVA">Consumo de Reserva</option>
-                                <option value="DISTRIBUCION_RESERVA">Distribución de Reserva</option>
-                                <option value="LIBERACION_RESERVA">Liberación de Reserva</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="border-t border-slate-200 pt-4 dark:border-slate-700">
-                        <label className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                checked={soloActivos}
-                                onChange={(e) => {
-                                    setSoloActivos(e.target.checked);
-                                    setPage(1);
-                                }}
-                                className="h-4 w-4 rounded border-slate-300"
-                            />
-                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                                🔒 Solo movimientos activos (excluir anulados)
-                            </span>
-                        </label>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Anulados (página)</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">{anulados}</p>
                     </div>
                 </div>
 
-                <div className="rounded-lg border border-blue-200 bg-blue-50 p-2 dark:border-blue-900/30 dark:bg-blue-900/10">
-                    <h3 className="mb-3 font-semibold text-blue-900 dark:text-blue-300">📋 Haz click en cualquier fila para ver detalles completos</h3>
+                {/* Barra de filtros compacta */}
+                <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="relative min-w-[220px] flex-1">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Buscar prestable</label>
+                        <Search className="pointer-events-none absolute bottom-2 left-2.5 h-3.5 w-3.5 text-slate-400" />
+                        <input
+                            type="text"
+                            placeholder="Nombre o código..."
+                            value={buscar}
+                            onChange={(e) => {
+                                setBuscar(e.target.value);
+                                setPage(1);
+                            }}
+                            className={`${inputClase} pl-8`}
+                        />
+                    </div>
+                    <div className="w-full sm:w-56">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Tipo</label>
+                        <select
+                            value={tipoFiltro}
+                            onChange={(e) => {
+                                setTipoFiltro(e.target.value);
+                                setPage(1);
+                            }}
+                            className={inputClase}
+                        >
+                            <option value="">Todos los tipos</option>
+                            <option value="AJUSTE_DIRECTO">Ajuste directo</option>
+                            <option value="AJUSTE_RELATIVO">Ajuste relativo</option>
+                            <option value="ENTRADA">Entrada</option>
+                            <option value="SALIDA">Salida</option>
+                            <option value="CONSUMO_RESERVA">Consumo de reserva</option>
+                            <option value="DISTRIBUCION_RESERVA">Distribución de reserva</option>
+                            <option value="LIBERACION_RESERVA">Liberación de reserva</option>
+                        </select>
+                    </div>
+                    <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                        <input
+                            type="checkbox"
+                            checked={soloActivos}
+                            onChange={(e) => {
+                                setSoloActivos(e.target.checked);
+                                setPage(1);
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300"
+                        />
+                        Solo activos
+                    </label>
+                    {hayFiltros && (
+                        <button
+                            type="button"
+                            onClick={limpiarFiltros}
+                            className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-900/20"
+                        >
+                            <X className="h-3.5 w-3.5" />
+                            Limpiar
+                        </button>
+                    )}
                 </div>
 
-                <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                    <table className="w-full text-sm">
-                        <thead>
-                            <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
-                                <th className="px-2 py-3 text-left font-semibold text-slate-900 dark:text-slate-100">ID</th>
-                                <th className="px-2 py-3 text-left font-semibold text-slate-900 dark:text-slate-100">Fecha</th>
-                                <th className="px-2 py-3 text-left font-semibold text-slate-900 dark:text-slate-100">Prestable</th>
-                                <th className="px-2 py-3 text-left font-semibold text-slate-900 dark:text-slate-100">Almacén</th>
-                                <th className="px-2 py-3 text-left font-semibold text-slate-900 dark:text-slate-100">Tipo</th>
-                                <th className="px-2 py-3 text-left font-semibold text-slate-900 dark:text-slate-100">Referencia</th>
-                                <th className="px-2 py-3 text-center font-semibold text-slate-900 dark:text-slate-100">Cantidad</th>
-                                <th className="px-2 py-3 text-center font-semibold text-slate-900 dark:text-slate-100">❌ Dañada</th>
-                                <th className="px-2 py-3 text-center font-semibold text-slate-900 dark:text-slate-100"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {loading ? (
-                                <tr>
-                                    <td colSpan={9} className="px-4 py-8 text-center">
-                                        <span className="text-slate-500 dark:text-slate-400">Cargando...</span>
-                                    </td>
+                {/* Tabla densa */}
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                    <div className="max-h-[70vh] overflow-auto">
+                        <table className="w-full border-collapse text-xs tabular-nums">
+                            <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                                <tr className="border-b border-slate-200 dark:border-slate-800">
+                                    <th className="px-3 py-2 text-left font-medium">ID</th>
+                                    <th className="px-3 py-2 text-left font-medium">Fecha / usuario</th>
+                                    <th className="px-3 py-2 text-left font-medium">Prestable</th>
+                                    <th className="px-3 py-2 text-left font-medium">Almacén</th>
+                                    <th className="px-3 py-2 text-left font-medium">Tipo</th>
+                                    <th className="px-3 py-2 text-left font-medium">Referencia</th>
+                                    <th className="px-3 py-2 text-right font-medium">Cantidad</th>
+                                    <th className="px-3 py-2 text-right font-medium">Dañada</th>
+                                    <th className="w-8 px-2 py-2" />
                                 </tr>
-                            ) : movimientos?.data && movimientos.data.length > 0 ? (
-                                movimientos.data.map((movimiento) => {
-                                    const estilo = getTipoBadgeStyle(movimiento.tipo);
-                                    const expandido = expandidoId === movimiento.id;
-                                    const detalles = obtenerDetalles(movimiento);
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan={9} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
+                                            Cargando...
+                                        </td>
+                                    </tr>
+                                ) : filas.length > 0 ? (
+                                    filas.map((movimiento) => {
+                                        const expandido = expandidoId === movimiento.id;
+                                        const detalles = obtenerDetalles(movimiento);
 
-                                    return (
-                                        <React.Fragment key={movimiento.id}>
-                                            <tr
-                                                onClick={() => setExpandidoId(expandido ? null : movimiento.id)}
-                                                className={`cursor-pointer border-b border-slate-200 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/50 ${expandido ? 'bg-blue-50 dark:bg-blue-900/20' : ''} ${movimiento.anulado ? 'opacity-60' : ''}`}
-                                            >
-                                                <td className="px-2 py-3 text-sm font-medium text-slate-700 dark:text-slate-300">{movimiento.id}</td>
-                                                <td className="px-2 py-3 text-slate-700 dark:text-slate-300">
-                                                    <div className="text-xs">{new Date(movimiento.created_at).toLocaleString('es-ES')}</div>
-                                                    <div className="text-xs text-slate-500">{movimiento.usuario?.name || 'Sin usuario'}</div>
-                                                </td>
-                                                <td className="px-2 py-3">
-                                                    <div className="flex flex-col">
-                                                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                                        return (
+                                            <React.Fragment key={movimiento.id}>
+                                                <tr
+                                                    onClick={() => setExpandidoId(expandido ? null : movimiento.id)}
+                                                    className={`cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
+                                                        expandido ? 'bg-slate-50 dark:bg-slate-800/40' : ''
+                                                    } ${movimiento.anulado ? 'opacity-60' : ''}`}
+                                                >
+                                                    <td className="px-3 py-2 font-mono text-slate-500 dark:text-slate-400">#{movimiento.id}</td>
+                                                    <td className="px-3 py-2">
+                                                        <div className="text-slate-900 dark:text-slate-100">{new Date(movimiento.created_at).toLocaleString('es-ES')}</div>
+                                                        <div className="text-[10px] text-slate-500">{movimiento.usuario?.name || 'Sin usuario'}</div>
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <div className="font-medium text-slate-900 dark:text-slate-100">
                                                             {movimiento.prestable_stock?.prestable?.nombre || 'Sin prestable'}
-                                                        </span>
-                                                        <span className="text-xs text-slate-500 dark:text-slate-400">
-                                                            {movimiento.prestable_stock?.prestable?.codigo || '-'}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-2 py-3 text-xs text-slate-700 dark:text-slate-300">
-                                                    {movimiento.prestable_stock?.almacen_prestable?.nombre || '-'}
-                                                </td>
-                                                <td className="px-2 py-3 text-xs">
-                                                    <Badge className={`${estilo.bg} ${estilo.text}`}>
-                                                        {getTipoLabel(movimiento.tipo)}
-                                                    </Badge>
-                                                </td>
-                                                <td className="px-2 py-3 text-xs text-slate-700 dark:text-slate-300">
-                                                    {movimiento.referencia_id ? (
-                                                        <div>
-                                                            <span className="font-xs text-slate-900 dark:text-slate-100">Folio #{movimiento.referencia_id}</span>
-                                                            <span className="block text-slate-500 dark:text-slate-400">{movimiento.referencia_tipo || '-'}</span>
                                                         </div>
-                                                    ) : (
-                                                        <span className="text-slate-400 dark:text-slate-500">-</span>
-                                                    )}
-                                                    {movimiento.anulado && (
-                                                        <Badge className="mt-1 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-xs">
-                                                            ⛔ Anulado
-                                                        </Badge>
-                                                    )}
-                                                </td>
-                                                <td className="px-2 py-3 text-center">
-                                                    <span
-                                                        className={`inline-block rounded-full px-3 py-1 text-sm font-bold ${movimiento.cantidad >= 0
-                                                            ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                                                            : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                                                            }`}
+                                                        <div className="font-mono text-[10px] text-slate-500">{movimiento.prestable_stock?.prestable?.codigo || '-'}</div>
+                                                    </td>
+                                                    <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                                                        {movimiento.prestable_stock?.almacen_prestable?.nombre || '-'}
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <span className={`inline-flex whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold ${getTipoEstilo(movimiento.tipo)}`}>
+                                                            {getTipoLabel(movimiento.tipo)}
+                                                        </span>
+                                                        {movimiento.anulado && (
+                                                            <span className="ml-1 inline-flex rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">
+                                                                Anulado
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
+                                                        {movimiento.referencia_id ? (
+                                                            <>
+                                                                <span className="font-medium text-slate-900 dark:text-slate-100">Folio #{movimiento.referencia_id}</span>
+                                                                <span className="block text-[10px] text-slate-500">{movimiento.referencia_tipo || '-'}</span>
+                                                            </>
+                                                        ) : (
+                                                            <span className="text-slate-300 dark:text-slate-600">-</span>
+                                                        )}
+                                                    </td>
+                                                    <td
+                                                        className={`px-3 py-2 text-right text-sm font-semibold ${
+                                                            movimiento.cantidad >= 0
+                                                                ? 'text-emerald-700 dark:text-emerald-300'
+                                                                : 'text-rose-700 dark:text-rose-300'
+                                                        }`}
                                                     >
-                                                        {movimiento.cantidad >= 0 ? '✓' : ''}{movimiento.cantidad}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 py-3 text-center">
-                                                    <span className={`inline-block rounded-full px-3 py-1 text-sm font-bold ${movimiento.cantidad_dañada_registrada > 0
-                                                        ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                                                        : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
-                                                        }`}>
-                                                        ❌ {movimiento.cantidad_dañada_registrada}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 py-3 text-center">
-                                                    <button className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
-                                                        {expandido ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                            {expandido && (
-                                                <tr className="border-b border-slate-200 bg-blue-50 dark:border-slate-700 dark:bg-blue-900/10">
-                                                    <td colSpan={9} className="px-4 py-4">
-                                                        <div className="space-y-4">
-                                                            <div className="grid gap-4 lg:grid-cols-2">
-                                                                <TablaDetalles titulo="Préstamo a Cliente" icon="👥" items={detalles.cliente} />
-                                                                <TablaDetalles titulo="Préstamo a Evento" icon="🎉" items={detalles.evento} />
-                                                                <TablaDetalles titulo="Adeudo a Proveedor" icon="🚚" items={detalles.proveedor} />
-                                                                <TablaDetalles titulo="Disponibilidad" icon="📦" items={detalles.disponible} />
-                                                                {/* <TablaDetalles titulo="Vendidas" icon="💰" items={detalles.vendida} /> */}
-                                                            </div>
-
-                                                            {(movimiento.motivo || movimiento.observaciones) && (
-                                                                <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-900/30 dark:bg-yellow-900/10">
-                                                                    {movimiento.motivo && (
-                                                                        <div className="mb-2">
-                                                                            <span className="text-xs font-semibold text-yellow-900 dark:text-yellow-300">Motivo:</span>
-                                                                            <p className="text-sm text-yellow-800 dark:text-yellow-200">{movimiento.motivo}</p>
-                                                                        </div>
-                                                                    )}
-                                                                    {movimiento.observaciones && (
-                                                                        <div>
-                                                                            <span className="text-xs font-semibold text-yellow-900 dark:text-yellow-300">Observaciones:</span>
-                                                                            <p className="text-sm text-yellow-800 dark:text-yellow-200">{movimiento.observaciones}</p>
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                            )}
-                                                        </div>
+                                                        {movimiento.cantidad >= 0 ? '+' : ''}
+                                                        {movimiento.cantidad}
+                                                    </td>
+                                                    <td
+                                                        className={`px-3 py-2 text-right font-semibold ${
+                                                            movimiento.cantidad_dañada_registrada > 0
+                                                                ? 'text-red-600 dark:text-red-400'
+                                                                : 'text-slate-300 dark:text-slate-600'
+                                                        }`}
+                                                    >
+                                                        {movimiento.cantidad_dañada_registrada}
+                                                    </td>
+                                                    <td className="px-2 py-2 text-slate-400">
+                                                        {expandido ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                                                     </td>
                                                 </tr>
-                                            )}
-                                        </React.Fragment>
-                                    );
-                                })
-                            ) : (
-                                <tr>
-                                    <td colSpan={9} className="px-4 py-8 text-center">
-                                        <span className="text-slate-500 dark:text-slate-400">No hay movimientos registrados</span>
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
+
+                                                {expandido && (
+                                                    <tr className="bg-slate-50/70 dark:bg-slate-900/40">
+                                                        <td colSpan={9} className="px-4 py-4">
+                                                            <div className="space-y-3">
+                                                                <div className="grid gap-3 lg:grid-cols-2">
+                                                                    <TablaDetalles titulo="Préstamo a cliente" icon="👥" items={detalles.cliente} />
+                                                                    <TablaDetalles titulo="Préstamo a evento" icon="🎉" items={detalles.evento} />
+                                                                    <TablaDetalles titulo="Adeudo a proveedor" icon="🚚" items={detalles.proveedor} />
+                                                                    <TablaDetalles titulo="Disponibilidad" icon="📦" items={detalles.disponible} />
+                                                                </div>
+
+                                                                {(movimiento.motivo || movimiento.observaciones) && (
+                                                                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs dark:border-amber-900/40 dark:bg-amber-900/10">
+                                                                        {movimiento.motivo && (
+                                                                            <p className="mb-1 text-amber-900 dark:text-amber-200">
+                                                                                <span className="font-semibold">Motivo:</span> {movimiento.motivo}
+                                                                            </p>
+                                                                        )}
+                                                                        {movimiento.observaciones && (
+                                                                            <p className="text-amber-900 dark:text-amber-200">
+                                                                                <span className="font-semibold">Observaciones:</span> {movimiento.observaciones}
+                                                                            </p>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                            </React.Fragment>
+                                        );
+                                    })
+                                ) : (
+                                    <tr>
+                                        <td colSpan={9} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
+                                            No hay movimientos registrados
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
+                {/* Paginación */}
                 {movimientos && movimientos.last_page > 1 && (
-                    <div className="flex items-center justify-between">
-                        <div className="text-sm text-slate-600 dark:text-slate-400">
-                            Mostrando página {movimientos.current_page} de {movimientos.last_page} ({movimientos.total} movimientos totales)
-                        </div>
-                        <div className="flex gap-2">
-                            <Button
-                                variant="outline"
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                        <span className="tabular-nums">
+                            Página {movimientos.current_page} de {movimientos.last_page} · {movimientos.total} movimientos
+                        </span>
+                        <div className="flex gap-1.5">
+                            <button
+                                type="button"
                                 onClick={() => setPage(page - 1)}
                                 disabled={page === 1}
+                                className="h-8 rounded-md border border-slate-200 bg-white px-3 font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
                                 ← Anterior
-                            </Button>
-                            <Button
-                                variant="outline"
+                            </button>
+                            <button
+                                type="button"
                                 onClick={() => setPage(page + 1)}
                                 disabled={page === movimientos.last_page}
+                                className="h-8 rounded-md border border-slate-200 bg-white px-3 font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
                                 Siguiente →
-                            </Button>
+                            </button>
                         </div>
                     </div>
                 )}

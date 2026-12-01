@@ -1100,6 +1100,21 @@ class ClienteController extends Controller
         $q      = $request->string('q');
         $limite = $request->integer('limite', 10);
 
+        // Búsqueda inicial (sin texto, p. ej. al enfocar el buscador): primeros clientes por nombre, máximo 15
+        if ($request->boolean('inicial') && strlen((string) $q) === 0) {
+            $clientesIniciales = ClienteModel::query()
+                ->select(['id', 'nombre', 'razon_social', 'nit', 'telefono', 'email'])
+                ->with(['direcciones' => function ($query) {
+                    $query->where('activa', true)->with('localidad');
+                }])
+                ->where('activo', true)
+                ->orderBy('nombre')
+                ->limit(min(max($limite, 1), 15))
+                ->get();
+
+            return ApiResponse::success($clientesIniciales);
+        }
+
         if (! $q || strlen($q) < 2) {
             return ApiResponse::success([]);
         }

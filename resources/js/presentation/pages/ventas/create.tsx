@@ -258,7 +258,7 @@ export default function VentaForm() {
     const [clienteRaw, setClienteRaw] = useState<any>(null); // ✅ NUEVO (2026-08-26): Guardar datos raw de búsqueda con direcciones
 
     // Hook para búsqueda de clientes
-    const { search: searchClientes } = useClienteSearch();
+    const { search: searchClientes } = useClienteSearch({ allowEmptyQuery: true }); // Vacío → primeros 15 clientes
 
     // Estado para el modal de crear cliente
     const [showCreateClienteModal, setShowCreateClienteModal] = useState(false);
@@ -405,6 +405,8 @@ export default function VentaForm() {
     // ✅ NUEVO: Guardar automáticamente en localStorage con debounce
     const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const clienteBorradoRef = useRef(false);
+    // Limpieza manual del cliente (botón X): el auto-select de GENERAL no debe volver a colocarlo
+    const clienteLimpiadoManualRef = useRef(false);
 
     useEffect(() => {
         // No guardar si estamos editando o duplicando (no pisar el borrador normal de "Nueva venta")
@@ -486,6 +488,11 @@ export default function VentaForm() {
     useEffect(() => {
         if (isEditing) return; // No aplicar si estamos editando
         if (data.cliente_id && data.cliente_id !== 0) return; // No cambiar si ya hay uno seleccionado
+        if (clienteLimpiadoManualRef.current) {
+            // El usuario quitó el cliente con la X: no volver a colocar GENERAL
+            clienteLimpiadoManualRef.current = false;
+            return;
+        }
 
         if (cliente_general && cliente_general.id) {
             console.log('✅ Auto-seleccionando cliente GENERAL:', cliente_general);
@@ -776,6 +783,16 @@ export default function VentaForm() {
         setClienteSearchQuery('');
     };
 
+    // Aviso: el producto tiene prestables relacionados, se puede registrar el préstamo al guardar la venta
+    const avisarPrestablesProducto = (producto: Producto) => {
+        const prestablesDelProducto: Array<{ nombre: string; tipo?: string }> = (producto as any).prestables ?? [];
+        if (prestablesDelProducto.length === 0) return;
+        const lista = prestablesDelProducto
+            .map((p) => (p.tipo ? `${p.nombre} (${p.tipo === 'CANASTILLA' ? 'canastilla' : 'embase'})` : p.nombre))
+            .join(', ');
+        NotificationService.info(`📦 ${producto.nombre} usa prestables: ${lista}. Al guardar la venta podrás registrar el préstamo.`);
+    };
+
     const addProductToDetail = (producto: Producto) => {
         // Verificar si el producto ya está en los detalles
         const existingDetail = detallesWithProducts.find((d) => d.producto_id === producto.id);
@@ -822,6 +839,7 @@ export default function VentaForm() {
 
             // Mostrar notificación de incremento
             // NotificationService.success(`✅ ${producto.nombre} - Cantidad: ${existingDetail.cantidad + 1}`);
+            avisarPrestablesProducto(producto);
             return;
         }
 
@@ -910,6 +928,7 @@ export default function VentaForm() {
 
         calculateTotals(newDetalles);
         calculatePeso(newDetalles);
+        avisarPrestablesProducto(producto);
     };
 
     // ✅ NUEVO: Método para cambiar unidad y precio juntos (sin separar)
@@ -1699,7 +1718,10 @@ export default function VentaForm() {
                                         setClienteDisplay('');
                                         setClienteRaw(null);
                                         setClienteSeleccionado(null);
-                                        if (!value) clienteBorradoRef.current = true;
+                                        if (!value) {
+                                            clienteBorradoRef.current = true;
+                                            if (data.cliente_id) clienteLimpiadoManualRef.current = true;
+                                        }
                                     }
                                 }}
                                 placeholder="Buscar cliente por nombre, NIT/CI o teléfono..."
@@ -1712,6 +1734,8 @@ export default function VentaForm() {
                                 createButtonText="Crear Cliente"
                                 showCreateIconButton={true}
                                 createIconButtonTitle="Crear nuevo cliente"
+                                compact={true}
+                                openOnFocus={true}
                                 className="w-full"
                             />
                             {errors.cliente_id && <p className="mt-1 text-sm text-red-600">{errors.cliente_id}</p>}

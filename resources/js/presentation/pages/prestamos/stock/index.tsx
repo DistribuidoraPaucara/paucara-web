@@ -329,7 +329,7 @@ export default function GestionStockPrestables() {
 
     return (
         <AppLayout>
-            <Head title="Gestión de Stock - Prestables" />
+            <Head title="Gestión de Stock - Prestablesss" />
             <div className="p-8 bg-white dark:bg-gray-950 min-h-screen">
                 <div className="space-y-6">
                     {/* Header */}

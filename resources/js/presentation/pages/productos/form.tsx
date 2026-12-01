@@ -5,10 +5,12 @@ import productosService from '@/infrastructure/services/productos.service';
 import AppLayout from '@/layouts/app-layout';
 import { Button } from '@/presentation/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/presentation/components/ui/tabs';
+import { ArrowLeftRight, Boxes, Image as ImageIcon, Layers, Package, Tag, TrendingUp, Warehouse } from 'lucide-react';
 import { useEntitySelect } from '@/presentation/hooks/use-search-select';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import ComboComponentes from './components/ComboComponentes';
+import PrestablesRelacionados, { type PrestableDisponible, type PrestableRelacionado } from './components/PrestablesRelacionados';
 import Step1DatosProducto from './steps/Step1DatosProducto';
 import Step2PreciosCodigos from './steps/Step2PreciosCodigos';
 import Step3Almacenes, { validarYAjustarAlmacenes } from './steps/Step3Almacenes'; // ✨ NUEVO: Almacenes y sectores
@@ -55,6 +57,7 @@ const initialProductoData: ProductoFormData = {
 interface ProductoFormPagePropsExtended extends ProductoFormPageProps {
     almacenes?: Array<{ id: number; nombre: string }>;
     sectores?: Record<number | string, Array<{ value: number; label: string }>>; // ✨ NUEVO: Sectores pre-cargados
+    prestables_disponibles?: PrestableDisponible[]; // ✨ NUEVO: Prestables activos para relacionar
 }
 
 export default function ProductoForm({
@@ -69,6 +72,7 @@ export default function ProductoForm({
     es_farmacia, // ✨ NUEVO - Indica si la empresa es farmacia
     almacenes = [], // ✨ NUEVO - Almacenes disponibles
     sectores = {}, // ✨ NUEVO - Sectores pre-cargados por almacén
+    prestables_disponibles = [], // ✨ NUEVO - Prestables activos para relacionar
 }: ProductoFormPagePropsExtended) {
     // 🔐 Obtener permisos del usuario desde Inertia
     const { auth } = usePage().props as any;
@@ -101,6 +105,14 @@ export default function ProductoForm({
     // ✅ Estado separado para imágenes (no van en useForm por ser objetos complejos)
     const [perfilState, setPerfilState] = useState<Imagen | undefined>(producto?.perfil ?? undefined);
     const [galeriaState, setGaleriaState] = useState<Imagen[]>(producto?.galeria ?? []);
+
+    // ✨ Prestables relacionados (se guardan aparte del useForm, igual que las imágenes)
+    const prestablesProducto = (producto as any)?.prestables as PrestableRelacionado[] | undefined;
+    const [prestablesRel, setPrestablesRel] = useState<PrestableRelacionado[]>(prestablesProducto ?? []);
+    // Tras guardar, Inertia recarga el producto: refrescar la lista con los datos de la BD
+    useEffect(() => {
+        setPrestablesRel(prestablesProducto ?? []);
+    }, [prestablesProducto]);
 
     const DRAFT_KEY = 'producto_form_draft_v1';
 
@@ -396,6 +408,15 @@ export default function ProductoForm({
             });
 
             console.log('✅ Conversiones enviadas:', data.conversiones);
+        }
+
+        // ✨ Prestables relacionados: se envía la lista completa (prestables_sync reemplaza, incluso si queda vacía)
+        if (isEditing) {
+            formData.append('prestables_sync', '1');
+            prestablesRel.forEach((p, i) => {
+                formData.append(`prestables[${i}][prestable_id]`, String(p.prestable_id));
+                formData.append(`prestables[${i}][orden]`, String(i));
+            });
         }
 
         let savingToast: Id | undefined;
@@ -723,14 +744,47 @@ export default function ProductoForm({
 
                 <Tabs defaultValue="datos" className="w-full">
                     <TabsList className={`flex flex-wrap items-center justify-center border-b border-border bg-background`}>
-                        <TabsTrigger value="datos">Datos del producto</TabsTrigger>
-                        {isEditing && (producto as any)?.es_combo && <TabsTrigger value="combos">📦 Componentes del combo</TabsTrigger>}
+                        <TabsTrigger value="datos">
+                            <Package className="h-4 w-4" />
+                            Datos del producto
+                        </TabsTrigger>
+                        {isEditing && (producto as any)?.es_combo && (
+                            <TabsTrigger value="combos">
+                                <Boxes className="h-4 w-4" />
+                                Componentes del combo
+                            </TabsTrigger>
+                        )}
 
-                        {permite_productos_fraccionados && data.es_fraccionado && <TabsTrigger value="conversiones">✨ Conversiones</TabsTrigger>}
-                        {isEditing && <TabsTrigger value="precio-rango">Rango de Precios</TabsTrigger>}
-                        <TabsTrigger value="precios">Precios y códigos</TabsTrigger>
-                        <TabsTrigger value="almacenes">Almacenes</TabsTrigger>
-                        <TabsTrigger value="imagenes">Imágenes</TabsTrigger>
+                        {permite_productos_fraccionados && data.es_fraccionado && (
+                            <TabsTrigger value="conversiones">
+                                <ArrowLeftRight className="h-4 w-4" />
+                                Conversiones
+                            </TabsTrigger>
+                        )}
+                        {isEditing && (
+                            <TabsTrigger value="precio-rango">
+                                <TrendingUp className="h-4 w-4" />
+                                Rango de Precios
+                            </TabsTrigger>
+                        )}
+                        <TabsTrigger value="precios">
+                            <Tag className="h-4 w-4" />
+                            Precios y códigos
+                        </TabsTrigger>
+                        <TabsTrigger value="almacenes">
+                            <Warehouse className="h-4 w-4" />
+                            Almacenes
+                        </TabsTrigger>
+                        {isEditing && (
+                            <TabsTrigger value="prestables">
+                                <Layers className="h-4 w-4" />
+                                Prestables
+                            </TabsTrigger>
+                        )}
+                        <TabsTrigger value="imagenes">
+                            <ImageIcon className="h-4 w-4" />
+                            Imágenes
+                        </TabsTrigger>
                     </TabsList>
 
                     <form onSubmit={submit} className="space-y-2">
@@ -810,6 +864,12 @@ export default function ProductoForm({
                                 handleCantidadTotalChange={handleCantidadTotalChange}
                             />
                         </TabsContent>
+
+                        {isEditing && (
+                            <TabsContent value="prestables" className="mt-4">
+                                <PrestablesRelacionados value={prestablesRel} onChange={setPrestablesRel} disponibles={prestables_disponibles} />
+                            </TabsContent>
+                        )}
 
                         <TabsContent value="imagenes" className="mt-2 space-y-2">
                             <Step4Imagenes

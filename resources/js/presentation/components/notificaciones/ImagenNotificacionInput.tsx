@@ -108,7 +108,7 @@ export function ImagenNotificacionInput({ value, onChange, error }: ImagenNotifi
         <div className="space-y-3">
             <div className="flex flex-col gap-4 sm:flex-row">
                 {/* Vista previa */}
-                <div className="flex h-36 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/50 sm:w-36">
+                <div className="flex h-32 w-full shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 sm:w-32 dark:border-slate-700 dark:bg-slate-800/40">
                     {urlConError === preview ? (
                         <p className="p-2 text-center text-xs text-red-600 dark:text-red-400">No se pudo cargar la imagen</p>
                     ) : (
@@ -134,8 +134,10 @@ export function ImagenNotificacionInput({ value, onChange, error }: ImagenNotifi
                     }}
                     onDragLeave={() => setArrastrando(false)}
                     onDrop={onDrop}
-                    className={`flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition ${
-                        arrastrando ? 'border-primary bg-primary/5' : 'border-input bg-input-background hover:bg-muted'
+                    className={`flex flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed p-4 text-center transition ${
+                        arrastrando
+                            ? 'border-slate-900 bg-slate-50 dark:border-slate-100 dark:bg-slate-800'
+                            : 'border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800/50'
                     }`}
                 >
                     {subiendo ? (
@@ -149,10 +151,10 @@ export function ImagenNotificacionInput({ value, onChange, error }: ImagenNotifi
                     ) : (
                         <>
                             <ImagePlus className="h-6 w-6 text-muted-foreground" />
-                            <span className="text-sm font-medium">
+                            <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
                                 {arrastrando ? 'Suelta la imagen aquí' : 'Arrastra una imagen o haz clic para elegirla'}
                             </span>
-                            <span className="text-xs text-muted-foreground">JPG, PNG, WEBP o GIF · máximo 5 MB</span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">JPG, PNG, WEBP o GIF · máximo 5 MB</span>
                         </>
                     )}
                     <input
@@ -170,7 +172,7 @@ export function ImagenNotificacionInput({ value, onChange, error }: ImagenNotifi
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-auto text-xs text-muted-foreground">
+                <span className="mr-auto text-[11px] text-slate-500 dark:text-slate-400">
                     {esPorDefecto ? 'Se usará la imagen por defecto' : value?.split('/').pop()}
                 </span>
                 <Button type="button" variant="outline" size="sm" className="gap-2" onClick={abrirGaleria}>

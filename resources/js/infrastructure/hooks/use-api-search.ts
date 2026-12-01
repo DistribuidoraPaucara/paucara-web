@@ -51,26 +51,35 @@ interface UseApiSearchOptions {
     endpoint: string;
     mapResults?: (item: ApiItem) => SearchOption;
     minQueryLength?: number;
+    /** Si es true, una búsqueda vacía devuelve los primeros resultados (inicial=1) en vez de []. */
+    allowEmptyQuery?: boolean;
 }
 
 export function useApiSearch({
     endpoint,
     mapResults = (item) => ({ value: item.id, label: item.nombre }),
-    minQueryLength = 2
+    minQueryLength = 2,
+    allowEmptyQuery = false
 }: UseApiSearchOptions) {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const search = useCallback(async (query: string): Promise<SearchOption[]> => {
-        if (!query || query.length < minQueryLength) {
+        const busquedaInicial = allowEmptyQuery && !query;
+
+        if (!busquedaInicial && (!query || query.length < minQueryLength)) {
             return [];
         }
 
         setIsLoading(true);
         setError(null);
 
+        const url = busquedaInicial
+            ? `${endpoint}?q=&inicial=1&limite=15`
+            : `${endpoint}?q=${encodeURIComponent(query)}&limite=10`;
+
         try {
-            const response = await fetch(`${endpoint}?q=${encodeURIComponent(query)}&limite=10`, {
+            const response = await fetch(url, {
                 method: 'GET',
                 headers: {
                     'Accept': 'application/json',
@@ -98,7 +107,7 @@ export function useApiSearch({
         } finally {
             setIsLoading(false);
         }
-    }, [endpoint, mapResults, minQueryLength]);
+    }, [endpoint, mapResults, minQueryLength, allowEmptyQuery]);
 
     return {
         search,
@@ -196,9 +205,10 @@ export function useProductoSearch() {
     });
 }
 
-export function useClienteSearch() {
+export function useClienteSearch(options: { allowEmptyQuery?: boolean } = {}) {
     return useApiSearch({
         endpoint: '/api/clientes/buscar',
+        allowEmptyQuery: options.allowEmptyQuery,
         mapResults: (cliente) => {
             const cli = cliente as ClienteItem;
 

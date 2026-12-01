@@ -266,56 +266,42 @@ export default function AdminDashboard({
             <Head title="Dashboard Administrativo" />
 
             <div className="flex h-full flex-1 flex-col gap-6 overflow-x-auto p-6">
-                {/* Resumen de Vencimientos */}
-                <div className="grid gap-4 grid-cols-2 sm:grid-cols-5">
-                    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Total</p>
-                                <p className="text-2xl font-bold text-gray-900 dark:text-white">{resumenVencimientos.total}</p>
-                            </div>
-                            <div className="text-3xl">📋</div>
+                {/* Resumen de Vencimientos (bento) */}
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:grid-cols-5">
+                    <div className="flex items-start justify-between bg-white p-4 dark:bg-slate-900">
+                        <div>
+                            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Total</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">{resumenVencimientos.total}</p>
                         </div>
+                        <span className="text-lg opacity-70">📋</span>
                     </div>
-
-                    <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-blue-700 dark:text-blue-300">Préstamos Cliente</p>
-                                <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">{resumenVencimientos.prestamosCliente}</p>
-                            </div>
-                            <div className="text-3xl">📦</div>
+                    <div className="flex items-start justify-between bg-white p-4 dark:bg-slate-900">
+                        <div>
+                            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Préstamos cliente</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums text-sky-700 dark:text-sky-300">{resumenVencimientos.prestamosCliente}</p>
                         </div>
+                        <span className="text-lg opacity-70">📦</span>
                     </div>
-
-                    <div className="rounded-lg border border-purple-200 bg-purple-50 p-4 dark:border-purple-800 dark:bg-purple-900/20">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-purple-700 dark:text-purple-300">Préstamos Evento</p>
-                                <p className="text-2xl font-bold text-purple-900 dark:text-purple-100">{resumenVencimientos.prestamosEvento}</p>
-                            </div>
-                            <div className="text-3xl">🎉</div>
+                    <div className="flex items-start justify-between bg-white p-4 dark:bg-slate-900">
+                        <div>
+                            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Préstamos evento</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums text-violet-700 dark:text-violet-300">{resumenVencimientos.prestamosEvento}</p>
                         </div>
+                        <span className="text-lg opacity-70">🎉</span>
                     </div>
-
-                    <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-800 dark:bg-indigo-900/20">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-indigo-700 dark:text-indigo-300">Préstamos Proveedor</p>
-                                <p className="text-2xl font-bold text-indigo-900 dark:text-indigo-100">{resumenVencimientos.prestamosProveedor}</p>
-                            </div>
-                            <div className="text-3xl">🏭</div>
+                    <div className="flex items-start justify-between bg-white p-4 dark:bg-slate-900">
+                        <div>
+                            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Préstamos proveedor</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums text-indigo-700 dark:text-indigo-300">{resumenVencimientos.prestamosProveedor}</p>
                         </div>
+                        <span className="text-lg opacity-70">🏭</span>
                     </div>
-
-                    <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-900/20">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-green-700 dark:text-green-300">Cuentas por Cobrar</p>
-                                <p className="text-2xl font-bold text-green-900 dark:text-green-100">{resumenVencimientos.cuentasPorCobrar}</p>
-                            </div>
-                            <div className="text-3xl">💰</div>
+                    <div className="flex items-start justify-between bg-white p-4 dark:bg-slate-900">
+                        <div>
+                            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Cuentas por cobrar</p>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{resumenVencimientos.cuentasPorCobrar}</p>
                         </div>
+                        <span className="text-lg opacity-70">💰</span>
                     </div>
                 </div>
 
@@ -357,16 +343,14 @@ export default function AdminDashboard({
 
                             {/* Filtros Toggle Button */}
                             <button
+                                type="button"
                                 onClick={() => setFiltrosExpandidos(!filtrosExpandidos)}
-                                className="ml-auto flex items-center gap-2 px-3 py-2 rounded-md border border-gray-200 bg-white hover:bg-gray-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 transition-colors"
+                                aria-expanded={filtrosExpandidos}
+                                className="ml-auto inline-flex h-8 items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
-                                <Filter className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-                                <span className="text-sm font-medium text-gray-900 dark:text-white">
-                                    Filtros
-                                </span>
-                                <span className="text-xs text-gray-600 dark:text-gray-400">
-                                    {filtrosExpandidos ? '▼' : '▶'}
-                                </span>
+                                <Filter className="h-3.5 w-3.5" />
+                                Filtros
+                                <span className="text-[10px] text-slate-400">{filtrosExpandidos ? '▲' : '▼'}</span>
                             </button>
                         </div>
                     </div>
@@ -392,95 +376,83 @@ export default function AdminDashboard({
                     />
                 </div>
 
-                {/* Cuentas por Cobrar Vencidas */}
+                {/* Cuentas por Cobrar Vencidas (tabla densa) */}
                 {totalCuentasVencidas > 0 && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 dark:border-amber-900/30 dark:bg-amber-950/20">
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                         <button
+                            type="button"
                             onClick={() => setMostrarTableVencidas(!mostrarTableVencidas)}
-                            className="w-full flex items-center justify-between hover:opacity-80 transition-opacity"
+                            aria-expanded={mostrarTableVencidas}
+                            className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
                         >
-                            <div className="flex items-center gap-2">
-                                <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                                <h3 className="text-lg font-semibold text-amber-900 dark:text-amber-100">
-                                    🚨 Cuentas por Cobrar Vencidas
-                                </h3>
-                            </div>
-                            <div className="flex items-center gap-4">
-                                <div className="text-right">
-                                    <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                                        Total: {totalCuentasVencidas} cuenta{totalCuentasVencidas !== 1 ? 's' : ''}
+                            <div className="flex min-w-0 items-center gap-3">
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400">
+                                    <AlertCircle className="h-4 w-4" />
+                                </span>
+                                <div className="min-w-0">
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        Cuentas por cobrar vencidas
                                     </p>
-                                    <p className="text-lg font-bold text-amber-900 dark:text-amber-100">
+                                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                        {totalCuentasVencidas} cuenta{totalCuentasVencidas !== 1 ? 's' : ''}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-4">
+                                <div className="text-right">
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Monto vencido</p>
+                                    <p className="text-lg font-semibold tabular-nums text-rose-700 dark:text-rose-300">
                                         Bs. {totalMontoVencido.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </p>
                                 </div>
-                                <span className="text-2xl text-amber-600 dark:text-amber-400">
-                                    {mostrarTableVencidas ? '▼' : '▶'}
-                                </span>
+                                <span className="text-[10px] text-slate-400">{mostrarTableVencidas ? '▲' : '▼'}</span>
                             </div>
                         </button>
 
                         {mostrarTableVencidas && (
-                            <div className="mt-4 overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr className="border-b border-amber-200 dark:border-amber-900/30">
-                                            <th className="px-3 py-2 text-left font-medium text-amber-800 dark:text-amber-200">
-                                                Cliente
-                                            </th>
-                                            <th className="px-3 py-2 text-left font-medium text-amber-800 dark:text-amber-200">
-                                                Referencia
-                                            </th>
-                                            <th className="px-3 py-2 text-right font-medium text-amber-800 dark:text-amber-200">
-                                                Saldo
-                                            </th>
-                                            <th className="px-3 py-2 text-center font-medium text-amber-800 dark:text-amber-200">
-                                                Días Vencido
-                                            </th>
-                                            <th className="px-3 py-2 text-left font-medium text-amber-800 dark:text-amber-200">
-                                                Fecha Vencimiento
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {cuentasVencidas.map((cuenta) => (
-                                            <tr
-                                                key={cuenta.id}
-                                                className="border-b border-amber-100 hover:bg-amber-100/50 dark:border-amber-900/20 dark:hover:bg-amber-900/10"
-                                            >
-                                                <td className="px-3 py-3 font-medium text-amber-900 dark:text-amber-100">
-                                                    {cuenta.cliente_nombre}
-                                                </td>
-                                                <td className="px-3 py-3 text-amber-800 dark:text-amber-300">
-                                                    {cuenta.referencia_documento}
-                                                </td>
-                                                <td className="px-3 py-3 text-right font-semibold text-amber-900 dark:text-amber-100">
-                                                    Bs. {cuenta.saldo_pendiente.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                                </td>
-                                                <td className="px-3 py-3 text-center">
-                                                    <span className={`inline-block rounded px-2 py-1 text-xs font-bold ${cuenta.dias_vencido > 30
-                                                        ? 'bg-red-200 text-red-800 dark:bg-red-900/30 dark:text-red-200'
-                                                        : cuenta.dias_vencido > 15
-                                                            ? 'bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-200'
-                                                            : 'bg-yellow-200 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200'
-                                                        }`}>
-                                                        {cuenta.dias_vencido} días
-                                                    </span>
-                                                </td>
-                                                <td className="px-3 py-3 text-amber-700 dark:text-amber-300">
-                                                    {cuenta.fecha_vencimiento}
-                                                </td>
+                            <div className="border-t border-slate-200 dark:border-slate-800">
+                                <div className="max-h-[360px] overflow-auto">
+                                    <table className="w-full text-xs tabular-nums">
+                                        <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                                            <tr>
+                                                <th className="px-4 py-2 text-left font-medium">Cliente</th>
+                                                <th className="px-4 py-2 text-left font-medium">Referencia</th>
+                                                <th className="px-4 py-2 text-left font-medium">Vencimiento</th>
+                                                <th className="px-4 py-2 text-right font-medium">Saldo</th>
+                                                <th className="px-4 py-2 text-center font-medium">Días vencido</th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                            {cuentasVencidas.map((cuenta) => (
+                                                <tr key={cuenta.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                                    <td className="px-4 py-2 font-medium text-slate-900 dark:text-slate-100">{cuenta.cliente_nombre}</td>
+                                                    <td className="px-4 py-2 text-slate-600 dark:text-slate-400">{cuenta.referencia_documento}</td>
+                                                    <td className="px-4 py-2 text-slate-600 dark:text-slate-400">{cuenta.fecha_vencimiento}</td>
+                                                    <td className="px-4 py-2 text-right font-semibold text-slate-900 dark:text-slate-100">
+                                                        Bs. {cuenta.saldo_pendiente.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                    </td>
+                                                    <td className="px-4 py-2 text-center">
+                                                        <span
+                                                            className={`inline-flex min-w-[64px] justify-center rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                                                cuenta.dias_vencido > 30
+                                                                    ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+                                                                    : cuenta.dias_vencido > 15
+                                                                      ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300'
+                                                                      : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                                            }`}
+                                                        >
+                                                            {cuenta.dias_vencido} días
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
                                 {cuentasVencidas.length < totalCuentasVencidas && (
-                                    <div className="mt-4 text-center">
-                                        <p className="text-xs text-amber-700 dark:text-amber-400">
-                                            Mostrando {cuentasVencidas.length} de {totalCuentasVencidas} cuentas. Ver todas en módulo de Cuentas por Cobrar.
-                                        </p>
-                                    </div>
+                                    <p className="border-t border-slate-200 px-4 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                                        Mostrando {cuentasVencidas.length} de {totalCuentasVencidas} cuentas. Ver todas en módulo de Cuentas por Cobrar.
+                                    </p>
                                 )}
                             </div>
                         )}
@@ -488,7 +460,7 @@ export default function AdminDashboard({
                 )}
 
                 {/* Gráficos y datos detallados */}
-                <div className="grid gap-6 lg:grid-cols-2">
+                <div className="grid gap-4 lg:grid-cols-2">
                     {/* Gráfico de ventas */}
                     <ChartWrapper
                         title="Evolución de Ventas"

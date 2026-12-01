@@ -373,7 +373,10 @@ export default function PrestamosProveedoresIndex() {
             <Head title="Préstamos a Proveedores" />
             <div className="min-h-screen bg-white p-2 dark:bg-gray-950">
                 <div className="mb-2 flex items-center justify-between">
-                    <h1 className="text-3xl font-bold text-gray-900 dark:text-white">🤝 Préstamos a Proveedores</h1>
+                    <div>
+                        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">🤝 Préstamos a Proveedores</h1>
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Préstamos recibidos de proveedores, devoluciones y garantías</p>
+                    </div>
                     <div className="flex gap-3">
                         <a href="/prestamos/proveedores/prestamos/crear">
                             <Button className="gap-2 bg-blue-600 text-white hover:bg-blue-700">
@@ -408,72 +411,36 @@ export default function PrestamosProveedoresIndex() {
                     </div>
                 </div>
 
-                {/* ✅ NUEVO: Cards de Resumen Pendiente */}
-                <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-                    <Card className="border-red-200 bg-gradient-to-br from-red-50 to-red-100 p-2 dark:border-red-700 dark:from-red-900/30 dark:to-red-800/30">
-                        <div className="space-y-2">
-                            <p className="mb-3 text-xs font-medium tracking-wider text-gray-600 uppercase dark:text-gray-400">
-                                ⚠️ Préstamos Pendientes
-                            </p>
-                            <div>
-                                <p className="text-2xl font-bold text-red-600 dark:text-red-400">{pendientes.totalPrestamos}</p>
-                                <p className="text-xs text-gray-600 dark:text-gray-400">Préstamos activos</p>
-                            </div>
-                            <div className="border-t border-red-200 pt-2 dark:border-red-700">
-                                <p className="text-sm text-gray-700 dark:text-gray-300">
-                                    <span className="font-semibold">Canastillas:</span> {pendientes.canastillas.pendientes} por devolver
-                                </p>
-                                <p className="text-sm text-gray-700 dark:text-gray-300">
-                                    <span className="font-semibold">Embases:</span> {pendientes.embases.pendientes} por devolver
-                                </p>
-                            </div>
-                        </div>
-                    </Card>
-
-                    <Card className="border-orange-200 bg-gradient-to-br from-orange-50 to-orange-100 p-2 dark:border-orange-700 dark:from-orange-900/30 dark:to-orange-800/30">
-                        <div className="space-y-3">
-                            <p className="mb-3 text-xs font-medium tracking-wider text-gray-600 uppercase dark:text-gray-400">
-                                📊 Items Pendientes por Tipo
-                            </p>
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm text-gray-700 dark:text-gray-300">📦 Canastillas</span>
-                                <span className="text-lg font-bold text-orange-600 dark:text-orange-400">{pendientes.canastillas.pendientes}</span>
-                            </div>
-                            <div className="flex items-center justify-between border-t border-orange-200 pt-2 dark:border-orange-700">
-                                <span className="text-sm text-gray-700 dark:text-gray-300">🥫 Embases</span>
-                                <span className="text-lg font-bold text-orange-600 dark:text-orange-400">{pendientes.embases.pendientes}</span>
-                            </div>
-                            <div className="flex items-center justify-between border-t border-orange-200 pt-2 dark:border-orange-700">
-                                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Total</span>
-                                <span className="text-lg font-bold text-orange-700 dark:text-orange-300">
-                                    {pendientes.canastillas.pendientes + pendientes.embases.pendientes}
-                                </span>
-                            </div>
-                        </div>
-                    </Card>
-
-                    <Card className="border-purple-200 bg-gradient-to-br from-purple-50 to-purple-100 p-2 dark:border-purple-700 dark:from-purple-900/30 dark:to-purple-800/30">
-                        <div className="space-y-2">
-                            <p className="mb-3 text-xs font-medium tracking-wider text-gray-600 uppercase dark:text-gray-400">
-                                💰 Garantías en Riesgo
-                            </p>
-                            <div>
-                                <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-                                    Bs {pendientes.montoGarantia.toLocaleString('es-ES')}
-                                </p>
-                                <p className="text-xs text-gray-600 dark:text-gray-400">Total en garantía</p>
-                            </div>
-                            <div className="border-t border-purple-200 pt-2 dark:border-purple-700">
-                                <p className="text-xs text-purple-700 dark:text-purple-300">💡 Recuperar para liberar garantías</p>
-                            </div>
-                        </div>
-                    </Card>
+                {/* Indicadores (bento) */}
+                <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:grid-cols-4">
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Préstamos pendientes</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-rose-700 dark:text-rose-300">{pendientes.totalPrestamos}</p>
+                        <p className="mt-1 text-[10px] text-slate-500">Préstamos activos</p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">📦 Canastillas por devolver</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-700 dark:text-amber-300">{pendientes.canastillas.pendientes}</p>
+                        <p className="mt-1 text-[10px] text-slate-500">Pendientes de devolución</p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">🥫 Embases por devolver</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-700 dark:text-amber-300">{pendientes.embases.pendientes}</p>
+                        <p className="mt-1 text-[10px] text-slate-500">Pendientes de devolución</p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">💰 Garantías en riesgo</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-violet-700 dark:text-violet-300">
+                            Bs {pendientes.montoGarantia.toLocaleString('es-ES')}
+                        </p>
+                        <p className="mt-1 text-[10px] text-slate-500">Recuperar para liberar garantías</p>
+                    </div>
                 </div>
 
                 {/* Panel de Filtros */}
                 <div className="mb-6">
                     {mostrarFiltros && (
-                        <div className="border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20">
+                        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
                                 <div>
                                     <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">🔍 Buscar Proveedor</label>
@@ -574,9 +541,9 @@ export default function PrestamosProveedoresIndex() {
                             </div>
                         </div>
                     ) : (
-                        <div className="overflow-x-auto">
+                        <div className="max-h-[70vh] overflow-auto text-xs tabular-nums">
                             <Table>
-                                <TableHeader className="border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800">
+                                <TableHeader className="sticky top-0 z-10 border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider dark:border-slate-800 dark:bg-slate-900">
                                     <TableRow className="border-gray-200 dark:border-gray-700">
                                         <TableHead className="w-16 text-center text-gray-900 dark:text-gray-100">Folio</TableHead>
                                         <TableHead className="text-center text-gray-900 dark:text-gray-100">Proveedor</TableHead>
@@ -619,7 +586,7 @@ export default function PrestamosProveedoresIndex() {
                                         return (
                                             <TableRow
                                                 key={p.id}
-                                                className="border-gray-200 transition hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/50"
+                                                className="border-slate-100 text-xs tabular-nums transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
                                             >
                                                 <TableCell className="text-center font-semibold text-gray-900 dark:text-gray-100">#{p.id}</TableCell>
                                                 <TableCell className="text-center text-gray-900 dark:text-gray-100">
@@ -693,61 +660,52 @@ export default function PrestamosProveedoresIndex() {
                                                 })()}
                                                 <TableCell className="text-center text-xs">{getEstadoBadge(p.estado)}</TableCell>
                                                 <TableCell className="text-center">
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="ghost"
-                                                                className="h-8 w-8 p-0"
-                                                                aria-label="Abrir menú de acciones"
-                                                            >
-                                                                <MoreHorizontal size={16} />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end" className="w-56">
-                                                            {/* <DropdownMenuItem onSelect={() => abrirModalEdicion(p)}>
-                                                                <Edit size={16} />
-                                                                Editar
-                                                            </DropdownMenuItem> */}
-                                                            <DropdownMenuItem asChild>
-                                                                <a href={`/prestamos/proveedores/${p.id}`}>
-                                                                    <Eye size={16} />
-                                                                    Ver detalle completo
-                                                                </a>
-                                                            </DropdownMenuItem>
-                                                            {/* <DropdownMenuItem asChild>
-                                                                <a href={`/prestamos/proveedores/${p.id}/devoluciones`}>
-                                                                    <History size={16} />
-                                                                    Ver historial de devoluciones
-                                                                </a>
-                                                            </DropdownMenuItem> */}
-                                                            <DropdownMenuItem
-                                                                onSelect={() => {
-                                                                    setSelectedPrestamoForPrint(p);
-                                                                    setShowOutputModal(true);
+                                                    <div className="flex items-center justify-center gap-1">
+                                                        <a
+                                                            href={`/prestamos/proveedores/${p.id}`}
+                                                            title="Ver detalle completo"
+                                                            aria-label="Ver detalle completo"
+                                                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-sky-600 transition hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-900/30"
+                                                        >
+                                                            <Eye className="h-4 w-4" />
+                                                        </a>
+                                                        <button
+                                                            type="button"
+                                                            title="Imprimir"
+                                                            aria-label="Imprimir"
+                                                            onClick={() => {
+                                                                setSelectedPrestamoForPrint(p);
+                                                                setShowOutputModal(true);
+                                                            }}
+                                                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-violet-600 transition hover:bg-violet-50 dark:text-violet-400 dark:hover:bg-violet-900/30"
+                                                        >
+                                                            <Printer className="h-4 w-4" />
+                                                        </button>
+                                                        {['ACTIVO', 'PARCIALMENTE_DEVUELTO'].includes((p.estado || '').trim()) && (
+                                                            <button
+                                                                type="button"
+                                                                title="Registrar devolución"
+                                                                aria-label="Registrar devolución"
+                                                                onClick={() => {
+                                                                    window.location.href = `/prestamos/proveedores/${p.id}/registrar-devolucion`;
                                                                 }}
+                                                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
                                                             >
-                                                                <Printer size={16} />
-                                                                Imprimir
-                                                            </DropdownMenuItem>
-                                                            {['ACTIVO', 'PARCIALMENTE_DEVUELTO'].includes((p.estado || '').trim()) && (
-                                                                <DropdownMenuItem
-                                                                    onSelect={() => {
-                                                                        window.location.href = `/prestamos/proveedores/${p.id}/registrar-devolucion`;
-                                                                    }}
-                                                                >
-                                                                    <RotateCcw size={16} />
-                                                                    Registrar devolución
-                                                                </DropdownMenuItem>
-                                                            )}
-                                                            {p.estado !== 'CANCELADO' && p.estado !== 'COMPLETAMENTE_DEVUELTO' && (
-                                                                <DropdownMenuItem variant="destructive" onSelect={() => abrirModalAnular(p)}>
-                                                                    <X size={16} />
-                                                                    Anular préstamo
-                                                                </DropdownMenuItem>
-                                                            )}
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
+                                                                <RotateCcw className="h-4 w-4" />
+                                                            </button>
+                                                        )}
+                                                        {p.estado !== 'CANCELADO' && p.estado !== 'COMPLETAMENTE_DEVUELTO' && (
+                                                            <button
+                                                                type="button"
+                                                                title="Anular préstamo"
+                                                                aria-label="Anular préstamo"
+                                                                onClick={() => abrirModalAnular(p)}
+                                                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-900/30"
+                                                            >
+                                                                <X className="h-4 w-4" />
+                                                            </button>
+                                                        )}
+                                                    </div>
                                                 </TableCell>
                                             </TableRow>
                                         );

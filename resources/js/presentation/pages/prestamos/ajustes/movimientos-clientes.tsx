@@ -105,7 +105,7 @@ export default function MovimientosClientes() {
 
     return (
         <AppLayout breadcrumbs={[{ title: 'Préstamos', href: '/prestamos' }, { title: 'Movimientos de Clientes', href: '/prestamos/ajustes/movimientos/clientes' }]}>
-            <Head title="Movimientos de Stock - Clientes" />
+            <Head title="sMovimientos de Stock - Clientes" />
 
             <div className="flex h-full flex-1 flex-col gap-6 p-6">
                 {/* Header */}

@@ -151,6 +151,22 @@ export default function PrestableForm({ prestable, isEdit = false }: PrestableFo
         { title, href: '#' }
     ];
 
+    // Columna de precios del embase asociado: solo al crear una canastilla con embase asociado
+    const mostrarPreciosEmbase = formData.tipo === 'CANASTILLA' && !!formData.crear_embase_asociado && !isEdit;
+
+    const etiquetaConcepto = (tipo: string) => {
+        switch (tipo) {
+            case 'COMPRA':
+                return '📦 Precio Compra';
+            case 'PRESTAMO':
+                return '💰 Precio Préstamo';
+            case 'VENTA':
+                return '🛒 Precio Venta';
+            default:
+                return '💥 Precio por Daño Total';
+        }
+    };
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
@@ -165,22 +181,32 @@ export default function PrestableForm({ prestable, isEdit = false }: PrestableFo
                         {/* Primera fila: Código, Nombre, Tipo */}
                         <div className="flex items-start gap-5">
                             <div className="w-1/5">
-                                <ToggleGroup
-                                    label={`Tipo ${isEdit ? '(no editable)' : ''}`}
-                                    required
-                                    value={formData.tipo || 'CANASTILLA'}
-                                    onChange={(value) =>
-                                        setFormData({
-                                            ...formData,
-                                            tipo: value as TipoPrestable,
-                                        })
-                                    }
-                                    disabled={isEdit}
-                                    options={[
-                                        { value: 'CANASTILLA', label: 'Canastilla', icon: '📦' },
-                                        { value: 'EMBASES', label: 'Embases', icon: '🔖' },
-                                    ]}
-                                />
+                                {isEdit ? (
+                                    <div>
+                                        <p className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Tipo <span className="text-xs text-gray-500 dark:text-gray-400">(referencia, no editable)</span>
+                                        </p>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                                            {formData.tipo === 'EMBASES' ? '🔖 Embases' : '📦 Canastilla'}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <ToggleGroup
+                                        label="Tipo"
+                                        required
+                                        value={formData.tipo || 'CANASTILLA'}
+                                        onChange={(value) =>
+                                            setFormData({
+                                                ...formData,
+                                                tipo: value as TipoPrestable,
+                                            })
+                                        }
+                                        options={[
+                                            { value: 'CANASTILLA', label: 'Canastilla', icon: '📦' },
+                                            { value: 'EMBASES', label: 'Embases', icon: '🔖' },
+                                        ]}
+                                    />
+                                )}
 
                                 {formData.tipo === 'CANASTILLA' && !isEdit && (
                                     <div className="mt-2">
@@ -251,13 +277,9 @@ export default function PrestableForm({ prestable, isEdit = false }: PrestableFo
                                     />
                                 </div>
                             )}
-                        </div>
-
-                        {/* Grid de campos adicionales */}
-                        <div className="grid grid-cols-2 md:grid-cols-2 gap-4">
 
                             {formData.tipo === 'EMBASES' && (
-                                <div>
+                                <div className="w-1/4">
                                     <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
                                         Relacionar con canastilla existente
                                     </label>
@@ -292,7 +314,7 @@ export default function PrestableForm({ prestable, isEdit = false }: PrestableFo
                             )}
 
                             {isEdit && (
-                                <div className="flex items-center gap-2 p-2">
+                                <div className="flex items-center gap-2 self-end pb-2 whitespace-nowrap">
                                     <input
                                         type="checkbox"
                                         id="activo"
@@ -312,81 +334,64 @@ export default function PrestableForm({ prestable, isEdit = false }: PrestableFo
                             )}
                         </div>
 
-                        {/* Productos Relacionados y Precios en 2 Columnas */}
-                        <div className="border-t border-gray-300 dark:border-gray-600 pt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {/* Columna 1: Productos Relacionados */}
-                            <div>
-                                <div className="flex items-center justify-between mb-3">
-                                    <h3 className="font-semibold text-gray-900 dark:text-white">
-                                        🔗 Productos Relacionados (Variantes)
-                                    </h3>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        onClick={() => {
-                                            const currentLength = (formData.productos_relacionados || []).length;
-                                            setFormData({
-                                                ...formData,
-                                                productos_relacionados: [
-                                                    ...(formData.productos_relacionados || []),
-                                                    { producto_id: 0, es_principal: currentLength === 0 }
-                                                ]
-                                            });
-                                        }}
-                                        className="gap-2"
-                                    >
-                                        <Plus size={16} />
-                                        Agregar
-                                    </Button>
-                                </div>
+                        {/* Productos Relacionados (izquierda) y Precios (derecha) */}
+                        <div className="border-t border-gray-300 dark:border-gray-600 pt-4 grid grid-cols-1 xl:grid-cols-2 gap-6">
+                        {/* Columna izquierda: productos relacionados */}
+                        <div className="min-w-0">
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="font-semibold text-gray-900 dark:text-white">🔗 Productos Relacionados (Variantes)</h3>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => {
+                                        setFormData({
+                                            ...formData,
+                                            productos_relacionados: [...(formData.productos_relacionados || []), { producto_id: 0 }],
+                                        });
+                                    }}
+                                    className="gap-2"
+                                >
+                                    <Plus size={16} />
+                                    Agregar
+                                </Button>
+                            </div>
 
-                                {formData.productos_relacionados && formData.productos_relacionados.length > 0 ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-1 gap-4 mb-4">
+                            {formData.productos_relacionados && formData.productos_relacionados.length > 0 ? (
+                                <table className="w-full text-sm rounded-md border border-gray-200 dark:border-gray-700">
+                                    <thead className="bg-gray-50 dark:bg-gray-800/50 text-xs text-gray-500 dark:text-gray-400">
+                                        <tr>
+                                            <th className="px-3 py-2 text-left font-medium">ID</th>
+                                            <th className="px-3 py-2 text-left font-medium">Producto</th>
+                                            <th className="px-3 py-2 text-left font-medium">SKU</th>
+                                            <th className="px-3 py-2 text-right font-medium">Quitar</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                                         {formData.productos_relacionados.map((pr: any, idx: number) => {
-                                            const productoSeleccionado = productos.find(p => p.id === pr.producto_id);
+                                            const productoSeleccionado = productos.find((p) => p.id === pr.producto_id);
                                             return (
-                                                <div key={idx} className="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700 space-y-3">
-                                                    <SearchSelect
-                                                        placeholder="Buscar producto..."
-                                                        value={pr.producto_id || ''}
-                                                        options={productos.map((p) => ({
-                                                            value: p.id,
-                                                            label: p.nombre,
-                                                            description: `ID: ${p.id} | SKU: ${p.sku || 'N/A'}`,
-                                                        }))}
-                                                        onChange={(id) => {
-                                                            const newPR = [...(formData.productos_relacionados || [])];
-                                                            newPR[idx].producto_id = Number(id || 0);
-                                                            setFormData({ ...formData, productos_relacionados: newPR });
-                                                        }}
-                                                        allowClear
-                                                    />
-                                                    {productoSeleccionado && (
-                                                        <div className="text-xs text-gray-600 dark:text-gray-400 space-y-1 p-2 bg-white dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700">
-                                                            <p>
-                                                                <span className="font-medium">ID:</span> <span className="font-mono">{productoSeleccionado.id}</span>
-                                                            </p>
-                                                            <p>
-                                                                <span className="font-medium">SKU:</span> <span className="font-mono">{productoSeleccionado.sku || 'N/A'}</span>
-                                                            </p>
-                                                        </div>
-                                                    )}
-
-                                                    <div className="flex items-center gap-3 pt-2 border-t border-gray-200 dark:border-gray-700">
-                                                        <label className="flex items-center gap-2 flex-1 cursor-pointer">
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={pr.es_principal || false}
-                                                                onChange={(e) => {
-                                                                    const newPR = [...(formData.productos_relacionados || [])];
-                                                                    newPR[idx].es_principal = e.target.checked;
-                                                                    setFormData({ ...formData, productos_relacionados: newPR });
-                                                                }}
-                                                                className="w-4 h-4 cursor-pointer"
-                                                            />
-                                                            <span className="text-sm text-gray-700 dark:text-gray-300">⭐ Principal</span>
-                                                        </label>
-
+                                                <tr key={idx}>
+                                                    <td className="px-3 py-2 font-mono text-xs text-gray-600 dark:text-gray-400">{productoSeleccionado?.id ?? '—'}</td>
+                                                    <td className="px-3 py-2 min-w-[260px]">
+                                                        <SearchSelect
+                                                            placeholder="Buscar producto..."
+                                                            value={pr.producto_id || ''}
+                                                            options={productos.map((p) => ({
+                                                                value: p.id,
+                                                                label: p.nombre,
+                                                                description: `ID: ${p.id} | SKU: ${p.sku || 'N/A'}`,
+                                                            }))}
+                                                            onChange={(id) => {
+                                                                const newPR = [...(formData.productos_relacionados || [])];
+                                                                newPR[idx] = { ...newPR[idx], producto_id: Number(id || 0) };
+                                                                setFormData({ ...formData, productos_relacionados: newPR });
+                                                            }}
+                                                            allowClear
+                                                        />
+                                                    </td>
+                                                    
+                                                    <td className="px-3 py-2 font-mono text-xs text-gray-600 dark:text-gray-400">{productoSeleccionado?.sku || '—'}</td>
+                                                    <td className="px-3 py-2 text-right">
                                                         <Button
                                                             type="button"
                                                             size="sm"
@@ -398,86 +403,72 @@ export default function PrestableForm({ prestable, isEdit = false }: PrestableFo
                                                         >
                                                             <Trash2 size={16} />
                                                         </Button>
-                                                    </div>
-                                                </div>
+                                                    </td>
+                                                </tr>
                                             );
                                         })}
-                                    </div>
-                                ) : (
-                                    <p className="text-sm text-gray-600 dark:text-gray-400 italic">
-                                        Haz click en "Agregar" para relacionar productos.
-                                    </p>
-                                )}
-                            </div>
+                                    </tbody>
+                                </table>
+                            ) : (
+                                <p className="text-sm text-gray-600 dark:text-gray-400 italic">Haz click en "Agregar" para relacionar productos.</p>
+                            )}
+                        </div>
 
-                            {/* Columna 2: Precios */}
-                            <div>
-                                <h3 className="font-semibold mb-3 text-gray-900 dark:text-white">
-                                    💰 Precios {formData.tipo === 'CANASTILLA' ? '📦 Canastilla' : '🔖 Embases'}
-                                </h3>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Columna derecha: precios (tabla): una fila por tipo de precio; columna de embase solo al crear con embase asociado */}
+                        <div className="min-w-0">
+                            <h3 className="font-semibold mb-3 text-gray-900 dark:text-white">
+                                💰 Precios {formData.tipo === 'CANASTILLA' ? '📦 Canastilla' : '🔖 Embases'}
+                                {mostrarPreciosEmbase && ' y 🔖 Embase asociado'}
+                            </h3>
+                            <table className="w-full text-sm rounded-md border border-gray-200 dark:border-gray-700">
+                                <thead className="bg-gray-50 dark:bg-gray-800/50 text-xs text-gray-500 dark:text-gray-400">
+                                    <tr>
+                                        <th className="px-3 py-2 text-left font-medium">Concepto</th>
+                                        <th className="px-3 py-2 text-right font-medium">{formData.tipo === 'CANASTILLA' ? '📦 Canastilla' : '🔖 Embase'}</th>
+                                        {mostrarPreciosEmbase && <th className="px-3 py-2 text-right font-medium">🔖 Embase asociado</th>}
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                                     {formData.precios?.map((precio, idx) => (
-                                        <div key={idx} className="space-y-2 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                {precio.tipo_precio === 'COMPRA' ? '📦 Precio Compra' :
-                                                    precio.tipo_precio === 'PRESTAMO' ? '💰 Precio Préstamo' :
-                                                        precio.tipo_precio === 'VENTA' ? '🛒 Precio Venta' :
-                                                            '💥 Precio por Daño Total'}
-                                            </label>
-                                            <input
-                                                type="number"
-                                                placeholder="0.00"
-                                                value={precio.valor === 0 ? '' : precio.valor ?? ''}
-                                                onChange={(e) => {
-                                                    const newPrecios = [...(formData.precios || [])];
-                                                    newPrecios[idx].valor = e.target.value === '' ? 0 : Number(e.target.value);
-                                                    setFormData({ ...formData, precios: newPrecios });
-                                                }}
-                                                step="0.01"
-                                                min="0"
-                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                            />
-                                        </div>
-                                    ))}
-                                </div>
-
-                                {/* Precios Embase */}
-                                {formData.tipo === 'CANASTILLA' && formData.crear_embase_asociado && !isEdit && (
-                                    <div className="border-t border-gray-300 dark:border-gray-600 pt-4 mt-4">
-                                        <h3 className="font-semibold mb-3 text-gray-900 dark:text-white">
-                                            💰 Precios 🔖 Embase Asociado
-                                        </h3>
-                                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                                            Especifica los precios para el embase que se creará automáticamente con la canastilla.
-                                        </p>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            {(formData as any).precios_embase?.map((precio: any, idx: number) => (
-                                                <div key={idx} className="space-y-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                                                    <label className="block text-sm font-medium text-blue-700 dark:text-blue-300">
-                                                        {precio.tipo_precio === 'COMPRA' ? '📦 Precio Compra' :
-                                                            precio.tipo_precio === 'PRESTAMO' ? '💰 Precio Préstamo' :
-                                                                precio.tipo_precio === 'VENTA' ? '🛒 Precio Venta' :
-                                                                    '💥 Precio por Daño Total'}
-                                                    </label>
+                                        <tr key={idx}>
+                                            <td className="px-3 py-2 font-medium text-gray-900 dark:text-white">{etiquetaConcepto(precio.tipo_precio)}</td>
+                                            <td className="px-3 py-2 text-right">
+                                                <input
+                                                    type="number"
+                                                    placeholder="0.00"
+                                                    value={precio.valor === 0 ? '' : precio.valor ?? ''}
+                                                    onChange={(e) => {
+                                                        const newPrecios = [...(formData.precios || [])];
+                                                        newPrecios[idx] = { ...newPrecios[idx], valor: e.target.value === '' ? 0 : Number(e.target.value) };
+                                                        setFormData({ ...formData, precios: newPrecios });
+                                                    }}
+                                                    step="0.01"
+                                                    min="0"
+                                                    className="w-32 px-3 py-1.5 text-right border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                                />
+                                            </td>
+                                            {mostrarPreciosEmbase && (
+                                                <td className="px-3 py-2 text-right">
                                                     <input
                                                         type="number"
                                                         placeholder="0.00"
-                                                        value={precio.valor === 0 ? '' : precio.valor ?? ''}
+                                                        value={((formData as any).precios_embase?.[idx]?.valor ?? 0) === 0 ? '' : (formData as any).precios_embase[idx].valor}
                                                         onChange={(e) => {
                                                             const newPrecios = [...((formData as any).precios_embase || [])];
-                                                            newPrecios[idx].valor = e.target.value === '' ? 0 : Number(e.target.value);
+                                                            newPrecios[idx] = { ...newPrecios[idx], valor: e.target.value === '' ? 0 : Number(e.target.value) };
                                                             setFormData({ ...formData, precios_embase: newPrecios });
                                                         }}
                                                         step="0.01"
                                                         min="0"
-                                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                                        className="w-32 px-3 py-1.5 text-right border border-blue-300 dark:border-blue-700 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                                     />
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                         </div>
 
                         {/* Botones */}

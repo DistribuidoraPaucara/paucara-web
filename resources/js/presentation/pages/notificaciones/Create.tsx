@@ -15,11 +15,11 @@ export default function NotificacionesCreate() {
         <AppLayout>
             <Head title="Crear Notificación" />
 
-            <div className="space-y-6 p-4">
+            <div className="space-y-4 p-4">
                 <div>
-                    <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Nueva Notificación Recurrente</h1>
-                    <p className="mt-1 text-gray-600 dark:text-gray-400">
-                        Crea una notificación que se enviará automáticamente según el horario programado
+                    <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Nueva notificación recurrente</h1>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        Se enviará automáticamente según el horario programado
                     </p>
                 </div>
 

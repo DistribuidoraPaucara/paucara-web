@@ -91,10 +91,10 @@ export default function NotificacionesEdit({ notificacion }: Props) {
         <AppLayout>
             <Head title={`Editar: ${notificacion.titulo}`} />
 
-            <div className="space-y-6 p-4">
+            <div className="space-y-4 p-4">
                 <div>
-                    <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Editar Notificación</h1>
-                    <p className="mt-1 text-gray-600 dark:text-gray-400">{notificacion.titulo}</p>
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Editar notificación #{notificacion.id}</p>
+                    <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{notificacion.titulo}</h1>
                 </div>
 
                 <NotificacionForm

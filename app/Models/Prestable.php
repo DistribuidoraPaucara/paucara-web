@@ -140,6 +140,84 @@ class Prestable extends Model
     }
 
     /**
+     * Resumen de stock de prestables (tabla prestable_stock), agrupado por prestable y sumado en todos
+     * los almacenes de prestables. Incluye el desglose por almacén.
+     *
+     * @param  array|null  $prestableIds  Limita el cálculo a estos prestables (null = todos)
+     * @return array<int, array>  [prestable_id => resumen]
+     */
+    public static function resumenStockPorPrestable(?array $prestableIds = null): array
+    {
+        $query = DB::table('prestable_stock as ps')
+            ->join('almacenes_prestables as ap', 'ap.id', '=', 'ps.almacenes_prestables_id')
+            ->select(
+                'ps.prestable_id',
+                'ap.nombre as almacen_nombre',
+                'ps.cantidad_disponible',
+                'ps.cantidad_sin_liquido',
+                'ps.cantidad_cliente_deudor',
+                'ps.cantidad_evento_deudor',
+                'ps.cantidad_proveedor_acreedor',
+                'ps.cantidad_cliente_dañada',
+                'ps.cantidad_evento_dañada',
+                'ps.cantidad_proveedor_dañada'
+            );
+
+        if ($prestableIds !== null) {
+            $query->whereIn('ps.prestable_id', $prestableIds);
+        }
+
+        $resultado = [];
+        foreach ($query->get() as $fila) {
+            $pid         = (int) $fila->prestable_id;
+            $disponible  = (int) $fila->cantidad_disponible;
+            $sinLiquido  = (int) $fila->cantidad_sin_liquido;
+            $prestadoCli = (int) $fila->cantidad_cliente_deudor;
+            $prestadoEvt = (int) $fila->cantidad_evento_deudor;
+            $deuda       = (int) $fila->cantidad_proveedor_acreedor;
+            $danadosCli  = (int) $fila->{'cantidad_cliente_dañada'};
+            $danadosEvt  = (int) $fila->{'cantidad_evento_dañada'};
+            $danadosProv = (int) $fila->{'cantidad_proveedor_dañada'};
+
+            $resultado[$pid] ??= [
+                'disponible'          => 0,
+                'con_liquido'         => 0,
+                'sin_liquido'         => 0,
+                'prestado_clientes'   => 0,
+                'prestado_eventos'    => 0,
+                'deuda_proveedor'     => 0,
+                'danados_clientes'    => 0,
+                'danados_eventos'     => 0,
+                'danados_proveedores' => 0,
+                'almacenes'           => [],
+            ];
+
+            $resultado[$pid]['disponible']          += $disponible;
+            $resultado[$pid]['con_liquido']         += $disponible - $sinLiquido;
+            $resultado[$pid]['sin_liquido']         += $sinLiquido;
+            $resultado[$pid]['prestado_clientes']   += $prestadoCli;
+            $resultado[$pid]['prestado_eventos']    += $prestadoEvt;
+            $resultado[$pid]['deuda_proveedor']     += $deuda;
+            $resultado[$pid]['danados_clientes']    += $danadosCli;
+            $resultado[$pid]['danados_eventos']     += $danadosEvt;
+            $resultado[$pid]['danados_proveedores'] += $danadosProv;
+            $resultado[$pid]['almacenes'][] = [
+                'almacen_nombre'      => $fila->almacen_nombre,
+                'disponible'          => $disponible,
+                'sin_liquido'         => $sinLiquido,
+                'prestado_clientes'   => $prestadoCli,
+                'prestado_eventos'    => $prestadoEvt,
+                'deuda_proveedor'     => $deuda,
+                'danados_clientes'    => $danadosCli,
+                'danados_eventos'     => $danadosEvt,
+                'danados_proveedores' => $danadosProv,
+            ];
+        }
+
+        return $resultado;
+    }
+
+    /**
      * Último detalle de compra confirmado para precio referencial dinámico.
      */
     public function ultimoDetalleCompra(): HasOne

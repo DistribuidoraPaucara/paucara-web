@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/presentation/components/ui/card';
-import { ChevronLeft, ChevronRight, Grid3x3, List } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export interface PrestamoParaCalendario {
     id: string | number;
@@ -23,14 +21,30 @@ interface CalendarioVencimientosProps {
     titulo?: string;
 }
 
+// Segmento de ruta de cada tipo de préstamo (no todos se forman sumando "s")
+const RUTA_POR_TIPO: Record<'cliente' | 'evento' | 'proveedor', string> = {
+    cliente: 'clientes',
+    evento: 'eventos',
+    proveedor: 'proveedores',
+};
+
+// Tono de urgencia de un día: punto de color y estilo del chip de cada préstamo
+const TONOS_DIA: Record<string, { dot: string; chip: string }> = {
+    vencido: { dot: 'bg-rose-500', chip: 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300' },
+    critico: { dot: 'bg-orange-500', chip: 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300' },
+    proximo: { dot: 'bg-amber-400', chip: 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
+    vigente: { dot: 'bg-sky-500', chip: 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300' },
+    devuelto: { dot: 'bg-emerald-500', chip: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' },
+};
+
 const CalendarioVencimientos: React.FC<CalendarioVencimientosProps> = ({
     prestamos,
     onFechaChange,
     tipo = 'cliente',
     titulo = 'Calendario de Vencimientos',
 }) => {
-    const [vistaActual, setVistaActual] = useState<'tabla' | 'calendario'>('calendario');
     const [mesActual, setMesActual] = useState<Date>(new Date());
+    const [diaSeleccionado, setDiaSeleccionado] = useState<number | null>(null);
     const [prestamosSeleccionadosPorDia, setPrestamosSeleccionadosPorDia] = useState<PrestamoParaCalendario[]>([]);
 
     // ✅ Función para parsear fecha en zona horaria local
@@ -164,6 +178,28 @@ const CalendarioVencimientos: React.FC<CalendarioVencimientosProps> = ({
     const handleDiaClick = (dia: number) => {
         const prestamosDelDia = prestamosDelMes.get(dia) || [];
         setPrestamosSeleccionadosPorDia(prestamosDelDia);
+        setDiaSeleccionado(dia);
+    };
+
+    // Tono de un día según su préstamo más urgente (devueltos no cuentan como urgentes)
+    const tonoDeDia = (lista: PrestamoParaCalendario[]): string => {
+        if (lista.length === 0) return 'vigente';
+        const pendientes = lista.filter((p) => p.estado !== 'COMPLETAMENTE_DEVUELTO');
+        if (pendientes.length === 0) return 'devuelto';
+        const estados = pendientes.map((p) => getEstadoVencimiento(p.fecha_esperada_devolucion));
+        if (estados.includes('VENCIDO')) return 'vencido';
+        if (estados.includes('CRITICO')) return 'critico';
+        if (estados.includes('PROXIMO_VENCER')) return 'proximo';
+        return 'vigente';
+    };
+
+    // Resumen del mes para el bento
+    const delMes = Array.from(prestamosDelMes.values()).flat();
+    const resumenMes = {
+        total: delMes.length,
+        vencidos: delMes.filter((p) => p.estado !== 'COMPLETAMENTE_DEVUELTO' && getEstadoVencimiento(p.fecha_esperada_devolucion) === 'VENCIDO').length,
+        proximos: delMes.filter((p) => p.estado !== 'COMPLETAMENTE_DEVUELTO' && ['CRITICO', 'PROXIMO_VENCER'].includes(getEstadoVencimiento(p.fecha_esperada_devolucion))).length,
+        garantia: delMes.reduce((s, p) => s + (Number(p.monto_garantia) || 0), 0),
     };
 
     const mesAnterior = () => {
@@ -184,240 +220,170 @@ const CalendarioVencimientos: React.FC<CalendarioVencimientosProps> = ({
 
     return (
         <div className="space-y-4">
-            {/* Toggle de Vista */}
-            <div className="flex justify-between items-center">
-                <h2 className="text-xl font-bold text-gray-900 dark:text-white">{titulo}</h2>
-                {/* <div className="flex gap-2">
-                    <Button
-                        variant={vistaActual === 'calendario' ? 'default' : 'outline'}
-                        size="sm"
-                        onClick={() => setVistaActual('calendario')}
-                        className="flex items-center gap-2"
-                    >
-                        <Grid3x3 className="w-4 h-4" />
-                        Calendario
+            {/* Encabezado: título y navegación de mes */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{titulo}</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Devoluciones esperadas por día</p>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={mesAnterior} aria-label="Mes anterior" className="h-8 w-8 p-0">
+                        <ChevronLeft className="h-4 w-4" />
                     </Button>
-                    <Button
-                        variant={vistaActual === 'tabla' ? 'default' : 'outline'}
-                        size="sm"
-                        onClick={() => setVistaActual('tabla')}
-                        className="flex items-center gap-2"
-                    >
-                        <List className="w-4 h-4" />
-                        Tabla
+                    <span className="min-w-[10rem] text-center text-sm font-semibold capitalize text-slate-900 dark:text-slate-100">{nombreMes}</span>
+                    <Button variant="outline" size="sm" onClick={mesSiguiente} aria-label="Mes siguiente" className="h-8 w-8 p-0">
+                        <ChevronRight className="h-4 w-4" />
                     </Button>
-                </div> */}
+                </div>
             </div>
 
-            {/* VISTA CALENDARIO */}
-            {vistaActual === 'calendario' && (
-                <Card>
-                    <CardHeader className="pb-2">
-                        <div className="flex justify-between items-center">
-                            <div>
-                                <CardTitle className="capitalize">{nombreMes}</CardTitle>
-                                <CardDescription>
-                                    Visualiza qué préstamos vencen en cada día del mes
-                                </CardDescription>
+            {/* Bento: resumen del mes visible */}
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:grid-cols-4">
+                <div className="bg-white p-4 dark:bg-slate-900">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Préstamos del mes</p>
+                    <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">{resumenMes.total}</p>
+                </div>
+                <div className="bg-white p-4 dark:bg-slate-900">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Vencidos</p>
+                    <p
+                        className={`mt-1 text-2xl font-semibold tabular-nums ${
+                            resumenMes.vencidos > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
+                        }`}
+                    >
+                        {resumenMes.vencidos}
+                    </p>
+                </div>
+                <div className="bg-white p-4 dark:bg-slate-900">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Próximos 30 días</p>
+                    <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-700 dark:text-amber-300">{resumenMes.proximos}</p>
+                </div>
+                <div className="bg-white p-4 dark:bg-slate-900">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Garantías del mes</p>
+                    <p className="mt-1 text-2xl font-semibold tabular-nums text-violet-700 dark:text-violet-300">
+                        Bs {resumenMes.garantia.toLocaleString('es-ES')}
+                    </p>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+                {/* Cuadrícula del mes */}
+                <div className="rounded-xl border border-slate-200 bg-white p-3 xl:col-span-2 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="mb-1 grid grid-cols-7 gap-1">
+                        {['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].map((dia) => (
+                            <div key={dia} className="text-center text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                {dia}
                             </div>
-                            <div className="flex gap-2">
-                                <Button variant="outline" size="sm" onClick={mesAnterior}>
-                                    <ChevronLeft className="w-4 h-4" />
-                                </Button>
-                                <Button variant="outline" size="sm" onClick={mesSiguiente}>
-                                    <ChevronRight className="w-4 h-4" />
-                                </Button>
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        {/* Encabezado de días */}
-                        <div className="grid grid-cols-7 gap-2 mb-2">
-                            {['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sab'].map((dia) => (
-                                <div key={dia} className="text-center font-semibold text-sm text-gray-600 dark:text-gray-400">
-                                    {dia}
-                                </div>
-                            ))}
-                        </div>
+                        ))}
+                    </div>
 
-                        {/* Calendario */}
-                        <div className="grid grid-cols-7 gap-2">
-                            {Array.from({ length: diasDelMes.diaInicio }).map((_, i) => (
-                                <div key={`empty-${i}`} className="aspect-square"></div>
-                            ))}
+                    <div className="grid grid-cols-7 gap-1">
+                        {Array.from({ length: diasDelMes.diaInicio }).map((_, i) => (
+                            <div key={`empty-${i}`} className="min-h-[84px]" />
+                        ))}
 
-                            {Array.from({ length: diasDelMes.diasEnMes }).map((_, i) => {
-                                const dia = i + 1;
-                                const prestamosDelDia = prestamosDelMes.get(dia) || [];
+                        {Array.from({ length: diasDelMes.diasEnMes }).map((_, i) => {
+                            const dia = i + 1;
+                            const lista = prestamosDelMes.get(dia) || [];
+                            const tono = tonoDeDia(lista);
+                            const seleccionado = diaSeleccionado === dia;
+                            const hoy = new Date();
+                            const esHoy =
+                                hoy.getDate() === dia && hoy.getMonth() === mesActual.getMonth() && hoy.getFullYear() === mesActual.getFullYear();
 
-                                // Determinar el color basado en el préstamo más urgente del día
-                                let colorFondo = 'bg-gray-50 dark:bg-gray-800';
+                            return (
+                                <button
+                                    key={dia}
+                                    type="button"
+                                    onClick={() => handleDiaClick(dia)}
+                                    aria-pressed={seleccionado}
+                                    title={lista.length > 0 ? `${lista.length} préstamo(s)` : 'Sin préstamos'}
+                                    className={`flex min-h-[84px] flex-col rounded-md border p-1.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${
+                                        seleccionado
+                                            ? 'border-slate-900 ring-1 ring-slate-900 dark:border-slate-100 dark:ring-slate-100'
+                                            : 'border-slate-100 dark:border-slate-800'
+                                    } ${lista.length === 0 ? 'opacity-60' : ''}`}
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <span
+                                            className={`text-xs font-semibold tabular-nums ${
+                                                esHoy
+                                                    ? 'rounded bg-slate-900 px-1 text-white dark:bg-slate-100 dark:text-slate-900'
+                                                    : 'text-slate-700 dark:text-slate-300'
+                                            }`}
+                                        >
+                                            {dia}
+                                        </span>
+                                        {lista.length > 0 && <span className={`h-2 w-2 rounded-full ${TONOS_DIA[tono].dot}`} />}
+                                    </div>
 
-                                if (prestamosDelDia.length > 0) {
-                                    // Priorizar por: VENCIDO > CRITICO > PROXIMO_VENCER > VIGENTE > DEVUELTO
-                                    const prestamoPrioritario = prestamosDelDia.reduce((prev, current) => {
-                                        const diasPrev = calcularDiasParaVencer(prev.fecha_esperada_devolucion);
-                                        const diasCurrent = calcularDiasParaVencer(current.fecha_esperada_devolucion);
-
-                                        // Si uno está devuelto y otro no, el no devuelto es prioritario
-                                        if (prev.estado === 'COMPLETAMENTE_DEVUELTO' && current.estado !== 'COMPLETAMENTE_DEVUELTO') return current;
-                                        if (current.estado === 'COMPLETAMENTE_DEVUELTO' && prev.estado !== 'COMPLETAMENTE_DEVUELTO') return prev;
-
-                                        // Comparar por días (menor = más urgente)
-                                        if ((diasCurrent ?? 999) < (diasPrev ?? 999)) return current;
-                                        return prev;
-                                    });
-
-                                    colorFondo = getColorPorVencimiento(prestamoPrioritario.estado, prestamoPrioritario.fecha_esperada_devolucion, prestamoPrioritario.deleted_at);
-                                }
-
-                                return (
-                                    <div
-                                        key={dia}
-                                        onClick={() => handleDiaClick(dia)}
-                                        className={`rounded-lg p-1.5 cursor-pointer transition-all hover:shadow-lg hover:scale-105 min-h-24 ${colorFondo}`}
-                                        title={prestamosDelDia.length > 0 ? `${prestamosDelDia.length} préstamo(s)` : 'Sin préstamos'}
-                                    >
-                                        <div className="flex flex-col h-full gap-1">
-                                            <span className="font-bold text-xs text-gray-900 dark:text-white leading-none">
-                                                {dia}
-                                            </span>
-
-                                            {prestamosDelDia.length > 0 && (
-                                                <div className="flex flex-col gap-1 flex-1 overflow-hidden">
-                                                    {prestamosDelDia.slice(0, 1).map((prestamo) => (
-                                                        <div
-                                                            key={prestamo.id}
-                                                            className="flex gap-1 bg-white dark:bg-gray-700 rounded p-1 text-[10px] leading-tight"
-                                                            title={obtenerNombreEntidad(prestamo)}
-                                                        >
-                                                            <div className="flex-1 min-w-0">
-                                                                <div className="font-semibold text-gray-900 dark:text-white truncate">
-                                                                    P#{prestamo.id}
-                                                                </div>
-                                                                <div className="text-[9px] text-gray-600 dark:text-gray-400 truncate">
-                                                                    {obtenerNombreEntidad(prestamo).substring(0, 12)}
-                                                                </div>
-                                                                <div className="text-[9px] text-gray-600 dark:text-gray-400">
-                                                                    Bs {prestamo.monto_garantia}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                    {prestamosDelDia.length > 1 && (
-                                                        <div className="text-[9px] text-gray-600 dark:text-gray-400 font-semibold text-center py-0.5">
-                                                            +{prestamosDelDia.length - 1} más
-                                                        </div>
-                                                    )}
-                                                </div>
+                                    {lista.length > 0 && (
+                                        <div className="mt-1 flex flex-col gap-0.5">
+                                            {lista.slice(0, 2).map((p) => (
+                                                <span
+                                                    key={p.id}
+                                                    className={`truncate rounded px-1 text-[10px] font-medium tabular-nums ${TONOS_DIA[tono].chip}`}
+                                                    title={obtenerNombreEntidad(p)}
+                                                >
+                                                    #{p.id} {obtenerNombreEntidad(p)}
+                                                </span>
+                                            ))}
+                                            {lista.length > 2 && (
+                                                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">+{lista.length - 2} más</span>
                                             )}
                                         </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
 
-                        {/* Detalle del día seleccionado */}
-                        {prestamosSeleccionadosPorDia.length > 0 && (
-                            <div className="border-t dark:border-gray-700 pt-6 mt-6">
-                                <h3 className="font-semibold text-gray-900 dark:text-white mb-4">
-                                    Préstamos que vencen este día ({prestamosSeleccionadosPorDia.length})
-                                </h3>
-                                <div className="space-y-3">
+                {/* Panel del día seleccionado */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                    {diaSeleccionado === null ? (
+                        <p className="text-sm text-slate-500 dark:text-slate-400">Selecciona un día para ver los préstamos que vencen.</p>
+                    ) : (
+                        <>
+                            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                Vencen el {diaSeleccionado} de {mesActual.toLocaleDateString('es-ES', { month: 'long' })}
+                            </p>
+                            <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">
+                                {prestamosSeleccionadosPorDia.length} préstamo{prestamosSeleccionadosPorDia.length !== 1 ? 's' : ''}
+                            </p>
+
+                            {prestamosSeleccionadosPorDia.length === 0 ? (
+                                <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Sin devoluciones este día.</p>
+                            ) : (
+                                <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
                                     {prestamosSeleccionadosPorDia.map((prestamo) => (
                                         <a
                                             key={prestamo.id}
-                                            href={`/prestamos/${tipo}s/${prestamo.id}`}
-                                            className="flex items-start justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+                                            href={`/prestamos/${RUTA_POR_TIPO[tipo]}/${prestamo.id}`}
+                                            className="flex items-center justify-between gap-2 py-2 transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
                                         >
-                                            <div className="flex-1">
-                                                <div className="font-medium text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400">
-                                                    Préstamo #{prestamo.id}
-                                                </div>
-                                                <div className="text-sm text-gray-600 dark:text-gray-400">
-                                                    {obtenerNombreEntidad(prestamo)}
-                                                </div>
-                                                <div className="text-sm text-gray-600 dark:text-gray-400">
-                                                    Garantía: Bs {prestamo.monto_garantia}
-                                                </div>
+                                            <div className="min-w-0">
+                                                <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                                                    #{prestamo.id} · {obtenerNombreEntidad(prestamo)}
+                                                </p>
+                                                <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                                                    Garantía Bs {prestamo.monto_garantia}
+                                                </p>
                                             </div>
-                                            <Badge className={getEstadoColor(prestamo.estado)}>
-                                                {prestamo.estado.replace('_', ' ')}
-                                            </Badge>
+                                            <span
+                                                className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${getEstadoColor(
+                                                    prestamo.estado,
+                                                )}`}
+                                            >
+                                                {prestamo.estado.replace(/_/g, ' ')}
+                                            </span>
                                         </a>
                                     ))}
                                 </div>
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* VISTA TABLA */}
-            {vistaActual === 'tabla' && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Próximos a Vencer</CardTitle>
-                        <CardDescription>
-                            {prestamos.length} préstamo{prestamos.length !== 1 ? 's' : ''}
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {prestamos.length === 0 ? (
-                            <div className="text-center py-8 text-gray-500">
-                                No hay préstamos para mostrar
-                            </div>
-                        ) : (
-                            <div className="overflow-x-auto">
-                                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                                    <thead className="bg-gray-50 dark:bg-gray-700">
-                                        <tr>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                                                ID
-                                            </th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                                                Entidad
-                                            </th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                                                Fecha Devolución
-                                            </th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                                                Garantía
-                                            </th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                                                Estado
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                                        {prestamos.map((prestamo) => (
-                                            <tr key={prestamo.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                                                <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
-                                                    #{prestamo.id}
-                                                </td>
-                                                <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                                                    {obtenerNombreEntidad(prestamo)}
-                                                </td>
-                                                <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                                                    {prestamo.fecha_esperada_devolucion || 'N/A'}
-                                                </td>
-                                                <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
-                                                    Bs {prestamo.monto_garantia}
-                                                </td>
-                                                <td className="px-6 py-4 text-sm">
-                                                    <Badge className={getEstadoColor(prestamo.estado)}>
-                                                        {prestamo.estado.replace('_', ' ')}
-                                                    </Badge>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
-            )}
+                            )}
+                        </>
+                    )}
+                </div>
+            </div>
         </div>
     );
 };

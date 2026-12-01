@@ -34,6 +34,9 @@ interface ChartWrapperProps {
     height?: number;
 }
 
+const CONTENEDOR =
+    'rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900';
+
 export function ChartWrapper({
     title,
     type,
@@ -49,37 +52,44 @@ export function ChartWrapper({
             legend: {
                 position: 'bottom' as const,
                 labels: {
-                    color: 'rgb(115 115 115)',
+                    color: 'rgb(100 116 139)',
                     font: {
-                        size: 12,
+                        size: 11,
                     },
                     usePointStyle: true,
                     pointStyle: 'circle',
+                    boxWidth: 6,
+                    boxHeight: 6,
                 },
             },
             tooltip: {
-                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                backgroundColor: 'rgba(15, 23, 42, 0.92)',
                 titleColor: 'white',
                 bodyColor: 'white',
-                borderColor: 'rgba(255, 255, 255, 0.1)',
+                borderColor: 'rgba(255, 255, 255, 0.08)',
                 borderWidth: 1,
+                padding: 8,
+                titleFont: { size: 11 },
+                bodyFont: { size: 11 },
             },
         },
         scales: type !== 'doughnut' ? {
             x: {
                 grid: {
-                    color: 'rgba(115, 115, 115, 0.1)',
+                    color: 'rgba(148, 163, 184, 0.12)',
                 },
                 ticks: {
-                    color: 'rgb(115 115 115)',
+                    color: 'rgb(100 116 139)',
+                    font: { size: 10 },
                 },
             },
             y: {
                 grid: {
-                    color: 'rgba(115, 115, 115, 0.1)',
+                    color: 'rgba(148, 163, 184, 0.12)',
                 },
                 ticks: {
-                    color: 'rgb(115 115 115)',
+                    color: 'rgb(100 116 139)',
+                    font: { size: 10 },
                 },
             },
         } : undefined,
@@ -100,15 +110,13 @@ export function ChartWrapper({
 
     if (loading) {
         return (
-            <div className={`rounded-lg border border-sidebar-border/70 bg-sidebar p-6 dark:border-sidebar-border ${className}`}>
-                <h3 className="mb-4 text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+            <div className={`${CONTENEDOR} ${className}`}>
+                <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {title}
                 </h3>
                 <div className="animate-pulse">
-                    <div className="flex h-72 items-center justify-center rounded bg-neutral-200 dark:bg-neutral-700">
-                        <span className="text-neutral-500 dark:text-neutral-400">
-                            Cargando gráfico...
-                        </span>
+                    <div className="flex items-center justify-center rounded-md bg-slate-100 dark:bg-slate-800" style={{ height: `${height}px` }}>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Cargando gráfico...</span>
                     </div>
                 </div>
             </div>
@@ -116,8 +124,8 @@ export function ChartWrapper({
     }
 
     return (
-        <div className={`rounded-lg border border-sidebar-border/70 bg-sidebar p-6 dark:border-sidebar-border ${className}`}>
-            <h3 className="mb-4 text-lg font-semibold text-neutral-900 dark:text-neutral-100">
+        <div className={`${CONTENEDOR} ${className}`}>
+            <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {title}
             </h3>
             <div style={{ height: `${height}px` }}>

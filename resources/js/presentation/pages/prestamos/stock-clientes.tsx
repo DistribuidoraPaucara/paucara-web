@@ -106,6 +106,8 @@ export default function StockClientesPage({
         cantidad_total_stock: number;
     } | null>(null);
     const [syncLoading, setSyncLoading] = useState(false);
+    const [confirmandoSync, setConfirmandoSync] = useState(false);
+    const [syncError, setSyncError] = useState<string | null>(null);
     const [syncResult, setSyncResult] = useState<{
         canastilla: {
             prestable_id: number;
@@ -377,23 +379,56 @@ export default function StockClientesPage({
 
     const handleSincronizarStockDisponible = async (prestableId: number) => {
         setSyncLoading(true);
+        setSyncError(null);
         try {
             const response = await axios.post(`/api/prestables/${prestableId}/sincronizar-stock-disponible`);
             if (response.data.success) {
                 setSyncResult(response.data.data);
-                console.log('✅ Stock sincronizado:', response.data.data);
-                // Mostrar notificación de éxito
-                setTimeout(() => {
-                    alert(`✅ ${response.data.data.mensaje}`);
-                }, 300);
+                setConfirmandoSync(false);
+            } else {
+                setSyncError(response.data.message || 'No se pudo sincronizar el stock disponible');
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error('❌ Error sincronizando stock:', error);
-            alert('Error al sincronizar el stock disponible');
+            setSyncError(error?.response?.data?.message || 'Error al sincronizar el stock disponible');
+            setConfirmandoSync(false);
         } finally {
             setSyncLoading(false);
         }
     };
+
+    // Disponible actual de un prestable (suma de sus registros en todos los almacenes)
+    const disponibleActual = (prestableId: number) =>
+        initialItems
+            .filter((i) => i.prestable_id === prestableId)
+            .reduce((s, i) => s + (i.cantidad_disponible || 0), 0);
+
+    const registrosDe = (prestableId: number) => initialItems.filter((i) => i.prestable_id === prestableId).length;
+
+    // Cierra el modal; si hubo sincronización, recarga los datos de la tabla
+    const cerrarModalStock = () => {
+        const huboSync = !!syncResult;
+        setStockTotalResult(null);
+        setSyncResult(null);
+        setConfirmandoSync(false);
+        setSyncError(null);
+        if (huboSync) {
+            router.reload();
+        }
+    };
+
+    // Totales de los registros visibles (respetan filtros y búsqueda) para el bento de indicadores
+    const totalesFiltrados = filteredItems.reduce(
+        (acc: { disponible: number; deudorClientes: number; deudorEventos: number; danados: number; acreedor: number }, it: any) => ({
+            disponible: acc.disponible + (it.cantidad_disponible || 0),
+            deudorClientes: acc.deudorClientes + (it.cantidad_cliente_deudor || 0),
+            deudorEventos: acc.deudorEventos + (it.cantidad_evento_deudor || 0),
+            danados:
+                acc.danados + (it.cantidad_cliente_dañada || 0) + (it.cantidad_evento_dañada || 0) + (it.cantidad_proveedor_dañada || 0),
+            acreedor: acc.acreedor + (it.cantidad_proveedor_acreedor || 0),
+        }),
+        { disponible: 0, deudorClientes: 0, deudorEventos: 0, danados: 0, acreedor: 0 },
+    );
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -423,154 +458,132 @@ export default function StockClientesPage({
                     </div>
                 </div>
 
-                {/* Resumen de Totales - Card Contenedor */}
-                <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2">
-
-                    <div className="grid grid-cols-1 gap-6">
-                        {/* Totales Clientes */}
-                        <div className="space-y-2">
-                            <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                                👥 Totales Préstamos
-                            </h2>
-
-                            {/* Canastillas + Embases lado a lado */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                                {/* Canastillas */}
-                                <div className="rounded-lg border border-red-200 dark:border-red-700 bg-red-50 dark:bg-red-900/10 p-3">
-                                    <h3 className="text-xs font-semibold text-red-700 dark:text-red-300 mb-2">📦 Canastillas</h3>
-                                    <div className="space-y-2">
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Disponible</span>
-                                            <span className="font-bold text-sm text-green-700 dark:text-green-300">{resumen.clientes.canastillas.disponible.toLocaleString()}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Préstado</span>
-                                            <span className="font-bold text-sm text-red-700 dark:text-red-300">{resumen.clientes.canastillas.deudor.toLocaleString()}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Dañada</span>
-                                            <span className="font-bold text-sm text-orange-700 dark:text-orange-300">{resumen.clientes.canastillas.dañada.toLocaleString()}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center pt-2 border-t border-red-200 dark:border-red-700">
-                                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Total Préstamo</span>
-                                            <span className="font-bold text-base text-violet-700 dark:text-violet-300">{resumen.clientes.canastillas.total.toLocaleString()}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center bg-slate-100 dark:bg-slate-700 p-2 rounded -mx-1">
-                                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">Total General</span>
-                                            <span className="font-bold text-base text-indigo-700 dark:text-indigo-300">
-                                                {(resumen.clientes.canastillas.disponible + resumen.clientes.canastillas.deudor + resumen.clientes.canastillas.dañada + resumen.eventos.canastillas.deudor + resumen.eventos.canastillas.dañada).toLocaleString()}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Embases */}
-                                <div className="rounded-lg border border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/10 p-3">
-                                    <h3 className="text-xs font-semibold text-blue-700 dark:text-blue-300 mb-2">🔖 Embases</h3>
-                                    <div className="space-y-2">
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Disponible</span>
-                                            <span className="font-bold text-sm text-green-700 dark:text-green-300">{resumen.clientes.embases.disponible.toLocaleString()}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Préstado</span>
-                                            <span className="font-bold text-sm text-red-700 dark:text-red-300">{resumen.clientes.embases.deudor.toLocaleString()}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Dañada</span>
-                                            <span className="font-bold text-sm text-orange-700 dark:text-orange-300">{resumen.clientes.embases.dañada.toLocaleString()}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center pt-2 border-t border-blue-200 dark:border-blue-700">
-                                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Total Préstamo</span>
-                                            <span className="font-bold text-base text-violet-700 dark:text-violet-300">{resumen.clientes.embases.total.toLocaleString()}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center bg-slate-100 dark:bg-slate-700 p-2 rounded -mx-1">
-                                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">Total General</span>
-                                            <span className="font-bold text-base text-indigo-700 dark:text-indigo-300">
-                                                {(resumen.clientes.embases.disponible + resumen.clientes.embases.deudor + resumen.clientes.embases.dañada + resumen.eventos.embases.deudor + resumen.eventos.embases.dañada).toLocaleString()}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Resumen Total Fuera del Almacén */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-4">
-                                {/* Total Canastillas Fuera */}
-                                {/* <div className="rounded-lg border border-purple-200 dark:border-purple-700 bg-purple-50 dark:bg-purple-900/10 p-3">
-                                    <h3 className="text-xs font-semibold text-purple-700 dark:text-purple-300 mb-2">📊 Total Canastillas Fuera</h3>
-                                    <div className="space-y-2">
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Préstado (C+E)</span>
-                                            <span className="font-bold text-sm text-red-700 dark:text-red-300">
-                                                {resumenFuera.canastillas.prestado.toLocaleString()}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Dañada (C+E)</span>
-                                            <span className="font-bold text-sm text-orange-700 dark:text-orange-300">
-                                                {resumenFuera.canastillas.dañada.toLocaleString()}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center pt-2 border-t border-purple-200 dark:border-purple-700">
-                                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Total Fuera</span>
-                                            <span className="font-bold text-base text-purple-700 dark:text-purple-300">
-                                                {resumenFuera.canastillas.total.toLocaleString()}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div> */}
-
-                                {/* Total Embases Fuera */}
-                                {/* <div className="rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/10 p-3">
-                                    <h3 className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 mb-2">📊 Total Embases Fuera</h3>
-                                    <div className="space-y-2">
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Préstado (C+E)</span>
-                                            <span className="font-bold text-sm text-red-700 dark:text-red-300">
-                                                {resumenFuera.embases.prestado.toLocaleString()}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-xs text-slate-600 dark:text-slate-400">Dañada (C+E)</span>
-                                            <span className="font-bold text-sm text-orange-700 dark:text-orange-300">
-                                                {resumenFuera.embases.dañada.toLocaleString()}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center pt-2 border-t border-indigo-200 dark:border-indigo-700">
-                                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Total Fuera</span>
-                                            <span className="font-bold text-base text-indigo-700 dark:text-indigo-300">
-                                                {resumenFuera.embases.total.toLocaleString()}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div> */}
-                            </div>
-                        </div>
+                {/* Indicadores (bento): se recalculan con los filtros activos */}
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:grid-cols-5">
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Disponible</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                            {totalesFiltrados.disponible.toLocaleString()}
+                        </p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Prestado a clientes</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-rose-700 dark:text-rose-300">
+                            {totalesFiltrados.deudorClientes.toLocaleString()}
+                        </p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Prestado a eventos</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-violet-700 dark:text-violet-300">
+                            {totalesFiltrados.deudorEventos.toLocaleString()}
+                        </p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Dañados (C+E+P)</p>
+                        <p
+                            className={`mt-1 text-2xl font-semibold tabular-nums ${
+                                totalesFiltrados.danados > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'
+                            }`}
+                        >
+                            {totalesFiltrados.danados.toLocaleString()}
+                        </p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Deuda proveedor</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                            {totalesFiltrados.acreedor.toLocaleString()}
+                        </p>
                     </div>
                 </div>
 
-                {/* Filtros */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-                    <div className="flex-1">
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                            <Search className="h-4 w-4 inline mr-2" />
+                {/* Totales por tipo (tabla densa, datos generales sin filtros) */}
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                    <table className="w-full text-xs tabular-nums">
+                        <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                            <tr>
+                                <th className="px-3 py-2 text-left font-medium">Totales por tipo</th>
+                                <th className="px-3 py-2 text-right font-medium">Disponible</th>
+                                <th className="px-3 py-2 text-right font-medium">Prestado</th>
+                                <th className="px-3 py-2 text-right font-medium">Dañado</th>
+                                <th className="px-3 py-2 text-right font-medium">Total préstamo</th>
+                                <th className="px-3 py-2 text-right font-medium">Total general</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            <tr>
+                                <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">📦 Canastillas</td>
+                                <td className="px-3 py-2 text-right text-emerald-700 dark:text-emerald-300">
+                                    {resumen.clientes.canastillas.disponible.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-2 text-right text-rose-700 dark:text-rose-300">
+                                    {resumen.clientes.canastillas.deudor.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-2 text-right text-orange-700 dark:text-orange-300">
+                                    {resumen.clientes.canastillas.dañada.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-2 text-right font-semibold text-violet-700 dark:text-violet-300">
+                                    {resumen.clientes.canastillas.total.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-2 text-right font-bold text-indigo-700 dark:text-indigo-300">
+                                    {(
+                                        resumen.clientes.canastillas.disponible +
+                                        resumen.clientes.canastillas.deudor +
+                                        resumen.clientes.canastillas.dañada +
+                                        resumen.eventos.canastillas.deudor +
+                                        resumen.eventos.canastillas.dañada
+                                    ).toLocaleString()}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">🔖 Embases</td>
+                                <td className="px-3 py-2 text-right text-emerald-700 dark:text-emerald-300">
+                                    {resumen.clientes.embases.disponible.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-2 text-right text-rose-700 dark:text-rose-300">
+                                    {resumen.clientes.embases.deudor.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-2 text-right text-orange-700 dark:text-orange-300">
+                                    {resumen.clientes.embases.dañada.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-2 text-right font-semibold text-violet-700 dark:text-violet-300">
+                                    {resumen.clientes.embases.total.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-2 text-right font-bold text-indigo-700 dark:text-indigo-300">
+                                    {(
+                                        resumen.clientes.embases.disponible +
+                                        resumen.clientes.embases.deudor +
+                                        resumen.clientes.embases.dañada +
+                                        resumen.eventos.embases.deudor +
+                                        resumen.eventos.embases.dañada
+                                    ).toLocaleString()}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Barra de filtros compacta */}
+                <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="min-w-[220px] flex-1">
+                        <label className="mb-1 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <Search className="h-3.5 w-3.5" />
                             Buscar prestable
                         </label>
                         <Input
                             placeholder="Por nombre o código..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
+                            className="h-9"
                         />
                     </div>
 
-                    <div className="w-full sm:w-48">
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                            <Filter className="h-4 w-4 inline mr-2" />
+                    <div className="w-full sm:w-44">
+                        <label className="mb-1 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <Filter className="h-3.5 w-3.5" />
                             Almacén
                         </label>
                         <Select value={almacenFilter} onValueChange={setAlmacenFilter}>
-                            <SelectTrigger>
+                            <SelectTrigger className="h-9">
                                 <SelectValue placeholder="Todos" />
                             </SelectTrigger>
                             <SelectContent>
@@ -584,29 +597,29 @@ export default function StockClientesPage({
                         </Select>
                     </div>
 
-                    <div className="w-full sm:w-48">
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                            <Filter className="h-4 w-4 inline mr-2" />
+                    <div className="w-full sm:w-44">
+                        <label className="mb-1 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <Filter className="h-3.5 w-3.5" />
                             Tipo
                         </label>
                         <Select value={tipoFilter} onValueChange={setTipoFilter}>
-                            <SelectTrigger>
+                            <SelectTrigger className="h-9">
                                 <SelectValue placeholder="Todos" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">Todos</SelectItem>
-                                <SelectItem value="EMBASES">🔵 Embase</SelectItem>
-                                <SelectItem value="CANASTILLA">🟡 Canastilla</SelectItem>
+                                <SelectItem value="EMBASES">🔖 Embase</SelectItem>
+                                <SelectItem value="CANASTILLA">📦 Canastilla</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
 
-                    <div className="w-full sm:w-48">
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    <div className="w-full sm:w-52">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                             Ordenar por
                         </label>
                         <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-                            <SelectTrigger>
+                            <SelectTrigger className="h-9">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -618,195 +631,156 @@ export default function StockClientesPage({
                     </div>
                 </div>
 
-                {/* Tabla */}
-                <div className="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                                    <th className="px-4 py-3 text-left font-semibold text-slate-900 dark:text-slate-100">
-                                        #
+                {/* Tabla densa: encabezados agrupados por área (almacén, clientes, eventos, proveedor) */}
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                    <div className="max-h-[70vh] overflow-auto">
+                        <table className="w-full border-collapse text-xs tabular-nums">
+                            <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">
+                                <tr className="text-[10px] font-semibold uppercase tracking-wider">
+                                    <th colSpan={3} className="px-3 py-1.5 text-left text-slate-500 dark:text-slate-400">
+                                        Prestable
                                     </th>
-                                    <th className="px-4 py-3 text-left font-semibold text-slate-900 dark:text-slate-100">
-                                        Nombre
+                                    <th colSpan={3} className="border-l border-slate-200 px-3 py-1.5 text-center text-emerald-700 dark:border-slate-700 dark:text-emerald-300">
+                                        En almacén
                                     </th>
-                                    <th className="px-4 py-3 text-center font-semibold text-slate-900 dark:text-slate-100">
-                                        🏷️ Tipo
+                                    <th colSpan={2} className="border-l border-slate-200 px-3 py-1.5 text-center text-rose-700 dark:border-slate-700 dark:text-rose-300">
+                                        Clientes
                                     </th>
-                                    <th className="px-4 py-3 text-left font-semibold text-slate-900 dark:text-slate-100">
-                                        Almacén
+                                    <th colSpan={2} className="border-l border-slate-200 px-3 py-1.5 text-center text-violet-700 dark:border-slate-700 dark:text-violet-300">
+                                        Eventos
                                     </th>
-                                    <th className="px-4 py-3 text-center font-semibold bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-200">
-                                        💧 Con Líquido
+                                    <th colSpan={2} className="border-l border-slate-200 px-3 py-1.5 text-center text-amber-700 dark:border-slate-700 dark:text-amber-300">
+                                        Proveedor
                                     </th>
-                                    <th className="px-4 py-3 text-center font-semibold bg-orange-100 dark:bg-orange-900/30 text-orange-900 dark:text-orange-200">
-                                        🏜️ Sin Líquido
+                                    <th className="border-l border-slate-200 px-3 py-1.5 text-right text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                                        Total
                                     </th>
-                                    <th className="px-4 py-3 text-center font-semibold text-slate-900 dark:text-slate-100">
-                                        Disponible
-                                    </th>
-                                    
-                                    <th className="px-4 py-3 text-center font-semibold text-slate-900 dark:text-slate-100">
-                                        Prestamo (Activo)
-                                    </th>
-                                    <th className="px-4 py-3 text-center font-semibold text-slate-900 dark:text-slate-100">
-                                        🔴 Dañada
-                                    </th>
-                                    <th className="px-4 py-3 text-center font-semibold bg-purple-100 dark:bg-purple-900/30 text-purple-900 dark:text-purple-200">
-                                        Deudor (Evento)
-                                    </th>
-                                    <th className="px-4 py-3 text-center font-semibold bg-purple-100 dark:bg-purple-900/30 text-purple-900 dark:text-purple-200">
-                                        🔴 Dañada (Evento)
-                                    </th>
-                                    <th className="px-4 py-3 text-center font-semibold bg-red-100 dark:bg-red-900/30 text-red-900 dark:text-red-200">
-                                        Acreedor (Proveedor)
-                                    </th>
-                                    <th className="px-4 py-3 text-center font-semibold bg-red-100 dark:bg-red-900/30 text-red-900 dark:text-red-200">
-                                        🔴 Dañada (Proveedor)
-                                    </th>
-                                    <th className="px-4 py-3 text-center font-semibold bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100">
-                                        📦 Total
-                                    </th>
-                                    <th className="px-4 py-3 text-center font-semibold text-slate-900 dark:text-slate-100">
-                                        Acciones
-                                    </th>
+                                    <th className="border-l border-slate-200 px-3 py-1.5 dark:border-slate-700" />
+                                </tr>
+                                <tr className="border-y border-slate-200 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:text-slate-400">
+                                    <th className="px-3 py-2 text-left">Nombre</th>
+                                    <th className="px-3 py-2 text-left">Tipo</th>
+                                    <th className="px-3 py-2 text-left">Almacén</th>
+                                    <th className="border-l border-slate-200 px-3 py-2 text-right dark:border-slate-700">Con líq.</th>
+                                    <th className="px-3 py-2 text-right">Sin líq.</th>
+                                    <th className="px-3 py-2 text-right">Disp.</th>
+                                    <th className="border-l border-slate-200 px-3 py-2 text-right dark:border-slate-700">Préstado</th>
+                                    <th className="px-3 py-2 text-right">Dañado</th>
+                                    <th className="border-l border-slate-200 px-3 py-2 text-right dark:border-slate-700">Préstado</th>
+                                    <th className="px-3 py-2 text-right">Dañado</th>
+                                    <th className="border-l border-slate-200 px-3 py-2 text-right dark:border-slate-700">Acreedor</th>
+                                    <th className="px-3 py-2 text-right">Dañado</th>
+                                    <th className="border-l border-slate-200 px-3 py-2 text-right dark:border-slate-700">Suma</th>
+                                    <th className="border-l border-slate-200 px-3 py-2 text-center dark:border-slate-700">Acc.</th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                 {filteredItems.length === 0 ? (
                                     <tr>
-                                        <td
-                                            colSpan={10}
-                                            className="px-4 py-8 text-center text-slate-500 dark:text-slate-400"
-                                        >
+                                        <td colSpan={14} className="px-4 py-10 text-center text-slate-500 dark:text-slate-400">
                                             No hay resultados
                                         </td>
                                     </tr>
                                 ) : (
-                                    <>
-                                        {filteredItems.map((item, idx) => {
-                                            const isEmbaseRelacionado = (item as any).isEmbaseRelacionado || false;
-                                            const proximoEsEmbase = idx < filteredItems.length - 1
-                                                ? (filteredItems[idx + 1] as any).isEmbaseRelacionado
-                                                : false;
-                                            const debeAgregarSeparador = !proximoEsEmbase && isEmbaseRelacionado;
+                                    filteredItems.map((item, idx) => {
+                                        const isEmbaseRelacionado = (item as any).isEmbaseRelacionado || false;
+                                        const proximoEsEmbase = idx < filteredItems.length - 1 ? (filteredItems[idx + 1] as any).isEmbaseRelacionado : false;
+                                        const debeAgregarSeparador = !proximoEsEmbase && isEmbaseRelacionado;
+                                        const esEmbase = item.prestable_tipo === 'EMBASES';
+                                        // Un valor solo se resalta cuando hay algo que revisar (dañados o deuda)
+                                        const claseDanado = (v: number) => (v > 0 ? 'font-semibold text-red-600 dark:text-red-400' : 'text-slate-300 dark:text-slate-600');
+                                        const suma =
+                                            item.cantidad_sin_liquido +
+                                            item.cantidad_disponible +
+                                            item.cantidad_cliente_deudor +
+                                            item.cantidad_cliente_dañada +
+                                            item.cantidad_evento_deudor +
+                                            item.cantidad_evento_dañada +
+                                            item.cantidad_proveedor_acreedor +
+                                            item.cantidad_proveedor_dañada;
 
-                                            return (
-                                                <React.Fragment key={`${item.prestable_id}-${item.almacen_nombre}`}>
-                                                    <tr
-                                                        className={`border-b border-slate-200 dark:border-slate-700 ${isEmbaseRelacionado
-                                                            ? 'bg-slate-50 dark:bg-slate-800/50'
-                                                            : getRowColor(item.prestable_tipo)
-                                                            } transition-colors`}
-                                                    >
-                                                        <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
-                                                            {item.id}
-                                                        </td>
-                                                        <td className={`px-4 py-3 font-medium text-slate-900 dark:text-slate-100 ${isEmbaseRelacionado ? 'text-slate-700 dark:text-slate-300' : ''}`}>
+                                        return (
+                                            <React.Fragment key={`${item.prestable_id}-${item.almacen_nombre}`}>
+                                                <tr
+                                                    className={`transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${
+                                                        isEmbaseRelacionado ? 'bg-slate-50/60 dark:bg-slate-800/30' : ''
+                                                    }`}
+                                                >
+                                                    <td className="px-3 py-2">
+                                                        <div className={`font-medium ${isEmbaseRelacionado ? 'pl-3 text-slate-700 dark:text-slate-300' : 'text-slate-900 dark:text-slate-100'}`}>
+                                                            {isEmbaseRelacionado && <span className="mr-1 text-slate-400">↳</span>}
                                                             {item.prestable_nombre}
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center">
-                                                            <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${item.prestable_tipo === 'EMBASES'
-                                                                ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'
-                                                                : 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300'
-                                                                }`}>
-                                                                {item.prestable_tipo === 'EMBASES' ? '🔖 Embase' : '📦 Canastilla'}
-                                                            </span>
-                                                            {isEmbaseRelacionado && <span className="text-slate-400">↳ </span>}
-                                                            {item.prestable_codigo}
-                                                        </td>
-                                                        <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
-                                                            {item.almacen_nombre}
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center bg-green-50 dark:bg-green-900/10">
-                                                            <span className="inline-block px-2 py-1 rounded-md bg-green-200 dark:bg-green-900/50 text-green-900 dark:text-green-200 font-semibold">
-                                                                {item.cantidad_con_liquido}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center bg-orange-50 dark:bg-orange-900/10">
-                                                            <span className="inline-block px-2 py-1 rounded-md bg-orange-200 dark:bg-orange-900/50 text-orange-900 dark:text-orange-200 font-semibold">
-                                                                {item.cantidad_sin_liquido}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center">
-                                                            <span className="inline-block px-2 py-1 rounded-md bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-200 font-semibold">
-                                                                {item.cantidad_disponible}
-                                                            </span>
-                                                        </td>                                                        
-                                                        <td className="px-4 py-3 text-center">
-                                                            <span className="inline-block px-2 py-1 rounded-md bg-red-100 dark:bg-red-900/30 text-red-900 dark:text-red-200 font-semibold">
-                                                                {item.cantidad_cliente_deudor}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center">
-                                                            <span className="inline-block px-2 py-1 rounded-md bg-red-100 dark:bg-red-900/30 text-red-900 dark:text-red-200 font-semibold">
-                                                                {item.cantidad_cliente_dañada}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center bg-purple-50 dark:bg-purple-900/10">
-                                                            <span className="inline-block px-2 py-1 rounded-md bg-purple-200 dark:bg-purple-900/50 text-purple-900 dark:text-purple-200 font-semibold">
-                                                                {item.cantidad_evento_deudor}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center bg-purple-50 dark:bg-purple-900/10">
-                                                            <span className="inline-block px-2 py-1 rounded-md bg-purple-200 dark:bg-purple-900/50 text-purple-900 dark:text-purple-200 font-semibold">
-                                                                {item.cantidad_evento_dañada}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center bg-red-50 dark:bg-red-900/10">
-                                                            <span className="inline-block px-2 py-1 rounded-md bg-red-200 dark:bg-red-900/50 text-red-900 dark:text-red-200 font-semibold">
-                                                                {item.cantidad_proveedor_acreedor}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center bg-red-50 dark:bg-red-900/10">
-                                                            <span className="inline-block px-2 py-1 rounded-md bg-red-200 dark:bg-red-900/50 text-red-900 dark:text-red-200 font-semibold">
-                                                                {item.cantidad_proveedor_dañada}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center bg-slate-100 dark:bg-slate-800 font-bold">
-                                                            <span className="inline-block px-3 py-1 rounded-md bg-slate-300 dark:bg-slate-600 text-slate-900 dark:text-slate-100">
-                                                                {(
-                                                                    item.cantidad_sin_liquido +
-                                                                    item.cantidad_disponible +
-                                                                    item.cantidad_cliente_deudor +
-                                                                    item.cantidad_cliente_dañada +
-                                                                    item.cantidad_evento_deudor +
-                                                                    item.cantidad_evento_dañada +
-                                                                    item.cantidad_proveedor_acreedor +
-                                                                    item.cantidad_proveedor_dañada
-                                                                ).toLocaleString()}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-center flex gap-2 justify-center flex-wrap">
+                                                        </div>
+                                                        {item.prestable_codigo && (
+                                                            <div className="pl-0 font-mono text-[10px] text-slate-500 dark:text-slate-500">{item.prestable_codigo}</div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <span
+                                                            className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                                                esEmbase
+                                                                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+                                                                    : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+                                                            }`}
+                                                        >
+                                                            {esEmbase ? '🔖 Embase' : '📦 Canastilla'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{item.almacen_nombre}</td>
+                                                    <td className="border-l border-slate-100 px-3 py-2 text-right text-emerald-700 dark:border-slate-800 dark:text-emerald-300">
+                                                        {item.cantidad_con_liquido}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right text-orange-700 dark:text-orange-300">{item.cantidad_sin_liquido}</td>
+                                                    <td className="px-3 py-2 text-right font-semibold text-slate-900 dark:text-slate-100">{item.cantidad_disponible}</td>
+                                                    <td className="border-l border-slate-100 px-3 py-2 text-right text-rose-700 dark:border-slate-800 dark:text-rose-300">
+                                                        {item.cantidad_cliente_deudor}
+                                                    </td>
+                                                    <td className={`px-3 py-2 text-right ${claseDanado(item.cantidad_cliente_dañada)}`}>{item.cantidad_cliente_dañada}</td>
+                                                    <td className="border-l border-slate-100 px-3 py-2 text-right text-violet-700 dark:border-slate-800 dark:text-violet-300">
+                                                        {item.cantidad_evento_deudor}
+                                                    </td>
+                                                    <td className={`px-3 py-2 text-right ${claseDanado(item.cantidad_evento_dañada)}`}>{item.cantidad_evento_dañada}</td>
+                                                    <td className="border-l border-slate-100 px-3 py-2 text-right text-amber-700 dark:border-slate-800 dark:text-amber-300">
+                                                        {item.cantidad_proveedor_acreedor}
+                                                    </td>
+                                                    <td className={`px-3 py-2 text-right ${claseDanado(item.cantidad_proveedor_dañada)}`}>{item.cantidad_proveedor_dañada}</td>
+                                                    <td className="border-l border-slate-100 px-3 py-2 text-right font-bold text-indigo-700 dark:border-slate-800 dark:text-indigo-300">
+                                                        {suma.toLocaleString()}
+                                                    </td>
+                                                    <td className="border-l border-slate-100 px-2 py-1.5 dark:border-slate-800">
+                                                        <div className="flex items-center justify-center gap-1">
                                                             <Button
-                                                                variant="outline"
+                                                                variant="ghost"
                                                                 size="sm"
                                                                 onClick={() => handleObtenerStockTotal(item.prestable_id)}
                                                                 disabled={stockTotalLoading === item.prestable_id}
-                                                                className="gap-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                                                                className="h-7 px-2"
                                                                 title="Ver cantidad total de stock de productos asociados"
                                                             >
                                                                 {stockTotalLoading === item.prestable_id ? '⏳' : '📊'}
                                                             </Button>
                                                             <Button
-                                                                variant="outline"
+                                                                variant="ghost"
                                                                 size="sm"
-                                                                onClick={() => router.visit(`/prestamos/stock/clientes/ajuste/${item.prestable_id}/${item.almacenes_prestables_id}`)}
-                                                                className="gap-2 bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/20 dark:hover:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                                                                onClick={() =>
+                                                                    router.visit(`/prestamos/stock/clientes/ajuste/${item.prestable_id}/${item.almacenes_prestables_id}`)
+                                                                }
+                                                                className="h-7 px-2"
+                                                                title="Ajustar stock"
                                                             >
                                                                 ⚙️
                                                             </Button>
-                                                        </td>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                {debeAgregarSeparador && (
+                                                    <tr className="h-1 bg-slate-100 dark:bg-slate-800">
+                                                        <td colSpan={14} className="p-0" />
                                                     </tr>
-                                                    {debeAgregarSeparador && (
-                                                        <tr className="border-b-2 border-slate-300 dark:border-slate-600 h-1 bg-slate-100 dark:bg-slate-800">
-                                                            <td colSpan={10} className="px-0 py-0"></td>
-                                                        </tr>
-                                                    )}
-                                                </React.Fragment>
-                                            );
-                                        })}
-                                    </>
+                                                )}
+                                            </React.Fragment>
+                                        );
+                                    })
                                 )}
                             </tbody>
                         </table>
@@ -819,108 +793,178 @@ export default function StockClientesPage({
                 </div>
             </div>
 
-            {/* Modal: Stock Total Resultado */}
+            {/* Modal: Stock total y sincronización */}
             {stockTotalResult && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white dark:bg-slate-900 rounded-lg shadow-xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700">
-                        <div className="flex items-center justify-between mb-4">
-                            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                                📊 Stock Total
-                            </h2>
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget && !syncLoading) cerrarModalStock();
+                    }}
+                >
+                    <div className="w-full max-w-2xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                        {/* Encabezado */}
+                        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    Stock total y sincronización
+                                </p>
+                                <h2 className="mt-1 truncate text-lg font-semibold text-slate-900 dark:text-slate-100">
+                                    {stockTotalResult.prestable_nombre}
+                                </h2>
+                            </div>
                             <button
-                                onClick={() => {
-                                    setStockTotalResult(null);
-                                    setSyncResult(null);
-                                }}
-                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-2xl leading-none"
+                                type="button"
+                                onClick={cerrarModalStock}
+                                disabled={syncLoading}
+                                className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                                aria-label="Cerrar"
                             >
-                                ×
+                                ✕
                             </button>
                         </div>
 
-                        {syncResult ? (
-                            <div className="space-y-4 mb-6">
-                                <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg border border-green-200 dark:border-green-800">
-                                    <p className="text-sm text-green-600 dark:text-green-300 mb-3">✅ Sincronización Exitosa</p>
-
-                                    {/* Canastilla */}
-                                    <div className="bg-white dark:bg-slate-800 p-3 rounded mb-3">
-                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">📦 Canastilla</p>
-                                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">
-                                            {syncResult.canastilla.prestable_nombre}
-                                        </p>
-                                        <p className="text-lg font-bold text-green-700 dark:text-green-200">
-                                            {syncResult.canastilla.cantidad_total_stock.toLocaleString()} unidades
-                                        </p>
-                                        <p className="text-xs text-slate-500 dark:text-slate-500 mt-1">
-                                            {syncResult.canastilla.registros_actualizados} registros actualizados
-                                        </p>
-                                    </div>
-
-                                    {/* Embase (si existe) */}
-                                    {syncResult.embase && (
-                                        <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded border border-blue-200 dark:border-blue-800">
-                                            <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 mb-1">🔖 Embase Asociado</p>
-                                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">
-                                                {syncResult.embase.prestable_nombre}
-                                            </p>
-                                            <p className="text-lg font-bold text-blue-700 dark:text-blue-200">
-                                                {syncResult.embase.cantidad_total_stock.toLocaleString()} unidades
-                                            </p>
-                                            <p className="text-xs text-blue-600 dark:text-blue-400 mt-1 font-mono">
-                                                Fórmula: {syncResult.embase.formula}
-                                            </p>
-                                            <p className="text-xs text-slate-500 dark:text-slate-500 mt-1">
-                                                {syncResult.embase.registros_actualizados} registros actualizados
-                                            </p>
-                                        </div>
-                                    )}
-
-                                    <p className="text-xs text-green-600 dark:text-green-400 mt-3 pt-3 border-t border-green-200 dark:border-green-800">
-                                        {syncResult.mensaje}
-                                    </p>
+                        <div className="space-y-4 px-5 py-4">
+                            {syncError && (
+                                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300">
+                                    ⚠️ {syncError}
                                 </div>
-                            </div>
-                        ) : (
-                            <div className="space-y-4 mb-6">
-                                <div className="bg-slate-50 dark:bg-slate-800 p-3 rounded-lg">
-                                    <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">Prestable</p>
-                                    <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                                        {stockTotalResult.prestable_nombre}
-                                    </p>
-                                </div>
-
-                                <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
-                                    <p className="text-sm text-blue-600 dark:text-blue-300 mb-2">Cantidad Total de Stock</p>
-                                    <p className="text-4xl font-bold text-blue-700 dark:text-blue-200">
-                                        {stockTotalResult.cantidad_total_stock.toLocaleString()}
-                                    </p>
-                                    <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">
-                                        Suma de stock_productos.cantidad de todos los productos asociados
-                                    </p>
-                                </div>
-                            </div>
-                        )}
-
-                        <div className="flex gap-2">
-                            {!syncResult && (
-                                <Button
-                                    onClick={() => handleSincronizarStockDisponible(stockTotalResult.prestable_id)}
-                                    disabled={syncLoading}
-                                    className="flex-1 bg-green-600 hover:bg-green-700 text-white"
-                                >
-                                    {syncLoading ? '⏳ Sincronizando...' : '✅ Sincronizar'}
-                                </Button>
                             )}
-                            <Button
-                                onClick={() => {
-                                    setStockTotalResult(null);
-                                    setSyncResult(null);
-                                }}
-                                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
-                            >
-                                Cerrar
-                            </Button>
+
+                            {syncResult ? (
+                                /* RESULTADO DE LA SINCRONIZACIÓN */
+                                <>
+                                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-300">
+                                        ✅ {syncResult.mensaje}
+                                    </div>
+                                    <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
+                                        <table className="w-full text-xs tabular-nums">
+                                            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                                                <tr>
+                                                    <th className="px-3 py-2 text-left font-medium">Prestable</th>
+                                                    <th className="px-3 py-2 text-right font-medium">Disponible</th>
+                                                    <th className="px-3 py-2 text-right font-medium">Registros</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                                <tr>
+                                                    <td className="px-3 py-2">
+                                                        <span className="font-medium text-slate-900 dark:text-slate-100">📦 {syncResult.canastilla.prestable_nombre}</span>
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right font-semibold text-emerald-700 dark:text-emerald-300">
+                                                        {syncResult.canastilla.cantidad_total_stock.toLocaleString()}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400">
+                                                        {syncResult.canastilla.registros_actualizados}
+                                                    </td>
+                                                </tr>
+                                                {syncResult.embase && (
+                                                    <tr>
+                                                        <td className="px-3 py-2">
+                                                            <span className="font-medium text-slate-900 dark:text-slate-100">🔖 {syncResult.embase.prestable_nombre}</span>
+                                                            <div className="font-mono text-[10px] text-slate-500">Fórmula: {syncResult.embase.formula}</div>
+                                                        </td>
+                                                        <td className="px-3 py-2 text-right font-semibold text-emerald-700 dark:text-emerald-300">
+                                                            {syncResult.embase.cantidad_total_stock.toLocaleString()}
+                                                        </td>
+                                                        <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400">
+                                                            {syncResult.embase.registros_actualizados}
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </>
+                            ) : (
+                                /* COMPARACIÓN ANTES DE SINCRONIZAR */
+                                <>
+                                    {(() => {
+                                        const actual = disponibleActual(stockTotalResult.prestable_id);
+                                        const fuente = stockTotalResult.cantidad_total_stock;
+                                        const diferencia = fuente - actual;
+                                        return (
+                                            <>
+                                                <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800">
+                                                    <div className="bg-white p-4 dark:bg-slate-900">
+                                                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">En productos</p>
+                                                        <p className="mt-1 text-2xl font-semibold tabular-nums text-indigo-700 dark:text-indigo-300">
+                                                            {fuente.toLocaleString()}
+                                                        </p>
+                                                        <p className="mt-1 text-[10px] text-slate-500">Suma de stock de productos asociados</p>
+                                                    </div>
+                                                    <div className="bg-white p-4 dark:bg-slate-900">
+                                                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Disponible actual</p>
+                                                        <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                                                            {actual.toLocaleString()}
+                                                        </p>
+                                                        <p className="mt-1 text-[10px] text-slate-500">En {registrosDe(stockTotalResult.prestable_id)} registro(s)</p>
+                                                    </div>
+                                                    <div className="bg-white p-4 dark:bg-slate-900">
+                                                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Diferencia</p>
+                                                        <p
+                                                            className={`mt-1 text-2xl font-semibold tabular-nums ${
+                                                                diferencia === 0
+                                                                    ? 'text-emerald-700 dark:text-emerald-300'
+                                                                    : 'text-amber-700 dark:text-amber-300'
+                                                            }`}
+                                                        >
+                                                            {diferencia > 0 ? '+' : ''}
+                                                            {diferencia.toLocaleString()}
+                                                        </p>
+                                                        <p className="mt-1 text-[10px] text-slate-500">
+                                                            {diferencia === 0 ? 'Ya está sincronizado' : 'Se ajustará al stock de productos'}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                                    Al sincronizar se reemplaza la cantidad disponible en todos los almacenes de este prestable. Si es una
+                                                    canastilla, su embase asociado se recalcula con la capacidad.
+                                                </p>
+
+                                                {confirmandoSync && (
+                                                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-300">
+                                                        ¿Confirmas la sincronización? Esta acción modifica el disponible de {registrosDe(stockTotalResult.prestable_id)}{' '}
+                                                        registro(s).
+                                                    </div>
+                                                )}
+                                            </>
+                                        );
+                                    })()}
+                                </>
+                            )}
+                        </div>
+
+                        {/* Pie con acciones */}
+                        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/60">
+                            {syncResult ? (
+                                <Button onClick={cerrarModalStock}>Cerrar y actualizar tabla</Button>
+                            ) : confirmandoSync ? (
+                                <>
+                                    <Button variant="outline" onClick={() => setConfirmandoSync(false)} disabled={syncLoading}>
+                                        Volver
+                                    </Button>
+                                    <Button
+                                        onClick={() => handleSincronizarStockDisponible(stockTotalResult.prestable_id)}
+                                        disabled={syncLoading}
+                                        className="bg-amber-600 text-white hover:bg-amber-700"
+                                    >
+                                        {syncLoading ? 'Sincronizando…' : 'Confirmar y sincronizar'}
+                                    </Button>
+                                </>
+                            ) : (
+                                <>
+                                    <Button variant="outline" onClick={cerrarModalStock}>
+                                        Cancelar
+                                    </Button>
+                                    <Button
+                                        onClick={() => setConfirmandoSync(true)}
+                                        className="bg-emerald-600 text-white hover:bg-emerald-700"
+                                    >
+                                        Sincronizar stock
+                                    </Button>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>

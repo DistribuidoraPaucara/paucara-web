@@ -313,95 +313,68 @@ export default function NotificacionesIndex({ estadisticas: initialStats }: Prop
                     </Link>
                 </div>
 
-                {/* Estadísticas */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-2">
-                        <div>
-                            <div className="text-sm font-medium text-gray-600">Total</div>
-                            <div className="text-2xl font-bold">{estadisticas.total}</div>
-                        </div>
+                {/* Estadísticas (bento) */}
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:grid-cols-4">
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Total</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">{estadisticas.total}</p>
                     </div>
-                    <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-2">
-                        <div>
-                            <div className="text-sm font-medium text-green-600">Activas</div>
-                            <div className="text-2xl font-bold">{estadisticas.activas}</div>
-                        </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Activas</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{estadisticas.activas}</p>
                     </div>
-                    <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-2">
-                        <div>
-                            <div className="text-sm font-medium text-gray-600">Inactivas</div>
-                            <div className="text-2xl font-bold">{estadisticas.inactivas}</div>
-                        </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Inactivas</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-500 dark:text-slate-400">{estadisticas.inactivas}</p>
                     </div>
-                    <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-2">
-                        <div>
-                            <div className="text-sm font-medium text-blue-600">Próximas</div>
-                            <div className="text-2xl font-bold">{estadisticas.proximas}</div>
-                        </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Próximas</p>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums text-sky-700 dark:text-sky-300">{estadisticas.proximas}</p>
                     </div>
                 </div>
 
-                {/* Filtros */}
-                <div className="space-y-2">
-                    <div className="bg-white dark:bg-gray-800 shadow p-2 rounded-lg">
-                        <div className="flex justify-between items-center">
-                            <CardTitle className="flex items-center gap-2">
-                                <Filter className="w-4 h-4" />
-                                Filtros
-                            </CardTitle>
-                            <button
-                                onClick={() => setShowFilters(!showFilters)}
-                                className="text-sm text-gray-600 hover:text-gray-900"
-                            >
-                                {showFilters ? '↑ Ocultar' : '↓ Mostrar'}
-                            </button>
-                        </div>
+                {/* Barra de filtros compacta */}
+                <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="min-w-[220px] flex-1">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Búsqueda</label>
+                        <Input
+                            placeholder="Título o descripción..."
+                            value={busqueda}
+                            onChange={(e) => setBusqueda(e.target.value)}
+                            className="h-8 text-xs"
+                        />
                     </div>
-                    {showFilters && (
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white dark:bg-gray-800 shadow rounded-lg p-2">
-                                <div>
-                                    <label className="text-sm font-medium mb-2 block">Búsqueda</label>
-                                    <Input
-                                        placeholder="Buscar por título o descripción..."
-                                        value={busqueda}
-                                        onChange={(e) => setBusqueda(e.target.value)}
-                                    />
-                                </div>
-                                <div>
-                                    <label className="text-sm font-medium mb-2 block">Tipo</label>
-                                    <Select value={filtros.tipo || 'all'} onValueChange={handleFiltroTipo}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Todos" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">Todos</SelectItem>
-                                            <SelectItem value="promocion">Promoción</SelectItem>
-                                            <SelectItem value="evento">Evento</SelectItem>
-                                            <SelectItem value="informativo">Informativo</SelectItem>
-                                            <SelectItem value="oferta">Oferta</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div>
-                                    <label className="text-sm font-medium mb-2 block">Estado</label>
-                                    <Select
-                                        value={filtros.activo === undefined ? 'all' : String(filtros.activo)}
-                                        onValueChange={handleFiltroActivo}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Todos" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">Todos</SelectItem>
-                                            <SelectItem value="true">Activas</SelectItem>
-                                            <SelectItem value="false">Inactivas</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-                        </div>
-                    )}
+                    <div className="w-full sm:w-44">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Tipo</label>
+                        <Select value={filtros.tipo || 'all'} onValueChange={handleFiltroTipo}>
+                            <SelectTrigger className="h-8 text-xs">
+                                <SelectValue placeholder="Todos" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos</SelectItem>
+                                <SelectItem value="promocion">Promoción</SelectItem>
+                                <SelectItem value="evento">Evento</SelectItem>
+                                <SelectItem value="informativo">Informativo</SelectItem>
+                                <SelectItem value="oferta">Oferta</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="w-full sm:w-44">
+                        <label className="mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Estado</label>
+                        <Select
+                            value={filtros.activo === undefined ? 'all' : String(filtros.activo)}
+                            onValueChange={handleFiltroActivo}
+                        >
+                            <SelectTrigger className="h-8 text-xs">
+                                <SelectValue placeholder="Todos" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos</SelectItem>
+                                <SelectItem value="true">Activas</SelectItem>
+                                <SelectItem value="false">Inactivas</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </div>
 
                 {/* Tabla */}
@@ -417,10 +390,10 @@ export default function NotificacionesIndex({ estadisticas: initialStats }: Prop
                                 <p>No hay notificaciones</p>
                             </div>
                         ) : (
-                            <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                            <div className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white text-xs dark:border-slate-800 dark:bg-slate-900">
                                 <Table>
-                                    <TableHeader>
-                                        <TableRow className="bg-gray-50 dark:bg-gray-700">
+                                    <TableHeader className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">
+                                        <TableRow className="border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 hover:bg-transparent dark:border-slate-800 dark:text-slate-400">
                                             <TableHead className="w-4">-</TableHead>
                                             <TableHead>Título</TableHead>
                                             <TableHead>Tipo</TableHead>
@@ -435,7 +408,7 @@ export default function NotificacionesIndex({ estadisticas: initialStats }: Prop
                                     </TableHeader>
                                     <TableBody>
                                         {notificaciones.map((notif) => (
-                                            <TableRow key={notif.id} className="hover:bg-gray-100 dark:hover:bg-gray-600">
+                                            <TableRow key={notif.id} className="border-slate-100 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
                                                 <TableCell>
                                                     <div className="flex items-center gap-2">
                                                         {notif.activo ? (
