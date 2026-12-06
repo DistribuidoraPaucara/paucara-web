@@ -371,8 +371,23 @@ class AjustesCSVService {
    * Parsea un archivo XLSX y lo convierte en array de objetos
    */
   async parsearXLSX(archivo: File): Promise<FilaAjusteCSV[]> {
+    return this.parsearHojaCalculo(archivo, 'XLSX');
+  }
+
+  /**
+   * Parsea un archivo ODS y lo convierte en array de objetos
+   */
+  async parsearODS(archivo: File): Promise<FilaAjusteCSV[]> {
+    return this.parsearHojaCalculo(archivo, 'ODS');
+  }
+
+  /**
+   * Lee la primera hoja de un XLSX/XLS/ODS con SheetJS (lee los tres formatos)
+   * y la convierte en filas de ajuste.
+   */
+  private async parsearHojaCalculo(archivo: File, formato: 'XLSX' | 'ODS'): Promise<FilaAjusteCSV[]> {
     try {
-      // Importar dinamicamente la librería xlsx
+      // Importar dinamicamente la librería xlsx (SheetJS)
       const XLSX = (await import('xlsx')).default;
 
       return new Promise((resolve, reject) => {
@@ -385,7 +400,7 @@ class AjustesCSVService {
             const worksheet = workbook.Sheets[workbook.SheetNames[0]];
 
             if (!worksheet) {
-              reject(new Error('No se encontró ninguna hoja en el archivo XLSX'));
+              reject(new Error(`No se encontró ninguna hoja en el archivo ${formato}`));
               return;
             }
 
@@ -393,11 +408,11 @@ class AjustesCSVService {
             const encabezados = XLSX.utils.sheet_to_json(worksheet, { header: 1 })[0] as string[];
 
             if (!encabezados || encabezados.length === 0) {
-              reject(new Error('El archivo XLSX no contiene encabezados'));
+              reject(new Error(`El archivo ${formato} no contiene encabezados`));
               return;
             }
 
-            const encabezadosNormalizados = encabezados.map(h => h?.toLowerCase().trim() || '');
+            const encabezadosNormalizados = encabezados.map(h => String(h ?? '').toLowerCase().trim());
 
             // Validar encabezados requeridos - nuevo formato dinámico
             const encabezadosRequeridos = ['producto', 'cantidad', 'tipo_operacion', 'tipo_motivo', 'almacen'];
@@ -407,7 +422,8 @@ class AjustesCSVService {
 
             if (encabezadosFaltantes.length > 0) {
               reject(new Error(
-                `Encabezados faltantes: ${encabezadosFaltantes.join(', ')}\n` +
+                `Encabezados faltantes: ${encabezadosFaltantes.join(', ')}
+` +
                 `Encabezados esperados: ${encabezadosRequeridos.join(', ')}`
               ));
               return;
@@ -433,13 +449,13 @@ class AjustesCSVService {
                   tipo_operacion: filaObj.tipo_operacion || '',
                   tipo_motivo: filaObj.tipo_motivo || '',
                   almacen: filaObj.almacen || '',
-                  observacion: filaObj.observacion || 'Carga masiva XLSX',
+                  observacion: filaObj.observacion || `Carga masiva ${formato}`,
                 });
               }
             });
 
             if (filas.length === 0) {
-              reject(new Error('No se encontraron filas de datos en el archivo XLSX'));
+              reject(new Error(`No se encontraron filas de datos en el archivo ${formato}`));
               return;
             }
 
@@ -450,108 +466,16 @@ class AjustesCSVService {
         };
 
         reader.onerror = () => {
-          reject(new Error('Error al leer el archivo XLSX'));
+          reject(new Error(`Error al leer el archivo ${formato}`));
         };
 
         reader.readAsArrayBuffer(archivo);
       });
     } catch (error: any) {
-      throw new Error(`Error al procesar archivo XLSX: ${error.message}`);
+      throw new Error(`Error al procesar archivo ${formato}: ${error.message}`);
     }
   }
 
-  /**
-   * Parsea un archivo ODS y lo convierte en array de objetos
-   */
-  async parsearODS(archivo: File): Promise<FilaAjusteCSV[]> {
-    try {
-      // Importar dinamicamente la librería para ODS
-      const odsModule = await import('ods');
-      const ods = odsModule.default || odsModule;
-
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-
-        reader.onload = (e) => {
-          try {
-            ods.readFile(archivo, (err: any, data: any) => {
-              if (err) {
-                reject(new Error(`Error al leer el archivo ODS: ${err.message}`));
-                return;
-              }
-
-              if (!data || !data.sheets || data.sheets.length === 0) {
-                reject(new Error('No se encontró ninguna hoja en el archivo ODS'));
-                return;
-              }
-
-              const hoja = data.sheets[0];
-              const filas: FilaAjusteCSV[] = [];
-
-              if (!hoja.data || hoja.data.length === 0) {
-                reject(new Error('La hoja está vacía'));
-                return;
-              }
-
-              const encabezados = (hoja.data[0] || []).map((h: any) => String(h || '').toLowerCase().trim());
-
-              // Validar encabezados requeridos - nuevo formato dinámico
-              const encabezadosRequeridos = ['producto', 'cantidad', 'tipo_operacion', 'tipo_motivo', 'almacen'];
-              const encabezadosFaltantes = encabezadosRequeridos.filter(
-                e => !encabezados.includes(e)
-              );
-
-              if (encabezadosFaltantes.length > 0) {
-                reject(new Error(
-                  `Encabezados faltantes: ${encabezadosFaltantes.join(', ')}\n` +
-                  `Encabezados esperados: ${encabezadosRequeridos.join(', ')}`
-                ));
-                return;
-              }
-
-              // Procesar datos
-              for (let i = 1; i < hoja.data.length; i++) {
-                const fila = hoja.data[i] || [];
-
-                // Verificar que no sea una fila vacía
-                if (fila.every((v: any) => !v || v === '')) {
-                  continue;
-                }
-
-                const filaObj: FilaAjusteCSV = {
-                  producto: String(fila[encabezados.indexOf('producto')] || '').trim(),
-                  cantidad: String(fila[encabezados.indexOf('cantidad')] || '').trim(),
-                  tipo_operacion: String(fila[encabezados.indexOf('tipo_operacion')] || '').trim(),
-                  tipo_motivo: String(fila[encabezados.indexOf('tipo_motivo')] || '').trim(),
-                  almacen: String(fila[encabezados.indexOf('almacen')] || '').trim(),
-                  observacion: String(fila[encabezados.indexOf('observacion')] || 'Carga masiva ODS').trim(),
-                };
-
-                filas.push(filaObj);
-              }
-
-              if (filas.length === 0) {
-                reject(new Error('No se encontraron filas de datos en el archivo ODS'));
-                return;
-              }
-
-              resolve(filas);
-            });
-          } catch (error: any) {
-            reject(new Error(`Error al procesar archivo ODS: ${error.message}`));
-          }
-        };
-
-        reader.onerror = () => {
-          reject(new Error('Error al leer el archivo ODS'));
-        };
-
-        reader.readAsArrayBuffer(archivo);
-      });
-    } catch (error: any) {
-      throw new Error(`Error al procesar archivo ODS: ${error.message}`);
-    }
-  }
 
   /**
    * Parsea cualquier archivo (CSV, XLSX, ODS) automáticamente detectando el formato
