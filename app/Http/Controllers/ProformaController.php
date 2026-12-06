@@ -1531,8 +1531,18 @@ class ProformaController extends Controller
                 'optimize' => true,
             ]);
 
+            // Si el servicio de conversión no está disponible, entregar el PDF
+            // (mismo criterio que el stock disponible) en lugar de un error 500.
             if (!$imageBytes) {
-                throw new \Exception('No se pudo convertir el PDF a imagen');
+                Log::warning('⚠️ Conversión a imagen no disponible - entregando PDF', [
+                    'proforma_id' => $proforma->id,
+                ]);
+
+                return response($pdfBytes)
+                    ->header('Content-Type', 'application/pdf')
+                    ->header('Content-Disposition', "attachment; filename=\"proforma_{$proforma->numero}.pdf\"")
+                    ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
+                    ->header('X-Image-Fallback', 'pdf');
             }
 
             $imagenSizeKb = round(strlen($imageBytes) / 1024, 2);

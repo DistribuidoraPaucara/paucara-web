@@ -61,3 +61,5 @@ nul
 .env.local
 **/credentials/**
 **/secrets/**
+# Configuración local de MCP (puede contener API keys)
+mcp_config*.json

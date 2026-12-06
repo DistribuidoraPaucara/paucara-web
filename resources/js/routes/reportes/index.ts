@@ -219,7 +219,7 @@ impresion.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     impresion.form = impresionForm
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::visitas
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
 export const visitas = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -234,7 +234,7 @@ visitas.definition = {
 
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::visitas
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
 visitas.url = (options?: RouteQueryOptions) => {
@@ -243,7 +243,7 @@ visitas.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::visitas
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
 visitas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -252,7 +252,7 @@ visitas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::visitas
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
 visitas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -262,7 +262,7 @@ visitas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\ReporteVisitasController::visitas
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
     const visitasForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -272,7 +272,7 @@ visitas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\ReporteVisitasController::visitas
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
         visitasForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -281,7 +281,7 @@ visitas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\ReporteVisitasController::visitas
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
         visitasForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

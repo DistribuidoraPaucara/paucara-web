@@ -1,14 +1,6 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Exports\StockActualExport;
-use App\Exports\MovimientosInventarioExport;
-use App\Exports\ProductosBajoMinimoExport;
-use App\Exports\StockValorizadoExport;
-use App\Exports\ProductosSinMovimientoExport;
-use App\Exports\VencimientosExport;
-use App\Exports\KardexProductoExport;
-use App\Exports\RotacionInventarioExport;
 use App\Helpers\ApiResponse;
 use App\Models\Almacen;
 use App\Models\MovimientoInventario;
@@ -19,7 +11,6 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Maatwebsite\Excel\Facades\Excel;
 
 class ReporteInventarioApiController extends Controller
 {

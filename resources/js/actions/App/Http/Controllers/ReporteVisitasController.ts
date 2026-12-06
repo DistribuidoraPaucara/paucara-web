@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::index
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::index
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::index
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::index
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\ReporteVisitasController::index
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\ReporteVisitasController::index
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\ReporteVisitasController::index
- * @see app/Http/Controllers/ReporteVisitasController.php:19
+ * @see app/Http/Controllers/ReporteVisitasController.php:18
  * @route '/reportes/visitas'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::exportarExcel
- * @see app/Http/Controllers/ReporteVisitasController.php:80
+ * @see app/Http/Controllers/ReporteVisitasController.php:79
  * @route '/reportes/visitas/exportar-excel'
  */
 export const exportarExcel = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ exportarExcel.definition = {
 
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::exportarExcel
- * @see app/Http/Controllers/ReporteVisitasController.php:80
+ * @see app/Http/Controllers/ReporteVisitasController.php:79
  * @route '/reportes/visitas/exportar-excel'
  */
 exportarExcel.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ exportarExcel.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::exportarExcel
- * @see app/Http/Controllers/ReporteVisitasController.php:80
+ * @see app/Http/Controllers/ReporteVisitasController.php:79
  * @route '/reportes/visitas/exportar-excel'
  */
 exportarExcel.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -112,7 +112,7 @@ exportarExcel.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\ReporteVisitasController::exportarExcel
- * @see app/Http/Controllers/ReporteVisitasController.php:80
+ * @see app/Http/Controllers/ReporteVisitasController.php:79
  * @route '/reportes/visitas/exportar-excel'
  */
 exportarExcel.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -122,7 +122,7 @@ exportarExcel.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => (
 
     /**
 * @see \App\Http\Controllers\ReporteVisitasController::exportarExcel
- * @see app/Http/Controllers/ReporteVisitasController.php:80
+ * @see app/Http/Controllers/ReporteVisitasController.php:79
  * @route '/reportes/visitas/exportar-excel'
  */
     const exportarExcelForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -132,7 +132,7 @@ exportarExcel.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => (
 
             /**
 * @see \App\Http\Controllers\ReporteVisitasController::exportarExcel
- * @see app/Http/Controllers/ReporteVisitasController.php:80
+ * @see app/Http/Controllers/ReporteVisitasController.php:79
  * @route '/reportes/visitas/exportar-excel'
  */
         exportarExcelForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -141,7 +141,7 @@ exportarExcel.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => (
         })
             /**
 * @see \App\Http\Controllers\ReporteVisitasController::exportarExcel
- * @see app/Http/Controllers/ReporteVisitasController.php:80
+ * @see app/Http/Controllers/ReporteVisitasController.php:79
  * @route '/reportes/visitas/exportar-excel'
  */
         exportarExcelForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

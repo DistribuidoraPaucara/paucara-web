@@ -3,28 +3,40 @@
 namespace App\Exports;
 
 use App\Models\VisitaPreventistaCliente;
-use Maatwebsite\Excel\Concerns\FromQuery;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithStyles;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class VisitasExport implements FromQuery, WithHeadings, WithMapping, WithStyles
+/**
+ * Reporte de visitas de preventistas en Excel (.xlsx), generado con PhpSpreadsheet.
+ */
+class VisitasExport
 {
-    protected array $filters;
+    private const ENCABEZADOS = [
+        'ID',
+        'Fecha y Hora',
+        'Preventista',
+        'Cliente',
+        'Tipo de Visita',
+        'Estado',
+        'Motivo No Atención',
+        'Dentro de Horario',
+        'Latitud',
+        'Longitud',
+        'Observaciones',
+    ];
 
-    public function __construct(array $filters = [])
+    public function __construct(private array $filters = [])
     {
-        $this->filters = $filters;
     }
 
-    public function query()
+    public function query(): Builder
     {
         $query = VisitaPreventistaCliente::with(['preventista.user', 'cliente'])
             ->orderBy('fecha_hora_visita', 'desc');
 
-        // Aplicar filtros
         if (!empty($this->filters['preventista_id'])) {
             $query->where('preventista_id', $this->filters['preventista_id']);
         }
@@ -47,24 +59,7 @@ class VisitasExport implements FromQuery, WithHeadings, WithMapping, WithStyles
         return $query;
     }
 
-    public function headings(): array
-    {
-        return [
-            'ID',
-            'Fecha y Hora',
-            'Preventista',
-            'Cliente',
-            'Tipo de Visita',
-            'Estado',
-            'Motivo No Atención',
-            'Dentro de Horario',
-            'Latitud',
-            'Longitud',
-            'Observaciones',
-        ];
-    }
-
-    public function map($visita): array
+    public function map(VisitaPreventistaCliente $visita): array
     {
         return [
             $visita->id,
@@ -81,10 +76,36 @@ class VisitasExport implements FromQuery, WithHeadings, WithMapping, WithStyles
         ];
     }
 
-    public function styles(Worksheet $sheet)
+    public function spreadsheet(): Spreadsheet
     {
-        return [
-            1 => ['font' => ['bold' => true]],
-        ];
+        $spreadsheet = new Spreadsheet();
+        $hoja = $spreadsheet->getActiveSheet();
+        $hoja->setTitle('Visitas');
+
+        $hoja->fromArray(self::ENCABEZADOS, null, 'A1');
+        $hoja->getStyle('A1:K1')->getFont()->setBold(true);
+
+        $fila = 2;
+        foreach ($this->query()->lazy() as $visita) {
+            $hoja->fromArray($this->map($visita), null, "A{$fila}");
+            $fila++;
+        }
+
+        foreach (range('A', 'K') as $columna) {
+            $hoja->getColumnDimension($columna)->setAutoSize(true);
+        }
+
+        return $spreadsheet;
+    }
+
+    public function download(string $filename): StreamedResponse
+    {
+        $escritor = new Xlsx($this->spreadsheet());
+
+        return response()->streamDownload(function () use ($escritor) {
+            $escritor->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 }
