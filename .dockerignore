@@ -69,3 +69,26 @@ pubspec.lock
 
 # Claude Code
 .claude
+
+# Variables de entorno: NUNCA dentro de la imagen
+# (antes .env entraba con COPY . y config:cache lo dejaba en bootstrap/cache)
+.env
+.env.*
+
+# Archivos que no necesita la app en ejecución
+*.md
+*.csv
+*.sh
+build.log
+database.sqlite
+mcp_config_fixed.json
+update-imports.js
+.editorconfig
+.prettierrc
+.prettierignore
+eslint.config.js
+phpunit.xml
+tests
+testsprite_tests
+scripts
+railway.json
