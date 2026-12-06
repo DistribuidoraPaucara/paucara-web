@@ -92,3 +92,6 @@ tests
 testsprite_tests
 scripts
 railway.json
+
+# Enlace local de "php artisan storage:link" (en la imagen se crea uno propio)
+public/storage

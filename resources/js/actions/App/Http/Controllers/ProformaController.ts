@@ -313,7 +313,7 @@ descargarImagen.head = (args: { proforma: number | { id: number } } | [proforma:
     descargarImagen.form = descargarImagenForm
 /**
 * @see \App\Http\Controllers\ProformaController::obtenerClienteConDeuda
- * @see app/Http/Controllers/ProformaController.php:1577
+ * @see app/Http/Controllers/ProformaController.php:1587
  * @route '/api/proformas/cliente/{clienteId}/deuda'
  */
 export const obtenerClienteConDeuda = (args: { clienteId: string | number } | [clienteId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -328,7 +328,7 @@ obtenerClienteConDeuda.definition = {
 
 /**
 * @see \App\Http\Controllers\ProformaController::obtenerClienteConDeuda
- * @see app/Http/Controllers/ProformaController.php:1577
+ * @see app/Http/Controllers/ProformaController.php:1587
  * @route '/api/proformas/cliente/{clienteId}/deuda'
  */
 obtenerClienteConDeuda.url = (args: { clienteId: string | number } | [clienteId: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -356,7 +356,7 @@ obtenerClienteConDeuda.url = (args: { clienteId: string | number } | [clienteId:
 
 /**
 * @see \App\Http\Controllers\ProformaController::obtenerClienteConDeuda
- * @see app/Http/Controllers/ProformaController.php:1577
+ * @see app/Http/Controllers/ProformaController.php:1587
  * @route '/api/proformas/cliente/{clienteId}/deuda'
  */
 obtenerClienteConDeuda.get = (args: { clienteId: string | number } | [clienteId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -365,7 +365,7 @@ obtenerClienteConDeuda.get = (args: { clienteId: string | number } | [clienteId:
 })
 /**
 * @see \App\Http\Controllers\ProformaController::obtenerClienteConDeuda
- * @see app/Http/Controllers/ProformaController.php:1577
+ * @see app/Http/Controllers/ProformaController.php:1587
  * @route '/api/proformas/cliente/{clienteId}/deuda'
  */
 obtenerClienteConDeuda.head = (args: { clienteId: string | number } | [clienteId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -375,7 +375,7 @@ obtenerClienteConDeuda.head = (args: { clienteId: string | number } | [clienteId
 
     /**
 * @see \App\Http\Controllers\ProformaController::obtenerClienteConDeuda
- * @see app/Http/Controllers/ProformaController.php:1577
+ * @see app/Http/Controllers/ProformaController.php:1587
  * @route '/api/proformas/cliente/{clienteId}/deuda'
  */
     const obtenerClienteConDeudaForm = (args: { clienteId: string | number } | [clienteId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -385,7 +385,7 @@ obtenerClienteConDeuda.head = (args: { clienteId: string | number } | [clienteId
 
             /**
 * @see \App\Http\Controllers\ProformaController::obtenerClienteConDeuda
- * @see app/Http/Controllers/ProformaController.php:1577
+ * @see app/Http/Controllers/ProformaController.php:1587
  * @route '/api/proformas/cliente/{clienteId}/deuda'
  */
         obtenerClienteConDeudaForm.get = (args: { clienteId: string | number } | [clienteId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -394,7 +394,7 @@ obtenerClienteConDeuda.head = (args: { clienteId: string | number } | [clienteId
         })
             /**
 * @see \App\Http\Controllers\ProformaController::obtenerClienteConDeuda
- * @see app/Http/Controllers/ProformaController.php:1577
+ * @see app/Http/Controllers/ProformaController.php:1587
  * @route '/api/proformas/cliente/{clienteId}/deuda'
  */
         obtenerClienteConDeudaForm.head = (args: { clienteId: string | number } | [clienteId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

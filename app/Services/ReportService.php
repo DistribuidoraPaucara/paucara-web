@@ -2,9 +2,7 @@
 
 namespace App\Services;
 
-use App\Exports\EntregasRechazadasExport;
 use Illuminate\Support\Collection;
-use Maatwebsite\Excel\Facades\Excel;
 use PDF;
 
 /**
@@ -21,7 +19,7 @@ class ReportService
 {
     /**
      * DEPRECADO: Sistema de Envíos ha sido eliminado
-     * Usar entregas en su lugar (a través de EntregasRechazadasExport u otro método de Entregas)
+     * Usar entregas en su lugar (a través de los reportes de Entregas)
      *
      * Exportar envíos a PDF (DEPRECATED)
      * @deprecated El sistema de Envíos ha sido consolidado en Entregas
@@ -33,7 +31,7 @@ class ReportService
 
     /**
      * DEPRECADO: Sistema de Envíos ha sido eliminado
-     * Usar entregas en su lugar (a través de EntregasRechazadasExport u otro método de Entregas)
+     * Usar entregas en su lugar (a través de los reportes de Entregas)
      *
      * Exportar envíos a Excel (DEPRECATED)
      * @deprecated El sistema de Envíos ha sido consolidado en Entregas
@@ -46,12 +44,9 @@ class ReportService
     /**
      * Exportar entregas rechazadas a Excel
      */
-    public function exportarEntregasRechazadasExcel(Collection $envios): \Illuminate\Http\Response
+    public function exportarEntregasRechazadasExcel(Collection $envios): never
     {
-        return Excel::download(
-            new EntregasRechazadasExport($envios),
-            'entregas_rechazadas_' . now()->format('Y-m-d_His') . '.xlsx'
-        );
+        throw new \Exception('Este método ha sido deprecado. El sistema de Envíos ha sido consolidado en Entregas.');
     }
 
     /**

@@ -70,5 +70,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Las rutas api/* responden siempre JSON (401 si no hay sesión) en vez de
+        // redirigir al login. Así una llamada fetch sin sesión no guarda su URL
+        // como destino "intended" y el login no termina mostrando JSON.
+        $exceptions->shouldRenderJsonWhen(
+            fn ($request) => $request->is('api/*') || $request->expectsJson()
+        );
     })->create();

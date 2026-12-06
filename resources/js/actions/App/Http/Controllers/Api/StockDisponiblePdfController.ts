@@ -394,12 +394,12 @@ catalogoImagenPython.head = (options?: RouteQueryOptions): RouteDefinition<'head
  * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
  * @route '/api/app/stock/imagen/test'
  */
-const test74f97cd302fe4500bf59fb78548813b5 = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: test74f97cd302fe4500bf59fb78548813b5.url(options),
+export const test = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: test.url(options),
     method: 'get',
 })
 
-test74f97cd302fe4500bf59fb78548813b5.definition = {
+test.definition = {
     methods: ["get","head"],
     url: '/api/app/stock/imagen/test',
 } satisfies RouteDefinition<["get","head"]>
@@ -409,8 +409,8 @@ test74f97cd302fe4500bf59fb78548813b5.definition = {
  * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
  * @route '/api/app/stock/imagen/test'
  */
-test74f97cd302fe4500bf59fb78548813b5.url = (options?: RouteQueryOptions) => {
-    return test74f97cd302fe4500bf59fb78548813b5.definition.url + queryParams(options)
+test.url = (options?: RouteQueryOptions) => {
+    return test.definition.url + queryParams(options)
 }
 
 /**
@@ -418,8 +418,8 @@ test74f97cd302fe4500bf59fb78548813b5.url = (options?: RouteQueryOptions) => {
  * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
  * @route '/api/app/stock/imagen/test'
  */
-test74f97cd302fe4500bf59fb78548813b5.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: test74f97cd302fe4500bf59fb78548813b5.url(options),
+test.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: test.url(options),
     method: 'get',
 })
 /**
@@ -427,8 +427,8 @@ test74f97cd302fe4500bf59fb78548813b5.get = (options?: RouteQueryOptions): RouteD
  * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
  * @route '/api/app/stock/imagen/test'
  */
-test74f97cd302fe4500bf59fb78548813b5.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
-    url: test74f97cd302fe4500bf59fb78548813b5.url(options),
+test.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
+    url: test.url(options),
     method: 'head',
 })
 
@@ -437,8 +437,8 @@ test74f97cd302fe4500bf59fb78548813b5.head = (options?: RouteQueryOptions): Route
  * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
  * @route '/api/app/stock/imagen/test'
  */
-    const test74f97cd302fe4500bf59fb78548813b5Form = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
-        action: test74f97cd302fe4500bf59fb78548813b5.url(options),
+    const testForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+        action: test.url(options),
         method: 'get',
     })
 
@@ -447,8 +447,8 @@ test74f97cd302fe4500bf59fb78548813b5.head = (options?: RouteQueryOptions): Route
  * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
  * @route '/api/app/stock/imagen/test'
  */
-        test74f97cd302fe4500bf59fb78548813b5Form.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
-            action: test74f97cd302fe4500bf59fb78548813b5.url(options),
+        testForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: test.url(options),
             method: 'get',
         })
             /**
@@ -456,8 +456,8 @@ test74f97cd302fe4500bf59fb78548813b5.head = (options?: RouteQueryOptions): Route
  * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
  * @route '/api/app/stock/imagen/test'
  */
-        test74f97cd302fe4500bf59fb78548813b5Form.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
-            action: test74f97cd302fe4500bf59fb78548813b5.url({
+        testForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: test.url({
                         [options?.mergeQuery ? 'mergeQuery' : 'query']: {
                             _method: 'HEAD',
                             ...(options?.query ?? options?.mergeQuery ?? {}),
@@ -466,91 +466,7 @@ test74f97cd302fe4500bf59fb78548813b5.head = (options?: RouteQueryOptions): Route
             method: 'get',
         })
     
-    test74f97cd302fe4500bf59fb78548813b5.form = test74f97cd302fe4500bf59fb78548813b5Form
-    /**
-* @see \App\Http\Controllers\Api\StockDisponiblePdfController::test
- * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
- * @route '/api/app/stock/imagen/test-local'
- */
-const testfb66b5768da98d3512e5d911402471bc = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: testfb66b5768da98d3512e5d911402471bc.url(options),
-    method: 'get',
-})
-
-testfb66b5768da98d3512e5d911402471bc.definition = {
-    methods: ["get","head"],
-    url: '/api/app/stock/imagen/test-local',
-} satisfies RouteDefinition<["get","head"]>
-
-/**
-* @see \App\Http\Controllers\Api\StockDisponiblePdfController::test
- * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
- * @route '/api/app/stock/imagen/test-local'
- */
-testfb66b5768da98d3512e5d911402471bc.url = (options?: RouteQueryOptions) => {
-    return testfb66b5768da98d3512e5d911402471bc.definition.url + queryParams(options)
-}
-
-/**
-* @see \App\Http\Controllers\Api\StockDisponiblePdfController::test
- * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
- * @route '/api/app/stock/imagen/test-local'
- */
-testfb66b5768da98d3512e5d911402471bc.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
-    url: testfb66b5768da98d3512e5d911402471bc.url(options),
-    method: 'get',
-})
-/**
-* @see \App\Http\Controllers\Api\StockDisponiblePdfController::test
- * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
- * @route '/api/app/stock/imagen/test-local'
- */
-testfb66b5768da98d3512e5d911402471bc.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
-    url: testfb66b5768da98d3512e5d911402471bc.url(options),
-    method: 'head',
-})
-
-    /**
-* @see \App\Http\Controllers\Api\StockDisponiblePdfController::test
- * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
- * @route '/api/app/stock/imagen/test-local'
- */
-    const testfb66b5768da98d3512e5d911402471bcForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
-        action: testfb66b5768da98d3512e5d911402471bc.url(options),
-        method: 'get',
-    })
-
-            /**
-* @see \App\Http\Controllers\Api\StockDisponiblePdfController::test
- * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
- * @route '/api/app/stock/imagen/test-local'
- */
-        testfb66b5768da98d3512e5d911402471bcForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
-            action: testfb66b5768da98d3512e5d911402471bc.url(options),
-            method: 'get',
-        })
-            /**
-* @see \App\Http\Controllers\Api\StockDisponiblePdfController::test
- * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
- * @route '/api/app/stock/imagen/test-local'
- */
-        testfb66b5768da98d3512e5d911402471bcForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
-            action: testfb66b5768da98d3512e5d911402471bc.url({
-                        [options?.mergeQuery ? 'mergeQuery' : 'query']: {
-                            _method: 'HEAD',
-                            ...(options?.query ?? options?.mergeQuery ?? {}),
-                        }
-                    }),
-            method: 'get',
-        })
-    
-    testfb66b5768da98d3512e5d911402471bc.form = testfb66b5768da98d3512e5d911402471bcForm
-
-export const test = {
-    '/api/app/stock/imagen/test': test74f97cd302fe4500bf59fb78548813b5,
-    '/api/app/stock/imagen/test-local': testfb66b5768da98d3512e5d911402471bc,
-}
-
+    test.form = testForm
 /**
 * @see \App\Http\Controllers\Api\StockDisponiblePdfController::debug
  * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:852

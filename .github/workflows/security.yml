@@ -1,0 +1,88 @@
+name: Seguridad
+
+# Falla (check en rojo) si hay vulnerabilidades en las dependencias PHP o npm,
+# o vulnerabilidades altas/críticas corregibles en la imagen Docker.
+# Para bloquear merges/despliegues: marcar estos jobs como "required status
+# checks" en la regla de la rama main, y activar "Wait for CI" en Railway.
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  schedule:
+    # Lunes 06:00 UTC: detecta vulnerabilidades nuevas aunque no haya cambios
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguridad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: Dependencias PHP
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: composer audit (producción)
+        run: |
+          docker run --rm -v "$PWD:/app" -w /app \
+            composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 \
+            audit --no-dev --locked --abandoned=report
+
+  npm:
+    name: Dependencias npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Verificar que package-lock.json esté sincronizado
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # El frontend se ejecuta en el navegador de los usuarios: se bloquea
+      # cualquier vulnerabilidad crítica en dependencias de producción.
+      - name: npm audit (producción, crítica)
+        run: npm audit --omit=dev --audit-level=critical
+
+  imagen:
+    name: Imagen Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Construir imagen
+        run: docker build -t paucara-web:ci .
+
+      - name: Verificar que .env no esté en la imagen
+        run: |
+          if docker run --rm --entrypoint sh paucara-web:ci -c 'test -e /app/.env'; then
+            echo "::error::La imagen contiene /app/.env"
+            exit 1
+          fi
+
+      - name: Escanear imagen con Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: paucara-web:ci
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'

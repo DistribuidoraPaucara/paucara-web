@@ -7,7 +7,6 @@ use App\Models\Empleado;
 use App\Exports\VisitasExport;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Maatwebsite\Excel\Facades\Excel;
 use Carbon\Carbon;
 
 class ReporteVisitasController extends Controller
@@ -91,10 +90,7 @@ class ReporteVisitasController extends Controller
 
         $filename = 'visitas_preventistas_' . now()->format('Ymd_His') . '.xlsx';
 
-        return Excel::download(
-            new VisitasExport($filters),
-            $filename
-        );
+        return (new VisitasExport($filters))->download($filename);
     }
 
     /**

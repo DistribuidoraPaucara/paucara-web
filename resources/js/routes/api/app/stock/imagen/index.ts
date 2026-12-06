@@ -1,5 +1,4 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../../../wayfinder'
-import test from './test'
 /**
 * @see \App\Http\Controllers\Api\StockDisponiblePdfController::test
  * @see app/Http/Controllers/Api/StockDisponiblePdfController.php:446
