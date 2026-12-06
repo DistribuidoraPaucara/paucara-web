@@ -10,7 +10,7 @@
 # Etapa 1: base PHP de ejecución (extensiones compiladas, sin herramientas
 # de compilación). La usan la etapa de dependencias y la imagen final.
 # =====================================================================
-FROM php:8.2-fpm-alpine3.24@sha256:dea99001700a53a56dd6d2ea88aa92e10dbcc9a1de2e60b42e0c24285682525c AS php-base
+FROM php:8.6-fpm-alpine3.24@sha256:31d659619113bbf45ca69dfb04c7220f095c2b814d58ea373204aaa237eeb2a1 AS php-base
 
 # Paquetes de ejecución:
 # - nginx: servidor web
