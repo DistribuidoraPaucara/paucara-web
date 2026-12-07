@@ -73,6 +73,8 @@ export interface MovimientoReciente {
     id: number;
     tipo: string; // 'ENTRADA_COMPRA' | 'SALIDA_VENTA' | etc
     cantidad: number;
+    cantidad_anterior?: number;
+    cantidad_posterior?: number;
     fecha: string;
     numero_documento?: string;
     stockProducto?: {

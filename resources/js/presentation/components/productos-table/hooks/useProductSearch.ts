@@ -45,14 +45,6 @@ export function useProductSearch({
 
     // ✅ Helper: Transformar respuesta de API a formato Producto
     const transformarProductoAPI = (p: any): Producto => {
-        // 🔍 Logging de entrada - verificar códigos de barras
-        if (p.nombre && (p.nombre.includes('Paceña') || p.nombre.includes('Corona'))) {
-            console.log(`🔄 [transformarProductoAPI] ENTRADA: ${p.nombre}`, {
-                codigosBarra: p.codigosBarra,
-                codigos_barras: p.codigos_barras,
-                codigos_producto: p.codigos_producto
-            });
-        }
 
         const stockDisponible = tipo === 'compra'
             ? (p.stock_disponible !== null && p.stock_disponible !== undefined ? p.stock_disponible : (p.stock || 0))
@@ -67,7 +59,6 @@ export function useProductSearch({
         if (tipo === 'compra') {
             precioVenta = p.precio_costo || 0;
             tipoPrecioUsado = 'Precio Costo';
-            console.log(`💵 [transformarProductoAPI] MODO COMPRA - ${p.nombre}: Precio Costo = ${precioVenta}`);
         }
         // ✅ MODO VENTA: Seleccionar según cliente (LICORERIA vs VENTA)
         else if (tipo === 'venta') {
@@ -79,11 +70,9 @@ export function useProductSearch({
                 if (isClienteGeneral) {
                     // ✅ CLIENTE GENERAL → buscar LICORERIA
                     tipoNombreBuscado = 'LICORERIA';
-                    console.log(`🎯 [transformarProductoAPI] Cliente es GENERAL → buscando precio ${tipoNombreBuscado}`);
                 } else {
                     // ✅ OTROS CLIENTES → buscar VENTA
                     tipoNombreBuscado = 'VENTA';
-                    console.log(`🎯 [transformarProductoAPI] Cliente es ESPECÍFICO → buscando precio ${tipoNombreBuscado}`);
                 }
 
                 // Intentar encontrar el precio por nombre exacto
@@ -97,10 +86,8 @@ export function useProductSearch({
                         precioVenta = precioBuscado.precio || 0;
                         tipoPrecioUsado = precioBuscado.nombre || precioBuscado.tipoPrecio?.nombre || tipoNombreBuscado;
                         tipoPrecioSeleccionado = precioBuscado.tipo_precio_id;
-                        console.log(`✅ [transformarProductoAPI] ${p.nombre}: Precio ${tipoNombreBuscado} encontrado = ${precioVenta}`);
                     } else {
                         // Si no encuentra el tipo buscado, usar recomendado o primero disponible
-                        console.log(`⚠️ [transformarProductoAPI] ${p.nombre}: Precio ${tipoNombreBuscado} NO encontrado, usando alternativa`);
                         if (p.tipo_precio_id_recomendado) {
                             const precioRecomendado = p.precios.find((pr: any) => pr.tipo_precio_id === p.tipo_precio_id_recomendado);
                             if (precioRecomendado) {
@@ -117,14 +104,6 @@ export function useProductSearch({
                 }
             }
 
-            // 🔍 Logging: Mostrar qué precio se seleccionó en VENTA
-            if (p.precios && p.precios.length > 0) {
-                console.log(`💰 [transformarProductoAPI] MODO VENTA - ${p.nombre} | Precio: ${precioVenta} (${tipoPrecioUsado}) | Tipos disponibles:`, p.precios.map((pr: any) => ({
-                    tipo: pr.nombre || pr.tipoPrecio?.nombre,
-                    precio: pr.precio,
-                    esMarcado: pr.tipo_precio_id === tipoPrecioSeleccionado
-                })));
-            }
         }
 
         // 🔍 VERIFICACIÓN: Intentar obtener códigos de barras desde diferentes fuentes
@@ -132,23 +111,10 @@ export function useProductSearch({
 
         if (p.codigosBarra && Array.isArray(p.codigosBarra) && p.codigosBarra.length > 0) {
             codigosBarrasExtraidos = p.codigosBarra.map((cb: any) => cb.codigo);
-            if (p.nombre && (p.nombre.includes('Paceña') || p.nombre.includes('Corona'))) {
-                console.log(`✅ [transformarProductoAPI] ${p.nombre}: Códigos de barras desde codigosBarra:`, codigosBarrasExtraidos);
-            }
         } else if (p.codigos_barras && Array.isArray(p.codigos_barras) && p.codigos_barras.length > 0) {
             codigosBarrasExtraidos = p.codigos_barras.map((cb: any) => typeof cb === 'string' ? cb : cb.codigo);
-            if (p.nombre && (p.nombre.includes('Paceña') || p.nombre.includes('Corona'))) {
-                console.log(`✅ [transformarProductoAPI] ${p.nombre}: Códigos de barras desde codigos_barras:`, codigosBarrasExtraidos);
-            }
         } else if (p.codigos_producto && Array.isArray(p.codigos_producto) && p.codigos_producto.length > 0) {
             codigosBarrasExtraidos = p.codigos_producto.map((cb: any) => cb.codigo || cb);
-            if (p.nombre && (p.nombre.includes('Paceña') || p.nombre.includes('Corona'))) {
-                console.log(`✅ [transformarProductoAPI] ${p.nombre}: Códigos de barras desde codigos_producto:`, codigosBarrasExtraidos);
-            }
-        } else {
-            if (p.nombre && (p.nombre.includes('Paceña') || p.nombre.includes('Corona'))) {
-                console.log(`⚠️ [transformarProductoAPI] ${p.nombre}: NO SE ENCONTRARON CÓDIGOS DE BARRAS en ninguna fuente`);
-            }
         }
 
         const resultado: Producto = {
@@ -177,6 +143,7 @@ export function useProductSearch({
                 precio: pr.precio
             })) || [],
             rangos: p.rangos || [], // Rangos de precio por cantidad (ventas)
+            imagen: p.imagen || null, // Imagen principal (miniatura)
             tipo_precio_id_recomendado: tipoPrecioSeleccionado || p.tipo_precio_id_recomendado,
             tipo_precio_nombre_recomendado: tipoPrecioUsado || p.tipo_precio_nombre_recomendado,
             es_combo: p.es_combo || false,
@@ -193,14 +160,6 @@ export function useProductSearch({
         // ✅ Conservar prestables relacionados (se usan para avisar del préstamo al vender)
         (resultado as any).prestables = Array.isArray(p.prestables) ? p.prestables : [];
 
-        // 🔍 Logging de salida - mostrar resumen
-        if (p.nombre && (p.nombre.includes('Paceña') || p.nombre.includes('Corona'))) {
-            console.log(`📤 [transformarProductoAPI] SALIDA: ${p.nombre}`, {
-                codigo: resultado.codigo,
-                codigos_barras: resultado.codigos_barras,
-                codigosCount: resultado.codigos_barras.length
-            });
-        }
 
         return resultado;
     };
@@ -257,15 +216,6 @@ export function useProductSearch({
                 const url = `/api/app/productos/listar?${params.toString()}`;
 
                 // 📤 LOG: Mostrar exactamente qué se envía
-                console.log('📤 [useProductSearch] PARÁMETROS ENVIADOS AL BACKEND:', {
-                    url,
-                    parametros: {
-                        limite: params.get('limite'),
-                        tipo: params.get('tipo'),
-                        almacen_id: params.get('almacen_id'),
-                        cliente_id: params.get('cliente_id')
-                    }
-                });
 
                 const response = await fetch(url);
 
@@ -278,26 +228,11 @@ export function useProductSearch({
                 const data = await response.json();
 
                 // 📥 LOG: Mostrar exactamente qué llega del backend
-                console.log('📥 [useProductSearch] RESPUESTA COMPLETA DEL BACKEND:', {
-                    success: data.success,
-                    total: data.data?.length,
-                    permiteSinStock: data.data?.filter((p: any) => p.permite_venta_sin_stock)?.length || 0,
-                    primerosProductos: data.data?.slice(0, 5).map((p: any) => ({
-                        id: p.id,
-                        nombre: p.nombre,
-                        permiteSinStock: p.permite_venta_sin_stock,
-                        stock: p.stock_disponible || p.stock,
-                        precios: p.precios?.length || 0
-                    })) || []
-                });
 
-                console.log('📊 [useProductSearch] DATOS CRUDOS:', data);
 
                 const productosAPI = data.data.map(transformarProductoAPI);
-                console.log(`📊 [useProductSearch] Productos transformados: ${productosAPI.length}`);
 
                 const productosValidos = filtrarProductosValidos(productosAPI);
-                console.log(`✅ [useProductSearch] Productos válidos (después de filtrar): ${productosValidos.length}`);
 
                 setTodosProductos(productosValidos);
                 setProductosInicioCargados(true);
@@ -316,19 +251,6 @@ export function useProductSearch({
                     isCaseSensitive: false
                 });
 
-                console.log(`✨ [useProductSearch] Fuse.js inicializado con ${productosValidos.length} productos`);
-                console.log(`%c📋 ÍNDICE DE PRODUCTOS CARGADO`, 'color: #00aa00; font-weight: bold; font-size: 14px;', {
-                    totalCargado: productosValidos.length,
-                    tipo: tipo,
-                    almacen_id: almacen_id,
-                    cliente_id: cliente_id,
-                    pesos: {
-                        nombre: 0.5,
-                        codigo: 0.3,
-                        marca: 0.1,
-                        categoria: 0.1
-                    }
-                });
             } catch (error) {
                 console.error('❌ [useProductSearch] Error cargando productos:', error);
                 setProductosInicioCargados(true);
@@ -362,7 +284,6 @@ export function useProductSearch({
         // 💾 Revisar caché primero - ✅ MODIFICADO (2026-05-26): Incluir permitirProductosSinStock en clave
         const cacheKey = `${term}_${tipo}_${almacen_id}_${cliente_id}_${permitirProductosSinStock}`;
         if (searchCacheRef.current.has(cacheKey)) {
-            console.log('✅ [useProductSearch] Resultado del caché para:', term);
             setProductosDisponibles(searchCacheRef.current.get(cacheKey) || []);
             setSearchError(null);
             return;
@@ -383,23 +304,11 @@ export function useProductSearch({
 
                 // ✅ NIVEL 2: Si Fuse.js está disponible, usar búsqueda local
                 if (useFuseSearch && fuseIndexRef.current && productosInicioCargados) {
-                    console.log('🔍 [useProductSearch] Búsqueda LOCAL con Fuse.js para:', term);
                     const resultadosFuse = fuseIndexRef.current.search(term);
                     resultados = resultadosFuse.map(r => r.item);
-                    console.log(`✨ [useProductSearch] Resultados Fuse.js: ${resultados.length} productos`);
-                    if (resultados.length > 0) {
-                        console.table(resultados.map(p => ({
-                            nombre: p.nombre,
-                            código: p.codigo,
-                            precio: p.precio_venta,
-                            stock: p.stock,
-                            unidad: p.unidad_medida_nombre
-                        })));
-                    }
                 } else {
                     // ✅ NIVEL 1: Fallback a búsqueda por API
-                    console.log('🔍 [useProductSearch] Búsqueda por API para:', term);
-                    console.log('🔐 [useProductSearch] permitirProductosSinStock:', permitirProductosSinStock); // ✅ NUEVO: Debug
+                     // ✅ NUEVO: Debug
                     const params = new URLSearchParams({
                         q: term,
                         limite: '10',
@@ -412,15 +321,6 @@ export function useProductSearch({
                     if (isClienteGeneral) params.append('cliente_general', 'true'); // ✅ NUEVO (2026-08-28): Indicar si es cliente GENERAL para que backend devuelva precios LICORERIA
 
                     const url = `/api/app/productos/buscar?${params.toString()}`;
-                    console.log('📡 [useProductSearch] URL:', url);
-                    console.log('📦 [useProductSearch] Parámetros:', {
-                        q: term,
-                        limite: '10',
-                        tipo: tipo,
-                        almacen_id: almacen_id,
-                        cliente_id: cliente_id,
-                        permitir_sin_stock: permitirProductosSinStock // ✅ NUEVO: Debug
-                    });
 
                     const response = await fetch(url);
 
@@ -430,56 +330,18 @@ export function useProductSearch({
                     }
 
                     const data = await response.json();
-                    console.log('📥 [useProductSearch] Respuesta cruda del API:', data);
-
-                    // 🔍 NUEVO: Verificar códigos de barras en el primer producto
-                    if (data.data && data.data.length > 0) {
-                        const primerProducto = data.data[0];
-                        console.log(`🏷️ [useProductSearch] Primer producto - Verificación de códigos de barras:`, {
-                            nombre: primerProducto.nombre,
-                            codigo: primerProducto.codigo || primerProducto.sku,
-                            codigo_barras: primerProducto.codigo_barras,
-                            codigosBarra: primerProducto.codigosBarra,
-                            codigos_barras: primerProducto.codigos_barras,
-                            codigos_producto: primerProducto.codigos_producto,
-                            todas_las_keys: Object.keys(primerProducto)
-                        });
-                    }
 
                     const productosAPI = data.data.map(transformarProductoAPI);
-                    console.log(`📊 [useProductSearch] Productos transformados: ${productosAPI.length}`);
-                    if (productosAPI.length > 0) {
-                        console.table(productosAPI.slice(0, 5).map(p => ({
-                            nombre: p.nombre,
-                            código: p.codigo,
-                            precio: p.precio_venta,
-                            stock: p.stock,
-                            unidad: p.unidad_medida_nombre,
-                            codigosBarras: p.codigos_barras?.length || 0
-                        })));
-                    }
 
                     resultados = filtrarProductosValidos(productosAPI);
-                    console.log(`✅ [useProductSearch] Productos válidos (después de filtrar): ${resultados.length}`);
-                    if (resultados.length > 0) {
-                        console.table(resultados.slice(0, 5).map(p => ({
-                            nombre: p.nombre,
-                            código: p.codigo,
-                            precio: p.precio_venta,
-                            stock: p.stock,
-                            unidad: p.unidad_medida_nombre
-                        })));
-                    }
                 }
 
                 // 💾 Guardar en caché
                 searchCacheRef.current.set(cacheKey, resultados);
                 setProductosDisponibles(resultados);
-                console.log(`🎯 [useProductSearch] Resultado final para mostrar: ${resultados.length} productos`);
 
                 // 🤖 Si hay 1 resultado exacto, agregar automáticamente
                 if (resultados.length === 1) {
-                    console.log('🤖 [useProductSearch] Auto-agregando producto único:', resultados[0].nombre);
                     handleAgregarProductoYLimpiar(resultados[0]);
                 }
             } catch (error) {
@@ -517,7 +379,6 @@ export function useProductSearch({
     const handleScannerResult = useCallback(async (result: string) => {
         if (!result) return;
 
-        console.log(`🔍 [Scanner] Escaneando código: "${result}"`);
 
         try {
             setIsLoading(true);
@@ -527,22 +388,14 @@ export function useProductSearch({
 
             // ✅ NIVEL 2: Si Fuse.js está disponible, buscar localmente primero
             if (useFuseSearch && fuseIndexRef.current && productosInicioCargados) {
-                console.log('🔍 [Scanner] Búsqueda LOCAL en Fuse.js para código:', result);
                 const resultadosFuse = fuseIndexRef.current.search(result, { limit: 1 });
-                console.log(`📊 [Scanner] Resultados Fuse.js: ${resultadosFuse.length} encontrados`);
                 if (resultadosFuse.length > 0) {
                     producto = resultadosFuse[0].item;
-                    console.log(`✅ [Scanner] Producto encontrado en Fuse.js:`, {
-                        nombre: producto.nombre,
-                        codigo: producto.codigo,
-                        score: resultadosFuse[0].score
-                    });
                 }
             }
 
             // ✅ Fallback a API si Fuse.js no encontró nada
             if (!producto) {
-                console.log('🔍 [Scanner] Búsqueda por API para código:', result);
                 const params = new URLSearchParams({
                     q: result,
                     tipo_busqueda: 'exacta',
@@ -556,7 +409,6 @@ export function useProductSearch({
                 if (isClienteGeneral) params.append('cliente_general', 'true'); // ✅ NUEVO (2026-08-28): Indicar si es cliente GENERAL para que backend devuelva precios LICORERIA
 
                 const url = `/api/productos/buscar?${params.toString()}`;
-                console.log('📡 [Scanner] URL:', url);
                 const response = await fetch(url);
 
                 if (!response.ok) {
@@ -565,29 +417,19 @@ export function useProductSearch({
                 }
 
                 const data = await response.json();
-                console.log('📥 [Scanner] Respuesta API:', data);
 
                 if (data.data && data.data.length > 0) {
                     producto = transformarProductoAPI(data.data[0]);
-                    console.log('✅ [Scanner] Producto encontrado en API:', {
-                        nombre: producto.nombre,
-                        codigo: producto.codigo,
-                        stock: producto.stock
-                    });
-                } else {
-                    console.log('⚠️ [Scanner] No se encontró producto con ese código');
                 }
             }
 
             if (producto) {
-                console.log('🎯 [Scanner] Validando producto:', { nombre: producto.nombre, tipo: tipo });
 
                 // ✅ Validar producto para ventas
                 if (tipo === 'venta') {
                     const esCombo = (producto as any).es_combo || false;
                     const tieneComponentes = ((producto as any).combo_items?.length || 0) > 0;
 
-                    console.log(`📋 [Scanner] Validación para venta: esCombo=${esCombo}, tieneComponentes=${tieneComponentes}, stock=${producto.stock}, precio=${producto.precio_venta}`);
 
                     if (!esCombo) {
                         if (producto.stock === 0) {
@@ -610,11 +452,9 @@ export function useProductSearch({
                     }
                 }
 
-                console.log(`✨ [Scanner] Producto validado y listo para agregar: ${producto.nombre}`);
                 handleAgregarProductoYLimpiar(producto);
                 NotificationService.success(`Producto escaneado: ${producto.nombre}`);
             } else {
-                console.log('❌ [Scanner] No se encontró producto con ese código de barras');
                 NotificationService.error('No se encontró producto con ese código de barras');
             }
         } catch (error) {

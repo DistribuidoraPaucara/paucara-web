@@ -1,5 +1,5 @@
-import { AlertCircle, ChevronDown, ChevronUp, Loader, Package } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { AlertCircle, ChevronRight, Loader2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 interface ProductoAgrupado {
     producto_id: number;
@@ -27,11 +27,26 @@ interface ProductoAgrupado {
 type EstadoEntregaVenta = 'ENTREGADO' | 'PARCIAL' | 'NO_ENTREGADO' | 'PENDIENTE' | 'POR_REVISAR';
 
 const ESTADO_ENTREGA_VENTA: Record<EstadoEntregaVenta, { nombre: string; clase: string }> = {
-    ENTREGADO: { nombre: 'Entregado', clase: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200' },
-    PARCIAL: { nombre: 'Devolución parcial', clase: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' },
-    NO_ENTREGADO: { nombre: 'No entregado', clase: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-200' },
-    PENDIENTE: { nombre: 'Sin confirmar', clase: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300' },
-    POR_REVISAR: { nombre: 'Por revisar', clase: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-200' },
+    ENTREGADO: {
+        nombre: 'Entregado',
+        clase: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30',
+    },
+    PARCIAL: {
+        nombre: 'Devolución parcial',
+        clase: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30',
+    },
+    NO_ENTREGADO: {
+        nombre: 'No entregado',
+        clase: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30',
+    },
+    PENDIENTE: {
+        nombre: 'Sin confirmar',
+        clase: 'bg-slate-50 text-slate-600 ring-slate-500/20 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-400/30',
+    },
+    POR_REVISAR: {
+        nombre: 'Por revisar',
+        clase: 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/30',
+    },
 };
 
 interface ProductosAgrupadsResponse {
@@ -51,280 +66,272 @@ interface ProductosAgrupadsProps {
     mostrarDetalleVentas?: boolean;
 }
 
+const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+const TH = 'px-3 py-2.5 text-left text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+
+const bs = (n: number | string) => `Bs ${Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cant = (n: number) => Number(n || 0).toLocaleString('es-BO', { maximumFractionDigits: 2 });
+
+function Desglose({ noEntregadas, pendientes }: { noEntregadas: number; pendientes: number }) {
+    if (noEntregadas <= 0 && pendientes <= 0) return null;
+    return (
+        <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            {noEntregadas > 0 && <span className="text-rose-600 dark:text-rose-400">{cant(noEntregadas)} no entregadas</span>}
+            {noEntregadas > 0 && pendientes > 0 && ' · '}
+            {pendientes > 0 && `${cant(pendientes)} sin confirmar`}
+        </p>
+    );
+}
+
 export default function ProductosAgrupados({ entregaId, mostrarDetalleVentas = true }: ProductosAgrupadsProps) {
     const [productos, setProductos] = useState<ProductosAgrupadsResponse | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
+    const [busqueda, setBusqueda] = useState('');
 
     useEffect(() => {
+        let cancelado = false;
         const cargarProductos = async () => {
             try {
                 setIsLoading(true);
                 setError(null);
-
-                const response = await fetch(`/api/entregas/${entregaId}/productos-agrupados`);
-
-                if (!response.ok) {
-                    throw new Error(`Error al cargar productos: ${response.status}`);
-                }
-
+                const response = await fetch(`/api/entregas/${entregaId}/productos-agrupados`, { headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error(`Error al cargar productos: ${response.status}`);
                 const data = await response.json();
-
-                if (!data.success) {
-                    throw new Error(data.message || 'Error al cargar productos');
-                }
-
-                setProductos(data.data);
-                console.log('✅ [PRODUCTOS_AGRUPADOS] Cargados:', data.data);
+                if (!data.success) throw new Error(data.message || 'Error al cargar productos');
+                if (!cancelado) setProductos(data.data);
             } catch (err) {
-                const mensaje = err instanceof Error ? err.message : 'Error desconocido';
-                setError(mensaje);
-                console.error('❌ [PRODUCTOS_AGRUPADOS] Error:', err);
+                if (!cancelado) setError(err instanceof Error ? err.message : 'Error desconocido');
             } finally {
-                setIsLoading(false);
+                if (!cancelado) setIsLoading(false);
             }
         };
-
         cargarProductos();
+        return () => {
+            cancelado = true;
+        };
     }, [entregaId]);
 
-    const toggleExpanded = (productoId: number) => {
-        const newExpanded = new Set(expandedRows);
-        if (newExpanded.has(productoId)) {
-            newExpanded.delete(productoId);
-        } else {
-            newExpanded.add(productoId);
-        }
-        setExpandedRows(newExpanded);
-    };
+    const filtrados = useMemo(() => {
+        const lista = productos?.productos ?? [];
+        const q = busqueda.trim().toLowerCase();
+        if (!q) return lista;
+        return lista.filter((p) => `${p.producto_nombre} ${p.sku ?? ''} ${p.codigo_producto ?? ''}`.toLowerCase().includes(q));
+    }, [productos, busqueda]);
+
+    const toggleExpanded = (productoId: number) =>
+        setExpandedRows((prev) => {
+            const next = new Set(prev);
+            if (next.has(productoId)) next.delete(productoId);
+            else next.add(productoId);
+            return next;
+        });
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center py-12">
-                <Loader className="mr-2 h-6 w-6 animate-spin text-blue-500" />
-                <span className="text-gray-600 dark:text-gray-400">Cargando productos...</span>
+            <div className={`${CARD} flex items-center justify-center gap-2 px-4 py-10 text-sm text-slate-500 dark:text-slate-400`}>
+                <Loader2 className="h-4 w-4 animate-spin" /> Cargando productos…
             </div>
         );
     }
 
     if (error) {
         return (
-            <div className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
-                <AlertCircle className="h-5 w-5 flex-shrink-0 text-red-600 dark:text-red-400" />
-                <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
+            <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
+                <AlertCircle className="h-4 w-4 shrink-0" /> {error}
             </div>
         );
     }
 
     if (!productos || productos.productos.length === 0) {
-        return (
-            <div className="flex items-center gap-3 rounded-lg border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-800 dark:bg-yellow-900/20">
-                <AlertCircle className="h-5 w-5 flex-shrink-0 text-yellow-600 dark:text-yellow-400" />
-                <p className="text-sm text-yellow-800 dark:text-yellow-200">No hay productos en esta entrega</p>
-            </div>
-        );
+        return <div className={`${CARD} px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400`}>No hay productos en esta entrega.</div>;
     }
 
-    // Calcular total general
-    const totalGeneral = productos.productos.reduce((sum, p) => sum + parseFloat(p.subtotal), 0);
+    const totalGeneral = productos.productos.reduce((sum, p) => sum + (parseFloat(p.subtotal) || 0), 0);
+    const totalFiltrado = filtrados.reduce((sum, p) => sum + (parseFloat(p.subtotal) || 0), 0);
+    const porcentajeEntregado = productos.cantidad_total > 0 ? Math.round((productos.cantidad_entregada / productos.cantidad_total) * 100) : 0;
+    const columnas = mostrarDetalleVentas ? 7 : 6;
 
     return (
-        <div className="space-y-6">
-            {/* Header con resumen */}
-            <div>
-                <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
-                    <Package className="h-5 w-5 text-blue-500" />
-                    Lista Generica de Productos en la Entrega # {productos.numero_entrega}
-                </h2>
-
-                {/* Tarjetas de resumen */}
-                <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="rounded-lg border border-blue-200 bg-gradient-to-br from-blue-50 to-blue-50/50 p-4 dark:border-blue-800 dark:from-blue-900/20 dark:to-blue-900/10">
-                        <p className="text-sm font-medium text-blue-700 dark:text-blue-300">Tipos de Productos</p>
-                        <p className="mt-1 text-3xl font-bold text-blue-900 dark:text-blue-100">{productos.total_items}</p>
+        <div className="space-y-4">
+            {/* Resumen */}
+            <div className={`${CARD} overflow-hidden`}>
+                <div className="grid grid-cols-2 gap-px bg-slate-200 lg:grid-cols-4 dark:bg-slate-800">
+                    <div className="bg-white px-4 py-3 dark:bg-slate-900">
+                        <p className={EYEBROW}>Productos distintos</p>
+                        <p className="mt-1 text-[22px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">{productos.total_items}</p>
                     </div>
-
-                    <div className="rounded-lg border border-green-200 bg-gradient-to-br from-green-50 to-green-50/50 p-4 dark:border-green-800 dark:from-green-900/20 dark:to-green-900/10">
-                        <p className="text-sm font-medium text-green-700 dark:text-green-300">Vendido</p>
-                        <p className="mt-1 text-3xl font-bold text-green-900 dark:text-green-100">{Math.floor(productos.cantidad_total)} unidades</p>
+                    <div className="bg-white px-4 py-3 dark:bg-slate-900">
+                        <p className={EYEBROW}>Unidades vendidas</p>
+                        <p className="mt-1 text-[22px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">{cant(productos.cantidad_total)}</p>
                     </div>
-
-                    <div className="rounded-lg border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-50/50 p-4 dark:border-emerald-800 dark:from-emerald-900/20 dark:to-emerald-900/10">
-                        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Entregado</p>
-                        <p className="mt-1 text-3xl font-bold text-emerald-900 dark:text-emerald-100">
-                            {Math.floor(productos.cantidad_entregada)} unidades
+                    <div className="bg-white px-4 py-3 dark:bg-slate-900">
+                        <p className={EYEBROW}>Unidades entregadas</p>
+                        <p className="mt-1 text-[22px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                            {cant(productos.cantidad_entregada)}
+                            <span className="ml-1.5 text-sm font-normal text-slate-500">{porcentajeEntregado}%</span>
                         </p>
-                        {(productos.cantidad_no_entregada > 0 || productos.cantidad_pendiente > 0) && (
-                            <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
-                                {productos.cantidad_no_entregada > 0 && `${productos.cantidad_no_entregada} no entregadas`}
-                                {productos.cantidad_no_entregada > 0 && productos.cantidad_pendiente > 0 && ' · '}
-                                {productos.cantidad_pendiente > 0 && `${productos.cantidad_pendiente} sin confirmar`}
-                            </p>
-                        )}
+                        <Desglose noEntregadas={productos.cantidad_no_entregada} pendientes={productos.cantidad_pendiente} />
                     </div>
-
-                    <div className="rounded-lg border border-orange-200 bg-gradient-to-br from-orange-50 to-orange-50/50 p-4 dark:border-orange-800 dark:from-orange-900/20 dark:to-orange-900/10">
-                        <p className="text-sm font-medium text-orange-700 dark:text-orange-300">Total General</p>
-                        <p className="mt-1 text-3xl font-bold text-orange-900 dark:text-orange-100">Bs. {totalGeneral.toFixed(2)}</p>
+                    <div className="bg-white px-4 py-3 dark:bg-slate-900">
+                        <p className={EYEBROW}>Total general</p>
+                        <p className="mt-1 text-[22px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">{bs(totalGeneral)}</p>
                     </div>
                 </div>
             </div>
 
             {productos.ventas_por_revisar > 0 && (
-                <div className="flex items-center gap-3 rounded-lg border border-purple-200 bg-purple-50 p-3 dark:border-purple-800 dark:bg-purple-900/20">
-                    <AlertCircle className="h-5 w-5 flex-shrink-0 text-purple-600 dark:text-purple-400" />
-                    <p className="text-sm text-purple-800 dark:text-purple-200">
-                        {productos.ventas_por_revisar} venta{productos.ventas_por_revisar === 1 ? '' : 's'} con devoluciones que no cuadran con lo
-                        vendido. Revisa el detalle de los productos marcados "Por revisar".
-                    </p>
+                <div className="flex items-center gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-[13px] text-violet-800 dark:border-violet-900/60 dark:bg-violet-950/30 dark:text-violet-200">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    {productos.ventas_por_revisar} venta{productos.ventas_por_revisar === 1 ? '' : 's'} con devoluciones que no cuadran con lo vendido.
+                    Revisa los productos marcados "Por revisar".
                 </div>
             )}
 
-            {/* Tabla de productos */}
-            <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
+            {/* Tabla */}
+            <div className={`${CARD} overflow-hidden`}>
+                <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
+                    <input
+                        type="search"
+                        value={busqueda}
+                        onChange={(e) => setBusqueda(e.target.value)}
+                        placeholder="Buscar producto o SKU…"
+                        className="h-8 w-full max-w-xs min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-[13px]! text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                    {busqueda && (
+                        <span className="text-[13px] text-slate-500 dark:text-slate-400">
+                            {filtrados.length} de {productos.productos.length}
+                        </span>
+                    )}
+                </div>
                 <div className="overflow-x-auto">
-                    <table className="w-full">
-                        {/* Header de tabla */}
-                        <thead>
-                            <tr className="border-b border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800/50">
-                                <th className="w-12 px-4 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">#</th>
-                                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">Producto</th>
-                                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">SKU</th>
-                                <th className="px-6 py-3 text-right text-sm font-semibold text-gray-900 dark:text-white">Vendido</th>
-                                <th className="px-6 py-3 text-right text-sm font-semibold text-gray-900 dark:text-white">Entregado</th>
-                                <th className="px-6 py-3 text-right text-sm font-semibold text-gray-900 dark:text-white">Precio Unitario</th>
-                                <th className="px-6 py-3 text-right text-sm font-semibold text-gray-900 dark:text-white">Subtotal</th>
-                                {mostrarDetalleVentas && (
-                                    <th className="w-12 px-6 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Detalles</th>
-                                )}
+                    <table className="w-full text-sm">
+                        <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+                            <tr>
+                                {mostrarDetalleVentas && <th className="w-8 px-2 py-2.5" />}
+                                <th className={TH}>Producto</th>
+                                <th className={TH}>SKU</th>
+                                <th className={`${TH} text-right`}>Vendido</th>
+                                <th className={`${TH} text-right`}>Entregado</th>
+                                <th className={`${TH} text-right`}>P. unit.</th>
+                                <th className={`${TH} text-right`}>Subtotal</th>
                             </tr>
                         </thead>
-
-                        {/* Body de tabla */}
-                        <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                            {/* Filas de productos */}
-                            {productos.productos.map((producto, index) => (
-                                <React.Fragment key={`producto-${producto.producto_id}`}>
-                                    {/* Fila principal del producto */}
-                                    <tr className="transition hover:bg-gray-50 dark:hover:bg-gray-800/30">
-                                        <td className="px-4 py-4 text-center font-semibold text-gray-900 dark:text-white">{index + 1}</td>
-                                        <td className="px-6 py-4">
-                                            <div>
-                                                <p className="font-medium text-gray-900 dark:text-white">{producto.producto_nombre}</p>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 text-left text-gray-900 dark:text-white">
-                                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{producto.sku}</p>
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <span className="font-semibold text-gray-900 dark:text-white">
-                                                    {producto.cantidad_total.toFixed(2)}
-                                                </span>
-                                                <p className="text-sm text-gray-500 dark:text-gray-400">{producto.unidad_medida}</p>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <span
-                                                className={`font-semibold ${
-                                                    producto.cantidad_entregada < producto.cantidad_total
-                                                        ? 'text-amber-600 dark:text-amber-400'
-                                                        : 'text-emerald-600 dark:text-emerald-400'
-                                                }`}
-                                            >
-                                                {producto.cantidad_entregada.toFixed(2)}
-                                            </span>
-                                            {(producto.cantidad_no_entregada > 0 || producto.cantidad_pendiente > 0) && (
-                                                <p className="text-xs text-gray-500 dark:text-gray-400">
-                                                    {producto.cantidad_no_entregada > 0 && `${producto.cantidad_no_entregada} no entregadas`}
-                                                    {producto.cantidad_no_entregada > 0 && producto.cantidad_pendiente > 0 && ' · '}
-                                                    {producto.cantidad_pendiente > 0 && `${producto.cantidad_pendiente} sin confirmar`}
-                                                </p>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {filtrados.length === 0 && (
+                                <tr>
+                                    <td colSpan={columnas} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
+                                        Ningún producto coincide con la búsqueda.
+                                    </td>
+                                </tr>
+                            )}
+                            {filtrados.map((producto) => {
+                                const abierto = expandedRows.has(producto.producto_id);
+                                const tieneVentas = mostrarDetalleVentas && producto.ventas.length > 0;
+                                const incompleto = producto.cantidad_entregada < producto.cantidad_total;
+                                return (
+                                    <React.Fragment key={`producto-${producto.producto_id}`}>
+                                        <tr
+                                            className={`transition-colors ${tieneVentas ? 'cursor-pointer' : ''} hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${abierto ? 'bg-slate-50/70 dark:bg-slate-800/40' : ''}`}
+                                            onClick={() => tieneVentas && toggleExpanded(producto.producto_id)}
+                                        >
+                                            {mostrarDetalleVentas && (
+                                                <td className="px-2 py-2.5 align-top">
+                                                    {tieneVentas && (
+                                                        <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${abierto ? 'rotate-90' : ''}`} />
+                                                    )}
+                                                </td>
                                             )}
-                                        </td>
-                                        <td className="px-6 py-4 text-right text-gray-900 dark:text-white">
-                                            Bs. {producto.precio_unitario.toFixed(2)}
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <span className="font-semibold text-orange-600 dark:text-orange-400">Bs. {producto.subtotal}</span>
-                                        </td>
-                                        {mostrarDetalleVentas && (
-                                            <td className="px-6 py-4 text-center">
-                                                {producto.ventas.length > 0 && (
-                                                    <button
-                                                        onClick={() => toggleExpanded(producto.producto_id)}
-                                                        className="rounded p-1 transition hover:bg-gray-200 dark:hover:bg-gray-700"
-                                                        title={expandedRows.has(producto.producto_id) ? 'Ocultar' : 'Ver detalles'}
-                                                    >
-                                                        {expandedRows.has(producto.producto_id) ? (
-                                                            <ChevronUp className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-                                                        ) : (
-                                                            <ChevronDown className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-                                                        )}
-                                                    </button>
+                                            <td className="px-3 py-2.5 align-top">
+                                                <p className="font-medium text-slate-900 dark:text-slate-100">{producto.producto_nombre}</p>
+                                                {tieneVentas && (
+                                                    <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                                                        en {producto.ventas.length} venta{producto.ventas.length === 1 ? '' : 's'}
+                                                    </p>
                                                 )}
                                             </td>
-                                        )}
-                                    </tr>
-
-                                    {/* Fila expandible - Detalles de ventas */}
-                                    {mostrarDetalleVentas && expandedRows.has(producto.producto_id) && producto.ventas.length > 0 && (
-                                        <tr className="bg-gray-50 dark:bg-gray-800/20">
-                                            <td colSpan={8} className="px-6 py-4">
-                                                <div className="space-y-2">
-                                                    <p className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                                                        Ventas ({producto.ventas.length}):
-                                                    </p>
-                                                    <div className="space-y-2">
-                                                        {producto.ventas.map((venta, idx) => (
-                                                            <div
-                                                                key={`${venta.venta_id}-${idx}`}
-                                                                className="grid grid-cols-6 gap-4 rounded border border-gray-200 bg-white p-3 text-sm dark:border-gray-700 dark:bg-gray-800/50"
-                                                            >
-                                                                <div>
-                                                                    <p className="font-medium text-gray-900 dark:text-white">{venta.venta_id}</p>
-                                                                </div>
-                                                                <div>
-                                                                    <p className="font-medium text-gray-900 dark:text-white">{venta.venta_numero}</p>
-                                                                </div>
-                                                                <div>
-                                                                    <p className="font-medium text-gray-600 dark:text-gray-400">{venta.cliente_nombre}</p>
-                                                                </div>
-                                                                <div className="text-right">
-                                                                    <p className="font-semibold text-gray-900 dark:text-white">
-                                                                        {venta.cantidad_entregada.toFixed(2)} de {venta.cantidad.toFixed(2)} | {producto.unidad_medida}
-                                                                    </p>
-                                                                </div>
-                                                                <div className="text-right">
-                                                                    <span
-                                                                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${ESTADO_ENTREGA_VENTA[venta.estado_entrega].clase}`}
-                                                                    >
-                                                                        {ESTADO_ENTREGA_VENTA[venta.estado_entrega].nombre}
-                                                                    </span>
-                                                                </div>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
+                                            <td className="px-3 py-2.5 align-top font-mono text-[12px] text-slate-500 dark:text-slate-400">{producto.sku || '—'}</td>
+                                            <td className="px-3 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
+                                                <span className="font-medium text-slate-900 dark:text-slate-100">{cant(producto.cantidad_total)}</span>
+                                                <span className="ml-1 text-[12px] text-slate-500">{producto.unidad_medida}</span>
+                                            </td>
+                                            <td className="px-3 py-2.5 text-right align-top whitespace-nowrap tabular-nums">
+                                                <span className={`font-medium ${incompleto ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                                    {cant(producto.cantidad_entregada)}
+                                                </span>
+                                                <Desglose noEntregadas={producto.cantidad_no_entregada} pendientes={producto.cantidad_pendiente} />
+                                            </td>
+                                            <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-300">
+                                                {bs(producto.precio_unitario)}
+                                            </td>
+                                            <td className="px-3 py-2.5 text-right align-top font-medium whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                                                {bs(producto.subtotal)}
                                             </td>
                                         </tr>
-                                    )}
-                                </React.Fragment>
-                            ))}
 
-                            {/* Fila de totales */}
-                            <tr className="border-t-2 border-gray-200 bg-gray-100 font-semibold dark:border-gray-700 dark:bg-gray-800">
-                                <td></td>
-                                <td className="px-6 py-4 text-gray-900 dark:text-white">TOTAL</td>
-                                <td></td>
-                                <td className="px-6 py-4 text-right text-gray-900 dark:text-white">{productos.cantidad_total.toFixed(2)}</td>
-                                <td className="px-6 py-4 text-right text-emerald-600 dark:text-emerald-400">{productos.cantidad_entregada.toFixed(2)}</td>
-                                <td className="px-6 py-4"></td>
-                                <td className="px-6 py-4 text-right text-orange-600 dark:text-orange-400">Bs. {totalGeneral.toFixed(2)}</td>
-                                {mostrarDetalleVentas && <td></td>}
-                            </tr>
+                                        {tieneVentas && abierto && (
+                                            <tr className="bg-slate-50/70 dark:bg-slate-800/30">
+                                                <td colSpan={columnas} className="px-4 pt-0 pb-3 pl-10">
+                                                    <table className="w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-[13px] dark:border-slate-700 dark:bg-slate-900">
+                                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                                            {producto.ventas.map((venta, idx) => {
+                                                                const est = ESTADO_ENTREGA_VENTA[venta.estado_entrega] ?? ESTADO_ENTREGA_VENTA.PENDIENTE;
+                                                                return (
+                                                                    <tr key={`${venta.venta_id}-${idx}`}>
+                                                                        <td className="px-3 py-1.5 whitespace-nowrap">
+                                                                            <a
+                                                                                href={`/ventas/${venta.venta_id}`}
+                                                                                onClick={(e) => e.stopPropagation()}
+                                                                                className="font-medium text-slate-900 hover:underline dark:text-slate-100"
+                                                                            >
+                                                                                #{venta.venta_id}
+                                                                            </a>
+                                                                            <span className="ml-2 font-mono text-[12px] text-slate-500">{venta.venta_numero}</span>
+                                                                        </td>
+                                                                        <td className="px-3 py-1.5 text-slate-700 dark:text-slate-300">{venta.cliente_nombre}</td>
+                                                                        <td className="px-3 py-1.5 text-right whitespace-nowrap text-slate-700 tabular-nums dark:text-slate-300">
+                                                                            {cant(venta.cantidad_entregada)} de {cant(venta.cantidad)}{' '}
+                                                                            <span className="text-slate-500">{producto.unidad_medida}</span>
+                                                                        </td>
+                                                                        <td className="px-3 py-1.5 text-right">
+                                                                            <span
+                                                                                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${est.clase}`}
+                                                                            >
+                                                                                {est.nombre}
+                                                                            </span>
+                                                                        </td>
+                                                                    </tr>
+                                                                );
+                                                            })}
+                                                        </tbody>
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </React.Fragment>
+                                );
+                            })}
                         </tbody>
+                        <tfoot className="border-t border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+                            <tr className="font-medium">
+                                {mostrarDetalleVentas && <td />}
+                                <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300" colSpan={2}>
+                                    {busqueda ? `Total (${filtrados.length} filtrados)` : 'Total'}
+                                </td>
+                                <td className="px-3 py-2.5 text-right text-slate-900 tabular-nums dark:text-slate-100">
+                                    {busqueda ? cant(filtrados.reduce((s, p) => s + p.cantidad_total, 0)) : cant(productos.cantidad_total)}
+                                </td>
+                                <td className="px-3 py-2.5 text-right text-slate-900 tabular-nums dark:text-slate-100">
+                                    {busqueda ? cant(filtrados.reduce((s, p) => s + p.cantidad_entregada, 0)) : cant(productos.cantidad_entregada)}
+                                </td>
+                                <td />
+                                <td className="px-3 py-2.5 text-right font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                    {bs(busqueda ? totalFiltrado : totalGeneral)}
+                                </td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </div>

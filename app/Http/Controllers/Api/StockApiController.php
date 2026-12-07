@@ -20,16 +20,22 @@ class StockApiController extends Controller
     {
         try {
             $validated = $request->validate([
-                'stock'           => 'required|array',
-                'almacen_filtro'  => 'nullable|string',
-                'busqueda_filtro' => 'nullable|string',
+                'stock'                 => 'required|array',
+                'almacen_filtro'        => 'nullable|string',
+                'busqueda_filtro'       => 'nullable|string',
+                'rango_stock_filtro'    => 'nullable|string',
+                'ordenamiento_filtro'   => 'nullable|string',
+                'solo_con_stock_filtro' => 'nullable|boolean',
             ]);
 
-            // Guardar en sesión
+            // Guardar en sesión (las filas llegan en el orden en que se ven en la tabla)
             session([
-                'stock_impresion'   => $validated['stock'],
-                'almacen_filtro'    => $validated['almacen_filtro'],
-                'busqueda_filtro'   => $validated['busqueda_filtro'],
+                'stock_impresion'       => $validated['stock'],
+                'almacen_filtro'        => $validated['almacen_filtro'] ?? null,
+                'busqueda_filtro'       => $validated['busqueda_filtro'] ?? null,
+                'rango_stock_filtro'    => $validated['rango_stock_filtro'] ?? null,
+                'ordenamiento_filtro'   => $validated['ordenamiento_filtro'] ?? null,
+                'solo_con_stock_filtro' => (bool) ($validated['solo_con_stock_filtro'] ?? false),
             ]);
 
             return response()->json([
@@ -194,12 +200,13 @@ class StockApiController extends Controller
 
             // Usar Venta model para filtrar exactamente como lo hace ventasParaImpresion
             $query = \App\Models\Venta::with([
-                'cliente:id,nombre,nit,telefono,email',
+                'cliente:id,nombre,razon_social,nit,telefono,email',
                 'cliente.localidad:id,nombre',
                 'usuario:id,name,email',
                 'estadoDocumento:id,codigo,nombre',
                 'moneda:id,codigo,nombre,simbolo',
-                'tipoPago:id,nombre',
+                'tipoPago:id,nombre,codigo',
+                'preventista:id,name',
                 'estadoLogistica:id,codigo,nombre',
                 'detalles.producto:id,nombre,sku,es_combo',
                 'detalles.producto.codigoPrincipal:id,codigo',
@@ -219,6 +226,9 @@ class StockApiController extends Controller
             if (!empty($filtros['numero'])) {
                 $query->where('numero', 'like', '%' . $filtros['numero'] . '%');
             }
+            if (!empty($filtros['search'])) {
+                \App\Services\Venta\VentaService::aplicarBusqueda($query, (string) $filtros['search']);
+            }
             if (!empty($filtros['cliente_id'])) {
                 $query->where('cliente_id', $filtros['cliente_id']);
             }
@@ -233,6 +243,14 @@ class StockApiController extends Controller
             }
             if (!empty($filtros['tipo_pago_id'])) {
                 $query->where('tipo_pago_id', $filtros['tipo_pago_id']);
+            }
+            if (!empty($filtros['excluir_tipo_pago_id'])) {
+                // Excluir un tipo de pago (p. ej. todos menos CRÉDITO); las ventas sin tipo de pago se conservan
+                $excluir = (int) $filtros['excluir_tipo_pago_id'];
+                $query->where(fn($q) => $q->whereNull('tipo_pago_id')->orWhere('tipo_pago_id', '!=', $excluir));
+            }
+            if (!empty($filtros['preventista_id'])) {
+                $query->where('preventista_id', $filtros['preventista_id']);
             }
             if (!empty($filtros['estado_pago'])) {
                 $query->where('estado_pago', $filtros['estado_pago']);

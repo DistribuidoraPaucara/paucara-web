@@ -28,7 +28,6 @@ class ImpresionVentasController extends Controller
             $formato = $request->get('formato', 'A4');
             $accion = $request->get('accion', 'download');
 
-            // Usar ImpresionService para generar PDF
             $impresionService = app(ImpresionService::class);
             $pdf = $impresionService->imprimirVenta($venta, $formato);
 
@@ -38,11 +37,9 @@ class ImpresionVentasController extends Controller
                 return $pdf->download($nombreArchivo);
             }
 
-            // Retornar PDF para visualización en navegador
             return $pdf->stream($nombreArchivo);
-
         } catch (\Exception $e) {
-            \Log::error('❌ Error al imprimir venta individual', [
+            \Log::error('❌ [ImpresionVentasController::imprimirIndividual] Error', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -53,7 +50,7 @@ class ImpresionVentasController extends Controller
 
     /**
      * Renderizar reporte de ventas (batch)
-     * Usa template específica para colecciones de ventas
+     * Usa plantillas propias para colecciones de ventas (A4 y ticket 80/58 mm)
      */
     public function imprimir(Request $request): Response
     {
@@ -70,38 +67,37 @@ class ImpresionVentasController extends Controller
                 'empresa_id' => $empresa?->id,
             ]);
 
-            $formato = $request->get('formato', 'A4');
+            $formato = strtoupper($request->get('formato', 'A4'));
             $accion = $request->get('accion', 'download');
 
             // Limpiar sesión
             session()->forget(['ventas_impresion', 'ventas_filtros']);
 
-            // Mapear formato a vista específica para batch (colecciones)
-            $vistaMap = [
-                'A4'        => 'impresion.ventas.hoja-completa-ventas',
-                'TICKET_80' => 'impresion.ventas.ticket-80',
-                'TICKET_58' => 'impresion.ventas.ticket-58',
+            // ✅ Las ventas YA VIENEN ORDENADAS del backend (StockApiController::prepararImpresionVentas)
+            $datos = [
+                'ventas'    => $ventas,
+                'filtros'   => $filtros,
+                'empresa'   => $empresa,
+                'logo'      => $this->logoBase64($empresa?->logo_principal),
+                'resumen'   => $this->resumen($ventas),
+                'etiquetas' => $this->etiquetasFiltros($filtros),
+                'periodo'   => $this->periodo($filtros),
+                'generadoPor' => auth()->user()?->name,
             ];
 
-            $vista = $vistaMap[$formato] ?? 'impresion.ventas.hoja-completa-ventas';
-
-            // ✅ IMPORTANTE: Las ventas YA VIENEN ORDENADAS del backend (StockApiController::prepararImpresionVentas)
-            // No aplicar ordenamiento aquí para evitar problemas de tipo de datos en PHP sorting
-            \Log::info('📋 [ImpresionVentasController::imprimir] Ventas recibidas de sesión', [
-                'cantidad' => $ventas->count(),
-                'sort_by' => $filtros['sort_by'] ?? 'id (default)',
-                'sort_order' => $filtros['sort_order'] ?? 'desc (default)',
-            ]);
-
-            // Renderizar vista HTML con las ventas (SIN re-ordenar)
-            $html = view($vista, [
-                'ventas' => $ventas,
-                'filtros' => $filtros,
-                'empresa' => $empresa,
-            ])->render();
-
-            // Convertir HTML a PDF usando DomPDF
-            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html);
+            if (in_array($formato, ['TICKET_80', 'TICKET_58'], true)) {
+                $anchoMm = $formato === 'TICKET_58' ? 58 : 80;
+                $html = view('impresion.ventas.reporte-listado-ticket', $datos + ['anchoMm' => $anchoMm])->render();
+                $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html);
+                // Ancho del rollo en puntos (1 mm = 2.8346 pt); alto estimado según cantidad de filas
+                $anchoPt = $anchoMm * 2.8346;
+                $altoPt = 300 + ($ventas->count() * 27) + (count($datos['resumen']['por_pago']) * 14) + (count($datos['etiquetas']) * 12);
+                $pdf->setPaper([0, 0, $anchoPt, max($altoPt, 400)]);
+            } else {
+                $html = view('impresion.ventas.reporte-listado-a4', $datos)->render();
+                $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html);
+                $pdf->setPaper('a4', 'portrait');
+            }
 
             $nombreArchivo = 'reporte-ventas-' . now()->format('YmdHis') . '.pdf';
 
@@ -120,5 +116,133 @@ class ImpresionVentasController extends Controller
 
             return response("Error al generar el reporte: " . $e->getMessage(), 500);
         }
+    }
+
+    /**
+     * Totales del reporte. Las ventas anuladas se cuentan aparte y no suman al monto.
+     */
+    private function resumen($ventas): array
+    {
+        $esAnulada = fn($v) => strtoupper((string) data_get($v, 'estadoDocumento.codigo', data_get($v, 'estado_documento.codigo', ''))) === 'ANULADO';
+
+        $validas = $ventas->reject($esAnulada);
+        $anuladas = $ventas->filter($esAnulada);
+        $monto = (float) $validas->sum(fn($v) => (float) data_get($v, 'total', 0));
+
+        $porPago = $validas
+            ->groupBy(fn($v) => data_get($v, 'tipoPago.nombre', data_get($v, 'tipo_pago.nombre')) ?: 'Sin tipo de pago')
+            ->map(fn($grupo, $nombre) => [
+                'nombre'   => $nombre,
+                'cantidad' => $grupo->count(),
+                'monto'    => (float) $grupo->sum(fn($v) => (float) data_get($v, 'total', 0)),
+            ])
+            ->sortByDesc('monto')
+            ->values()
+            ->all();
+
+        $porUsuario = $validas
+            ->groupBy(fn($v) => data_get($v, 'usuario.name') ?: 'Sin usuario')
+            ->map(fn($grupo, $nombre) => [
+                'nombre'   => $nombre,
+                'cantidad' => $grupo->count(),
+                'monto'    => (float) $grupo->sum(fn($v) => (float) data_get($v, 'total', 0)),
+            ])
+            ->sortByDesc('monto')
+            ->values()
+            ->all();
+
+        return [
+            'cantidad'        => $validas->count(),
+            'monto'           => $monto,
+            'promedio'        => $validas->count() > 0 ? $monto / $validas->count() : 0,
+            'anuladas'        => $anuladas->count(),
+            'monto_anuladas'  => (float) $anuladas->sum(fn($v) => (float) data_get($v, 'total', 0)),
+            'clientes'        => $validas->pluck('cliente_id')->filter()->unique()->count(),
+            'por_pago'        => $porPago,
+            'por_usuario'     => $porUsuario,
+            'moneda'          => data_get($ventas->first(), 'moneda.simbolo') ?: 'Bs',
+        ];
+    }
+
+    /** Texto del periodo a partir de fecha_desde / fecha_hasta. */
+    private function periodo(array $filtros): ?string
+    {
+        $fmt = fn($f) => $f ? \Carbon\Carbon::parse($f)->format('d/m/Y') : null;
+        $desde = $fmt($filtros['fecha_desde'] ?? null);
+        $hasta = $fmt($filtros['fecha_hasta'] ?? null);
+
+        if ($desde && $hasta) {
+            return $desde === $hasta ? $desde : "{$desde} al {$hasta}";
+        }
+        if ($desde) {
+            return "Desde el {$desde}";
+        }
+        if ($hasta) {
+            return "Hasta el {$hasta}";
+        }
+
+        return null;
+    }
+
+    /** Filtros aplicados en lenguaje legible (sin fechas ni orden, que se muestran aparte). */
+    private function etiquetasFiltros(array $filtros): array
+    {
+        $etiquetas = [];
+        $valor = fn($k) => $filtros[$k] ?? null;
+
+        if ($valor('search')) {
+            $etiquetas[] = 'Búsqueda: “' . $valor('search') . '”';
+        }
+        if ($valor('id')) {
+            $etiquetas[] = 'Folio #' . $valor('id');
+        }
+        if ($valor('numero')) {
+            $etiquetas[] = 'Número: ' . $valor('numero');
+        }
+        if ($valor('id_desde') || $valor('id_hasta')) {
+            $etiquetas[] = 'Folios ' . ($valor('id_desde') ?: '…') . ' – ' . ($valor('id_hasta') ?: '…');
+        }
+        if ($valor('cliente_id') && is_numeric($valor('cliente_id'))) {
+            $etiquetas[] = 'Cliente: ' . (\App\Models\Cliente::find($valor('cliente_id'))?->nombre ?? '#' . $valor('cliente_id'));
+        }
+        if ($valor('estado_documento_id')) {
+            $etiquetas[] = 'Estado: ' . (\App\Models\EstadoDocumento::find($valor('estado_documento_id'))?->nombre ?? $valor('estado_documento_id'));
+        }
+        if ($valor('tipo_pago_id')) {
+            $etiquetas[] = 'Pago: ' . (\App\Models\TipoPago::find($valor('tipo_pago_id'))?->nombre ?? $valor('tipo_pago_id'));
+        }
+        if ($valor('excluir_tipo_pago_id')) {
+            $etiquetas[] = 'Pago: todos menos ' . (\App\Models\TipoPago::find($valor('excluir_tipo_pago_id'))?->nombre ?? $valor('excluir_tipo_pago_id'));
+        }
+        if ($valor('usuario_id')) {
+            $etiquetas[] = 'Creada por: ' . (\App\Models\User::find($valor('usuario_id'))?->name ?? '#' . $valor('usuario_id'));
+        }
+        if ($valor('preventista_id')) {
+            $etiquetas[] = 'Preventista: ' . (\App\Models\User::find($valor('preventista_id'))?->name ?? '#' . $valor('preventista_id'));
+        }
+        if ($valor('monto_min') || $valor('monto_max')) {
+            $etiquetas[] = 'Monto ' . ($valor('monto_min') ?: '0') . ' – ' . ($valor('monto_max') ?: '∞');
+        }
+
+        return $etiquetas;
+    }
+
+    /** Logo de la empresa embebido en base64 (DomPDF no siempre resuelve rutas públicas). */
+    private function logoBase64(?string $ruta): ?string
+    {
+        if (! $ruta) {
+            return null;
+        }
+        if (str_starts_with($ruta, 'data:')) {
+            return $ruta;
+        }
+        $path = public_path(ltrim(parse_url($ruta, PHP_URL_PATH) ?? $ruta, '/'));
+        if (! is_file($path)) {
+            return null;
+        }
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif'][$ext] ?? null;
+
+        return $mime ? 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path)) : null;
     }
 }

@@ -14,7 +14,6 @@ import { ProformaRechazoModal } from './components/modals/ProformaRechazoModal';
 // Domain entities (centralized type definitions)
 import type {
     ProformaAppExterna,
-    DashboardLogisticaStats,
     DashboardLogisticaProps,
 } from '@/domain/entities/logistica';
 
@@ -40,13 +39,7 @@ interface DashboardProps extends DashboardLogisticaProps {
     } | null;
 }
 
-export default function LogisticaDashboard({ estadisticas, proformasRecientes, localidades, usuariosAprobadores, estadosLogistica, dashboardStats }: DashboardProps) {
-    // ✅ OPTIMIZADO: Reducir logs de debug en producción
-    if (process.env.NODE_ENV === 'development') {
-        console.log('📊 Dashboard cargado:', { proformasTotal: proformasRecientes.total });
-    }
-    // Estados principales
-    const [stats] = useState<DashboardLogisticaStats>(estadisticas);
+export default function LogisticaDashboard({ proformasRecientes, localidades, usuariosAprobadores, estadosLogistica }: DashboardProps) {
     const [proformas, setProformas] = useState<ProformaAppExterna[]>(proformasRecientes.data);
 
     // Hooks de filtros
@@ -73,13 +66,6 @@ export default function LogisticaDashboard({ estadisticas, proformasRecientes, l
         autoRefresh: false,
         refreshInterval: 30,
     }); */
-
-    // Debug: Log datos recibidos
-    useEffect(() => {
-        console.log('=== LOGISTICA DASHBOARD DEBUG ===');
-        console.log('Stats from Inertia (estadisticas):', stats);
-        console.log('================================');
-    }, [stats]);
 
     // Hook de modal de rechazo
     const {
@@ -109,37 +95,14 @@ export default function LogisticaDashboard({ estadisticas, proformasRecientes, l
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [proformasRecientes]);
 
-    // ✅ NOTA: El backend aplica automáticamente filtro por defecto (desde ayer hasta hoy)
-    // cuando no se proporcionan parámetros de fecha_entrega_solicitada
-    useEffect(() => {
-        const urlParams = new URLSearchParams(window.location.search);
-
-        console.log('🔍 [Dashboard] Cargado. Backend aplicará filtro por defecto (ayer-hoy) si no hay parámetros');
-        console.log('   URL params:', urlParams.toString() || 'NINGUNO');
-    }, []);
+    // Nota: el backend aplica un rango de entrega por defecto (ayer–hoy) cuando no
+    // llegan parámetros de fecha_entrega_solicitada.
 
     // Verificar si proforma está vencida
     const estaVencida = (proforma: ProformaAppExterna): boolean => {
         if (!proforma.fecha_vencimiento) return false;
         const fechaVenc = new Date(proforma.fecha_vencimiento);
         return fechaVenc < new Date() && !['RECHAZADA', 'CONVERTIDA'].includes(proforma.estado);
-    };
-
-    // Badge de estado
-    // Fase 3.7: Este función muestra emojis + texto
-    // Nota: En Fase 3.8+, considerar refactorizar para usar ProformaEstadoBadge component
-    // que ahora tiene integración completa con hooks dinámicos
-    const getEstadoBadge = (estado: string) => {
-        const emojis: Record<string, string> = {
-            'PENDIENTE': '🟡',
-            'APROBADA': '🟢',
-            'RECHAZADA': '🔴',
-            'CONVERTIDA': '🔵',
-            'VENCIDA': '⚫'
-        };
-
-        const emoji = emojis[estado] || '';
-        return `${emoji} ${estado}`;
     };
 
     // Ver proforma
@@ -163,7 +126,7 @@ export default function LogisticaDashboard({ estadisticas, proformasRecientes, l
         <AppLayout breadcrumbs={[{ title: 'Pedidos', href: '/logistica/dashboard' }]}>
             <Head title="Pedidos" />
 
-            <div className="space-y-6 p-4 bg-white dark:bg-slate-950 min-h-screen">
+            <div className="flex min-h-full flex-1 flex-col bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
                 {/* Sección de Proformas */}
                 <ProformasSection
                     proformas={proformas}
@@ -207,11 +170,12 @@ export default function LogisticaDashboard({ estadisticas, proformasRecientes, l
                     setFiltroHoraEntregaSolicitadaDesde={proformaFilters.setFiltroHoraEntregaSolicitadaDesde}
                     filtroHoraEntregaSolicitadaHasta={proformaFilters.filtroHoraEntregaSolicitadaHasta}
                     setFiltroHoraEntregaSolicitadaHasta={proformaFilters.setFiltroHoraEntregaSolicitadaHasta}
+                    todasLasFechas={proformaFilters.todasLasFechas}
+                    setTodasLasFechas={proformaFilters.setTodasLasFechas}
                     cambiarPagina={proformaFilters.cambiarPagina}
                     onVerProforma={handleVerProforma}
                     onEditarProforma={handleEditarProforma}
                     onRechazarProforma={handleRechazarProforma}
-                    getEstadoBadge={getEstadoBadge}
                     estaVencida={estaVencida}
                 />
 

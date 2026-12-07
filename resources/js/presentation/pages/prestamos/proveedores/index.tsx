@@ -532,7 +532,7 @@ export default function PrestamosProveedoresIndex() {
                                 <p className="mb-6 text-gray-600 dark:text-gray-400">
                                     Crea tu primer préstamo haciendo clic en el botón "Nuevo Préstamo"
                                 </p>
-                                <a href="/prestamos/proveedores/crear">
+                                <a href="/prestamos/proveedores/prestamos/crear">
                                     <Button className="gap-2">
                                         <Plus size={20} />
                                         Crear Préstamo

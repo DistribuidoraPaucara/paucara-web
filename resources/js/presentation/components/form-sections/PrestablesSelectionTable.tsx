@@ -1,6 +1,6 @@
-import React, { useRef, useEffect, useState } from 'react';
-import { Search, Trash2, AlertCircle } from 'lucide-react';
 import type { Prestable } from '@/domain/entities/prestamos';
+import { CornerDownRight, PackageOpen, Plus, Search, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 interface PrestamoItem {
     prestable_id: number;
@@ -32,9 +32,26 @@ interface PrestablesSelectionTableProps {
     canastillasUsadasEnVenta?: Map<number, number>;
 }
 
+type Variante = 'canastilla' | 'embase-vinculado' | 'embase-suelto' | 'otro';
+
+const PILL: Record<Variante, { texto?: string; clase: string }> = {
+    canastilla: { texto: 'Canastilla', clase: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/30' },
+    'embase-vinculado': {
+        texto: 'Embase',
+        clase: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30',
+    },
+    'embase-suelto': {
+        texto: 'Embase suelto',
+        clase: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30',
+    },
+    otro: { clase: 'bg-slate-50 text-slate-600 ring-slate-500/20 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-400/30' },
+};
+
+const n = (v: number) => v.toLocaleString('es-BO');
+
 export default function PrestablesSelectionTable({
-    label = '🔍 Buscar Prestables',
-    placeholder = 'Busca por nombre o código...',
+    label = 'Prestables',
+    placeholder = 'Buscar por nombre o código…',
     prestables,
     items,
     almacenes = [],
@@ -49,623 +66,306 @@ export default function PrestablesSelectionTable({
     esPrestamoProveedor = false,
     canastillasUsadasEnVenta,
 }: PrestablesSelectionTableProps) {
-    const [searchValue, setSearchValue] = useState('');
-    const [showSuggestions, setShowSuggestions] = useState(false);
-    const searchRef = useRef<HTMLInputElement>(null);
-    const suggestionsRef = useRef<HTMLDivElement>(null);
+    const [busqueda, setBusqueda] = useState('');
+    const [abierto, setAbierto] = useState(false);
+    const [activo, setActivo] = useState(0);
+    const contenedorRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        const handleClickOutside = (e: MouseEvent) => {
-            if (
-                suggestionsRef.current &&
-                !suggestionsRef.current.contains(e.target as Node) &&
-                searchRef.current &&
-                !searchRef.current.contains(e.target as Node)
-            ) {
-                setShowSuggestions(false);
-            }
+        const fuera = (e: MouseEvent) => {
+            if (contenedorRef.current && !contenedorRef.current.contains(e.target as Node)) setAbierto(false);
         };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        document.addEventListener('mousedown', fuera);
+        return () => document.removeEventListener('mousedown', fuera);
     }, []);
 
-    // Helper: obtener nombres de almacenes
-    const getAlmacenesDisplay = (item: PrestamoItem) => {
-        const almacenesAMostrar = (item.almacenes && item.almacenes.length > 0)
-            ? item.almacenes
-            : (item.almacenes_ids || []).map(id => ({ almacenes_prestables_id: id, cantidad: item.cantidad }));
+    const disponibles = useMemo(() => prestables.filter((p) => p.activo && getStockDisponibleTotal(p) > 0), [prestables, getStockDisponibleTotal]);
 
-        if (almacenesAMostrar.length === 0) {
-            return <span className="text-gray-500 text-xs">—</span>;
+    const resultados = useMemo(() => {
+        const q = busqueda.trim().toLowerCase();
+        if (!q) return disponibles;
+        return disponibles.filter((p) => p.nombre.toLowerCase().includes(q) || (p.codigo || '').toLowerCase().includes(q));
+    }, [busqueda, disponibles]);
+
+    useEffect(() => setActivo(0), [busqueda]);
+
+    const elegir = (p: Prestable) => {
+        onSelectItem(p);
+        setBusqueda('');
+        setAbierto(false);
+    };
+
+    const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setAbierto(true);
+            setActivo((i) => Math.min(i + 1, resultados.length - 1));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setActivo((i) => Math.max(i - 1, 0));
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (abierto && resultados[activo]) elegir(resultados[activo]);
+        } else if (e.key === 'Escape') {
+            setAbierto(false);
         }
+    };
+
+    /** Stock de los almacenes del ítem (o del almacén de cabecera), descontando canastillas ya usadas en la venta. */
+    const stockDelItem = (prestable: Prestable, item: PrestamoItem) => {
+        let total = 0;
+        if (item.almacenes && item.almacenes.length > 0) {
+            item.almacenes.forEach((a) => {
+                const s = prestable.stocks?.find((st) => Number(st.almacenes_prestables_id) === a.almacenes_prestables_id);
+                total += s ? Number(s.cantidad_disponible || 0) : 0;
+            });
+        } else if (almacen_prestable_id) {
+            const s = prestable.stocks?.find((st) => Number(st.almacenes_prestables_id) === almacen_prestable_id);
+            total = s ? Number(s.cantidad_disponible || 0) : 0;
+        }
+        if (canastillasUsadasEnVenta && prestable.tipo === 'CANASTILLA') {
+            total = Math.max(0, total - (canastillasUsadasEnVenta.get(Number(prestable.id)) || 0));
+        }
+        return total;
+    };
+
+    const nombreAlmacen = (id: number) => almacenes.find((a) => a.id === id)?.nombre || `Almacén #${id}`;
+
+    const mostrarAlmacen = !!onEditAlmacenes && !esPrestamoProveedor;
+    const mostrarStock = !!almacen_prestable_id;
+    const columnas = 4 + (mostrarAlmacen ? 1 : 0) + (mostrarStock ? 1 : 0);
+
+    // Filas: cada canastilla seguida de sus embases automáticos; luego embases sueltos y otros
+    const filas = useMemo(() => {
+        const vistas = new Set<string>();
+        const out: { item: PrestamoItem; prestable: Prestable; variante: Variante; vinculados?: number }[] = [];
+        items.forEach((item) => {
+            const clave = `${item.prestable_id}-${item.isAutomaticEmbase === true ? 'auto' : 'manual'}`;
+            if (vistas.has(clave)) return;
+            const prestable = prestables.find((p) => Number(p.id) === item.prestable_id);
+            if (!prestable) return;
+
+            if (prestable.tipo === 'CANASTILLA') {
+                const embases = items.filter((e) => {
+                    const ep = prestables.find((p) => Number(p.id) === e.prestable_id);
+                    return ep?.tipo === 'EMBASES' && e.isAutomaticEmbase === true && (ep as any).prestable_relacionado_id === prestable.id;
+                });
+                out.push({ item, prestable, variante: 'canastilla', vinculados: embases.length });
+                vistas.add(`${item.prestable_id}-auto`);
+                embases.forEach((e) => {
+                    const ep = prestables.find((p) => Number(p.id) === e.prestable_id);
+                    if (!ep) return;
+                    out.push({ item: e, prestable: ep, variante: 'embase-vinculado' });
+                    vistas.add(`${e.prestable_id}-auto`);
+                });
+            } else if (prestable.tipo === 'EMBASES' && !item.isAutomaticEmbase) {
+                out.push({ item, prestable, variante: 'embase-suelto' });
+                vistas.add(`${item.prestable_id}-manual`);
+            } else if (prestable.tipo !== 'EMBASES') {
+                out.push({ item, prestable, variante: 'otro' });
+                vistas.add(`${item.prestable_id}-manual`);
+            }
+        });
+        return out;
+    }, [items, prestables]);
+
+    const celdaAlmacen = (item: PrestamoItem, variante: Variante) => {
+        const lista =
+            item.almacenes && item.almacenes.length > 0
+                ? item.almacenes
+                : (item.almacenes_ids || []).map((id) => ({ almacenes_prestables_id: id, cantidad: item.cantidad }));
+        const contenido =
+            lista.length > 0 ? (
+                <span className="flex flex-col gap-0.5">
+                    {lista.map((a, i) => (
+                        <span key={i} className="whitespace-nowrap">
+                            {nombreAlmacen(a.almacenes_prestables_id)} <span className="text-slate-400 tabular-nums">· {n(a.cantidad)}</span>
+                        </span>
+                    ))}
+                </span>
+            ) : almacen_prestable_id ? (
+                <span className="text-slate-500 dark:text-slate-400">{nombreAlmacen(almacen_prestable_id)}</span>
+            ) : (
+                <span className="text-rose-600 dark:text-rose-400">Sin almacén</span>
+            );
+
+        // El embase vinculado se reparte desde el modal de su canastilla
+        if (variante === 'embase-vinculado') return <span className="text-[13px] text-slate-600 dark:text-slate-300">{contenido}</span>;
 
         return (
-            <div className="flex flex-col gap-1">
-                {almacenesAMostrar.map((almData, idx) => {
-                    const almacenInfo = almacenes.find(a => a.id === almData.almacenes_prestables_id);
-                    const almacenNombre = almacenInfo?.nombre || `Almacén #${almData.almacenes_prestables_id}`;
-                    return (
-                        <div key={idx} className="text-xs bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded text-blue-700 dark:text-blue-300">
-                            {almacenNombre} ({almData.cantidad})
-                        </div>
-                    );
-                })}
-            </div>
+            <button
+                type="button"
+                onClick={() => onEditAlmacenes?.(item, items.indexOf(item))}
+                title="Repartir entre almacenes"
+                className="rounded-md border border-dashed border-slate-300 px-2 py-1 text-left text-[13px] text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+                {contenido}
+            </button>
         );
     };
 
-    // Helper: Obtener stock total de almacenes seleccionados en el item
-    const getStockDisponibleDelItem = (prestable: Prestable, item: PrestamoItem) => {
-        // Si el item tiene almacenes seleccionados, calcular stock de esos almacenes
-        const almacenesDelItem = (item.almacenes && item.almacenes.length > 0)
-            ? item.almacenes
-            : [];
-
-        let stockTotal = 0;
-
-        if (almacenesDelItem.length > 0) {
-            // Calcular stock total de los almacenes seleccionados
-            almacenesDelItem.forEach(almData => {
-                const stock = prestable.stocks?.find(
-                    s => Number(s.almacenes_prestables_id) === almData.almacenes_prestables_id
-                );
-                stockTotal += stock ? Number(stock.cantidad_disponible || 0) : 0;
-            });
-        } else if (almacen_prestable_id) {
-            // Si no hay almacenes en el item y hay almacén de cabecera, usar ese
-            const stock = prestable.stocks?.find(
-                s => Number(s.almacenes_prestables_id) === almacen_prestable_id
+    const celdaStock = (prestable: Prestable, item: PrestamoItem) => {
+        const stock = stockDelItem(prestable, item);
+        if (esPrestamoProveedor) {
+            return (
+                <>
+                    <p className="text-slate-900 tabular-nums dark:text-slate-100">{n(stock)}</p>
+                    <p className="text-[12px] text-slate-500 tabular-nums">Tras recibir {n(stock + item.cantidad)}</p>
+                </>
             );
-            stockTotal = stock ? Number(stock.cantidad_disponible || 0) : 0;
         }
-
-        // ✅ NUEVO: Restar canastillas usadas en la venta (si aplica)
-        if (canastillasUsadasEnVenta && prestable.tipo === 'CANASTILLA') {
-            const canastillasUsadas = canastillasUsadasEnVenta.get(prestable.id) || 0;
-            stockTotal = Math.max(0, stockTotal - canastillasUsadas);
-        }
-
-        return stockTotal;
+        const resto = stock - item.cantidad;
+        return (
+            <>
+                <p className="text-slate-900 tabular-nums dark:text-slate-100">{n(stock)}</p>
+                <p className={`text-[12px] tabular-nums ${resto < 0 ? 'font-medium text-rose-600 dark:text-rose-400' : 'text-slate-500'}`}>
+                    {resto < 0 ? `Faltan ${n(-resto)}` : `Quedan ${n(resto)}`}
+                </p>
+            </>
+        );
     };
-
-    const handleSearchChange = (query: string) => {
-        setSearchValue(query);
-        setShowSuggestions(query.trim().length > 0);
-    };
-
-    const handleSelectItem = (prestable: Prestable) => {
-        onSelectItem(prestable);
-        setShowSuggestions(false);
-        setSearchValue('');
-    };
-
-    const availablePrestables = prestables.filter(
-        (p) => p.activo && getStockDisponibleTotal(p) > 0
-    );
-
-    const searchResults = searchValue.trim()
-        ? availablePrestables.filter(
-            (p) =>
-                p.nombre.toLowerCase().includes(searchValue.toLowerCase()) ||
-                p.codigo.toLowerCase().includes(searchValue.toLowerCase())
-        )
-        : [];
 
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
             {/* Buscador */}
-            <div className="relative">
-                <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
-                    {label}
-                </label>
+            <div className="relative" ref={contenedorRef}>
+                {label && <label className="mb-1 block text-[13px] font-medium text-slate-600 dark:text-slate-300">{label}</label>}
                 <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
-                        ref={searchRef}
                         type="text"
-                        placeholder={placeholder}
-                        value={searchValue}
-                        onChange={(e) => handleSearchChange(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
+                        placeholder={loading ? 'Cargando prestables…' : placeholder}
+                        value={busqueda}
+                        disabled={loading}
+                        onChange={(e) => {
+                            setBusqueda(e.target.value);
+                            setAbierto(true);
+                        }}
+                        onFocus={() => setAbierto(true)}
+                        onKeyDown={onKeyDown}
+                        className="h-9 w-full rounded-md border border-slate-200 bg-white pr-3 pl-8 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     />
-                    {loading && (
-                        <div className="absolute right-3 top-2.5">
-                            <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-blue-500"></div>
-                        </div>
-                    )}
                 </div>
 
-                {/* Sugerencias */}
-                {showSuggestions && searchResults.length > 0 && (
-                    <div
-                        ref={suggestionsRef}
-                        className="absolute top-full left-0 right-0 z-50 mt-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"
-                    >
-                        {searchResults.map((item) => {
-                            const isCanastilla = item.tipo === 'CANASTILLA';
-                            const icon = isCanastilla ? '📦' : '🔖';
-                            const typeLabel = isCanastilla ? 'Canastilla' : 'Embase';
-                            const typeBgColor = isCanastilla ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300';
-
-                            return (
-                                <button
-                                    key={item.id}
-                                    onClick={() => handleSelectItem(item)}
-                                    className="flex w-full items-center justify-between border-b border-slate-100 px-4 py-3 text-left transition hover:bg-blue-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                                >
-                                    <div className="flex-1">
-                                        <p className="font-medium text-slate-900 dark:text-slate-100">{icon} {item.nombre}</p>
-                                        <div className="flex items-center gap-2 mt-1">
-                                            <p className="text-xs text-slate-500 dark:text-slate-400">{item.codigo}</p>
-                                            <span className={`px-2 py-0.5 rounded text-xs font-semibold ${typeBgColor}`}>
-                                                {typeLabel}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <span className="ml-2 rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
-                                        +
-                                    </span>
-                                </button>
-                            );
-                        })}
+                {abierto && (
+                    <div className="absolute top-full right-0 left-0 z-30 mt-1 max-h-72 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                        {resultados.length === 0 ? (
+                            <p className="px-3 py-2.5 text-[13px] text-slate-500 dark:text-slate-400">
+                                {busqueda ? `Sin prestables con stock para “${busqueda}”` : 'No hay prestables con stock disponible'}
+                            </p>
+                        ) : (
+                            resultados.map((p, i) => {
+                                const v: Variante = p.tipo === 'CANASTILLA' ? 'canastilla' : p.tipo === 'EMBASES' ? 'embase-vinculado' : 'otro';
+                                return (
+                                    <button
+                                        type="button"
+                                        key={p.id}
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onMouseEnter={() => setActivo(i)}
+                                        onClick={() => elegir(p)}
+                                        className={`flex w-full items-center gap-3 px-3 py-2 text-left ${i === activo ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
+                                    >
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">{p.nombre}</span>
+                                            <span className="font-mono text-[12px] text-slate-500 dark:text-slate-400">{p.codigo}</span>
+                                        </span>
+                                        <span className={`shrink-0 rounded-full px-1.5 py-px text-[11px] font-medium ring-1 ring-inset ${PILL[v].clase}`}>
+                                            {PILL[v].texto ?? p.tipo}
+                                        </span>
+                                        <span className="w-20 shrink-0 text-right text-[12px] text-slate-500 tabular-nums dark:text-slate-400">
+                                            {n(getStockDisponibleTotal(p))} disp.
+                                        </span>
+                                        <Plus className="h-4 w-4 shrink-0 text-slate-400" />
+                                    </button>
+                                );
+                            })
+                        )}
                     </div>
                 )}
             </div>
 
             {/* Tabla */}
-            <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                <table className="w-full">
-                    <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
-                        <tr>
-                            <th className="px-2 py-3 text-center text-sm font-semibold text-slate-900 dark:text-slate-100 w-12">
-                                —
-                            </th>
-                            <th className="px-2 py-3 text-left text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                Prestable
-                            </th>
-                            <th className="px-2 py-3 text-center text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                Tipo
-                            </th>
-                            <th className="px-2 py-3 text-center text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                Cantidad
-                            </th>
-                            {almacen_prestable_id && (
-                                <th className="px-2 py-3 text-right text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                    📦 Disponibilidad
-                                </th>
-                            )}
-                            <th className="px-2 py-3 text-center text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                Acción
-                            </th>
+            <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+                <table className="w-full text-sm">
+                    <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60">
+                        <tr className="text-[12px] tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                            <th className="px-3 py-2 text-left font-medium">Prestable</th>
+                            <th className="px-3 py-2 text-left font-medium">Tipo</th>
+                            <th className="px-3 py-2 text-center font-medium">Cantidad</th>
+                            {mostrarAlmacen && <th className="px-3 py-2 text-left font-medium">Almacén</th>}
+                            {mostrarStock && <th className="px-3 py-2 text-right font-medium">Disponible</th>}
+                            <th className="w-10 px-2 py-2" />
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                        {items.length > 0 ? (
-                            (() => {
-                                // Agrupar canastillas solo con sus embases automáticos relacionados
-                                const processedItems = new Set<string>();
-                                const rows: React.ReactNode[] = [];
-
-                                console.log('📊 PrestablesSelectionTable - Items recibidos:', items.length);
-                                console.log('   Detalle:', items.map(i => ({
-                                    id: i.prestable_id,
-                                    tipo: prestables.find(p => p.id === i.prestable_id)?.tipo,
-                                    isAutomaticEmbase: i.isAutomaticEmbase
-                                })));
-
-                                items.forEach((item, index) => {
-                                    // Usar clave única que incluya si es automático o no
-                                    const itemKey = `${item.prestable_id}-${item.isAutomaticEmbase === true ? 'auto' : 'manual'}`;
-                                    if (processedItems.has(itemKey)) {
-                                        console.log('⚠️  Item ya procesado:', itemKey);
-                                        return;
-                                    }
-
-                                    const prestable = prestables.find((p) => Number(p.id) === item.prestable_id);
-                                    if (!prestable) {
-                                        console.log('❌ Prestable no encontrado:', item.prestable_id);
-                                        return;
-                                    }
-
-                                    console.log(`\n🔷 Procesando: ${prestable.nombre} (${prestable.tipo}) - isAutomatic: ${item.isAutomaticEmbase}`);
-
-                                    // Si es canastilla, buscar sus embases automáticos relacionados
-                                    if (prestable.tipo === 'CANASTILLA') {
-                                        console.log('  → Es CANASTILLA');
-                                        const embasesRelacionados = items.filter(embaseItem => {
-                                            const embasePrestable = prestables.find(p => Number(p.id) === embaseItem.prestable_id);
-                                            // Solo agrupar si: es embase + es automático + pertenece a esta canastilla
-                                            return embasePrestable?.tipo === 'EMBASES' &&
-                                                embaseItem.isAutomaticEmbase === true &&
-                                                (embasePrestable as any).prestable_relacionado_id === prestable.id;
-                                        });
-                                        const icon = '📦';
-                                        const typeLabel = 'Canastilla';
-                                        const typeBgColor = 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300';
-                                        const bgColor = 'bg-blue-50 dark:bg-blue-900/20';
-
-                                        rows.push(
-                                            <tr key={`cn-${index}-${item.prestable_id}`} className={`transition ${bgColor} border-b-2 border-blue-200 dark:border-blue-800`}>
-                                                <td className="px-2 py-2 text-center">
-                                                    <span className="text-lg">{icon}</span>
-                                                </td>
-                                                <td className="px-2 py-2">
-                                                    <div>
-                                                        <p className="font-medium text-slate-900 dark:text-slate-100">{prestable.nombre}</p>
-                                                        <p className="text-xs text-slate-500 dark:text-slate-400">{prestable.codigo}</p>
-                                                        {embasesRelacionados.length > 0 && (
-                                                            <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                                                                + {embasesRelacionados.length} embase(s) relacionado(s)
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                                <td className="px-2 py-2 text-center">
-                                                    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${typeBgColor}`}>
-                                                        {typeLabel}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 py-2 text-center">
-                                                    <input
-                                                        type="text"
-                                                        inputMode="numeric"
-                                                        value={item.cantidad}
-                                                        onChange={(e) => {
-                                                            const val = e.target.value;
-                                                            if (val === '' || /^\d+$/.test(val)) {
-                                                                const itemIndex = items.findIndex(i => i === item);
-                                                                onUpdateCantidad?.(itemIndex, val === '' ? 0 : parseInt(val));
-                                                            }
-                                                        }}
-                                                        onFocus={(e) => e.target.select()}
-                                                        className="w-20 px-2 py-1 border border-slate-300 dark:border-slate-600 rounded text-center bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium"
-                                                    />
-                                                </td>
-                                                {almacen_prestable_id && (
-                                                    <td className="px-2 py-2 text-right">
-                                                        <div className="space-y-1">
-                                                            <div className="font-medium text-sm text-slate-900 dark:text-slate-100">
-                                                                {(() => {
-                                                                    const stockDisponible = getStockDisponibleDelItem(prestable, item);
-                                                                    const disponibleFinal = esPrestamoProveedor
-                                                                        ? stockDisponible + item.cantidad
-                                                                        : stockDisponible - item.cantidad;
-                                                                    const isValido = esPrestamoProveedor ? true : disponibleFinal >= 0;
-                                                                    const label = esPrestamoProveedor
-                                                                        ? `Después de recibir: ${disponibleFinal.toLocaleString('es-BO')}`
-                                                                        : `${stockDisponible.toLocaleString('es-BO')} (${disponibleFinal >= 0 ? 'Disponible' : 'Insuficiente'})`;
-                                                                    return (
-                                                                        <span className={isValido ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-                                                                            {label} {isValido ? '✓' : '✕'}
-                                                                        </span>
-                                                                    );
-                                                                })()}
-                                                            </div>
-                                                            <div className="text-xs text-slate-500 dark:text-slate-400">
-                                                                {(() => {
-                                                                    const stockDisponible = getStockDisponibleDelItem(prestable, item);
-                                                                    const restante = esPrestamoProveedor
-                                                                        ? stockDisponible + item.cantidad
-                                                                        : stockDisponible - item.cantidad;
-                                                                    const labelRestante = esPrestamoProveedor
-                                                                        ? `Después de recibir: ${restante.toLocaleString('es-BO')}`
-                                                                        : `Restante: ${restante.toLocaleString('es-BO')}`;
-                                                                    return labelRestante;
-                                                                })()}
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                )}
-                                                <td className="px-2 py-2 text-center">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => onDeleteItem(item.prestable_id)}
-                                                        className="rounded p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        );
-
-                                        processedItems.add(`${item.prestable_id}-auto`);
-
-                                        // Renderizar embases como sub-filas
-                                        embasesRelacionados.forEach((embaseItem) => {
-                                            const embasePrestable = prestables.find(p => Number(p.id) === embaseItem.prestable_id);
-                                            if (!embasePrestable) return;
-
-                                            const icon = '🔖';
-                                            const typeLabel = 'Embase';
-                                            const typeBgColor = 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300';
-                                            const bgColor = 'bg-green-50 dark:bg-green-900/10';
-
-                                            rows.push(
-                                                <tr key={`em-sub-${item.prestable_id}-${embaseItem.prestable_id}`} className={`transition ${bgColor} border-l-4 border-green-300 dark:border-green-700`}>
-                                                    <td className="px-2 py-2 text-center pl-6">
-                                                        <span className="text-lg">{icon}</span>
-                                                    </td>
-                                                    <td className="px-2 py-2">
-                                                        <div className="ml-2">
-                                                            <p className="font-medium text-slate-900 dark:text-slate-100">{embasePrestable.nombre}</p>
-                                                            <p className="text-xs text-slate-500 dark:text-slate-400">{embasePrestable.codigo}</p>
-                                                            <p className="text-xs text-green-600 dark:text-green-400 mt-1">↳ Vinculado con canastilla</p>
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-2 py-2 text-center">
-                                                        <span className={`px-2 py-0.5 rounded text-xs font-semibold ${typeBgColor}`}>
-                                                            {typeLabel}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-2 py-2 text-center">
-                                                        <input
-                                                            type="text"
-                                                            inputMode="numeric"
-                                                            value={embaseItem.cantidad}
-                                                            onChange={(e) => {
-                                                                const val = e.target.value;
-                                                                if (val === '' || /^\d+$/.test(val)) {
-                                                                    onUpdateCantidad?.(Number(embasePrestable.id), val === '' ? 0 : parseInt(val));
-                                                                }
-                                                            }}
-                                                            onFocus={(e) => e.target.select()}
-                                                            className="w-20 px-2 py-1 border border-slate-300 dark:border-slate-600 rounded text-center bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium"
-                                                        />
-                                                    </td>
-                                                    {almacen_prestable_id && (
-                                                        <td className="px-2 py-2 text-right">
-                                                            <div className="space-y-1">
-                                                                <div className="font-medium text-sm text-slate-900 dark:text-slate-100">
-                                                                    {(() => {
-                                                                        const stockDisponible = getStockDisponibleDelItem(embasePrestable, embaseItem);
-                                                                        const disponibleFinal = esPrestamoProveedor
-                                                                            ? stockDisponible + embaseItem.cantidad
-                                                                            : stockDisponible - embaseItem.cantidad;
-                                                                        const isValido = esPrestamoProveedor ? true : disponibleFinal >= 0;
-                                                                        const label = esPrestamoProveedor
-                                                                            ? `Después de recibir: ${disponibleFinal.toLocaleString('es-BO')}`
-                                                                            : `${stockDisponible.toLocaleString('es-BO')} (${disponibleFinal >= 0 ? 'Disponible' : 'Insuficiente'})`;
-                                                                        return (
-                                                                            <span className={isValido ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-                                                                                {label} {isValido ? '✓' : '✕'}
-                                                                            </span>
-                                                                        );
-                                                                    })()}
-                                                                </div>
-                                                                <div className="text-xs text-slate-500 dark:text-slate-400">
-                                                                    {(() => {
-                                                                        const stockDisponible = getStockDisponibleDelItem(embasePrestable, embaseItem);
-                                                                        const restante = esPrestamoProveedor
-                                                                            ? stockDisponible + embaseItem.cantidad
-                                                                            : stockDisponible - embaseItem.cantidad;
-                                                                        const labelRestante = esPrestamoProveedor
-                                                                            ? `Después de recibir: ${restante.toLocaleString('es-BO')}`
-                                                                            : `Restante: ${restante.toLocaleString('es-BO')}`;
-                                                                        return labelRestante;
-                                                                    })()}
-                                                                </div>
-                                                            </div>
-                                                        </td>
-                                                    )}
-                                                    <td className="px-2 py-2 text-center">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => onDeleteItem(embaseItem.prestable_id)}
-                                                            className="rounded p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                                                        >
-                                                            <Trash2 size={16} />
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                            );
-
-                                            processedItems.add(`${embaseItem.prestable_id}-auto`);
-                                        });
-                                    } else if (prestable.tipo === 'EMBASES' && !item.isAutomaticEmbase) {
-                                        // Renderizar embases sueltos (no automáticos)
-                                        console.log('  → Es EMBASE SUELTO (NO automático)');
-                                        const icon = '🔖';
-                                        const typeLabel = 'Embase';
-                                        const typeBgColor = 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300';
-                                        const bgColor = 'bg-orange-50 dark:bg-orange-900/20';
-
-                                        rows.push(
-                                            <tr key={`embase-suelto-${index}-${item.prestable_id}`} className={`transition ${bgColor}`}>
-                                                <td className="px-2 py-2 text-center">
-                                                    <span className="text-lg">{icon}</span>
-                                                </td>
-                                                <td className="px-2 py-2">
-                                                    <div>
-                                                        <p className="font-medium text-slate-900 dark:text-slate-100">{prestable.nombre}</p>
-                                                        <p className="text-xs text-slate-500 dark:text-slate-400">{prestable.codigo}</p>
-                                                        <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">Embase suelto</p>
-                                                    </div>
-                                                </td>
-                                                <td className="px-2 py-2 text-center">
-                                                    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${typeBgColor}`}>
-                                                        {typeLabel}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 py-2 text-center">
-                                                    <input
-                                                        type="text"
-                                                        inputMode="numeric"
-                                                        value={item.cantidad}
-                                                        onChange={(e) => {
-                                                            const val = e.target.value;
-                                                            if (val === '' || /^\d+$/.test(val)) {
-                                                                const itemIndex = items.findIndex(i => i === item);
-                                                                onUpdateCantidad?.(itemIndex, val === '' ? 0 : parseInt(val));
-                                                            }
-                                                        }}
-                                                        onFocus={(e) => e.target.select()}
-                                                        className="w-20 px-2 py-1 border border-slate-300 dark:border-slate-600 rounded text-center bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium"
-                                                    />
-                                                </td>
-                                                {almacen_prestable_id && (
-                                                    <td className="px-2 py-2 text-right">
-                                                        <div className="space-y-1">
-                                                            <div className="font-medium text-sm text-slate-900 dark:text-slate-100">
-                                                                {(() => {
-                                                                    const stockDisponible = getStockDisponibleDelItem(prestable, item);
-                                                                    const disponibleFinal = esPrestamoProveedor
-                                                                        ? stockDisponible + item.cantidad
-                                                                        : stockDisponible - item.cantidad;
-                                                                    const isValido = esPrestamoProveedor ? true : disponibleFinal >= 0;
-                                                                    const label = esPrestamoProveedor
-                                                                        ? `Después de recibir: ${disponibleFinal.toLocaleString('es-BO')}`
-                                                                        : `${stockDisponible.toLocaleString('es-BO')} (${disponibleFinal >= 0 ? 'Disponible' : 'Insuficiente'})`;
-                                                                    return (
-                                                                        <span className={isValido ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-                                                                            {label} {isValido ? '✓' : '✕'}
-                                                                        </span>
-                                                                    );
-                                                                })()}
-                                                            </div>
-                                                            <div className="text-xs text-slate-500 dark:text-slate-400">
-                                                                {(() => {
-                                                                    const stockDisponible = getStockDisponibleDelItem(prestable, item);
-                                                                    const restante = esPrestamoProveedor
-                                                                        ? stockDisponible + item.cantidad
-                                                                        : stockDisponible - item.cantidad;
-                                                                    const labelRestante = esPrestamoProveedor
-                                                                        ? `Después de recibir: ${restante.toLocaleString('es-BO')}`
-                                                                        : `Restante: ${restante.toLocaleString('es-BO')}`;
-                                                                    return labelRestante;
-                                                                })()}
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                )}
-                                                <td className="px-2 py-2 text-center">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => onDeleteItem(item.prestable_id)}
-                                                        className="rounded p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        );
-
-                                        processedItems.add(`${item.prestable_id}-manual`);
-                                    } else if (prestable.tipo !== 'EMBASES') {
-                                        // Renderizar otros prestables (no canastilla ni embase ya procesados)
-                                        console.log('  → Es OTRO TIPO:', prestable.tipo);
-                                        const icon = '📦';
-                                        const typeLabel = prestable.tipo;
-                                        const typeBgColor = 'bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-300';
-                                        const bgColor = 'bg-slate-50 dark:bg-slate-900/20';
-
-                                        rows.push(
-                                            <tr key={`item-${index}-${item.prestable_id}`} className={`transition ${bgColor}`}>
-                                                <td className="px-2 py-2 text-center">
-                                                    <span className="text-lg">{icon}</span>
-                                                </td>
-                                                <td className="px-2 py-2">
-                                                    <div>
-                                                        <p className="font-medium text-slate-900 dark:text-slate-100">{prestable.nombre}</p>
-                                                        <p className="text-xs text-slate-500 dark:text-slate-400">{prestable.codigo}</p>
-                                                    </div>
-                                                </td>
-                                                <td className="px-2 py-2 text-center">
-                                                    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${typeBgColor}`}>
-                                                        {typeLabel}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 py-2 text-center">
-                                                    <input
-                                                        type="text"
-                                                        inputMode="numeric"
-                                                        value={item.cantidad}
-                                                        onChange={(e) => {
-                                                            const val = e.target.value;
-                                                            if (val === '' || /^\d+$/.test(val)) {
-                                                                const itemIndex = items.findIndex(i => i === item);
-                                                                onUpdateCantidad?.(itemIndex, val === '' ? 0 : parseInt(val));
-                                                            }
-                                                        }}
-                                                        onFocus={(e) => e.target.select()}
-                                                        className="w-20 px-2 py-1 border border-slate-300 dark:border-slate-600 rounded text-center bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-medium"
-                                                    />
-                                                </td>
-                                                {!esPrestamoProveedor && (
-                                                    <td className="px-2 py-2 text-center">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                const idx = items.findIndex(i => i.prestable_id === item.prestable_id && i.isAutomaticEmbase === item.isAutomaticEmbase);
-                                                                onEditAlmacenes?.(item, idx);
-                                                            }}
-                                                            className="w-full text-xs bg-blue-100 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 px-2 py-1 rounded hover:bg-blue-200 dark:hover:bg-blue-900/40 transition whitespace-normal"
-                                                        >
-                                                            {getAlmacenesDisplay(item)}
-                                                        </button>
-                                                    </td>
-                                                )}
-                                                {almacen_prestable_id && (
-                                                    <td className="px-2 py-2 text-right">
-                                                        <div className="space-y-1">
-                                                            <div className="font-medium text-sm text-slate-900 dark:text-slate-100">
-                                                                {(() => {
-                                                                    const stockDisponible = getStockDisponibleDelItem(prestable, item);
-                                                                    const disponibleFinal = esPrestamoProveedor
-                                                                        ? stockDisponible + item.cantidad
-                                                                        : stockDisponible - item.cantidad;
-                                                                    const isValido = esPrestamoProveedor ? true : disponibleFinal >= 0;
-                                                                    const label = esPrestamoProveedor
-                                                                        ? `Después de recibir: ${disponibleFinal.toLocaleString('es-BO')}`
-                                                                        : `${stockDisponible.toLocaleString('es-BO')} (${disponibleFinal >= 0 ? 'Disponible' : 'Insuficiente'})`;
-                                                                    return (
-                                                                        <span className={isValido ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-                                                                            {label} {isValido ? '✓' : '✕'}
-                                                                        </span>
-                                                                    );
-                                                                })()}
-                                                            </div>
-                                                            <div className="text-xs text-slate-500 dark:text-slate-400">
-                                                                {(() => {
-                                                                    const stockDisponible = getStockDisponibleDelItem(prestable, item);
-                                                                    const restante = esPrestamoProveedor
-                                                                        ? stockDisponible + item.cantidad
-                                                                        : stockDisponible - item.cantidad;
-                                                                    const labelRestante = esPrestamoProveedor
-                                                                        ? `Después de recibir: ${restante.toLocaleString('es-BO')}`
-                                                                        : `Restante: ${restante.toLocaleString('es-BO')}`;
-                                                                    return labelRestante;
-                                                                })()}
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                )}
-                                                <td className="px-2 py-2 text-center">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => onDeleteItem(item.prestable_id)}
-                                                        className="rounded p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        );
-
-                                        processedItems.add(`${item.prestable_id}-manual`);
-                                    }
-                                });
-
-                                return rows;
-                            })()
-                        ) : (
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {filas.length === 0 ? (
                             <tr>
-                                <td colSpan={almacen_prestable_id ? 6 : 4} className="py-12 text-center">
-                                    <div className="flex flex-col items-center gap-2 text-slate-400">
-                                        <AlertCircle size={20} />
-                                        <p>{emptyMessage}</p>
+                                <td colSpan={columnas} className="px-3 py-10 text-center">
+                                    <div className="flex flex-col items-center gap-2 text-[13px] text-slate-500 dark:text-slate-400">
+                                        <PackageOpen className="h-5 w-5 text-slate-400" />
+                                        {emptyMessage}
                                     </div>
                                 </td>
                             </tr>
+                        ) : (
+                            filas.map(({ item, prestable, variante, vinculados }) => {
+                                const sub = variante === 'embase-vinculado';
+                                return (
+                                    <tr
+                                        key={`${variante}-${item.prestable_id}-${items.indexOf(item)}`}
+                                        className={sub ? 'bg-slate-50/60 dark:bg-slate-800/20' : ''}
+                                    >
+                                        <td className="px-3 py-2">
+                                            <div className={`flex items-start gap-1.5 ${sub ? 'pl-4' : ''}`}>
+                                                {sub && <CornerDownRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />}
+                                                <div className="min-w-0">
+                                                    <p className="font-medium text-slate-900 dark:text-slate-100">{prestable.nombre}</p>
+                                                    <p className="font-mono text-[12px] text-slate-500 dark:text-slate-400">
+                                                        {prestable.codigo}
+                                                        {variante === 'canastilla' && !!vinculados && (
+                                                            <span className="ml-2 font-sans">
+                                                                + {vinculados} embase{vinculados === 1 ? '' : 's'}
+                                                            </span>
+                                                        )}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td className="px-3 py-2">
+                                            <span
+                                                className={`inline-flex rounded-full px-1.5 py-px text-[11px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[variante].clase}`}
+                                            >
+                                                {PILL[variante].texto ?? prestable.tipo}
+                                            </span>
+                                        </td>
+                                        <td className="px-3 py-2 text-center">
+                                            <input
+                                                type="text"
+                                                inputMode="numeric"
+                                                value={item.cantidad}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    if (val === '' || /^\d+$/.test(val)) onUpdateCantidad?.(items.indexOf(item), val === '' ? 0 : parseInt(val));
+                                                }}
+                                                onFocus={(e) => e.target.select()}
+                                                className="h-8 w-20 rounded-md border border-slate-200 bg-white px-2 text-center text-sm! font-medium text-slate-900 tabular-nums focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                            />
+                                        </td>
+                                        {mostrarAlmacen && <td className="px-3 py-2">{celdaAlmacen(item, variante)}</td>}
+                                        {mostrarStock && <td className="px-3 py-2 text-right whitespace-nowrap">{celdaStock(prestable, item)}</td>}
+                                        <td className="px-2 py-2 text-right">
+                                            <button
+                                                type="button"
+                                                onClick={() => onDeleteItem(item.prestable_id)}
+                                                title={variante === 'canastilla' && vinculados ? 'Quitar (incluye sus embases)' : 'Quitar'}
+                                                className="rounded-md p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30"
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
+                                        </td>
+                                    </tr>
+                                );
+                            })
                         )}
                     </tbody>
                 </table>

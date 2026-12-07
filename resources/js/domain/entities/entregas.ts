@@ -45,6 +45,7 @@ export interface ClienteEntrega {
     nombre: string;
     email?: string;
     telefono?: string;
+    foto_perfil?: string | null;
     localidad?: LocalidadCliente;
 }
 
@@ -75,6 +76,7 @@ export type EstadoEntregaVenta = 'ENTREGADO' | 'PARCIAL' | 'NO_ENTREGADO' | 'PEN
 
 export interface VentaEntrega {
     es_vigente?: boolean;
+    estado_documento?: { id?: Id; codigo: string; nombre?: string } | null;
     /** Dinero recibido en la última confirmación, agrupado por tipo de pago */
     cobro?: Array<{ tipo_pago_id: number | null; tipo_pago: string; monto: number }>;
     unidades?: { vendidas: number; entregadas: number; estado: EstadoEntregaVenta };
@@ -96,6 +98,18 @@ export interface VentaEntrega {
     fecha_entrega_comprometida?: string;
     direccion_entrega?: string;
     direccion_cliente?: DireccionClienteEntrega;
+    /** Última confirmación de entrega de la venta (listado de entregas) */
+    confirmacion_entrega?: {
+        id?: Id;
+        tipo_entrega?: 'COMPLETA' | 'CON_NOVEDAD';
+        tipo_confirmacion?: string;
+        tuvo_problema?: boolean;
+        estado_pago?: string;
+        total_dinero_recibido?: number;
+        monto_pendiente?: number;
+        observaciones_logistica?: string | null;
+        confirmado_en?: string;
+    } | null;
     peso_estimado?: number;
     peso_total_estimado?: number;
     detalles?: DetalleVentaEntrega[];
@@ -131,6 +145,7 @@ export interface DireccionClienteEntrega {
     direccion: string;
     latitud?: number;
     longitud?: number;
+    observaciones?: string | null;
 }
 
 /**
@@ -199,7 +214,7 @@ export interface EntregaVentaConfirmacion {
     foto_comprobante?: string;
 
     // Auditoría
-    confirmado_por?: Id;
+    confirmado_por?: { id: Id; name: string } | null; // relación User (el backend la envía cargada)
     confirmado_en?: string;
 
     // Relaciones

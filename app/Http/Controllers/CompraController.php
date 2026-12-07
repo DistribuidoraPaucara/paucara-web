@@ -117,7 +117,7 @@ class CompraController extends Controller
                 ->get(['id', 'nombre']),
             'estados'     => EstadoDocumento::where('activo', true)
                 ->orderBy('nombre')
-                ->get(['id', 'nombre']),
+                ->get(['id', 'codigo', 'nombre']),
             'monedas'     => Moneda::where('activo', true)
                 ->orderBy('codigo')
                 ->get(['id', 'codigo', 'simbolo']),
@@ -1792,38 +1792,49 @@ class CompraController extends Controller
         // Mismos filtros que el listado, para que las estadísticas coincidan con lo que se ve
         $this->aplicarFiltrosCompras($baseQuery, $filtros);
 
+        // Las anuladas se cuentan aparte: no suman al monto, al promedio ni a la comparación mensual
+        $idsAnulados = EstadoDocumento::whereIn('codigo', ['ANULADO', 'CANCELADO'])->pluck('id');
+        $sinAnuladas = fn($q) => $q->where(fn($w) => $w->whereNull('estado_documento_id')->orWhereNotIn('estado_documento_id', $idsAnulados));
+        $soloAnuladas = fn($q) => $q->whereIn('estado_documento_id', $idsAnulados);
+
         // Estadísticas generales
         $totalCompras   = (clone $baseQuery)->count();
-        $montoTotal     = (clone $baseQuery)->sum('total');
-        $promedioCompra = $totalCompras > 0 ? $montoTotal / $totalCompras : 0;
+        $vigentes       = $sinAnuladas(clone $baseQuery);
+        $cantidadVigentes = (clone $vigentes)->count();
+        $montoTotal     = (float) (clone $vigentes)->sum('total');
+        $promedioCompra = $cantidadVigentes > 0 ? $montoTotal / $cantidadVigentes : 0;
+        $anuladas       = $soloAnuladas(clone $baseQuery);
+        $cantidadAnuladas = (clone $anuladas)->count();
+        $montoAnuladas  = (float) (clone $anuladas)->sum('total');
 
-        // Compras por estado
-        $comprasPorEstado = (clone $baseQuery)
-            ->with('estadoDocumento')
-            ->get()
-            ->groupBy('estado_documento.nombre')
-            ->map(function ($compras, $estado) {
-                return [
-                    'nombre'      => $estado ?: 'Sin estado', // ?: también cubre la clave vacía (compras sin estado)
-                    'cantidad'    => $compras->count(),
-                    'monto_total' => $compras->sum('total'),
-                ];
-            })
+        // Compras por estado: agrupado en la base de datos, sin JOIN (los filtros usan columnas sin prefijo)
+        $porEstado = (clone $baseQuery)
+            ->selectRaw('estado_documento_id, count(*) as cantidad, coalesce(sum(total), 0) as monto_total')
+            ->groupBy('estado_documento_id')
+            ->get();
+        $estados = EstadoDocumento::whereIn('id', $porEstado->pluck('estado_documento_id')->filter())->get(['id', 'codigo', 'nombre'])->keyBy('id');
+        $comprasPorEstado = $porEstado
+            ->map(fn($e) => [
+                'nombre'      => $estados[$e->estado_documento_id]->nombre ?? 'Sin estado',
+                'codigo'      => $estados[$e->estado_documento_id]->codigo ?? null,
+                'cantidad'    => (int) $e->cantidad,
+                'monto_total' => (float) $e->monto_total,
+            ])
+            ->sortByDesc('cantidad')
             ->values();
 
-        // Compras del mes actual
+        // Mes actual frente al mes anterior (sin anuladas)
         $inicioMes = now()->startOfMonth();
         $finMes    = now()->endOfMonth();
-
-        $comprasMesActual = Compra::whereBetween('fecha', [$inicioMes, $finMes])->count();
-        $montoMesActual   = Compra::whereBetween('fecha', [$inicioMes, $finMes])->sum('total');
-
-        // Compras del mes anterior para comparación
         $inicioMesAnterior = now()->subMonth()->startOfMonth();
         $finMesAnterior    = now()->subMonth()->endOfMonth();
 
-        $comprasMesAnterior = Compra::whereBetween('fecha', [$inicioMesAnterior, $finMesAnterior])->count();
-        $montoMesAnterior   = Compra::whereBetween('fecha', [$inicioMesAnterior, $finMesAnterior])->sum('total');
+        $delMes = fn($desde, $hasta) => $sinAnuladas(Compra::query())->whereBetween('fecha', [$desde, $hasta]);
+
+        $comprasMesActual   = $delMes($inicioMes, $finMes)->count();
+        $montoMesActual     = (float) $delMes($inicioMes, $finMes)->sum('total');
+        $comprasMesAnterior = $delMes($inicioMesAnterior, $finMesAnterior)->count();
+        $montoMesAnterior   = (float) $delMes($inicioMesAnterior, $finMesAnterior)->sum('total');
 
         // Calcular variaciones porcentuales
         $variacionCompras = $comprasMesAnterior > 0
@@ -1839,6 +1850,8 @@ class CompraController extends Controller
             'monto_total'        => $montoTotal,
             'promedio_compra'    => $promedioCompra,
             'compras_por_estado' => $comprasPorEstado,
+            'anuladas'           => $cantidadAnuladas,
+            'monto_anuladas'     => $montoAnuladas,
             'mes_actual'         => [
                 'compras'           => $comprasMesActual,
                 'monto'             => $montoMesActual,
@@ -2603,6 +2616,18 @@ class CompraController extends Controller
             $stockDisponible = $stockProductos->sum('cantidad_disponible');
             $stockReservado = $stockProductos->sum('cantidad_reservada');
 
+            // Proformas con reserva ACTIVA en cada lote: al cambiar lote/fecha de ese registro,
+            // la reserva sigue apuntando a él y toma los nuevos valores
+            $reservasPorStock = DB::table('reservas_proforma as r')
+                ->join('proformas as p', 'p.id', '=', 'r.proforma_id')
+                ->whereIn('r.stock_producto_id', $stockProductos->pluck('id'))
+                ->where('r.estado', \App\Models\ReservaProforma::ACTIVA)
+                ->whereNull('r.deleted_at')
+                ->groupBy('r.stock_producto_id', 'p.id', 'p.numero')
+                ->select('r.stock_producto_id', 'p.id', 'p.numero', DB::raw('SUM(r.cantidad_reservada) as cantidad'))
+                ->get()
+                ->groupBy('stock_producto_id');
+
             // ✅ NUEVO 2026-05-19: Cargar movimientos desde la fecha de la compra
             $movimientos = MovimientoInventario::with('stockProducto')
                 ->whereHas('stockProducto', function ($q) use ($detalle, $compra) {
@@ -2646,6 +2671,11 @@ class CompraController extends Controller
                     'cantidad_reservada' => (float)$sp->cantidad_reservada,
                     'lote' => $sp->lote,
                     'fecha_vencimiento' => $sp->fecha_vencimiento,
+                    'proformas_reservadas' => ($reservasPorStock[$sp->id] ?? collect())->map(fn($r) => [
+                        'id' => (int) $r->id,
+                        'numero' => $r->numero,
+                        'cantidad' => (float) $r->cantidad,
+                    ])->values()->toArray(),
                 ])->toArray(),
                 // ✅ NUEVO 2026-05-19: Movimientos de inventario desde la fecha de compra
                 'movimientos' => $movimientos,

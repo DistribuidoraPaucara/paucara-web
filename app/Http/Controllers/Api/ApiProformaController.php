@@ -2014,15 +2014,22 @@ class ApiProformaController extends Controller
         ]);
 
         try {
-            // ✅ Permitir rechazar proformas en estados: PENDIENTE, APROBADA, VENCIDA
-            if (! in_array($proforma->estado, ['PENDIENTE', 'APROBADA', 'VENCIDA'])) {
+            // ✅ Anular/rechazar: BORRADOR, PENDIENTE, APROBADA o VENCIDA, sin venta asociada
+            if (! $proforma->puedeAnularse()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Solo se pueden rechazar proformas en estados PENDIENTE, APROBADA o VENCIDA',
+                    'message' => $proforma->venta()->exists()
+                        ? 'La proforma ya fue convertida en venta; anula la venta en su lugar'
+                        : 'Solo se pueden anular proformas en estado BORRADOR, PENDIENTE, APROBADA o VENCIDA',
                 ], 400);
             }
 
-            $proforma->rechazar(request()->user(), $request->comentario);
+            if (! $proforma->rechazar(request()->user(), $request->comentario)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se pudo anular la proforma',
+                ], 400);
+            }
 
             // ✅ NUEVO (2026-06-30): Si la proforma tiene venta asociada, actualizar su estado logístico a ANULADA
             $proforma->load('venta'); // Cargar relación venta
@@ -2057,10 +2064,9 @@ class ApiProformaController extends Controller
                 ]);
             }
 
-            // ✅ Emitir eventos para notificaciones y dashboard
+            // La notificación ProformaRechazada ya la emite Proforma::rechazar() con los datos
+            // actualizados; aquí solo se refrescan las métricas del dashboard.
             try {
-                event(new ProformaRechazada($proforma, $request->comentario));
-                // Actualizar métricas del dashboard
                 event(new \App\Events\DashboardMetricsUpdated(
                     app(\App\Services\DashboardService::class)->getMainMetrics('mes_actual')
                 ));
@@ -2073,7 +2079,7 @@ class ApiProformaController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Proforma rechazada',
+                'message' => 'Proforma anulada',
                 'data'    => $proforma->fresh(),
             ]);
 

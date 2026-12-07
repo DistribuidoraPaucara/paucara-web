@@ -20,10 +20,24 @@ import {
 } from '@/presentation/components/ui/dropdown-menu';
 import { Input } from '@/presentation/components/ui/input';
 import SearchSelect from '@/presentation/components/ui/search-select';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/presentation/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/presentation/components/ui/table';
 import { Head, Link, router } from '@inertiajs/react';
-import { CheckCircle, ChevronDown, Copy, Eye, FileText, Filter, MoreVertical, PencilIcon, Printer, RotateCcw, Search, X, XCircle } from 'lucide-react';
+import {
+    BarChart3,
+    CheckCircle,
+    ChevronDown,
+    Copy,
+    Eye,
+    FileText,
+    MoreVertical,
+    PencilIcon,
+    Plus,
+    Printer,
+    RotateCcw,
+    Search,
+    SlidersHorizontal,
+    X,
+    XCircle,
+} from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useMemo, useState } from 'react';
 
@@ -45,7 +59,6 @@ interface Props {
 }
 
 export default function ProformasIndex({ proformas, usuarios = [], clientes = [], solo_hoy = false }: Props) {
-    console.log('Proformas recibidas:', proformas);
     const { estados: estadosAPI, isLoading: estadosLoading } = useEstadosProformas();
 
     // ✅ NUEVO: Leer parámetros de URL
@@ -261,14 +274,6 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
     const [selectedProformaForPrint, setSelectedProformaForPrint] = useState<Proforma | null>(null);
 
     // ✅ ACTUALIZADO 2026-02-21: Usar datos fijos del servidor en lugar de búsquedas dinámicas
-    const [clientesOptions, setClientesOptions] = useState<any[]>([
-        { value: 'TODOS', label: 'Todos los clientes' },
-        ...(clientes || []).map((cliente) => ({
-            value: cliente.id.toString(),
-            label: cliente.nombre,
-            description: cliente.email || '',
-        })),
-    ]);
     const [usuariosOptions, setUsuariosOptions] = useState<any[]>([
         { value: 'TODOS', label: 'Todos los usuarios' },
         ...(usuarios || []).map((usuario) => ({
@@ -357,35 +362,6 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
         setFechaVencimientoHasta('');
         // Navegar sin parámetros para ver todos los registros
         router.visit('/proformas', { preserveState: true });
-    };
-
-    // ✅ ACTUALIZADO 2026-02-21: Búsqueda local de clientes (datos fijos del servidor)
-    const handleSearchClientes = (query: string) => {
-        if (!query || query.length < 2) {
-            setClientesOptions([
-                { value: 'TODOS', label: 'Todos los clientes' },
-                ...(clientes || []).map((cliente) => ({
-                    value: cliente.id.toString(),
-                    label: cliente.nombre,
-                    description: cliente.email || '',
-                })),
-            ]);
-            return;
-        }
-
-        const queryLower = query.toLowerCase();
-        const filtrados = (clientes || []).filter(
-            (cliente) => cliente.nombre.toLowerCase().includes(queryLower) || (cliente.email && cliente.email.toLowerCase().includes(queryLower)),
-        );
-
-        setClientesOptions([
-            { value: 'TODOS', label: 'Todos los clientes' },
-            ...filtrados.map((cliente) => ({
-                value: cliente.id.toString(),
-                label: cliente.nombre,
-                description: cliente.email || '',
-            })),
-        ]);
     };
 
     // ✅ ACTUALIZADO 2026-02-21: Búsqueda local de usuarios (datos fijos del servidor)
@@ -543,22 +519,119 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
         );
     };
 
-    const getProformaRowClassName = (estado: string) => {
-        switch (estado) {
-            case 'APROBADA':
-                return 'bg-green-50 dark:bg-green-950/20 hover:bg-green-100 dark:hover:bg-green-900/30';
-            case 'CONVERTIDA':
-                return 'bg-blue-50 dark:bg-blue-950/20 hover:bg-blue-100 dark:hover:bg-blue-900/30';
-            case 'RECHAZADA':
-                return 'bg-red-50 dark:bg-red-950/20 hover:bg-red-100 dark:hover:bg-red-900/30';
-            case 'PENDIENTE':
-                return 'bg-amber-50 dark:bg-amber-950/20 hover:bg-amber-100 dark:hover:bg-amber-900/30';
-            case 'BORRADOR':
-                return 'bg-gray-50 dark:bg-gray-950/20 hover:bg-gray-100 dark:hover:bg-gray-900/30';
-            default:
-                return '';
-        }
+    /* ---------------------------------------------------------------- */
+    /* Presentación                                                      */
+    /* ---------------------------------------------------------------- */
+
+    const buscarConEstado = (estado: string) => {
+        setFiltroEstado(estado);
+        handleSearch(
+            searchTerm,
+            estado,
+            filtroCliente,
+            filtroUsuario,
+            fechaDesde,
+            fechaHasta,
+            totalMin,
+            totalMax,
+            filtroVencidas,
+            soloConvertidas,
+            fechaVentaDesde,
+            fechaVentaHasta,
+            fechaEntregaSolicitada,
+            fechaEntregaDesde,
+            fechaEntregaHasta,
+            fechaVencimientoDesde,
+            fechaVencimientoHasta,
+        );
     };
+
+    const buscar = () => buscarConEstado(filtroEstado);
+
+    const filtrosActivos = [
+        searchTerm !== '',
+        filtroEstado !== 'TODOS',
+        filtroCliente !== 'TODOS',
+        filtroUsuario !== 'TODOS',
+        fechaDesde !== '' || fechaHasta !== '',
+        totalMin !== '' || totalMax !== '',
+        filtroVencidas !== 'TODAS',
+        soloConvertidas,
+        fechaEntregaDesde !== '' || fechaEntregaHasta !== '' || fechaEntregaSolicitada !== '',
+        fechaVencimientoDesde !== '' || fechaVencimientoHasta !== '',
+    ].filter(Boolean).length;
+
+    /** Fecha local sin desfase UTC para valores 'YYYY-MM-DD'. */
+    const aFecha = (valor?: string | null) => {
+        if (!valor) return null;
+        const soloFecha = /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : null;
+        if (soloFecha) {
+            const [y, m, d] = soloFecha.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+        const f = new Date(valor);
+        return Number.isNaN(f.getTime()) ? null : f;
+    };
+    const fmtDia = (valor?: string | null) =>
+        aFecha(valor)?.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' }) ?? null;
+    const fmtHora = (valor?: string | null) =>
+        aFecha(valor)?.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) ?? null;
+    const fmtBs = (v: number | string) =>
+        Number(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const diasPara = (valor?: string | null) => {
+        const f = aFecha(valor?.slice(0, 10));
+        return f ? Math.round((f.getTime() - hoy.getTime()) / 86_400_000) : null;
+    };
+
+    const clienteFiltrado =
+        filtroCliente !== 'TODOS' ? (clientes || []).find((c) => String(c.id) === filtroCliente)?.nombre ?? `#${filtroCliente}` : null;
+
+    const quitarFiltroCliente = () => {
+        setFiltroCliente('TODOS');
+        handleSearch(searchTerm, filtroEstado, 'TODOS');
+    };
+
+    const montoPagina = filteredProformas.reduce((s, p) => s + Number(p.total || 0), 0);
+
+    const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+    const LABEL = 'mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+    const BTN =
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    const chip = (activo: boolean) =>
+        `inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition ${
+            activo
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+        }`;
+
+    /** Grupo de botones Ayer / Hoy / Mañana. */
+    const rapidasFecha = (valor: string, acciones: [() => void, () => void, () => void]) => (
+        <div className="inline-flex h-8 items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-900">
+            {(
+                [
+                    ['Ayer', getAyerFormato(), acciones[0]],
+                    ['Hoy', getHoyFormato(), acciones[1]],
+                    ['Mañana', getMananaFormato(), acciones[2]],
+                ] as const
+            ).map(([label, fecha, accion]) => (
+                <button
+                    key={label}
+                    type="button"
+                    onClick={accion}
+                    className={`h-full rounded px-2.5 text-xs font-medium transition ${
+                        valor === fecha
+                            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-700'
+                            : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                    }`}
+                >
+                    {label}
+                </button>
+            ))}
+        </div>
+    );
 
     return (
         <AppLayout>
@@ -589,43 +662,52 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                         </AlertDialogDescription>
                     </AlertDialogHeader>
 
-                    <div className="space-y-2 px-6">
-                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Motivo (opcional)</label>
+                    <div className="space-y-1.5">
+                        <label className={LABEL}>Motivo (opcional)</label>
                         <textarea
                             value={motivoAnulacion}
                             onChange={(e) => setMotivoAnulacion(e.target.value)}
                             disabled={anulando}
                             rows={3}
                             placeholder="Ej: El cliente desistió, error en precios, etc."
-                            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-zinc-600 dark:bg-zinc-800 dark:text-white"
+                            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                         />
                     </div>
 
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={anulando}>Cancelar</AlertDialogCancel>
                         {/* Botón normal (no AlertDialogAction) para que el diálogo siga abierto si el servidor rechaza la anulación */}
-                        <Button
-                            type="button"
-                            onClick={confirmarAnulacion}
-                            disabled={anulando}
-                            className="bg-red-600 text-white hover:bg-red-700"
-                        >
+                        <Button type="button" onClick={confirmarAnulacion} disabled={anulando} className="bg-rose-600 text-white hover:bg-rose-700">
                             {anulando ? 'Anulando...' : anularState?.duplicarDespues ? 'Anular y duplicar' : 'Anular'}
                         </Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
 
-            <div className="space-y-2 p-4">
-                {/* Header con integración de filtros y botones */}
-                <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-4 p-4 md:p-6">
+                {/* ===== Encabezado ===== */}
+                <header className="flex flex-wrap items-end justify-between gap-3">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Proformas</h1>
-                        <p className="text-gray-500 dark:text-gray-400">Gestiona las proformas del sistema</p>
+                        <p className={EYEBROW}>Ventas</p>
+                        <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">Proformas</h1>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Cotizaciones, aprobaciones y conversión a venta</p>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                        {/* ✅ NUEVO: Botón de Impresión de Proformas Filtradas - Solo si hay datos */}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            href={(() => {
+                                const params = new URLSearchParams();
+                                if (fechaVentaDesde) params.append('fecha_desde', fechaVentaDesde);
+                                if (fechaVentaHasta) params.append('fecha_hasta', fechaVentaHasta);
+                                if (filtroUsuario !== 'TODOS') params.append('usuario_creador_id', filtroUsuario);
+                                const queryString = params.toString();
+                                return queryString ? `/ventas/reporte-productos-vendidos?${queryString}` : '/ventas/reporte-productos-vendidos';
+                            })()}
+                            className={BTN}
+                        >
+                            <BarChart3 className="h-3.5 w-3.5" />
+                            Reporte
+                        </Link>
                         {filteredProformas.length > 0 && (
                             <ImprimirProformasButton
                                 proformas={filteredProformas}
@@ -642,177 +724,122 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                 }}
                             />
                         )}
-                        <Button asChild>
-                            <Link href="/proformas/create">
-                                <FileText className="mr-2 h-4 w-4" />
-                                Nueva Proforma
-                            </Link>
-                        </Button>
-                        {/* Botón para acceder al reporte con filtros */}
-                        <div className="flex items-end">
-                            <Link
-                                href={(() => {
-                                    const params = new URLSearchParams();
-                                    if (fechaVentaDesde) params.append('fecha_desde', fechaVentaDesde);
-                                    if (fechaVentaHasta) params.append('fecha_hasta', fechaVentaHasta);
-                                    if (filtroUsuario !== 'TODOS') params.append('usuario_creador_id', filtroUsuario);
-                                    const queryString = params.toString();
-                                    return queryString ? `/ventas/reporte-productos-vendidos?${queryString}` : '/ventas/reporte-productos-vendidos';
-                                })()}
-                                className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
-                            >
-                                📊 Ver Reporte
-                            </Link>
-                        </div>
+                        <Link
+                            href="/proformas/create"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                        >
+                            <Plus className="h-3.5 w-3.5" />
+                            Nueva proforma
+                        </Link>
                     </div>
-                </div>
+                </header>
 
-                {/* ✅ NUEVO 2026-02-21: Filtros colapsibles mejorados */}
-                <div>
-                    <div className="cursor-pointer mb-2" onClick={() => setShowFilters(!showFilters)}>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <Filter className="h-5 w-5" />
-                                Filtros
-                                {hasActiveFilters && (
-                                    <span className="ml-2 inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">
-                                        {
-                                            [
-                                                searchTerm !== '',
-                                                filtroEstado !== 'TODOS',
-                                                filtroCliente !== 'TODOS',
-                                                filtroUsuario !== 'TODOS',
-                                                fechaDesde !== '',
-                                                fechaHasta !== '',
-                                                totalMin !== '',
-                                                totalMax !== '',
-                                            ].filter(Boolean).length
-                                        }{' '}
-                                        activos
-                                    </span>
-                                )}
-                            </div>
-                            <ChevronDown className={`h-5 w-5 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
+                {/* ===== Barra de herramientas ===== */}
+                {/* Sin overflow-hidden: los desplegables (SearchSelect) deben poder sobresalir */}
+                <section className="relative z-10 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                    {/* Fila 1: búsqueda + fechas rápidas + filtros */}
+                    <div className="flex flex-wrap items-center gap-2 p-3">
+                        <form
+                            className="relative min-w-[240px] flex-1"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                buscar();
+                            }}
+                        >
+                            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                            <input
+                                placeholder="Buscar por cliente, NIT, teléfono, folio o ID…  (Enter)"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-slate-100 dark:focus:ring-slate-100"
+                            />
+                        </form>
+
+                        <div className="flex items-center gap-1.5">
+                            <span className="hidden text-[11px] text-slate-500 md:inline dark:text-slate-400">Creadas</span>
+                            {rapidasFecha(fechaDesde, [filtrarPorAyer, filtrarPorHoy, filtrarPorManana])}
                         </div>
-                    </div>
 
-                    {/* ✅ NUEVO: Botones rápidos de fecha */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                            {/* Búsqueda */}
-                            <div className="relative">
-                                <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <Input
-                                    placeholder="Buscar por ID, número o cliente..."
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="pl-10"
-                                />
-                            </div>
-                            {/* Tercera fila: Botones de acción */}
-                            <div className="flex gap-2">
-                                <Button
-                                    onClick={() =>
-                                        handleSearch(
-                                            searchTerm,
-                                            filtroEstado,
-                                            filtroCliente,
-                                            filtroUsuario,
-                                            fechaDesde,
-                                            fechaHasta,
-                                            totalMin,
-                                            totalMax,
-                                            filtroVencidas,
-                                            soloConvertidas,
-                                            fechaVentaDesde,
-                                            fechaVentaHasta,
-                                            fechaEntregaSolicitada,
-                                            fechaEntregaDesde,
-                                            fechaEntregaHasta,
-                                            fechaVencimientoDesde,
-                                            fechaVencimientoHasta,
-                                        )
-                                    }
-                                    className="flex-1"
+                        <button
+                            type="button"
+                            onClick={() => setShowFilters(!showFilters)}
+                            aria-expanded={showFilters}
+                            className={`${BTN} ${showFilters ? 'border-slate-900 dark:border-slate-300' : ''}`}
+                        >
+                            <SlidersHorizontal className="h-3.5 w-3.5" />
+                            Filtros
+                            {filtrosActivos > 0 && (
+                                <span className="rounded bg-slate-900 px-1.5 text-[10px] font-semibold tabular-nums text-white dark:bg-slate-100 dark:text-slate-900">
+                                    {filtrosActivos}
+                                </span>
+                            )}
+                            <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={buscar}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                        >
+                            <Search className="h-3.5 w-3.5" />
+                            Buscar
+                        </button>
+
+                        {clienteFiltrado && (
+                            <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-100 pl-2.5 pr-1 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                <span className="text-slate-500 dark:text-slate-400">Cliente:</span>
+                                <span className="max-w-[160px] truncate font-medium">{clienteFiltrado}</span>
+                                <button
+                                    type="button"
+                                    onClick={quitarFiltroCliente}
+                                    aria-label="Quitar filtro de cliente"
+                                    className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700"
                                 >
-                                    <Search className="mr-2 h-4 w-4" />
-                                    Buscar
-                                </Button>
-                                {hasActiveFilters && (
-                                    <Button variant="outline" onClick={limpiarFiltros}>
-                                        <X className="mr-2 h-4 w-4" />
-                                        Limpiar
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                            <span className="self-center text-xs font-medium text-muted-foreground">Fechas rápidas:</span>
-                            <Button
-                                size="sm"
-                                variant={fechaDesde === getAyerFormato() ? 'default' : 'outline'}
-                                onClick={filtrarPorAyer}
-                                className="text-xs"
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        )}
+
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={limpiarFiltros}
+                                className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-900/20"
                             >
-                                📅 Ayer
-                            </Button>
-                            <Button
-                                size="sm"
-                                variant={fechaDesde === getHoyFormato() ? 'default' : 'outline'}
-                                onClick={filtrarPorHoy}
-                                className="text-xs"
-                            >
-                                📅 Hoy
-                            </Button>
-                            <Button
-                                size="sm"
-                                variant={fechaDesde === getMananaFormato() ? 'default' : 'outline'}
-                                onClick={filtrarPorManana}
-                                className="text-xs"
-                            >
-                                📅 Mañana
-                            </Button>
-                        </div>
+                                <X className="h-3.5 w-3.5" />
+                                Limpiar
+                            </button>
+                        )}
                     </div>
 
+                    {/* Fila 2: pestañas de estado */}
+                    <div className="flex items-center gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 dark:border-slate-800">
+                        <button type="button" onClick={() => buscarConEstado('TODOS')} className={chip(filtroEstado === 'TODOS')}>
+                            Todas
+                        </button>
+                        {estadoOptions.map((o) => (
+                            <button
+                                key={o.value}
+                                type="button"
+                                disabled={estadosLoading}
+                                onClick={() => buscarConEstado(o.value)}
+                                className={chip(filtroEstado === o.value)}
+                            >
+                                {o.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Panel de filtros avanzados */}
                     {showFilters && (
-                        <div className="mt-2 space-y-4">
-                            {/* Primera fila de filtros */}
-                            <div className="grid grid-cols-1 mt-2 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                                {/* Estado */}
-                                <Select value={filtroEstado} onValueChange={setFiltroEstado} disabled={estadosLoading}>
-                                    <SelectTrigger className="bg-background">
-                                        <SelectValue placeholder="Estado" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="TODOS">Todos los estados</SelectItem>
-                                        {estadoOptions.map((option) => (
-                                            <SelectItem key={option.value} value={option.value}>
-                                                {option.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-
-                                {/* Cliente con SearchSelect - Búsqueda local */}
+                        <div className="grid gap-4 rounded-b-xl border-t border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/30 md:grid-cols-2 xl:grid-cols-4">
+                            {/* Personas */}
+                            <div className="space-y-3">
+                                <p className={EYEBROW}>Preventista / creador</p>
                                 <SearchSelect
-                                    label="👥 Cliente"
-                                    placeholder="Selecciona un cliente"
-                                    value={filtroCliente}
-                                    onChange={setFiltroCliente}
-                                    onSearch={handleSearchClientes}
-                                    options={clientesOptions}
-                                    searchPlaceholder="Buscar cliente..."
-                                    emptyText="No se encontraron clientes"
-                                    allowClear={true}
-                                />
-
-                                {/* Usuario Creador/Preventista con SearchSelect - Búsqueda local */}
-                                <SearchSelect
-                                    label="👤 Preventista/Creador"
-                                    placeholder="Selecciona un usuario"
+                                    placeholder="Todos los usuarios"
                                     value={filtroUsuario}
-                                    onChange={setFiltroUsuario}
+                                    onChange={(v) => setFiltroUsuario(String(v))}
                                     onSearch={handleSearchUsuarios}
                                     options={usuariosOptions}
                                     searchPlaceholder="Buscar usuario..."
@@ -821,391 +848,338 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                 />
                             </div>
 
-                            {/* ✅ GRID 3 COLUMNAS RESPONSIVAS: Filtros de fechas y conversiones */}
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                                {/* ✅ NUEVA FILA: Filtros de fecha de entrega solicitada */}
-                                <div className="h-full space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/20">
-                                    {/* Botones rápidos */}
+                            {/* Entrega solicitada */}
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className={EYEBROW}>Entrega solicitada</p>
+                                    {rapidasFecha(fechaEntregaDesde, [filtrarEntregaPorAyer, filtrarEntregaPorHoy, filtrarEntregaPorManana])}
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
                                     <div>
-                                        <span className="self-center text-xs font-medium text-muted-foreground">📦 Fechas rápidas Entrega:</span>{' '}
-                                        <br />
-                                        <Button
-                                            size="sm"
-                                            variant={fechaEntregaDesde === getAyerFormato() ? 'default' : 'outline'}
-                                            onClick={filtrarEntregaPorAyer}
-                                            className="text-xs"
-                                        >
-                                            📅 Ayer
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant={fechaEntregaDesde === getHoyFormato() ? 'default' : 'outline'}
-                                            onClick={filtrarEntregaPorHoy}
-                                            className="text-xs"
-                                        >
-                                            📅 Hoy
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant={fechaEntregaDesde === getMananaFormato() ? 'default' : 'outline'}
-                                            onClick={filtrarEntregaPorManana}
-                                            className="text-xs"
-                                        >
-                                            📅 Mañana
-                                        </Button>
+                                        <label className={LABEL}>Desde</label>
+                                        <Input type="date" value={fechaEntregaDesde} onChange={(e) => setFechaEntregaDesde(e.target.value)} className="h-8 text-xs" />
                                     </div>
-
-                                    {/* Campos de fecha */}
-                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                        <div>
-                                            <label className="text-xs font-medium text-muted-foreground">📦 Entrega Desde</label>
-                                            <Input
-                                                type="date"
-                                                value={fechaEntregaDesde}
-                                                onChange={(e) => setFechaEntregaDesde(e.target.value)}
-                                                className="mt-1"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className="text-xs font-medium text-muted-foreground">📦 Entrega Hasta</label>
-                                            <Input
-                                                type="date"
-                                                value={fechaEntregaHasta}
-                                                onChange={(e) => setFechaEntregaHasta(e.target.value)}
-                                                className="mt-1"
-                                            />
-                                        </div>
+                                    <div>
+                                        <label className={LABEL}>Hasta</label>
+                                        <Input type="date" value={fechaEntregaHasta} onChange={(e) => setFechaEntregaHasta(e.target.value)} className="h-8 text-xs" />
                                     </div>
                                 </div>
+                            </div>
 
-                                {/* ✅ NUEVA FILA: Filtros de fecha de vencimiento */}
-                                <div className="h-full space-y-3 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-950/20">
-                                    {/* Botones rápidos */}
-                                    <div>
-                                        <span className="self-center text-xs font-medium text-muted-foreground">📅 Fechas rápidas Vencimiento:</span>{' '}
-                                        <br />
-                                        <Button
-                                            size="sm"
-                                            variant={fechaVencimientoDesde === getAyerFormato() ? 'default' : 'outline'}
-                                            onClick={filtrarVencimientoPorAyer}
-                                            className="text-xs"
-                                        >
-                                            📅 Ayer
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant={fechaVencimientoDesde === getHoyFormato() ? 'default' : 'outline'}
-                                            onClick={filtrarVencimientoPorHoy}
-                                            className="text-xs"
-                                        >
-                                            📅 Hoy
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant={fechaVencimientoDesde === getMananaFormato() ? 'default' : 'outline'}
-                                            onClick={filtrarVencimientoPorManana}
-                                            className="text-xs"
-                                        >
-                                            📅 Mañana
-                                        </Button>
-                                    </div>
-
-                                    {/* Campos de fecha */}
-                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                        <div>
-                                            <label className="text-xs font-medium text-muted-foreground">📅 Vencimiento Desde</label>
-                                            <Input
-                                                type="date"
-                                                value={fechaVencimientoDesde}
-                                                onChange={(e) => setFechaVencimientoDesde(e.target.value)}
-                                                className="mt-1"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className="text-xs font-medium text-muted-foreground">📅 Vencimiento Hasta</label>
-                                            <Input
-                                                type="date"
-                                                value={fechaVencimientoHasta}
-                                                onChange={(e) => setFechaVencimientoHasta(e.target.value)}
-                                                className="mt-1"
-                                            />
-                                        </div>
-                                    </div>
+                            {/* Vencimiento */}
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className={EYEBROW}>Vencimiento</p>
+                                    {rapidasFecha(fechaVencimientoDesde, [filtrarVencimientoPorAyer, filtrarVencimientoPorHoy, filtrarVencimientoPorManana])}
                                 </div>
-
-                                {/* ✅ NUEVA FILA: Filtros de proformas convertidas a ventas */}
-                                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-950/20">
-                                    {/* Checkbox: Solo Convertidas */}
-                                    <div className="col-span-1 flex items-center gap-3 md:col-span-2 lg:col-span-1">
-                                        <input
-                                            type="checkbox"
-                                            id="soloConvertidas"
-                                            checked={soloConvertidas}
-                                            onChange={(e) => setSoloConvertidas(e.target.checked)}
-                                            className="h-4 w-4 rounded text-blue-600"
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label className={LABEL}>Desde</label>
+                                        <Input
+                                            type="date"
+                                            value={fechaVencimientoDesde}
+                                            onChange={(e) => setFechaVencimientoDesde(e.target.value)}
+                                            className="h-8 text-xs"
                                         />
-                                        <label
-                                            htmlFor="soloConvertidas"
-                                            className="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300"
-                                        >
-                                            🛍️ Solo Convertidas a Ventas
-                                        </label>
                                     </div>
-
-                                    {/* Fecha de Venta Desde */}
                                     <div>
-                                        <label className="text-xs font-medium text-muted-foreground">Venta Desde</label>
+                                        <label className={LABEL}>Hasta</label>
+                                        <Input
+                                            type="date"
+                                            value={fechaVencimientoHasta}
+                                            onChange={(e) => setFechaVencimientoHasta(e.target.value)}
+                                            className="h-8 text-xs"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Convertidas a venta */}
+                            <div className="space-y-3">
+                                <label htmlFor="soloConvertidas" className="flex cursor-pointer items-center justify-between gap-2">
+                                    <span className={EYEBROW}>Solo convertidas a venta</span>
+                                    <input
+                                        type="checkbox"
+                                        id="soloConvertidas"
+                                        checked={soloConvertidas}
+                                        onChange={(e) => setSoloConvertidas(e.target.checked)}
+                                        className="h-4 w-4 rounded border-slate-300 accent-slate-900 dark:accent-slate-100"
+                                    />
+                                </label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label className={LABEL}>Venta desde</label>
                                         <Input
                                             type="date"
                                             value={fechaVentaDesde}
                                             onChange={(e) => setFechaVentaDesde(e.target.value)}
                                             disabled={!soloConvertidas}
-                                            className="mt-1"
+                                            className="h-8 text-xs"
                                         />
                                     </div>
-
-                                    {/* Fecha de Venta Hasta */}
                                     <div>
-                                        <label className="text-xs font-medium text-muted-foreground">Venta Hasta</label>
+                                        <label className={LABEL}>Venta hasta</label>
                                         <Input
                                             type="date"
                                             value={fechaVentaHasta}
                                             onChange={(e) => setFechaVentaHasta(e.target.value)}
                                             disabled={!soloConvertidas}
-                                            className="mt-1"
+                                            className="h-8 text-xs"
                                         />
                                     </div>
                                 </div>
                             </div>
+
+                            <div className="flex justify-end gap-2 md:col-span-2 xl:col-span-4">
+                                <button
+                                    type="button"
+                                    onClick={buscar}
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                                >
+                                    Aplicar filtros
+                                </button>
+                            </div>
                         </div>
                     )}
-                </div>
+                </section>
 
-                {/* ✅ NUEVO 2026-02-21: Tabla mejorada con ordenamiento */}
                 {solo_hoy && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
                         <span>Mostrando solo las proformas creadas hoy. Al buscar o filtrar se consulta todo el historial.</span>
-                        <Button type="button" variant="outline" size="sm" onClick={() => router.get('/proformas', { ver_todas: 1 })}>
+                        <button type="button" className={BTN} onClick={() => router.get('/proformas', { ver_todas: 1 })}>
                             Ver todas
-                        </Button>
+                        </button>
                     </div>
                 )}
 
-                <div className="mt-4 overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="text-center">Folio</TableHead>
-                                <TableHead className="text-center">Cliente</TableHead>
-                                <TableHead className="text-center">Total</TableHead>
-                                <TableHead className="text-center">Estado</TableHead>
-                                <TableHead className="text-center">Creador</TableHead>
-                                <TableHead className="text-center">Solicitada Para</TableHead>
-                                <TableHead className="text-center">Vencimiento</TableHead>
-                                {/* <TableHead>🛍️ Venta</TableHead> */}
-                                <TableHead className="text-center">Creada</TableHead>
-                                <TableHead className="text-center">Actualizada</TableHead>
-                                <TableHead className="text-center">-</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {filteredProformas.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={12} className="py-8 text-center text-muted-foreground">
-                                        {hasActiveFilters
-                                            ? '❌ No se encontraron proformas que coincidan con los filtros'
-                                            : solo_hoy
-                                              ? '📭 No hay proformas creadas hoy'
-                                              : '📭 No hay proformas registradas'}
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                filteredProformas.map((proforma) => (
-                                    <TableRow key={proforma.id} className={getProformaRowClassName(proforma.estado)}>
-                                        <TableCell className="text-center text-xs">#{proforma.id}</TableCell>
-                                        <TableCell className="text-center text-xs">
-                                            <p className="text-xs">{proforma.cliente.nombre}</p>
-                                        </TableCell>
-                                        <TableCell className="text-center text-xs">Bs. {proforma.total.toLocaleString('es-ES', { minimumFractionDigits: 2 })}</TableCell>
-                                        <TableCell className="text-center text-xs">
-                                            <ProformaEstadoBadge estado={proforma.estado} className="text-xs" />
-                                        </TableCell>
-                                        <TableCell className="text-center text-xs">
-                                            {(proforma.usuario_creador as any)?.name || 'Sin asignar'}
-                                        </TableCell>
-                                        <TableCell className="text-center text-xs">
-                                            <div className="text-xs">
-                                                {proforma.fecha_entrega_solicitada ? (
-                                                    <div>
-                                                        {new Date(proforma.fecha_entrega_solicitada).toLocaleDateString('es-ES', {
-                                                            day: '2-digit',
-                                                            month: 'short',
-                                                        })}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-xs text-muted-foreground">-</span>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-center text-xs">
-                                            <div className="whitespace-nowrap">
-                                                {proforma.fecha_vencimiento ? (
-                                                    <div>
-                                                        {new Date(proforma.fecha_vencimiento).toLocaleDateString('es-ES', {
-                                                            day: '2-digit',
-                                                            month: 'short',
-                                                        })}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-xs text-muted-foreground">-</span>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-center text-xs">
-                                            <div className="whitespace-nowrap">
-                                                <div>
-                                                    {new Date(proforma.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}
-                                                </div>
-                                                <div className="text-xs">
-                                                    {new Date(proforma.created_at).toLocaleTimeString('es-ES', {
-                                                        hour: '2-digit',
-                                                        minute: '2-digit',
-                                                    })}
-                                                </div>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-center text-xs text-muted-foreground">
-                                            <div className="whitespace-nowrap">
-                                                <div>
-                                                    {new Date(proforma.updated_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}
-                                                </div>
-                                                <div className="text-xs">
-                                                    {new Date(proforma.updated_at).toLocaleTimeString('es-ES', {
-                                                        hour: '2-digit',
-                                                        minute: '2-digit',
-                                                    })}
-                                                </div>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="sm">
-                                                        <MoreVertical className="h-4 w-4" />
-                                                    </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end" className="w-48">
-                                                    {/* Ver detalles */}
-                                                    <DropdownMenuItem onClick={() => handleView(proforma.id)}>
-                                                        <Eye className="mr-2 h-4 w-4" />
-                                                        <span>Ver detalles</span>
-                                                    </DropdownMenuItem>
+                {/* ===== Tabla ===== */}
+                <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5 text-xs tabular-nums dark:border-slate-800">
+                        <span className="text-slate-500 dark:text-slate-400">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">{proformas.total ?? filteredProformas.length}</span>{' '}
+                            proforma{(proformas.total ?? filteredProformas.length) !== 1 ? 's' : ''}
+                        </span>
+                        {filteredProformas.length > 0 && (
+                            <span className="text-slate-500 dark:text-slate-400">
+                                Monto en esta página:{' '}
+                                <span className="font-semibold text-slate-900 dark:text-slate-100">Bs {fmtBs(montoPagina)}</span>
+                            </span>
+                        )}
+                    </div>
 
-                                                    {/* Imprimir */}
-                                                    <DropdownMenuItem
-                                                        onClick={() => {
-                                                            setSelectedProformaForPrint(proforma);
-                                                            setShowPrintModal(true);
-                                                        }}
-                                                    >
-                                                        <Printer className="mr-2 h-4 w-4" />
-                                                        <span>Imprimir</span>
-                                                    </DropdownMenuItem>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-xs tabular-nums">
+                            <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                                <tr className="border-b border-slate-200 dark:border-slate-800">
+                                    <th className="px-4 py-2 text-left font-medium">Folio</th>
+                                    <th className="px-4 py-2 text-left font-medium">Cliente</th>
+                                    <th className="px-4 py-2 text-left font-medium">Estado</th>
+                                    <th className="px-4 py-2 text-right font-medium">Total</th>
+                                    <th className="px-4 py-2 text-left font-medium">Creador</th>
+                                    <th className="px-4 py-2 text-left font-medium">Entrega</th>
+                                    <th className="px-4 py-2 text-left font-medium">Vence</th>
+                                    <th className="px-4 py-2 text-left font-medium">Creada</th>
+                                    <th className="px-4 py-2 text-left font-medium">Actualizada</th>
+                                    <th className="w-10 px-2 py-2" />
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {filteredProformas.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={10} className="px-4 py-14 text-center">
+                                            <FileText className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600" />
+                                            <p className="mt-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                                                {hasActiveFilters
+                                                    ? 'No se encontraron proformas con estos filtros'
+                                                    : solo_hoy
+                                                      ? 'No hay proformas creadas hoy'
+                                                      : 'No hay proformas registradas'}
+                                            </p>
+                                            {hasActiveFilters && (
+                                                <button type="button" onClick={limpiarFiltros} className="mt-2 text-xs font-medium text-slate-900 underline underline-offset-2 dark:text-slate-100">
+                                                    Limpiar filtros
+                                                </button>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    filteredProformas.map((proforma) => {
+                                        const abierta = ['PENDIENTE', 'APROBADA'].includes(proforma.estado);
+                                        const dVence = diasPara(proforma.fecha_vencimiento);
+                                        const venceTono =
+                                            !abierta || dVence === null
+                                                ? 'text-slate-500 dark:text-slate-400'
+                                                : dVence < 0
+                                                  ? 'font-semibold text-rose-600 dark:text-rose-400'
+                                                  : dVence <= 2
+                                                    ? 'font-semibold text-amber-600 dark:text-amber-400'
+                                                    : 'text-slate-700 dark:text-slate-300';
+                                        const dEntrega = diasPara(proforma.fecha_entrega_solicitada);
 
-                                                    <DropdownMenuSeparator />
-
-                                                    {/* Editar (solo si está PENDIENTE o BORRADOR) */}
-                                                    {['PENDIENTE', 'BORRADOR'].includes(proforma.estado) && (
-                                                        <DropdownMenuItem asChild>
-                                                            <Link href={`/proformas/${proforma.id}/edit`}>
-                                                                <PencilIcon className="mr-2 h-4 w-4" />
-                                                                <span>Editar</span>
-                                                            </Link>
-                                                        </DropdownMenuItem>
+                                        return (
+                                            <tr key={proforma.id} className="group transition hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                                <td className="whitespace-nowrap px-4 py-2">
+                                                    <Link href={`/proformas/${proforma.id}`} className="block">
+                                                        <span className="font-mono text-[11px] font-medium text-slate-900 group-hover:underline dark:text-slate-100">
+                                                            {proforma.numero || `#${proforma.id}`}
+                                                        </span>
+                                                        <span className="block text-[10px] text-slate-400 dark:text-slate-500">#{proforma.id}</span>
+                                                    </Link>
+                                                </td>
+                                                <td className="max-w-[240px] px-4 py-2">
+                                                    <p className="truncate font-medium text-slate-900 dark:text-slate-100">{proforma.cliente?.nombre ?? '—'}</p>
+                                                </td>
+                                                <td className="whitespace-nowrap px-4 py-2">
+                                                    <ProformaEstadoBadge estado={proforma.estado} />
+                                                </td>
+                                                <td className="whitespace-nowrap px-4 py-2 text-right font-semibold text-slate-900 dark:text-slate-100">
+                                                    <span className="mr-1 text-[10px] font-normal text-slate-400">Bs</span>
+                                                    {fmtBs(proforma.total)}
+                                                </td>
+                                                <td className="max-w-[160px] truncate px-4 py-2 text-slate-600 dark:text-slate-400">
+                                                    {(proforma.usuario_creador as any)?.name || <span className="text-slate-400">Sin asignar</span>}
+                                                </td>
+                                                <td className="whitespace-nowrap px-4 py-2">
+                                                    {fmtDia(proforma.fecha_entrega_solicitada?.slice(0, 10)) ? (
+                                                        <span
+                                                            className={
+                                                                dEntrega === 0
+                                                                    ? 'inline-flex rounded bg-sky-100 px-1.5 py-0.5 font-semibold text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
+                                                                    : 'text-slate-700 dark:text-slate-300'
+                                                            }
+                                                        >
+                                                            {dEntrega === 0 ? 'Hoy' : fmtDia(proforma.fecha_entrega_solicitada?.slice(0, 10))}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-slate-300 dark:text-slate-600">—</span>
                                                     )}
+                                                </td>
+                                                <td className={`whitespace-nowrap px-4 py-2 ${venceTono}`}>
+                                                    {fmtDia(proforma.fecha_vencimiento?.slice(0, 10)) ?? <span className="text-slate-300 dark:text-slate-600">—</span>}
+                                                    {abierta && dVence !== null && dVence < 0 && <span className="ml-1 text-[10px]">({Math.abs(dVence)}d)</span>}
+                                                </td>
+                                                <td className="whitespace-nowrap px-4 py-2 text-slate-700 dark:text-slate-300">
+                                                    {fmtDia(proforma.created_at)}
+                                                    <span className="ml-1 text-[10px] text-slate-400">{fmtHora(proforma.created_at)}</span>
+                                                </td>
+                                                <td className="whitespace-nowrap px-4 py-2 text-slate-500 dark:text-slate-400">
+                                                    {fmtDia(proforma.updated_at)}
+                                                    <span className="ml-1 text-[10px] text-slate-400">{fmtHora(proforma.updated_at)}</span>
+                                                </td>
+                                                <td className="px-2 py-2 text-right">
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <button
+                                                                type="button"
+                                                                aria-label={`Acciones de ${proforma.numero}`}
+                                                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                                            >
+                                                                <MoreVertical className="h-4 w-4" />
+                                                            </button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end" className="w-48">
+                                                            <DropdownMenuItem onClick={() => handleView(proforma.id)}>
+                                                                <Eye className="mr-2 h-4 w-4" />
+                                                                <span>Ver detalles</span>
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem
+                                                                onClick={() => {
+                                                                    setSelectedProformaForPrint(proforma);
+                                                                    setShowPrintModal(true);
+                                                                }}
+                                                            >
+                                                                <Printer className="mr-2 h-4 w-4" />
+                                                                <span>Imprimir</span>
+                                                            </DropdownMenuItem>
 
-                                                    {/* Acciones de aprobación/rechazo (solo si está PENDIENTE) */}
-                                                    {proforma.estado === 'PENDIENTE' && (
-                                                        <>
+                                                            {['PENDIENTE', 'BORRADOR'].includes(proforma.estado) && (
+                                                                <DropdownMenuItem asChild>
+                                                                    <Link href={`/proformas/${proforma.id}/edit`}>
+                                                                        <PencilIcon className="mr-2 h-4 w-4" />
+                                                                        <span>Editar</span>
+                                                                    </Link>
+                                                                </DropdownMenuItem>
+                                                            )}
+
+                                                            {proforma.estado === 'PENDIENTE' && (
+                                                                <>
+                                                                    <DropdownMenuSeparator />
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => handleAction('aprobar', proforma.id)}
+                                                                        disabled={isLoading}
+                                                                        className="text-emerald-600"
+                                                                    >
+                                                                        <CheckCircle className="mr-2 h-4 w-4" />
+                                                                        <span>Aprobar</span>
+                                                                    </DropdownMenuItem>
+                                                                </>
+                                                            )}
+
                                                             <DropdownMenuSeparator />
-                                                            <DropdownMenuItem
-                                                                onClick={() => handleAction('aprobar', proforma.id)}
-                                                                disabled={isLoading}
-                                                                className="text-green-600"
-                                                            >
-                                                                <CheckCircle className="mr-2 h-4 w-4" />
-                                                                <span>Aprobar</span>
+                                                            <DropdownMenuItem asChild>
+                                                                <Link href={`/proformas/${proforma.id}/duplicar`}>
+                                                                    <Copy className="mr-2 h-4 w-4" />
+                                                                    <span>Duplicar</span>
+                                                                </Link>
                                                             </DropdownMenuItem>
-                                                        </>
-                                                    )}
-                                                                                                    {/* Duplicar: abre una proforma nueva prellenada (cualquier estado) */}
-                                                    <DropdownMenuSeparator />
-                                                    <DropdownMenuItem asChild>
-                                                        <Link href={`/proformas/${proforma.id}/duplicar`}>
-                                                            <Copy className="mr-2 h-4 w-4" />
-                                                            <span>Duplicar</span>
-                                                        </Link>
-                                                    </DropdownMenuItem>
 
-                                                    {/* Anular: solo pendientes o aprobadas (las convertidas ya tienen venta) */}
-                                                    {['PENDIENTE', 'APROBADA'].includes(proforma.estado) && (
-                                                        <>
-                                                            <DropdownMenuItem
-                                                                onClick={() => setAnularState({ proforma, duplicarDespues: false })}
-                                                                disabled={isLoading || anulando}
-                                                                className="text-red-600"
-                                                            >
-                                                                <XCircle className="mr-2 h-4 w-4" />
-                                                                <span>Anular</span>
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem
-                                                                onClick={() => setAnularState({ proforma, duplicarDespues: true })}
-                                                                disabled={isLoading || anulando}
-                                                                className="text-amber-600"
-                                                            >
-                                                                <RotateCcw className="mr-2 h-4 w-4" />
-                                                                <span>Anular y duplicar</span>
-                                                            </DropdownMenuItem>
-                                                        </>
-                                                    )}
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                </div>
+                                                            {abierta && (
+                                                                <>
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => setAnularState({ proforma, duplicarDespues: false })}
+                                                                        disabled={isLoading || anulando}
+                                                                        className="text-rose-600"
+                                                                    >
+                                                                        <XCircle className="mr-2 h-4 w-4" />
+                                                                        <span>Anular</span>
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => setAnularState({ proforma, duplicarDespues: true })}
+                                                                        disabled={isLoading || anulando}
+                                                                        className="text-amber-600"
+                                                                    >
+                                                                        <RotateCcw className="mr-2 h-4 w-4" />
+                                                                        <span>Anular y duplicar</span>
+                                                                    </DropdownMenuItem>
+                                                                </>
+                                                            )}
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
 
-                {/* Pagination */}
-                {proformas.last_page > 1 && (
-                    <div className="flex items-center justify-between">
-                        <div className="text-sm text-muted-foreground">
-                            Mostrando {proformas.from} a {proformas.to} de {proformas.total} resultados
-                        </div>
-                        <div className="flex gap-2">
-                            {proformas.links?.map((link, index) => {
-                                if (!link.url) return null;
-
-                                return (
-                                    <Button
+                    {/* Paginación */}
+                    {proformas.last_page > 1 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-2.5 dark:border-slate-800">
+                            <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                                {proformas.from}–{proformas.to} de {proformas.total}
+                            </span>
+                            <div className="flex items-center gap-1">
+                                {proformas.links?.map((link, index) => (
+                                    <button
                                         key={index}
-                                        variant={link.active ? 'default' : 'outline'}
-                                        size="sm"
+                                        type="button"
                                         onClick={() => link.url && router.visit(link.url)}
                                         disabled={!link.url}
+                                        className={`inline-flex h-7 min-w-7 items-center justify-center rounded-md px-2 text-xs tabular-nums transition disabled:opacity-40 ${
+                                            link.active
+                                                ? 'bg-slate-900 font-semibold text-white dark:bg-slate-100 dark:text-slate-900'
+                                                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                        }`}
                                         dangerouslySetInnerHTML={{ __html: link.label }}
                                     />
-                                );
-                            })}
+                                ))}
+                            </div>
                         </div>
-                    </div>
-                )}
+                    )}
+                </section>
 
-                {/* ✅ NUEVO: Modal de Impresión */}
                 {showPrintModal && selectedProformaForPrint && (
                     <OutputSelectionModal
                         isOpen={showPrintModal}

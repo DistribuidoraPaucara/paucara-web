@@ -274,6 +274,8 @@ class InventarioController extends Controller
                     'id'                      => $movimiento->id,
                     'stock_producto_id'       => $movimiento->stock_producto_id,
                     'cantidad'                => $movimiento->cantidad,
+                    'cantidad_anterior'       => $movimiento->cantidad_anterior,
+                    'cantidad_posterior'      => $movimiento->cantidad_posterior,
                     'tipo'                    => $movimiento->tipo,
                     'fecha'                   => $movimiento->fecha->format('d/m/Y H:i'),
                     'numero_documento'        => $movimiento->numero_documento,

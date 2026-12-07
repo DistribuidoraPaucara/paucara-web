@@ -25,6 +25,11 @@ export interface DetalleProducto {
     tipo_precio_nombre?: string | null; // ✅ MODIFICADO: Permite null cuando cliente es GENERAL
     tipo_precio_id_recomendado?: number | string | null; // ✅ NUEVO: ID de tipo de precio recomendado del backend
     tipo_precio_nombre_recomendado?: string | null; // ✅ NUEVO: Nombre de tipo de precio recomendado del backend
+    reservado_proforma?: number | string; // Proformas: cantidad ya reservada para esta línea
+    combo_items?: ComboItem[]; // Combos: componentes (si no vienen dentro de producto)
+    combo_items_seleccionados?: Array<{ id: number | string }>; // Combos: opcionales elegidos
+    grupo_opcional?: { cantidad_a_llevar?: number } | null; // Combos: cuántos opcionales elegir
+    expanded?: boolean; // Combos: mostrar componentes al cargar
     producto?: {
         id: number | string;
         nombre: string;
@@ -36,6 +41,7 @@ export interface DetalleProducto {
         peso?: number; // ✅ NUEVO: Peso del producto en kg
         es_fraccionado?: boolean;
         sku?: string; // ✅ NUEVO 2026-03-06
+        imagen?: string | null; // URL de la imagen principal
         marca?: { id?: number; nombre?: string } | null; // ✅ NUEVO 2026-03-06: Mantener como objeto
         unidad?: { id?: number; codigo?: string; nombre?: string } | null; // ✅ NUEVO 2026-03-06: Mantener como objeto
         conversiones?: Array<{
@@ -50,7 +56,48 @@ export interface DetalleProducto {
             nombre: string;
             precio: number;
         }>;
+        // Stock (los *_calc vienen del cálculo por almacén; los demás, del producto)
+        stock?: number;
+        stock_disponible?: number;
+        stock_disponible_calc?: number;
+        stock_reservado?: number;
+        stock_reservado_calc?: number;
+        stock_total?: number;
+        stock_total_calc?: number;
+        categoria?: string | { id?: number; nombre?: string } | null;
+        unidad_medida?: { id?: number; nombre?: string } | null;
+        rangos?: RangoPrecio[];
+        es_combo?: boolean;
+        combo_items?: ComboItem[];
+        // Farmacias
+        principio_activo?: string | null;
+        uso_de_medicacion?: string | null;
     };
+}
+
+// Precio por cantidad (escalas)
+export interface RangoPrecio {
+    cantidad_minima: number;
+    cantidad_maxima: number | null;
+    tipo_precio_nombre?: string | null;
+    precio: number | null;
+}
+
+// Componente de un combo
+export interface ComboItem {
+    id: number | string;
+    producto_id?: number | string;
+    producto_nombre?: string;
+    producto_sku?: string;
+    producto_categoria?: string;
+    producto_marca?: string;
+    unidad_medida_nombre?: string;
+    cantidad: number;
+    precio_unitario?: number;
+    stock_disponible?: number;
+    es_obligatorio?: boolean;
+    incluido?: boolean;
+    _isChecked?: boolean;
 }
 
 export interface ProductosTableProps {
@@ -72,7 +119,7 @@ export interface ProductosTableProps {
     readOnly?: boolean; // ✅ NUEVO: Deshabilitar edición de detalles (para APROBADO+)
     onUpdateDetailUnidadConPrecio?: (index: number, unidadId: number, precio: number) => void; // ✅ NUEVO: Actualizar unidad y precio juntos
     onManualTipoPrecioChange?: (productoId: number) => void; // ✅ REFACTORIZADO (2026-07-03): Notificar cuando usuario selecciona manualmente un tipo de precio (recibe producto_id)
-    onComboItemsChange?: (detailIndex: number, items: any[]) => void; // ✅ NUEVO: Notificar cuando cambian los items opcionales del combo
+    onComboItemsChange?: (detailIndex: number, items: ComboItem[]) => void; // ✅ NUEVO: Notificar cuando cambian los items opcionales del combo
     default_tipo_precio_id?: number | string; // ✅ NUEVO: ID del tipo de precio por defecto (fallback cuando no hay tipo asignado)
     carritoCalculado?: any; // ✅ NUEVO (2026-02-17): Datos de rangos aplicados para actualizar precios automáticamente
     onDetallesActualizados?: (detalles: DetalleProducto[]) => void; // ✅ NUEVO (2026-02-17): Callback cuando se actualizan detalles por cambios de rangos
@@ -88,4 +135,21 @@ export interface ProductosTableProps {
     // Badge de reservado: enlaza a las reservas del producto (/reservas/producto/{id})
     enlaceReservas?: boolean;
     permitirProductosSinStock?: boolean; // ✅ NUEVO (2026-05-26): Permitir productos sin stock en proformas
+    proformaConvertida?: boolean; // Proforma ya convertida: ocultar disponibilidad
+}
+
+// Props comunes de FilaCompra y FilaVenta
+export interface FilaBaseProps {
+    detalle: DetalleProducto;
+    index: number;
+    readOnly: boolean;
+    es_farmacia: boolean;
+    enlaceEditarProducto: boolean;
+    esCombo: boolean;
+    comboExpandido: boolean;
+    onToggleCombo: () => void;
+    onUpdateDetail: (index: number, field: keyof DetalleProducto, value: number | string) => void;
+    // Varios campos de una sola vez: con llamadas seguidas a onUpdateDetail solo sobreviviría la última
+    actualizarCampos: (campos: Record<string, number | string | null>) => void;
+    onRemoveDetail: (index: number) => void;
 }

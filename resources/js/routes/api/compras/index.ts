@@ -2,7 +2,7 @@ import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFo
 import conPrestables from './con-prestables'
 /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
 export const indexJson = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -17,7 +17,7 @@ indexJson.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
 indexJson.url = (options?: RouteQueryOptions) => {
@@ -26,7 +26,7 @@ indexJson.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
 indexJson.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -35,7 +35,7 @@ indexJson.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
 indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -45,7 +45,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
     const indexJsonForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -55,7 +55,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
         indexJsonForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -64,7 +64,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
         indexJsonForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

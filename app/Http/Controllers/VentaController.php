@@ -233,6 +233,9 @@ class VentaController extends Controller
                 'busqueda_cliente'    => $request->input('busqueda_cliente'), // ✅ NUEVO: Búsqueda alternativa de cliente
                 'usuario_id'          => $request->input('usuario_id'),
                 'tipo_pago_id'        => $request->input('tipo_pago_id'),   // ✅ NUEVO: Filtro por tipo de pago
+                'excluir_tipo_pago_id' => $request->input('excluir_tipo_pago_id'), // Todos menos este tipo (p. ej. sin CRÉDITO)
+                // El usuario pidió explícitamente ver todas las fechas: no aplicar el filtro de HOY por defecto
+                'todas_fechas'        => $request->boolean('todas_fechas') ? 1 : null,
                 'preventista_id'      => $request->input('preventista_id'), // ✅ NUEVO (2026-03-01): Filtro por preventista
                 'fecha_desde'         => $request->input('fecha_desde'),
                 'fecha_hasta'         => $request->input('fecha_hasta'),
@@ -259,6 +262,7 @@ class VentaController extends Controller
                 || !empty($filtros['cliente_id'])
                 || !empty($filtros['usuario_id'])
                 || !empty($filtros['tipo_pago_id'])
+                || !empty($filtros['excluir_tipo_pago_id'])
                 || !empty($filtros['preventista_id'])
                 || !empty($filtros['monto_min'])
                 || !empty($filtros['monto_max'])
@@ -269,7 +273,7 @@ class VentaController extends Controller
                 || !empty($filtros['busqueda_cliente'])
                 || !empty($filtros['estado_documento_id']);
 
-            if (!$hayFiltroActivo && empty($filtros['fecha_desde']) && empty($filtros['fecha_hasta'])) {
+            if (!$hayFiltroActivo && empty($filtros['todas_fechas']) && empty($filtros['fecha_desde']) && empty($filtros['fecha_hasta'])) {
                 $hoy = now()->toDateString();
                 $filtros['fecha_desde'] = $hoy;
                 $filtros['fecha_hasta'] = $hoy;
@@ -513,7 +517,7 @@ class VentaController extends Controller
                     'estados_documento' => EstadoDocumento::select('id', 'nombre', 'codigo', 'color', 'icono')->get(),
                     'usuarios'          => collect([]), // ✅ REMOVIDO: Se cargan via /api/ventas/search/usuarios
                     'monedas'           => Moneda::activos()->select('id', 'codigo', 'nombre')->get(),
-                    'tipos_pago'        => TipoPago::activos()->select('id', 'nombre')->get(),
+                    'tipos_pago'        => TipoPago::activos()->select('id', 'nombre', 'codigo')->get(),
                     'preventistas'      => User::role('preventista')->select('id', 'name')->orderBy('name')->get(),
                 ],
             ]);
@@ -2707,6 +2711,9 @@ class VentaController extends Controller
             if (! empty($filtros['numero'])) {
                 $query->where('numero', 'like', '%' . $filtros['numero'] . '%');
             }
+            if (!empty($filtros['search'])) {
+                \App\Services\Venta\VentaService::aplicarBusqueda($query, (string) $filtros['search']);
+            }
 
             // Filtro por cliente
             if (! empty($filtros['cliente_id'])) {
@@ -2731,6 +2738,11 @@ class VentaController extends Controller
             // Filtro por tipo de pago
             if (! empty($filtros['tipo_pago_id'])) {
                 $query->where('tipo_pago_id', $filtros['tipo_pago_id']);
+            }
+            if (!empty($filtros['excluir_tipo_pago_id'])) {
+                // Excluir un tipo de pago (p. ej. todos menos CRÉDITO); las ventas sin tipo de pago se conservan
+                $excluir = (int) $filtros['excluir_tipo_pago_id'];
+                $query->where(fn($q) => $q->whereNull('tipo_pago_id')->orWhere('tipo_pago_id', '!=', $excluir));
             }
 
             // Filtro por estado de pago

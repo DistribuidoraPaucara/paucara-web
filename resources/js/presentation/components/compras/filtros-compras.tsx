@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
-import { Label } from '@/presentation/components/ui/label';
 import SearchSelect from '@/presentation/components/ui/search-select';
-import { Filter, RotateCcw, Search, X } from 'lucide-react';
+import { RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-// Importar tipos del domain
 import type { FiltrosCompras, DatosParaFiltrosCompras } from '@/domain/entities/compras';
-
-// Importar service
 import comprasService from '@/infrastructure/services/compras.service';
 
 interface Props {
@@ -18,69 +12,104 @@ interface Props {
     className?: string;
 }
 
-type ClaveFiltro = Exclude<keyof FiltrosCompras, 'sort_by' | 'sort_dir'>;
+type ClaveFiltro = Exclude<keyof FiltrosCompras, 'sort_by' | 'sort_dir' | 'page'>;
+type Rango = 'hoy' | 'semana' | 'mes' | 'mes_anterior' | 'todo';
 
-// Fecha en formato yyyy-mm-dd usando la zona horaria local (toISOString usaría UTC y cambiaría el día)
-const fechaLocal = (d: Date) => {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const INPUT =
+    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-slate-700';
+const BTN =
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
 
-// Muestra una fecha yyyy-mm-dd como dd/mm/yyyy sin desfase de zona horaria
+// Fecha yyyy-mm-dd en hora local (toISOString usaría UTC y cambiaría el día)
+const fechaLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// yyyy-mm-dd → dd/mm/yyyy sin desfase de zona horaria
 const mostrarFecha = (valor: string) => {
     const [y, m, d] = valor.split('-');
     return y && m && d ? `${d}/${m}/${y}` : valor;
 };
-
 // Valor de un SearchSelect (puede venir null al limpiarlo)
 const valorSelect = (v: unknown) => (v === null || v === undefined || v === '' ? '' : String(v));
 
-const chipClase = {
-    blue: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-    green: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-    yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
-    purple: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
-    slate: 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-200',
-    violet: 'bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200',
+// Desde/hasta de cada acceso rápido
+const fechasDe = (rango: Rango): { desde: string; hasta: string } => {
+    const hoy = new Date();
+    switch (rango) {
+        case 'hoy':
+            return { desde: fechaLocal(hoy), hasta: fechaLocal(hoy) };
+        case 'semana': {
+            const lunes = new Date(hoy);
+            lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7)); // semana de lunes a domingo
+            return { desde: fechaLocal(lunes), hasta: fechaLocal(hoy) };
+        }
+        case 'mes':
+            return { desde: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), hasta: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0)) };
+        case 'mes_anterior':
+            return { desde: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)), hasta: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 0)) };
+        default:
+            return { desde: '', hasta: '' };
+    }
 };
 
-function Chip({ texto, color, onQuitar }: { texto: string; color: keyof typeof chipClase; onQuitar: () => void }) {
+const RANGOS: Array<{ k: Rango; t: string }> = [
+    { k: 'hoy', t: 'Hoy' },
+    { k: 'semana', t: 'Semana' },
+    { k: 'mes', t: 'Este mes' },
+    { k: 'mes_anterior', t: 'Mes ant.' },
+    { k: 'todo', t: 'Todo' },
+];
+
+// Control segmentado (estado y período)
+function Segmentado<T extends string>({ opciones, activo, onChange }: { opciones: Array<{ k: T; t: string }>; activo: T | null; onChange: (k: T) => void }) {
     return (
-        <span className={cn('inline-flex items-center gap-1 rounded-full py-1 pr-1 pl-2 text-xs', chipClase[color])}>
-            {texto}
-            <button
-                type="button"
-                onClick={onQuitar}
-                className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
-                aria-label={`Quitar filtro ${texto}`}
-                title="Quitar este filtro"
-            >
-                <X className="h-3 w-3" />
-            </button>
-        </span>
+        <div className="inline-flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-950">
+            {opciones.map((o) => (
+                <button
+                    key={o.k}
+                    type="button"
+                    onClick={() => onChange(o.k)}
+                    aria-pressed={activo === o.k}
+                    className={cn(
+                        'h-full rounded px-2.5 text-xs font-medium whitespace-nowrap transition',
+                        activo === o.k
+                            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-700'
+                            : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+                    )}
+                >
+                    {o.t}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+function Campo({ etiqueta, htmlFor, children }: { etiqueta: string; htmlFor?: string; children: React.ReactNode }) {
+    return (
+        <div className="min-w-0">
+            <label htmlFor={htmlFor} className={cn(EYEBROW, 'mb-1 block')}>
+                {etiqueta}
+            </label>
+            {children}
+        </div>
     );
 }
 
 export default function FiltrosCompras({ filtros, datosParaFiltros, className }: Props) {
-    // Los filtros vigentes son los de la URL (props). Cada cambio se aplica sobre ellos y recarga el listado.
+    // Los filtros vigentes son los de la URL (props): cada cambio se aplica sobre ellos y recarga el listado
     const filtrosUrl: FiltrosCompras = filtros || {};
-    // El orden se elige en los encabezados de la tabla: siempre se toma de la URL actual
-    const orden = { sort_by: filtrosUrl.sort_by, sort_dir: filtrosUrl.sort_dir };
-    const datosSeguras: DatosParaFiltrosCompras = datosParaFiltros || { proveedores: [], estados: [], monedas: [], tipos_pago: [], usuarios: [] };
+    // El orden y las filas por página se eligen en la tabla: se conservan al filtrar
+    const conservar = { sort_by: filtrosUrl.sort_by, sort_dir: filtrosUrl.sort_dir, per_page: filtrosUrl.per_page };
+    const datos: DatosParaFiltrosCompras = datosParaFiltros || { proveedores: [], estados: [], monedas: [], tipos_pago: [], usuarios: [] };
 
-    const [mostrarFiltrosAvanzados, setMostrarFiltrosAvanzados] = useState(false);
-
-    // Borradores de los campos que se escriben (monto y fechas): se aplican al completar un valor válido
-    const [busquedaCombinada, setBusquedaCombinada] = useState<string>(String(filtrosUrl.q || filtrosUrl.id || ''));
+    const [abierto, setAbierto] = useState(false);
+    const [busqueda, setBusqueda] = useState<string>(String(filtrosUrl.q || filtrosUrl.id || ''));
     const [montoMin, setMontoMin] = useState<string>(String(filtrosUrl.monto_min ?? ''));
     const [montoMax, setMontoMax] = useState<string>(String(filtrosUrl.monto_max ?? ''));
     const [fechaDesde, setFechaDesde] = useState<string>(filtrosUrl.fecha_desde || '');
     const [fechaHasta, setFechaHasta] = useState<string>(filtrosUrl.fecha_hasta || '');
 
     // Si cambian los filtros de la URL (por ejemplo al quitar un chip), los campos se actualizan
-    useEffect(() => {
-        setBusquedaCombinada(String(filtrosUrl.q || filtrosUrl.id || ''));
-    }, [filtrosUrl.q, filtrosUrl.id]);
+    useEffect(() => setBusqueda(String(filtrosUrl.q || filtrosUrl.id || '')), [filtrosUrl.q, filtrosUrl.id]);
     useEffect(() => {
         setMontoMin(String(filtrosUrl.monto_min ?? ''));
         setMontoMax(String(filtrosUrl.monto_max ?? ''));
@@ -95,8 +124,8 @@ export default function FiltrosCompras({ filtros, datosParaFiltros, className }:
     const rangoMontoInvalido = montoMin !== '' && montoMax !== '' && Number(montoMin) > Number(montoMax);
     const montoNegativo = (montoMin !== '' && Number(montoMin) < 0) || (montoMax !== '' && Number(montoMax) < 0);
 
-    // ── Aplicar filtros ──────────────────────────────────────────
-    // Combina los filtros vigentes con los cambios, quita los vacíos y recarga el listado (vuelve a la página 1)
+    // ── Aplicar ──────────────────────────────────────────────────
+    // Combina los filtros vigentes con los cambios, quita los vacíos y recarga (vuelve a la página 1)
     const aplicar = (cambios: Partial<Record<ClaveFiltro, string | number>>) => {
         const actuales: Partial<Record<ClaveFiltro, string | number | undefined>> = {
             q: filtrosUrl.q,
@@ -112,319 +141,219 @@ export default function FiltrosCompras({ filtros, datosParaFiltros, className }:
             fecha_desde: filtrosUrl.fecha_desde,
             fecha_hasta: filtrosUrl.fecha_hasta,
         };
-
-        const combinados = { ...actuales, ...cambios, ...orden };
-        const limpios = Object.fromEntries(
-            Object.entries(combinados).filter(([, v]) => v !== '' && v !== null && v !== undefined)
-        );
-
-        comprasService.search(limpios as FiltrosCompras);
+        const combinados = { ...actuales, ...cambios, ...conservar };
+        comprasService.search(Object.fromEntries(Object.entries(combinados).filter(([, v]) => v !== '' && v !== null && v !== undefined)) as FiltrosCompras);
     };
 
     const limpiarTodo = () => {
-        setBusquedaCombinada('');
+        setBusqueda('');
         setMontoMin('');
         setMontoMax('');
         setFechaDesde('');
         setFechaHasta('');
-        comprasService.search({ ...orden });
+        comprasService.search(Object.fromEntries(Object.entries(conservar).filter(([, v]) => v)) as FiltrosCompras);
     };
 
-    // Búsqueda general: número solo = ID; texto = búsqueda general
-    const busquedaRapida = (e: React.FormEvent) => {
-        e.preventDefault();
-        const texto = busquedaCombinada.trim();
-
-        if (!texto) {
-            aplicar({ q: '', id: '' });
-            return;
-        }
-
-        if (/^\d+$/.test(texto)) {
-            aplicar({ id: Number(texto), q: '' });
-        } else {
-            aplicar({ q: texto, id: '' });
-        }
+    // Búsqueda: un número solo = ID de compra; texto = número, factura o proveedor
+    const buscar = (e?: React.FormEvent) => {
+        e?.preventDefault();
+        const texto = busqueda.trim();
+        if (!texto) aplicar({ q: '', id: '' });
+        else if (/^\d+$/.test(texto)) aplicar({ id: Number(texto), q: '' });
+        else aplicar({ q: texto, id: '' });
     };
 
-    // Selects: se aplican al elegir
-    const cambiarSelect = (clave: 'proveedor_id' | 'estado_documento_id' | 'tipo_pago_id' | 'usuario_id' | 'con_factura', v: unknown) => {
-        aplicar({ [clave]: valorSelect(v) } as Partial<Record<ClaveFiltro, string>>);
-    };
-
-    // Monto: se aplica al salir del campo o con Enter, si el rango es válido
     const aplicarMonto = () => {
         if (rangoMontoInvalido || montoNegativo) return;
-        const actualesMin = String(filtrosUrl.monto_min ?? '');
-        const actualesMax = String(filtrosUrl.monto_max ?? '');
-        if (montoMin === actualesMin && montoMax === actualesMax) return;
+        if (montoMin === String(filtrosUrl.monto_min ?? '') && montoMax === String(filtrosUrl.monto_max ?? '')) return;
         aplicar({ monto_min: montoMin, monto_max: montoMax });
     };
 
-    // Fechas: se aplican al cambiar, si el rango es válido
     const cambiarFecha = (clave: 'fecha_desde' | 'fecha_hasta', valor: string) => {
         const desde = clave === 'fecha_desde' ? valor : fechaDesde;
         const hasta = clave === 'fecha_hasta' ? valor : fechaHasta;
         if (clave === 'fecha_desde') setFechaDesde(valor);
         else setFechaHasta(valor);
-
-        if (desde && hasta && desde > hasta) return; // Se muestra el aviso; no se aplica
+        if (desde && hasta && desde > hasta) return; // se muestra el aviso; no se aplica
         aplicar({ [clave]: valor });
     };
 
-    // Accesos rápidos de fecha
-    const rangoRapido = (tipo: 'hoy' | 'semana' | 'mes' | 'mes_anterior' | 'todo') => {
-        const hoy = new Date();
-        let desde = '';
-        let hasta = '';
-
-        if (tipo === 'hoy') {
-            desde = hasta = fechaLocal(hoy);
-        } else if (tipo === 'semana') {
-            const lunes = new Date(hoy);
-            lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7)); // semana de lunes a domingo
-            desde = fechaLocal(lunes);
-            hasta = fechaLocal(hoy);
-        } else if (tipo === 'mes') {
-            desde = fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
-            hasta = fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0));
-        } else if (tipo === 'mes_anterior') {
-            desde = fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1));
-            hasta = fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 0));
-        }
-
+    const elegirRango = (rango: Rango) => {
+        const { desde, hasta } = fechasDe(rango);
         setFechaDesde(desde);
         setFechaHasta(hasta);
         aplicar({ fecha_desde: desde, fecha_hasta: hasta });
     };
 
-    // ── Filtros activos (chips) ──────────────────────────────
-    // El orden y la paginación no son filtros
-    const hayFiltrosActivos = Object.entries(filtrosUrl).some(
-        ([clave, valor]) => !['sort_by', 'sort_dir', 'page', 'per_page'].includes(clave) && valor !== '' && valor != null
-    );
+    // Período activo: el acceso rápido cuyas fechas coinciden con las de la URL (si no coincide ninguno, es un rango a medida)
+    const rangoActivo: Rango | null =
+        !filtrosUrl.fecha_desde && !filtrosUrl.fecha_hasta
+            ? 'todo'
+            : (RANGOS.find((r) => {
+                  const f = fechasDe(r.k);
+                  return r.k !== 'todo' && f.desde === filtrosUrl.fecha_desde && f.hasta === filtrosUrl.fecha_hasta;
+              })?.k ?? null);
 
-    // Nombre de una opción por id (comparado como texto: los ids pueden venir como número o como string)
+    // ── Estado (segmentado): ids buscados por código ─────────────
+    const idEstado = (codigo: string) => datos.estados.find((e) => e.codigo === codigo)?.id;
+    const idAprobado = idEstado('APROBADO');
+    const idAnulado = idEstado('ANULADO');
+    const estadoActivo: 'todas' | 'aprobadas' | 'anuladas' | null = !filtrosUrl.estado_documento_id
+        ? 'todas'
+        : String(filtrosUrl.estado_documento_id) === String(idAprobado)
+          ? 'aprobadas'
+          : String(filtrosUrl.estado_documento_id) === String(idAnulado)
+            ? 'anuladas'
+            : null;
+    const elegirEstado = (k: 'todas' | 'aprobadas' | 'anuladas') =>
+        aplicar({ estado_documento_id: k === 'todas' ? '' : String((k === 'aprobadas' ? idAprobado : idAnulado) ?? '') });
+
+    // ── Chips de filtros activos ─────────────────────────────────
     const nombreDe = <T extends { id: unknown }>(lista: T[], id: unknown, campo: (x: T) => string) => {
         const encontrado = lista.find((x) => String(x.id) === String(id));
         return encontrado ? campo(encontrado) : 'Desconocido';
     };
-
-    const chips: Array<{ clave: string; texto: string; color: keyof typeof chipClase; quitar: () => void }> = [];
-
-    if (filtrosUrl.id) chips.push({ clave: 'id', texto: `ID: ${filtrosUrl.id}`, color: 'blue', quitar: () => aplicar({ id: '' }) });
-    if (filtrosUrl.q) chips.push({ clave: 'q', texto: `Búsqueda: ${filtrosUrl.q}`, color: 'blue', quitar: () => aplicar({ q: '' }) });
+    const chips: Array<{ clave: string; texto: string; quitar: () => void }> = [];
+    if (filtrosUrl.id) chips.push({ clave: 'id', texto: `ID ${filtrosUrl.id}`, quitar: () => aplicar({ id: '' }) });
+    if (filtrosUrl.q) chips.push({ clave: 'q', texto: `“${filtrosUrl.q}”`, quitar: () => aplicar({ q: '' }) });
     if (filtrosUrl.proveedor_id)
-        chips.push({
-            clave: 'proveedor_id',
-            texto: `Proveedor: ${nombreDe(datosSeguras.proveedores, filtrosUrl.proveedor_id, (p) => p.nombre)}`,
-            color: 'green',
-            quitar: () => aplicar({ proveedor_id: '' }),
-        });
+        chips.push({ clave: 'proveedor_id', texto: `Proveedor: ${nombreDe(datos.proveedores, filtrosUrl.proveedor_id, (p) => p.nombre)}`, quitar: () => aplicar({ proveedor_id: '' }) });
     if (filtrosUrl.estado_documento_id)
-        chips.push({
-            clave: 'estado_documento_id',
-            texto: `Estado: ${nombreDe(datosSeguras.estados, filtrosUrl.estado_documento_id, (e) => e.nombre)}`,
-            color: 'yellow',
-            quitar: () => aplicar({ estado_documento_id: '' }),
-        });
+        chips.push({ clave: 'estado', texto: `Estado: ${nombreDe(datos.estados, filtrosUrl.estado_documento_id, (e) => e.nombre)}`, quitar: () => aplicar({ estado_documento_id: '' }) });
     if (filtrosUrl.tipo_pago_id)
-        chips.push({
-            clave: 'tipo_pago_id',
-            texto: `Pago: ${nombreDe(datosSeguras.tipos_pago, filtrosUrl.tipo_pago_id, (t) => t.nombre)}`,
-            color: 'slate',
-            quitar: () => aplicar({ tipo_pago_id: '' }),
-        });
+        chips.push({ clave: 'tipo_pago_id', texto: `Pago: ${nombreDe(datos.tipos_pago, filtrosUrl.tipo_pago_id, (t) => t.nombre)}`, quitar: () => aplicar({ tipo_pago_id: '' }) });
     if (filtrosUrl.moneda_id)
-        chips.push({
-            clave: 'moneda_id',
-            texto: `Moneda: ${nombreDe(datosSeguras.monedas, filtrosUrl.moneda_id, (m) => m.codigo)}`,
-            color: 'slate',
-            quitar: () => aplicar({ moneda_id: '' }),
-        });
+        chips.push({ clave: 'moneda_id', texto: `Moneda: ${nombreDe(datos.monedas, filtrosUrl.moneda_id, (m) => m.codigo)}`, quitar: () => aplicar({ moneda_id: '' }) });
     if (filtrosUrl.usuario_id)
-        chips.push({
-            clave: 'usuario_id',
-            texto: `Creador: ${nombreDe(datosSeguras.usuarios ?? [], filtrosUrl.usuario_id, (u) => u.name)}`,
-            color: 'purple',
-            quitar: () => aplicar({ usuario_id: '' }),
-        });
+        chips.push({ clave: 'usuario_id', texto: `Creada por: ${nombreDe(datos.usuarios ?? [], filtrosUrl.usuario_id, (u) => u.name)}`, quitar: () => aplicar({ usuario_id: '' }) });
     if (filtrosUrl.monto_min !== undefined && filtrosUrl.monto_min !== '')
-        chips.push({
-            clave: 'monto_min',
-            texto: `Monto ≥ ${filtrosUrl.monto_min}`,
-            color: 'green',
-            quitar: () => aplicar({ monto_min: '' }),
-        });
+        chips.push({ clave: 'monto_min', texto: `Monto ≥ ${filtrosUrl.monto_min}`, quitar: () => aplicar({ monto_min: '' }) });
     if (filtrosUrl.monto_max !== undefined && filtrosUrl.monto_max !== '')
-        chips.push({
-            clave: 'monto_max',
-            texto: `Monto ≤ ${filtrosUrl.monto_max}`,
-            color: 'green',
-            quitar: () => aplicar({ monto_max: '' }),
-        });
+        chips.push({ clave: 'monto_max', texto: `Monto ≤ ${filtrosUrl.monto_max}`, quitar: () => aplicar({ monto_max: '' }) });
     if (filtrosUrl.con_factura)
+        chips.push({ clave: 'con_factura', texto: filtrosUrl.con_factura === 'si' ? 'Con factura' : 'Sin factura', quitar: () => aplicar({ con_factura: '' }) });
+    if (filtrosUrl.fecha_desde || filtrosUrl.fecha_hasta)
         chips.push({
-            clave: 'con_factura',
-            texto: filtrosUrl.con_factura === 'si' ? 'Con factura' : 'Sin factura',
-            color: 'violet',
-            quitar: () => aplicar({ con_factura: '' }),
-        });
-    if (filtrosUrl.fecha_desde)
-        chips.push({
-            clave: 'fecha_desde',
-            texto: `Desde: ${mostrarFecha(filtrosUrl.fecha_desde)}`,
-            color: 'purple',
-            quitar: () => {
-                setFechaDesde('');
-                aplicar({ fecha_desde: '' });
-            },
-        });
-    if (filtrosUrl.fecha_hasta)
-        chips.push({
-            clave: 'fecha_hasta',
-            texto: `Hasta: ${mostrarFecha(filtrosUrl.fecha_hasta)}`,
-            color: 'purple',
-            quitar: () => {
-                setFechaHasta('');
-                aplicar({ fecha_hasta: '' });
-            },
+            clave: 'fechas',
+            texto:
+                filtrosUrl.fecha_desde && filtrosUrl.fecha_hasta
+                    ? filtrosUrl.fecha_desde === filtrosUrl.fecha_hasta
+                        ? mostrarFecha(filtrosUrl.fecha_desde)
+                        : `${mostrarFecha(filtrosUrl.fecha_desde)} – ${mostrarFecha(filtrosUrl.fecha_hasta)}`
+                    : filtrosUrl.fecha_desde
+                      ? `Desde ${mostrarFecha(filtrosUrl.fecha_desde)}`
+                      : `Hasta ${mostrarFecha(filtrosUrl.fecha_hasta as string)}`,
+            quitar: () => elegirRango('todo'),
         });
 
-    // Cantidad de filtros avanzados activos (para el contador del botón "Filtros")
-    const avanzadosActivos = [
+    // Filtros del panel (estado y período ya se ven en la barra principal)
+    const enPanel = [
         filtrosUrl.proveedor_id,
-        filtrosUrl.estado_documento_id,
         filtrosUrl.tipo_pago_id,
+        filtrosUrl.moneda_id,
         filtrosUrl.usuario_id,
         filtrosUrl.monto_min,
         filtrosUrl.monto_max,
         filtrosUrl.con_factura,
-        filtrosUrl.fecha_desde,
-        filtrosUrl.fecha_hasta,
+        rangoActivo === null ? filtrosUrl.fecha_desde || filtrosUrl.fecha_hasta : undefined,
     ].filter((v) => v !== undefined && v !== '' && v !== null).length;
 
-    // ── Opciones de los selects ──────────────────────────────
-    const opcionesProveedores = datosSeguras.proveedores.map((p) => ({ value: p.id, label: p.nombre }));
-    const opcionesEstados = datosSeguras.estados.map((e) => ({ value: e.id, label: e.nombre }));
-    const opcionesTiposPago = datosSeguras.tipos_pago.map((t) => ({ value: t.id, label: `${t.nombre} (${t.codigo})` }));
-    const opcionesUsuarios = (datosSeguras.usuarios ?? []).map((u) => ({ value: u.id, label: u.name }));
-    const opcionesFactura = [
-        { value: 'si', label: 'Con número de factura' },
-        { value: 'no', label: 'Sin número de factura' },
-    ];
-
-    if (!filtros) {
-        return (
-            <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-                <div className="text-center text-gray-500 dark:text-gray-400">Cargando filtros...</div>
-            </div>
-        );
-    }
-
     return (
-        <div className={cn('space-y-4 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800', className)}>
-            {/* Búsqueda rápida */}
-            <form onSubmit={busquedaRapida} className="flex flex-wrap gap-3">
-                <div className="min-w-[200px] flex-1">
-                    <div className="relative">
-                        <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-gray-400" />
-                        <Input
-                            type="text"
-                            placeholder="Buscar por ID, número, factura, proveedor..."
-                            title="Escribe un número para buscar por ID, o texto para búsqueda general"
-                            value={busquedaCombinada}
-                            onChange={(e) => setBusquedaCombinada(e.target.value)}
-                            className="pl-10"
-                        />
-                    </div>
+        <div className={cn('rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900', className)}>
+            {/* Barra principal */}
+            <form onSubmit={buscar} className="flex flex-wrap items-center gap-2 p-3">
+                <div className="relative min-w-[220px] flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                        type="text"
+                        value={busqueda}
+                        onChange={(e) => setBusqueda(e.target.value)}
+                        placeholder="Buscar por ID, número, factura o proveedor"
+                        title="Un número solo busca por ID de compra; un texto busca en número, factura y proveedor"
+                        className={cn(INPUT, 'pl-9')}
+                    />
                 </div>
-                <Button type="submit" variant="outline" size="sm" aria-label="Buscar">
-                    <Search className="h-4 w-4" />
-                </Button>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setMostrarFiltrosAvanzados(!mostrarFiltrosAvanzados)}
-                    aria-expanded={mostrarFiltrosAvanzados}
-                    className={cn(mostrarFiltrosAvanzados && 'border-blue-200 bg-blue-50 dark:border-blue-700 dark:bg-blue-900/20')}
-                >
-                    <Filter className="mr-1 h-4 w-4" />
+
+                <Segmentado
+                    opciones={[
+                        { k: 'todas', t: 'Todas' },
+                        { k: 'aprobadas', t: 'Aprobadas' },
+                        { k: 'anuladas', t: 'Anuladas' },
+                    ]}
+                    activo={estadoActivo}
+                    onChange={elegirEstado}
+                />
+
+                <Segmentado opciones={RANGOS} activo={rangoActivo} onChange={elegirRango} />
+
+                <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} className={cn(BTN, abierto && 'bg-slate-50 dark:bg-slate-800')}>
+                    <SlidersHorizontal className="h-4 w-4" />
                     Filtros
-                    {avanzadosActivos > 0 && (
-                        <span className="ml-2 rounded-full bg-blue-600 px-1.5 text-xs font-semibold text-white">{avanzadosActivos}</span>
+                    {enPanel > 0 && (
+                        <span className="rounded bg-slate-900 px-1.5 text-[11px] font-semibold text-white tabular-nums dark:bg-slate-100 dark:text-slate-900">{enPanel}</span>
                     )}
-                </Button>
-                {hayFiltrosActivos && (
-                    <Button type="button" variant="outline" size="sm" onClick={limpiarTodo}>
-                        <RotateCcw className="mr-1 h-4 w-4" />
-                        Limpiar
-                    </Button>
-                )}
+                </button>
+
+                <button
+                    type="submit"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-sm font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                >
+                    <Search className="h-4 w-4" />
+                    Buscar
+                </button>
             </form>
 
-            {/* Filtros avanzados: se aplican al cambiar cada campo */}
-            {mostrarFiltrosAvanzados && (
-                <div className="space-y-4 border-t pt-4">
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        <div>
-                            <Label htmlFor="proveedor_id" className="text-sm font-medium">Proveedor</Label>
+            {/* Panel de filtros: cada campo se aplica al cambiarlo */}
+            {abierto && (
+                <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <Campo etiqueta="Proveedor" htmlFor="proveedor_id">
                             <SearchSelect
                                 id="proveedor_id"
-                                placeholder="Todos los proveedores"
+                                placeholder="Todos"
                                 value={filtrosUrl.proveedor_id || ''}
-                                options={opcionesProveedores}
-                                onChange={(v) => cambiarSelect('proveedor_id', v)}
+                                options={datos.proveedores.map((p) => ({ value: p.id, label: p.nombre }))}
+                                onChange={(v) => aplicar({ proveedor_id: valorSelect(v) })}
                                 allowClear
-                                emptyText="No hay proveedores disponibles"
+                                emptyText="No hay proveedores"
                             />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="estado_documento_id" className="text-sm font-medium">Estado</Label>
-                            <SearchSelect
-                                id="estado_documento_id"
-                                placeholder="Todos los estados"
-                                value={filtrosUrl.estado_documento_id || ''}
-                                options={opcionesEstados}
-                                onChange={(v) => cambiarSelect('estado_documento_id', v)}
-                                allowClear
-                                emptyText="No hay estados disponibles"
-                            />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="tipo_pago_id" className="text-sm font-medium">Tipo de Pago</Label>
+                        </Campo>
+                        <Campo etiqueta="Tipo de pago" htmlFor="tipo_pago_id">
                             <SearchSelect
                                 id="tipo_pago_id"
-                                placeholder="Todos los tipos"
+                                placeholder="Todos"
                                 value={filtrosUrl.tipo_pago_id || ''}
-                                options={opcionesTiposPago}
-                                onChange={(v) => cambiarSelect('tipo_pago_id', v)}
+                                options={datos.tipos_pago.map((t) => ({ value: t.id, label: t.nombre }))}
+                                onChange={(v) => aplicar({ tipo_pago_id: valorSelect(v) })}
                                 allowClear
-                                emptyText="No hay tipos de pago disponibles"
+                                emptyText="No hay tipos de pago"
                             />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="usuario_id" className="text-sm font-medium">Creador</Label>
+                        </Campo>
+                        <Campo etiqueta="Creada por" htmlFor="usuario_id">
                             <SearchSelect
                                 id="usuario_id"
-                                placeholder="Todos los creadores"
+                                placeholder="Todos"
                                 value={filtrosUrl.usuario_id || ''}
-                                options={opcionesUsuarios}
-                                onChange={(v) => cambiarSelect('usuario_id', v)}
+                                options={(datos.usuarios ?? []).map((u) => ({ value: u.id, label: u.name }))}
+                                onChange={(v) => aplicar({ usuario_id: valorSelect(v) })}
                                 allowClear
-                                emptyText="No hay creadores disponibles"
+                                emptyText="No hay usuarios"
                             />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        <div>
-                            <Label htmlFor="monto_min" className="text-sm font-medium">Monto mínimo</Label>
-                            <Input
+                        </Campo>
+                        <Campo etiqueta="Factura" htmlFor="con_factura">
+                            <select
+                                id="con_factura"
+                                value={filtrosUrl.con_factura || ''}
+                                onChange={(e) => aplicar({ con_factura: e.target.value })}
+                                className={INPUT}
+                            >
+                                <option value="">Todas</option>
+                                <option value="si">Con número de factura</option>
+                                <option value="no">Sin número de factura</option>
+                            </select>
+                        </Campo>
+                        <Campo etiqueta="Monto mínimo" htmlFor="monto_min">
+                            <input
                                 id="monto_min"
                                 type="number"
                                 min={0}
@@ -433,13 +362,17 @@ export default function FiltrosCompras({ filtros, datosParaFiltros, className }:
                                 value={montoMin}
                                 onChange={(e) => setMontoMin(e.target.value)}
                                 onBlur={aplicarMonto}
-                                onKeyDown={(e) => e.key === 'Enter' && aplicarMonto()}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        aplicarMonto();
+                                    }
+                                }}
+                                className={cn(INPUT, 'tabular-nums')}
                             />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="monto_max" className="text-sm font-medium">Monto máximo</Label>
-                            <Input
+                        </Campo>
+                        <Campo etiqueta="Monto máximo" htmlFor="monto_max">
+                            <input
                                 id="monto_max"
                                 type="number"
                                 min={0}
@@ -448,100 +381,82 @@ export default function FiltrosCompras({ filtros, datosParaFiltros, className }:
                                 value={montoMax}
                                 onChange={(e) => setMontoMax(e.target.value)}
                                 onBlur={aplicarMonto}
-                                onKeyDown={(e) => e.key === 'Enter' && aplicarMonto()}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        aplicarMonto();
+                                    }
+                                }}
+                                className={cn(INPUT, 'tabular-nums')}
                             />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="con_factura" className="text-sm font-medium">Factura</Label>
-                            <SearchSelect
-                                id="con_factura"
-                                placeholder="Todas"
-                                value={filtrosUrl.con_factura || ''}
-                                options={opcionesFactura}
-                                onChange={(v) => cambiarSelect('con_factura', v)}
-                                allowClear
-                                emptyText="—"
+                        </Campo>
+                        <Campo etiqueta="Fecha desde" htmlFor="fecha_desde">
+                            <input
+                                id="fecha_desde"
+                                type="date"
+                                value={fechaDesde}
+                                max={fechaHasta || undefined}
+                                onChange={(e) => cambiarFecha('fecha_desde', e.target.value)}
+                                className={INPUT}
                             />
-                        </div>
+                        </Campo>
+                        <Campo etiqueta="Fecha hasta" htmlFor="fecha_hasta">
+                            <input
+                                id="fecha_hasta"
+                                type="date"
+                                value={fechaHasta}
+                                min={fechaDesde || undefined}
+                                onChange={(e) => cambiarFecha('fecha_hasta', e.target.value)}
+                                className={INPUT}
+                            />
+                        </Campo>
                     </div>
 
-                    {(rangoMontoInvalido || montoNegativo) && (
-                        <p className="text-sm text-red-600 dark:text-red-400">
-                            {montoNegativo ? 'Los montos no pueden ser negativos.' : 'El monto mínimo no puede ser mayor que el máximo.'}
+                    {(rangoMontoInvalido || montoNegativo || rangoFechasInvalido) && (
+                        <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">
+                            {montoNegativo
+                                ? 'Los montos no pueden ser negativos.'
+                                : rangoMontoInvalido
+                                  ? 'El monto mínimo no puede ser mayor que el máximo.'
+                                  : 'La fecha "desde" no puede ser posterior a la fecha "hasta".'}
                         </p>
                     )}
 
-                    {/* Rango de fechas con accesos rápidos */}
-                    <div className="space-y-2">
-                        <div className="flex flex-wrap gap-2">
-                            {[
-                                { k: 'hoy', t: 'Hoy' },
-                                { k: 'semana', t: 'Esta semana' },
-                                { k: 'mes', t: 'Este mes' },
-                                { k: 'mes_anterior', t: 'Mes anterior' },
-                                { k: 'todo', t: 'Todo el tiempo' },
-                            ].map((r) => (
-                                <Button
-                                    key={r.k}
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => rangoRapido(r.k as 'hoy' | 'semana' | 'mes' | 'mes_anterior' | 'todo')}
-                                >
-                                    {r.t}
-                                </Button>
-                            ))}
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <div>
-                                <Label htmlFor="fecha_desde" className="text-sm font-medium">Fecha desde</Label>
-                                <Input
-                                    id="fecha_desde"
-                                    type="date"
-                                    value={fechaDesde}
-                                    max={fechaHasta || undefined}
-                                    onChange={(e) => cambiarFecha('fecha_desde', e.target.value)}
-                                    className="[&::-webkit-calendar-picker-indicator]:opacity-70"
-                                />
-                            </div>
-                            <div>
-                                <Label htmlFor="fecha_hasta" className="text-sm font-medium">Fecha hasta</Label>
-                                <Input
-                                    id="fecha_hasta"
-                                    type="date"
-                                    value={fechaHasta}
-                                    min={fechaDesde || undefined}
-                                    onChange={(e) => cambiarFecha('fecha_hasta', e.target.value)}
-                                    className="[&::-webkit-calendar-picker-indicator]:opacity-70"
-                                />
-                            </div>
-                        </div>
-
-                        {rangoFechasInvalido && (
-                            <p className="text-sm text-red-600 dark:text-red-400">
-                                La fecha "desde" no puede ser posterior a la fecha "hasta".
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="flex justify-end gap-3 border-t pt-2">
-                        <Button type="button" variant="outline" size="sm" onClick={() => setMostrarFiltrosAvanzados(false)}>
-                            <X className="mr-1 h-4 w-4" />
+                    <div className="mt-3 flex justify-end gap-2">
+                        <button type="button" onClick={limpiarTodo} className={BTN}>
+                            <RotateCcw className="h-4 w-4" />
+                            Restablecer
+                        </button>
+                        <button type="button" onClick={() => setAbierto(false)} className={BTN}>
+                            <X className="h-4 w-4" />
                             Cerrar
-                        </Button>
+                        </button>
                     </div>
                 </div>
             )}
 
-            {/* Filtros activos: cada uno se puede quitar */}
+            {/* Filtros activos: quitar uno aplica al instante */}
             {chips.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-                    <span className="text-xs text-gray-500 dark:text-gray-400">Filtros activos:</span>
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 px-3 py-2 dark:border-slate-800">
                     {chips.map((c) => (
-                        <Chip key={c.clave} texto={c.texto} color={c.color} onQuitar={c.quitar} />
+                        <span
+                            key={c.clave}
+                            className="inline-flex items-center gap-1 rounded-md bg-slate-100 py-0.5 pr-0.5 pl-2 text-xs text-slate-700 ring-1 ring-slate-200 ring-inset dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700"
+                        >
+                            {c.texto}
+                            <button
+                                type="button"
+                                onClick={c.quitar}
+                                className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+                                aria-label={`Quitar filtro ${c.texto}`}
+                            >
+                                <X className="h-3 w-3" />
+                            </button>
+                        </span>
                     ))}
+                    <button type="button" onClick={limpiarTodo} className="ml-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+                        Limpiar todo
+                    </button>
                 </div>
             )}
         </div>

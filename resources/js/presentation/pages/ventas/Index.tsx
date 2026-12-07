@@ -32,16 +32,7 @@ export default function VentasIndex() {
     const { shouldShowBanner } = useCajaWarning();
 
     const ventas = props.ventas;
-    console.log('🚀 ~ file: index.tsx:26 ~ VentasIndex ~ ventas:', ventas);
     const filtros = props.filtros || {};
-    console.log('🔍 [Index.tsx] Filtros que llegan del backend:', {
-        filtros_raw: props.filtros,
-        filtros_parsed: filtros,
-        tiene_filtros_activos: Object.values(filtros).some(v => v !== undefined && v !== null && v !== ''),
-        filtros_activos: Object.fromEntries(
-            Object.entries(filtros).filter(([_, v]) => v !== undefined && v !== null && v !== '')
-        ),
-    });
     const estadisticas = props.estadisticas;
     const datosParaFiltros = props.datosParaFiltros || {
         clientes: [],
@@ -52,10 +43,10 @@ export default function VentasIndex() {
 
     // 🔍 Handler para cambios en filtros
     const handleFiltrosChange = (nuevosFiltros: FiltrosVentas) => {
-        console.log('🔄 [Index] Filtros cambiados:', nuevosFiltros);
         const params = new URLSearchParams();
 
-        // ✅ Búsqueda por ID o Número
+        // Búsqueda principal (folio, número de venta o datos del cliente)
+        if (nuevosFiltros.search) params.append('search', nuevosFiltros.search);
         if (nuevosFiltros.id) params.append('id', nuevosFiltros.id.toString());
         if (nuevosFiltros.numero) params.append('numero', nuevosFiltros.numero);
 
@@ -71,16 +62,18 @@ export default function VentasIndex() {
         if (nuevosFiltros.id_desde) params.append('id_desde', nuevosFiltros.id_desde.toString());
         if (nuevosFiltros.id_hasta) params.append('id_hasta', nuevosFiltros.id_hasta.toString());
         if (nuevosFiltros.tipo_pago_id) params.append('tipo_pago_id', nuevosFiltros.tipo_pago_id.toString());
+        if (nuevosFiltros.todas_fechas) params.append('todas_fechas', '1');
+        if (nuevosFiltros.excluir_tipo_pago_id) params.append('excluir_tipo_pago_id', nuevosFiltros.excluir_tipo_pago_id.toString());
         if (nuevosFiltros.preventista_id) params.append('preventista_id', nuevosFiltros.preventista_id.toString());
 
         // ✅ NUEVO: Agregar parámetros de ordenamiento
         if (nuevosFiltros.sort_by) params.append('sort_by', nuevosFiltros.sort_by);
         if (nuevosFiltros.sort_order) params.append('sort_order', nuevosFiltros.sort_order);
+        if (nuevosFiltros.per_page) params.append('per_page', nuevosFiltros.per_page.toString());
 
         const queryString = params.toString();
         const url = queryString ? `/ventas?${queryString}` : '/ventas';
 
-        console.log('📍 Navegando a:', url);
         router.visit(url);
     };
 
@@ -88,59 +81,35 @@ export default function VentasIndex() {
         <AppLayout breadcrumbs={[{ title: 'Ventas', href: '/ventas' }]}>
             <Head title="Ventas" />
 
-            <div className="space-y-2 p-2">
-                {/* Banner de advertencia - caja sin abrir */}
-                {shouldShowBanner && (
-                    <div className="mb-4">
-                        <AlertSinCaja
-                            onAbrir={() => router.visit('/cajas')}
-                            onVerCajas={() => router.visit('/cajas')}
-                        />
-                    </div>
-                )}
+            <div className="flex flex-col gap-4 p-4 md:p-6">
+                {shouldShowBanner && <AlertSinCaja onAbrir={() => router.visit('/cajas')} onVerCajas={() => router.visit('/cajas')} />}
 
-                {/* Header */}
-                <div className="flex items-center justify-between">
+                {/* Encabezado */}
+                <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
-                        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Ventas</h1>
+                        <p className="text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">Comercial</p>
+                        <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Ventas</h1>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Busca, revisa y gestiona las ventas registradas.</p>
                     </div>
-
-                    <div className="flex items-center gap-1">
-                        {ventas.data && ventas.data.length > 0 && (
-                            <ImprimirVentasButton
-                                ventas={ventas.data}
-                                filtros={filtros}
-                            />
-                        )}
+                    <div className="flex items-center gap-1.5">
+                        {ventas.data && ventas.data.length > 0 && <ImprimirVentasButton ventas={ventas.data} filtros={filtros} className="h-8 px-2.5 text-xs" />}
                         {can('ventas.create') && (
                             <Link
                                 href="/ventas/create"
-                                className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 transition-colors"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
                             >
-                                <Plus className="w-4 h-4 mr-2" />
+                                <Plus className="h-3.5 w-3.5" />
                                 Nueva venta
                             </Link>
                         )}
                     </div>
                 </div>
 
-                {/* Estadísticas */}
-                {estadisticas && estadisticas.total_ventas !== undefined && (
-                    <EstadisticasVentasComponent estadisticas={estadisticas} />
-                )}
+                {estadisticas && estadisticas.total_ventas !== undefined && <EstadisticasVentasComponent estadisticas={estadisticas} />}
 
-                {/* Filtros */}
-                <FiltrosVentasComponent
-                    filtros={filtros}
-                    datosParaFiltros={datosParaFiltros}
-                    onFiltrosChange={handleFiltrosChange}
-                />
+                <FiltrosVentasComponent filtros={filtros} datosParaFiltros={datosParaFiltros} onFiltrosChange={handleFiltrosChange} />
 
-                {/* Tabla de ventas */}
-                <TablaVentas
-                    ventas={ventas}
-                    filtros={filtros}
-                />
+                <TablaVentas ventas={ventas} filtros={filtros} />
             </div>
         </AppLayout>
     );

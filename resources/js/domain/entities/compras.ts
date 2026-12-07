@@ -158,6 +158,8 @@ export interface FiltrosCompras {
     fecha_hasta?: string;
     sort_by?: string;
     sort_dir?: string;
+    per_page?: string | number;
+    page?: string | number;
 }
 
 export interface FiltrosCuentasPorPagar {
@@ -197,9 +199,12 @@ export interface EstadisticasCompras {
     promedio_compra: number;
     compras_por_estado: Array<{
         nombre: string;
+        codigo?: string | null;
         cantidad: number;
         monto_total: number;
     }>;
+    anuladas?: number; // No suman al monto ni al promedio
+    monto_anuladas?: number;
     mes_actual: {
         compras: number;
         monto: number;

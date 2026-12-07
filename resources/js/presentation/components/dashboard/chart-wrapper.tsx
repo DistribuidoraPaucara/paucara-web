@@ -12,6 +12,7 @@ import {
     ArcElement,
     ChartData,
 } from 'chart.js';
+import { type ReactNode } from 'react';
 
 ChartJS.register(
     CategoryScale,
@@ -32,6 +33,10 @@ interface ChartWrapperProps {
     className?: string;
     loading?: boolean;
     height?: number;
+    /** Oculta la leyenda nativa (útil cuando se muestra una tabla en el footer). */
+    hideLegend?: boolean;
+    /** Contenido debajo del gráfico (p. ej. tabla de detalle). */
+    footer?: ReactNode;
 }
 
 const CONTENEDOR =
@@ -44,12 +49,16 @@ export function ChartWrapper({
     className = '',
     loading = false,
     height = 300,
+    hideLegend = false,
+    footer,
 }: ChartWrapperProps) {
     const defaultOptions = {
         responsive: true,
         maintainAspectRatio: false,
+        cutout: type === 'doughnut' ? '72%' : undefined,
         plugins: {
             legend: {
+                display: !hideLegend,
                 position: 'bottom' as const,
                 labels: {
                     color: 'rgb(100 116 139)',
@@ -131,6 +140,7 @@ export function ChartWrapper({
             <div style={{ height: `${height}px` }}>
                 {renderChart()}
             </div>
+            {footer && <div className="mt-3 border-t border-slate-100 pt-2 dark:border-slate-800">{footer}</div>}
         </div>
     );
 }

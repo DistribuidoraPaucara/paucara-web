@@ -1,19 +1,17 @@
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/presentation/components/ui/alert-dialog';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/presentation/components/ui/dialog';
+import { Button } from '@/presentation/components/ui/button';
+import { AlertCircle, CheckCircle2, RefreshCw, ShoppingCart } from 'lucide-react';
 
 interface ProformaConvertirModalProps {
     isOpen: boolean;
     onClose: () => void;
-    proforma: any;
+    proforma: {
+        id: number | string;
+        numero?: string;
+        total?: number | string;
+        fecha_entrega_solicitada?: string;
+        cliente?: { nombre?: string } | null;
+    } | null;
     onConvertir: () => void;
     isProcessing: boolean;
     onRenovarReservas?: () => void;
@@ -25,6 +23,20 @@ interface ProformaConvertirModalProps {
     } | null;
 }
 
+const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+
+const fmtFecha = (f?: string) => {
+    if (!f) return 'Sin fecha';
+    const [y, m, d] = f.split('T')[0].split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('es-BO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+const hoyLocal = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Confirmación para convertir una proforma aprobada en venta (o renovar reservas expiradas). */
 export function ProformaConvertirModal({
     isOpen,
     onClose,
@@ -37,127 +49,103 @@ export function ProformaConvertirModal({
 }: ProformaConvertirModalProps) {
     if (!proforma) return null;
 
-    console.log('🎬 ProformaConvertirModal renderizado');
-    console.log('   - isOpen:', isOpen);
-    console.log('   - errorState:', errorState);
-    console.log('   - isProcessing:', isProcessing);
-    console.log('   - isRenovando:', isRenovando);
-
-    const handleConvertirClick = () => {
-        onConvertir();
-    };
-
-    // Si hay error de reservas expiradas, mostrar opciones
-    if (errorState?.code === 'RESERVAS_EXPIRADAS') {
-        console.log('🎬 Mostrando diálogo de renovación de reservas');
-        return (
-            <AlertDialog open={isOpen} onOpenChange={onClose}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle className="flex items-center gap-2">
-                            <AlertCircle className="w-5 h-5 text-amber-500" />
-                            Reservas Expiradas
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Las reservas de stock para esta proforma han expirado
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <div className="space-y-4 px-6">
-                        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
-                            <p className="text-sm text-amber-900 dark:text-amber-200">
-                                <strong>{errorState?.reservasExpiradas}</strong> reserva(s) de esta proforma han expirado.
-                            </p>
-                            <p className="text-sm text-amber-800 dark:text-amber-300 mt-2">
-                                Para convertir esta proforma a venta, necesitas renovar las reservas primero.
-                            </p>
-                        </div>
-
-                        <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-                            <p className="text-sm text-blue-900 dark:text-blue-200">
-                                ✨ <strong>Renovar</strong> extenderá las reservas por 7 días más con los mismos productos y cantidades.
-                            </p>
-                        </div>
-                    </div>
-
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isRenovando || isProcessing}>
-                            Cancelar
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={() => {
-                                onRenovarReservas?.();
-                            }}
-                            disabled={isRenovando || isProcessing}
-                            className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2"
-                        >
-                            {isRenovando ? (
-                                <>
-                                    <RefreshCw className="w-4 h-4 animate-spin" />
-                                    Renovando...
-                                </>
-                            ) : (
-                                <>
-                                    <RefreshCw className="w-4 h-4" />
-                                    Renovar Reservas
-                                </>
-                            )}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        );
-    }
-
-    // Modal normal de conversión
-    const fechaHoy = new Date().toISOString().split('T')[0];
+    const expiradas = errorState?.code === 'RESERVAS_EXPIRADAS';
+    const total = Number(proforma.total ?? 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     return (
-        <AlertDialog open={isOpen} onOpenChange={onClose}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Convertir Proforma a Venta</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        ¿Estás seguro de que deseas convertir la proforma {proforma.numero} a una venta?
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <div className="space-y-4 text-sm text-foreground px-6">
-                    {/* Fechas de Entrega */}
-                    <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 space-y-3">
-                        <p className="font-semibold text-blue-900 dark:text-blue-200">Fechas de Entrega</p>
-                        <div className="space-y-2">
-                            <div className="flex justify-between items-center">
-                                <span className="text-foreground/70">Fecha Solicitada:</span>
-                                <span className="font-medium">{proforma.fecha_entrega_solicitada || 'N/A'}</span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <span className="text-foreground/70">Fecha Confirmada:</span>
-                                <span className="font-medium">{fechaHoy}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Acciones */}
-                    <div className="space-y-2">
-                        <p>Esta acción:</p>
-                        <ul className="list-disc list-inside space-y-1 ml-2">
-                            <li>Creará una nueva venta con los detalles de esta proforma</li>
-                            <li>Consumirá el stock reservado de los productos</li>
-                            <li>Generará los números de serie correspondientes</li>
-                            <li>Marcará esta proforma como CONVERTIDA</li>
-                        </ul>
+        <Dialog open={isOpen} onOpenChange={(v) => !v && !isProcessing && !isRenovando && onClose()}>
+            <DialogContent className="w-[95vw] max-w-lg gap-0 overflow-hidden rounded-xl border-slate-200 p-0 sm:max-w-lg dark:border-slate-800 dark:bg-slate-950">
+                {/* Encabezado */}
+                <div className="flex items-start gap-3 border-b border-slate-200 px-5 py-4 pr-12 dark:border-slate-800">
+                    <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                            expiradas
+                                ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400'
+                                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                        }`}
+                    >
+                        {expiradas ? <AlertCircle className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <p className={EYEBROW}>{expiradas ? 'Reservas expiradas' : 'Convertir a venta'}</p>
+                        <DialogTitle className="font-mono text-base font-semibold text-slate-900 dark:text-slate-100">
+                            {proforma.numero || `#${proforma.id}`}
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                            {proforma.cliente?.nombre ? `${proforma.cliente.nombre} · ` : ''}Bs {total}
+                        </DialogDescription>
                     </div>
                 </div>
-                <AlertDialogFooter>
-                    <AlertDialogCancel disabled={isProcessing}>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction
-                        onClick={handleConvertirClick}
-                        disabled={isProcessing}
-                        className="bg-purple-600 hover:bg-purple-700 text-white"
-                    >
-                        {isProcessing ? 'Convirtiendo...' : 'Convertir a Venta'}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+
+                {/* Cuerpo */}
+                {expiradas ? (
+                    <div className="space-y-3 px-5 py-4 text-xs text-slate-700 dark:text-slate-300">
+                        <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                            <span className="font-semibold">{errorState?.reservasExpiradas ?? 0} reserva(s)</span> de esta proforma expiraron. Renuévalas
+                            para poder convertirla a venta.
+                        </p>
+                        <p>Renovar extiende las reservas por <strong>7 días</strong> con los mismos productos y cantidades.</p>
+                    </div>
+                ) : (
+                    <div className="space-y-4 px-5 py-4">
+                        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800">
+                            <div className="bg-white p-3 dark:bg-slate-950">
+                                <p className={EYEBROW}>Entrega solicitada</p>
+                                <p className="mt-0.5 text-xs font-medium text-slate-900 dark:text-slate-100">{fmtFecha(proforma.fecha_entrega_solicitada)}</p>
+                            </div>
+                            <div className="bg-white p-3 dark:bg-slate-950">
+                                <p className={EYEBROW}>Fecha de venta</p>
+                                <p className="mt-0.5 text-xs font-medium text-slate-900 dark:text-slate-100">{fmtFecha(hoyLocal())}</p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <p className={EYEBROW}>Al convertir se hará lo siguiente</p>
+                            <ul className="mt-2 space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                                {[
+                                    'Se crea una venta con los productos de esta proforma',
+                                    'Se consume el stock reservado',
+                                    'Se generan los números de serie correspondientes',
+                                    'La proforma queda marcada como convertida',
+                                ].map((t) => (
+                                    <li key={t} className="flex items-start gap-2">
+                                        <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                                        {t}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                )}
+
+                {/* Pie */}
+                <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/70 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/40">
+                    <Button variant="outline" size="sm" onClick={onClose} disabled={isProcessing || isRenovando}>
+                        Cancelar
+                    </Button>
+                    {expiradas ? (
+                        <Button
+                            size="sm"
+                            onClick={() => onRenovarReservas?.()}
+                            disabled={isRenovando || isProcessing}
+                            className="min-w-[150px] bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                        >
+                            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isRenovando ? 'animate-spin' : ''}`} />
+                            {isRenovando ? 'Renovando…' : 'Renovar reservas'}
+                        </Button>
+                    ) : (
+                        <Button
+                            size="sm"
+                            onClick={onConvertir}
+                            disabled={isProcessing}
+                            className="min-w-[150px] bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                        >
+                            <ShoppingCart className="mr-1.5 h-3.5 w-3.5" />
+                            {isProcessing ? 'Convirtiendo…' : 'Convertir a venta'}
+                        </Button>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
     );
 }

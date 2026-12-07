@@ -32,10 +32,15 @@ export function ProformaRechazoModal({
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="max-w-2xl">
                 <DialogHeader>
-                    <DialogTitle>Rechazar Proforma: {proforma.numero}</DialogTitle>
+                    <DialogTitle>Anular proforma {proforma.numero}</DialogTitle>
                 </DialogHeader>
 
                 <div className="space-y-4 py-4 max-h-96 overflow-y-auto">
+                    <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-500/10 dark:text-rose-200">
+                        La proforma pasará a estado <strong>Rechazada</strong> y se liberarán sus reservas de stock. Esta acción no se puede
+                        deshacer.
+                    </div>
+
                     {/* Información de la proforma */}
                     <div className="bg-muted p-3 rounded-lg">
                         <p className="text-sm">
@@ -48,7 +53,7 @@ export function ProformaRechazoModal({
 
                     {/* Motivos Predefinidos */}
                     <div>
-                        <label className="text-sm font-medium mb-3 block">Motivo del rechazo *</label>
+                        <label className="text-sm font-medium mb-3 block">Motivo de la anulación *</label>
                         <div className="space-y-2">
                             {MOTIVOS_RECHAZO_PROFORMA.map((motivo) => (
                                 <label
@@ -78,7 +83,7 @@ export function ProformaRechazoModal({
                         <div>
                             <label className="text-sm font-medium mb-2 block">Especificar motivo *</label>
                             <Textarea
-                                placeholder="Describe el motivo del rechazo..."
+                                placeholder="Describe el motivo de la anulación..."
                                 value={motivoRechazo}
                                 onChange={(e) => setMotivoRechazo(e.target.value)}
                             />
@@ -89,7 +94,7 @@ export function ProformaRechazoModal({
                     <div>
                         <label className="text-sm font-medium mb-2 block">Observaciones Adicionales</label>
                         <Textarea
-                            placeholder="Información adicional sobre el rechazo..."
+                            placeholder="Información adicional sobre la anulación..."
                             value={
                                 motivoRechazoSeleccionado !== 'otro'
                                     ? motivoRechazo
@@ -113,7 +118,7 @@ export function ProformaRechazoModal({
                         onClick={onRechazar}
                         disabled={isProcessing || !motivoRechazoSeleccionado}
                     >
-                        {isProcessing ? 'Rechazando...' : 'Rechazar'}
+                        {isProcessing ? 'Anulando…' : 'Anular proforma'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

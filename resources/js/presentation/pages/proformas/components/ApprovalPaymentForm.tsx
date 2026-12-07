@@ -1,11 +1,8 @@
 import { usePoliticasPago } from '@/application/hooks/use-politicas-pago';
 import type { CoordinacionData } from '@/application/hooks/use-proforma-actions';
 import type { PaymentData, Proforma } from '@/domain/entities/proformas';
-import { Alert, AlertDescription } from '@/presentation/components/ui/alert';
 import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/presentation/components/ui/select';
 import { AlertCircle, Banknote, CheckCircle2, CreditCard, Loader2, RefreshCw, Send, Split, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -31,6 +28,8 @@ interface ApprovalPaymentFormProps {
     } | null;
     onRenovarReservas?: () => void;
     isRenovando?: boolean;
+    /** Peticiones de la página que también deben terminar antes de aprobar (p. ej. verificación de reservas) */
+    cargandoExterno?: boolean;
 }
 
 export function ApprovalPaymentForm({
@@ -43,6 +42,7 @@ export function ApprovalPaymentForm({
     errorState = null,
     onRenovarReservas,
     isRenovando = false,
+    cargandoExterno = false,
 }: ApprovalPaymentFormProps) {
     const [tiposPago, setTiposPago] = useState<TipoPago[]>([]);
     const [loadingTiposPago, setLoadingTiposPago] = useState(true);
@@ -54,6 +54,7 @@ export function ApprovalPaymentForm({
 
     // ✅ NUEVO: Estado para datos de crédito del cliente
     const [clienteConCredito, setClienteConCredito] = useState(proforma.cliente);
+    const [loadingCliente, setLoadingCliente] = useState<boolean>(!!proforma.cliente?.id);
 
     // ✅ NUEVO (2026-06-09): Estado para resumen de crédito
     const [resumenCredito, setResumenCredito] = useState<any>(null);
@@ -155,6 +156,7 @@ export function ApprovalPaymentForm({
                 cliente_nombre: proforma.cliente.nombre,
             });
 
+            setLoadingCliente(true);
             fetch(`/api/clientes/${proforma.cliente.id}`)
                 .then((res) => res.json())
                 .then((data) => {
@@ -178,7 +180,10 @@ export function ApprovalPaymentForm({
                 })
                 .catch((error) => {
                     console.error('❌ Error al cargar datos del cliente:', error);
-                });
+                })
+                .finally(() => setLoadingCliente(false));
+        } else {
+            setLoadingCliente(false);
         }
     }, [proforma.cliente?.id]);
 
@@ -387,305 +392,329 @@ export function ApprovalPaymentForm({
         }
     };
 
+    /* ---------------- Presentación ---------------- */
+    const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+    const INPUT =
+        'h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm tabular-nums text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-slate-100 dark:focus:ring-slate-100';
+
+    const fmtFechaLarga = (f?: string) => {
+        if (!f) return null;
+        const [y, m, d] = f.split('T')[0].split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString('es-BO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    };
+
+    const tiposDisponibles = tiposPago.filter(
+        (t) => t.activo && (t.codigo !== 'CREDITO' || clienteConCredito?.puede_tener_credito === true),
+    );
+
+    const esCredito = proforma.politica_pago === 'CREDITO' || payment.politica_pago === 'CREDITO';
+    const credito = (clienteConCredito ?? {}) as { limite_credito?: number | string; credito_utilizado?: number | string; saldo_credito?: number | string };
+    const limite = parseFloat(String(credito.limite_credito ?? '0')) || 0;
+    const utilizado = Number(credito.credito_utilizado ?? 0);
+    const disponible = Number(credito.saldo_credito ?? 0);
+    const usoPct = limite > 0 ? Math.min(100, (utilizado / limite) * 100) : 0;
+    const creditoInsuficiente = disponible < proforma.total;
+
+    const horaSolicitada = proforma.hora_entrega_solicitada?.substring(0, 5);
+    const horaSolicitadaFin = proforma.hora_entrega_solicitada_fin?.substring(0, 5);
+
+    const actualizarEntrega = (cambios: Partial<CoordinacionData>) => {
+        onCoordinacionChange({ ...coordinacion, ...cambios });
+        // Si cambia la fecha, la advertencia debe volver a confirmarse
+        if ('fecha_entrega_confirmada' in cambios) {
+            setUserConfirmedDateWarning(false);
+            setIsLoadingAfterConfirm(false);
+        }
+    };
+
+    const usarSolicitado = () =>
+        actualizarEntrega({
+            fecha_entrega_confirmada: fechaSolicitada || coordinacion.fecha_entrega_confirmada,
+            hora_entrega_confirmada: horaSolicitada || coordinacion.hora_entrega_confirmada,
+            hora_entrega_confirmada_fin: horaSolicitadaFin || coordinacion.hora_entrega_confirmada_fin,
+        });
+
+    // El botón Aprobar se habilita solo cuando terminaron todas las peticiones del modal
+    const cargandoDatos = loadingTiposPago || loadingCliente || loadingPoliticas || loadingResumenCredito || cargandoExterno;
+    const bloqueado = isSubmitting || isRenovando || errorState?.code === 'RESERVAS_EXPIRADAS';
+    const pendienteConfirmarFecha = fechasDiferentes && userConfirmedDateWarning;
+
     return (
-        <div className="space-y-2 border-t border-t-slate-200 pt-4 dark:border-t-slate-700">
-            {/* ⚠️ ADVERTENCIA: Reservas Expiradas */}
-            {errorState?.code === 'RESERVAS_EXPIRADAS' && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
-                    <div className="flex items-start gap-3">
-                        <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
-                        <div className="flex-1">
-                            <h3 className="mb-2 font-semibold text-amber-900 dark:text-amber-200">⚠️ Reservas Expiradas</h3>
-                            <p className="mb-4 text-sm text-amber-800 dark:text-amber-300">
-                                {errorState.reservasExpiradas} reserva(s) de esta proforma han expirado. Para continuar, necesitas renovar las
-                                reservas primero.
-                            </p>
-                            <Button
-                                onClick={onRenovarReservas}
-                                disabled={isRenovando || isSubmitting}
-                                className="flex items-center gap-2 bg-blue-600 text-white hover:bg-blue-700"
-                                size="sm"
-                            >
-                                {isRenovando ? (
-                                    <>
-                                        <RefreshCw className="h-4 w-4 animate-spin" />
-                                        Renovando Reservas...
-                                    </>
-                                ) : (
-                                    <>
-                                        <RefreshCw className="h-4 w-4" />
-                                        Renovar Reservas
-                                    </>
-                                )}
-                            </Button>
-                        </div>
-                    </div>
+        <div className="flex max-h-[90vh] flex-col">
+            {/* ===== Encabezado ===== */}
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 pr-12 dark:border-slate-800">
+                <div className="min-w-0">
+                    <p className={EYEBROW}>Aprobar proforma</p>
+                    <p className="mt-0.5 font-mono text-base font-semibold text-slate-900 dark:text-slate-100">{proforma.numero || `#${proforma.id}`}</p>
+                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">{proforma.cliente?.nombre}</p>
                 </div>
-            )}
-
-            {/* ✅ NUEVO: Confirmación después de la primera advertencia */}
-            {fechasDiferentes && userConfirmedDateWarning && (
-                <Alert className="border-green-300 bg-green-50 dark:border-green-800 dark:bg-green-950">
-                    <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
-                    <AlertDescription className="text-green-800 dark:text-green-200">
-                        <div className="font-semibold">✓ Aprobación Confirmada</div>
-                        <p className="text-sm">
-                            Procederá a aprobar con fecha comprometida del <strong>{fechaComprometida}</strong>.
-                        </p>
-                    </AlertDescription>
-                </Alert>
-            )}
-
-            <div>
-                {/* ✅ NUEVO: Fechas y Horas de Entrega (Solicitada vs Comprometida) */}
-                <div className="grid grid-cols-1 gap-3 space-y-2">
-                    <div className="flex flex-col gap-2">
-                        {/* Método de Pago */}
-                        <div className="space-y-2">
-                            <h3 className="text-sm font-medium">Verificación de Pago</h3>
-                            <Label htmlFor="tipo_pago" className="text-sm font-medium">
-                                Método de Pago *
-                            </Label>
-                            <Select
-                                value={payment.tipo_pago_id?.toString() || ''}
-                                onValueChange={handleTipoPagoChange}
-                                disabled={isSubmitting || loadingTiposPago}
-                            >
-                                <SelectTrigger className="w-full">
-                                    <SelectValue placeholder="Seleccione método de pago" />
-                                </SelectTrigger>
-                                <SelectContent className="border-input bg-popover text-popover-foreground dark:border-input dark:bg-popover dark:text-popover-foreground">
-                                    {tiposPago
-                                        .filter(
-                                            (t) =>
-                                                t.activo &&
-                                                // ✅ Filtrar CRÉDITO solo si el cliente puede tener crédito
-                                                (t.codigo !== 'CREDITO' || clienteConCredito?.puede_tener_credito === true),
-                                        )
-                                        .map((tipo) => (
-                                            <SelectItem
-                                                key={tipo.id}
-                                                value={tipo.id.toString()}
-                                                className="cursor-pointer focus:bg-accent focus:text-accent-foreground dark:focus:bg-accent dark:focus:text-accent-foreground"
-                                            >
-                                                <div className="flex items-center gap-2">
-                                                    {getPaymentIcon(tipo.codigo)}
-                                                    <span>{tipo.nombre}</span>
-                                                </div>
-                                            </SelectItem>
-                                        ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        {/* ✅ NUEVO: Resumen de Política Solicitada */}
-                        {proforma.politica_pago === 'CREDITO' ||
-                            (payment.politica_pago === 'CREDITO' && (
-                                <div className="rounded-lg border-blue-200">
-                                    <div className="text-sm">
-                                        <div className="space-y-2 rounded bg-gradient-to-br from-blue-50 to-indigo-50 p-3 dark:from-slate-800 dark:to-slate-900">
-                                            {/* Límite de crédito */}
-                                            <div className="flex items-center justify-between border-b border-blue-200 pb-2 dark:border-slate-700">
-                                                <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Límite de crédito:</p>
-                                                <p className="font-semibold text-slate-900 dark:text-slate-100">
-                                                    Bs. {(parseFloat(clienteConCredito?.limite_credito || '0') || 0).toFixed(2)}
-                                                </p>
-                                            </div>
-
-                                            {/* Crédito utilizado */}
-                                            <div className="flex items-center justify-between border-b border-orange-200 pb-2 dark:border-orange-900/30">
-                                                <p className="text-xs font-medium text-orange-700 dark:text-orange-300">Crédito utilizado:</p>
-                                                <p className="font-semibold text-orange-900 dark:text-orange-100">
-                                                    Bs. {(clienteConCredito?.credito_utilizado ?? 0).toFixed(2)}
-                                                </p>
-                                            </div>
-
-                                            {/* Crédito disponible (calculado) */}
-                                            <div className="flex items-center justify-between rounded bg-white p-2 dark:bg-slate-800">
-                                                <p className="text-xs font-bold font-medium text-green-700 dark:text-green-300">
-                                                    Crédito disponible:
-                                                </p>
-                                                <p
-                                                    className={`font-bold ${
-                                                        (clienteConCredito?.saldo_credito ?? 0) >= proforma.total
-                                                            ? 'text-green-900 dark:text-green-100'
-                                                            : 'text-red-900 dark:text-red-100'
-                                                    }`}
-                                                >
-                                                    Bs. {(clienteConCredito?.saldo_credito ?? 0).toFixed(2)}
-                                                </p>
-                                            </div>
-
-                                            {/* Advertencia si no hay suficiente crédito */}
-                                            {(clienteConCredito?.saldo_credito ?? 0) < proforma.total && (
-                                                <div className="mt-2 rounded bg-red-50 p-2 dark:bg-red-950">
-                                                    <p className="text-xs text-red-700 dark:text-red-300">
-                                                        ⚠️ Crédito insuficiente. Necesita Bs.{' '}
-                                                        {(proforma.total - (clienteConCredito?.saldo_credito ?? 0)).toFixed(2)} adicional.
-                                                    </p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                    </div>
-
-                    <div>
-                        <h3 className="text-sm font-medium">📅 Coordinación de Entrega</h3>
-                        {/* Advertencia si son diferentes */}
-                        {fechasDiferentes && (
-                            <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-1 dark:border-amber-800 dark:bg-amber-950/20">
-                                <p className="font-small text-xs text-amber-900 dark:text-amber-200">
-                                    ⚠️ La fecha comprometida es diferente a la solicitada
-                                </p>
-                            </div>
-                        )}
-
-                        {/* Sección 1: Datos Solicitados (Solo Lectura) */}
-                        <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-2 dark:border-blue-800 dark:bg-blue-950/20 mb-2">
-                            <h4 className="text-xs font-semibold text-blue-900 uppercase dark:text-blue-200">📋 Lo que el cliente solicitó</h4>
-                            <div className="space-y-2">
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <Label className="text-xs text-blue-700 dark:text-blue-300">Fecha Solicitada</Label>
-                                        <div className="mt-1 rounded bg-white px-3 py-2 text-sm font-medium dark:bg-slate-800">
-                                            {proforma.fecha_entrega_solicitada ? (
-                                                new Date(proforma.fecha_entrega_solicitada).toLocaleDateString('es-BO', {
-                                                    year: 'numeric',
-                                                    month: 'long',
-                                                    day: 'numeric',
-                                                })
-                                            ) : (
-                                                <span className="text-muted-foreground">No especificada</span>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <Label className="text-xs text-blue-700 dark:text-blue-300">Hora Solicitada</Label>
-                                        <div className="mt-1 rounded bg-white px-3 py-2 text-sm font-medium dark:bg-slate-800">
-                                            {proforma.hora_entrega_solicitada ? (
-                                                proforma.hora_entrega_solicitada.substring(0, 5)
-                                            ) : (
-                                                <span className="text-muted-foreground">No especificada</span>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Sección 2: Datos Comprometidos (Editables) */}
-                        <div className="rounded-lg border border-green-200 bg-green-50/50 p-2 dark:border-green-800 dark:bg-green-950/20">
-                            <h4 className="text-xs font-semibold text-green-900 uppercase dark:text-green-200">
-                                ✓ Lo que comprometemos entregar (EDITABLE)
-                            </h4>
-                            <div className="space-y-2">
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <Label htmlFor="fecha_entrega_comprometida" className="text-xs text-green-700 dark:text-green-300">
-                                            Fecha Comprometida *
-                                        </Label>
-                                        <Input
-                                            type="date"
-                                            id="fecha_entrega_comprometida"
-                                            value={coordinacion.fecha_entrega_confirmada}
-                                            onChange={(e) => {
-                                                onCoordinacionChange({
-                                                    ...coordinacion,
-                                                    fecha_entrega_confirmada: e.target.value,
-                                                });
-                                            }}
-                                            disabled={isSubmitting}
-                                            className="mt-1 h-9 text-sm"
-                                        />
-                                    </div>
-                                    <div>
-                                        <Label htmlFor="hora_entrega_comprometida" className="text-xs text-green-700 dark:text-green-300">
-                                            Hora Inicio *
-                                        </Label>
-                                        <Input
-                                            type="time"
-                                            id="hora_entrega_comprometida"
-                                            value={coordinacion.hora_entrega_confirmada}
-                                            onChange={(e) => {
-                                                onCoordinacionChange({
-                                                    ...coordinacion,
-                                                    hora_entrega_confirmada: e.target.value,
-                                                });
-                                            }}
-                                            disabled={isSubmitting}
-                                            className="mt-1 h-9 text-sm"
-                                        />
-                                    </div>
-                                </div>
-                                <div>
-                                    <Label htmlFor="hora_entrega_fin" className="text-xs text-green-700 dark:text-green-300">
-                                        Hora Fin (opcional)
-                                    </Label>
-                                    <Input
-                                        type="time"
-                                        id="hora_entrega_fin"
-                                        value={coordinacion.hora_entrega_confirmada_fin}
-                                        onChange={(e) => {
-                                            onCoordinacionChange({
-                                                ...coordinacion,
-                                                hora_entrega_confirmada_fin: e.target.value,
-                                            });
-                                        }}
-                                        disabled={isSubmitting}
-                                        className="mt-1 h-9 text-sm"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Comentario adicional */}
-                    {coordinacion.comentario_coordinacion && (
-                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/20">
-                            <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">Comentario</Label>
-                            <p className="mt-2 text-sm text-foreground">{coordinacion.comentario_coordinacion}</p>
-                        </div>
-                    )}
+                <div className="text-right">
+                    <p className={EYEBROW}>Total</p>
+                    <p className="text-xl font-semibold tabular-nums tracking-tight text-slate-900 dark:text-slate-100">{formatCurrency(proforma.total)}</p>
                 </div>
             </div>
 
-            {/* Botones de Acción */}
-            <div className="flex justify-end gap-2 pt-4">
-                <Button
-                    variant="outline"
-                    onClick={() => {
-                        setUserConfirmedDateWarning(false); // Resetear estado al cancelar
-                        setIsLoadingAfterConfirm(false); // Resetear cargando al cancelar
-                        onCancel();
-                    }}
-                    disabled={isSubmitting || isRenovando || errorState?.code === 'RESERVAS_EXPIRADAS'}
-                >
-                    Cancelar
-                </Button>
-                <Button
-                    onClick={handleApprobalWithDateWarning}
-                    disabled={isSubmitting || !isPaymentValid() || isRenovando || errorState?.code === 'RESERVAS_EXPIRADAS'}
-                    className={`text-white ${userConfirmedDateWarning && fechasDiferentes ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}
-                >
-                    {isSubmitting ? (
-                        <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            {payment.con_pago ? 'Aprobando y Convirtiendo...' : 'Aprobando...'}
-                        </>
-                    ) : userConfirmedDateWarning && fechasDiferentes ? (
-                        payment.con_pago ? (
-                            '✓ Confirmar: Aprobar y Convertir a Venta'
-                        ) : (
-                            '✓ Confirmar: Aprobar'
-                        )
-                    ) : payment.con_pago ? (
-                        'Aprobar y Convertir a Venta'
-                    ) : (
-                        'Aprobar'
+            {/* ===== Cuerpo ===== */}
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                {errorState?.code === 'RESERVAS_EXPIRADAS' && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
+                        <div className="flex items-start gap-2">
+                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                            <p className="text-xs text-amber-900 dark:text-amber-200">
+                                <span className="font-semibold">{errorState.reservasExpiradas} reserva(s) expiradas.</span> Renuévalas para continuar.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={onRenovarReservas}
+                            disabled={isRenovando || isSubmitting}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900"
+                        >
+                            <RefreshCw className={`h-3.5 w-3.5 ${isRenovando ? 'animate-spin' : ''}`} />
+                            {isRenovando ? 'Renovando…' : 'Renovar reservas'}
+                        </button>
+                    </div>
+                )}
+
+                <div className="grid gap-4 md:grid-cols-2">
+                    {/* ===== Entrega ===== */}
+                    <section className="rounded-xl border border-slate-200 dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+                            <div className="flex items-center gap-2">
+                                <Truck className="h-4 w-4 text-slate-400" />
+                                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Entrega</h3>
+                            </div>
+                            {fechaSolicitada && (
+                                <button
+                                    type="button"
+                                    onClick={usarSolicitado}
+                                    disabled={isSubmitting}
+                                    className="text-[11px] font-medium text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-slate-100"
+                                >
+                                    Usar lo solicitado
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="space-y-4 p-4">
+                            {/* Solicitado (lectura) */}
+                            <div>
+                                <p className={EYEBROW}>El cliente solicitó</p>
+                                <p className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">
+                                    {fmtFechaLarga(proforma.fecha_entrega_solicitada) ?? <span className="text-slate-400">Sin fecha</span>}
+                                    {horaSolicitada && (
+                                        <span className="ml-1.5 text-slate-500 dark:text-slate-400">
+                                            · {horaSolicitada}
+                                            {horaSolicitadaFin ? ` – ${horaSolicitadaFin}` : ''}
+                                        </span>
+                                    )}
+                                </p>
+                            </div>
+
+                            {/* Comprometido (editable) */}
+                            <div className="space-y-3">
+                                <p className={EYEBROW}>Nos comprometemos a entregar</p>
+                                <div>
+                                    <Label htmlFor="fecha_entrega_comprometida" className="mb-1 block text-xs text-slate-600 dark:text-slate-300">
+                                        Fecha *
+                                    </Label>
+                                    <input
+                                        type="date"
+                                        id="fecha_entrega_comprometida"
+                                        value={coordinacion.fecha_entrega_confirmada}
+                                        onChange={(e) => actualizarEntrega({ fecha_entrega_confirmada: e.target.value })}
+                                        disabled={isSubmitting}
+                                        className={INPUT}
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <Label htmlFor="hora_entrega_comprometida" className="mb-1 block text-xs text-slate-600 dark:text-slate-300">
+                                            Desde *
+                                        </Label>
+                                        <input
+                                            type="time"
+                                            id="hora_entrega_comprometida"
+                                            value={coordinacion.hora_entrega_confirmada}
+                                            onChange={(e) => actualizarEntrega({ hora_entrega_confirmada: e.target.value })}
+                                            disabled={isSubmitting}
+                                            className={INPUT}
+                                        />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="hora_entrega_fin" className="mb-1 block text-xs text-slate-600 dark:text-slate-300">
+                                            Hasta <span className="text-slate-400">(opcional)</span>
+                                        </Label>
+                                        <input
+                                            type="time"
+                                            id="hora_entrega_fin"
+                                            value={coordinacion.hora_entrega_confirmada_fin}
+                                            onChange={(e) => actualizarEntrega({ hora_entrega_confirmada_fin: e.target.value })}
+                                            disabled={isSubmitting}
+                                            className={INPUT}
+                                        />
+                                    </div>
+                                </div>
+
+                                {fechasDiferentes && (
+                                    <p className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2.5 py-2 text-[11px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                                        <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
+                                        La fecha comprometida es distinta a la solicitada por el cliente.
+                                    </p>
+                                )}
+                            </div>
+
+                            {coordinacion.comentario_coordinacion && (
+                                <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+                                    <p className={EYEBROW}>Comentario</p>
+                                    <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">{coordinacion.comentario_coordinacion}</p>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+
+                    {/* ===== Pago ===== */}
+                    <section className="rounded-xl border border-slate-200 dark:border-slate-800">
+                        <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
+                            <Banknote className="h-4 w-4 text-slate-400" />
+                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Pago</h3>
+                        </div>
+
+                        <div className="space-y-4 p-4">
+                            <div>
+                                <p className={EYEBROW}>Método de pago *</p>
+                                {loadingTiposPago ? (
+                                    <div className="mt-2 grid grid-cols-2 gap-2">
+                                        {[1, 2, 3, 4].map((i) => (
+                                            <div key={i} className="h-11 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div role="radiogroup" aria-label="Método de pago" className="mt-2 grid grid-cols-2 gap-2">
+                                        {tiposDisponibles.map((tipo) => {
+                                            const activo = payment.tipo_pago_id === tipo.id;
+                                            return (
+                                                <button
+                                                    key={tipo.id}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={activo}
+                                                    disabled={isSubmitting}
+                                                    onClick={() => handleTipoPagoChange(String(tipo.id))}
+                                                    className={`flex h-11 items-center gap-2 rounded-lg border px-3 text-left text-xs font-medium transition ${
+                                                        activo
+                                                            ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                                                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                                                    }`}
+                                                >
+                                                    <span className={activo ? '' : 'text-slate-400'}>{getPaymentIcon(tipo.codigo) ?? <Banknote className="h-4 w-4" />}</span>
+                                                    <span className="truncate">{tipo.nombre}</span>
+                                                    {activo && <CheckCircle2 className="ml-auto h-3.5 w-3.5 shrink-0" />}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+
+                            {esCredito && (
+                                <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+                                    <div className="flex items-center justify-between">
+                                        <p className={EYEBROW}>Crédito del cliente</p>
+                                        <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{usoPct.toFixed(0)}% usado</span>
+                                    </div>
+                                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                        <div
+                                            className={`h-full rounded-full ${usoPct >= 90 ? 'bg-rose-500' : usoPct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                                            style={{ width: `${usoPct}%` }}
+                                        />
+                                    </div>
+                                    <dl className="mt-3 grid grid-cols-3 gap-2 text-xs tabular-nums">
+                                        <div>
+                                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">Límite</dt>
+                                            <dd className="font-medium text-slate-900 dark:text-slate-100">{formatCurrency(limite)}</dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">Utilizado</dt>
+                                            <dd className="font-medium text-slate-900 dark:text-slate-100">{formatCurrency(utilizado)}</dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-[10px] uppercase tracking-wide text-slate-400">Disponible</dt>
+                                            <dd className={`font-semibold ${creditoInsuficiente ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                                {formatCurrency(disponible)}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                    {creditoInsuficiente && (
+                                        <p className="mt-3 flex items-start gap-1.5 rounded-md bg-rose-50 px-2.5 py-2 text-[11px] text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+                                            <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
+                                            Crédito insuficiente: faltan {formatCurrency(proforma.total - disponible)}.
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
+                            <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+                                <span className="text-slate-500 dark:text-slate-400">Total a cobrar</span>
+                                <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{formatCurrency(proforma.total)}</span>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            {/* ===== Pie ===== */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/40">
+                <div className="min-h-[16px] text-[11px]">
+                    {pendienteConfirmarFecha && (
+                        <span className="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
+                            <AlertCircle className="h-3.5 w-3.5" />
+                            Se aprobará con entrega el {fmtFechaLarga(fechaComprometida)}. Pulsa de nuevo para confirmar.
+                        </span>
                     )}
-                </Button>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            setUserConfirmedDateWarning(false);
+                            setIsLoadingAfterConfirm(false);
+                            onCancel();
+                        }}
+                        disabled={bloqueado}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        size="sm"
+                        onClick={handleApprobalWithDateWarning}
+                        disabled={bloqueado || cargandoDatos || !isPaymentValid()}
+                        title={cargandoDatos ? 'Cargando datos del cliente, pagos y reservas…' : undefined}
+                        className={`min-w-[140px] text-white ${pendienteConfirmarFecha ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                    >
+                        {isSubmitting ? (
+                            <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                {payment.con_pago ? 'Aprobando y convirtiendo…' : 'Aprobando…'}
+                            </>
+                        ) : cargandoDatos ? (
+                            <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                Cargando datos…
+                            </>
+                        ) : pendienteConfirmarFecha ? (
+                            payment.con_pago ? 'Confirmar y convertir a venta' : 'Confirmar aprobación'
+                        ) : payment.con_pago ? (
+                            'Aprobar y convertir a venta'
+                        ) : (
+                            <>
+                                <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                                Aprobar
+                            </>
+                        )}
+                    </Button>
+                </div>
             </div>
         </div>
     );

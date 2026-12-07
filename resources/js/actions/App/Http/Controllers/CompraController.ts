@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\CompraController::indexApi
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
 export const indexApi = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ indexApi.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::indexApi
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
 indexApi.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ indexApi.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\CompraController::indexApi
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
 indexApi.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ indexApi.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\CompraController::indexApi
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
 indexApi.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ indexApi.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\CompraController::indexApi
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
     const indexApiForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ indexApi.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\CompraController::indexApi
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
         indexApiForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ indexApi.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\CompraController::indexApi
- * @see app/Http/Controllers/CompraController.php:2356
+ * @see app/Http/Controllers/CompraController.php:2369
  * @route '/api/compras/index-json'
  */
         indexApiForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ indexApi.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     indexApi.form = indexApiForm
 /**
 * @see \App\Http\Controllers\CompraController::search
- * @see app/Http/Controllers/CompraController.php:2402
+ * @see app/Http/Controllers/CompraController.php:2415
  * @route '/api/compras/search'
  */
 export const search = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ search.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::search
- * @see app/Http/Controllers/CompraController.php:2402
+ * @see app/Http/Controllers/CompraController.php:2415
  * @route '/api/compras/search'
  */
 search.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ search.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\CompraController::search
- * @see app/Http/Controllers/CompraController.php:2402
+ * @see app/Http/Controllers/CompraController.php:2415
  * @route '/api/compras/search'
  */
 search.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -112,7 +112,7 @@ search.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\CompraController::search
- * @see app/Http/Controllers/CompraController.php:2402
+ * @see app/Http/Controllers/CompraController.php:2415
  * @route '/api/compras/search'
  */
 search.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -122,7 +122,7 @@ search.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\CompraController::search
- * @see app/Http/Controllers/CompraController.php:2402
+ * @see app/Http/Controllers/CompraController.php:2415
  * @route '/api/compras/search'
  */
     const searchForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -132,7 +132,7 @@ search.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\CompraController::search
- * @see app/Http/Controllers/CompraController.php:2402
+ * @see app/Http/Controllers/CompraController.php:2415
  * @route '/api/compras/search'
  */
         searchForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -141,7 +141,7 @@ search.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\CompraController::search
- * @see app/Http/Controllers/CompraController.php:2402
+ * @see app/Http/Controllers/CompraController.php:2415
  * @route '/api/compras/search'
  */
         searchForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -157,7 +157,7 @@ search.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     search.form = searchForm
 /**
 * @see \App\Http\Controllers\CompraController::searchWithPrestables
- * @see app/Http/Controllers/CompraController.php:2480
+ * @see app/Http/Controllers/CompraController.php:2493
  * @route '/api/compras/con-prestables/search'
  */
 export const searchWithPrestables = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -172,7 +172,7 @@ searchWithPrestables.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::searchWithPrestables
- * @see app/Http/Controllers/CompraController.php:2480
+ * @see app/Http/Controllers/CompraController.php:2493
  * @route '/api/compras/con-prestables/search'
  */
 searchWithPrestables.url = (options?: RouteQueryOptions) => {
@@ -181,7 +181,7 @@ searchWithPrestables.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\CompraController::searchWithPrestables
- * @see app/Http/Controllers/CompraController.php:2480
+ * @see app/Http/Controllers/CompraController.php:2493
  * @route '/api/compras/con-prestables/search'
  */
 searchWithPrestables.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -190,7 +190,7 @@ searchWithPrestables.get = (options?: RouteQueryOptions): RouteDefinition<'get'>
 })
 /**
 * @see \App\Http\Controllers\CompraController::searchWithPrestables
- * @see app/Http/Controllers/CompraController.php:2480
+ * @see app/Http/Controllers/CompraController.php:2493
  * @route '/api/compras/con-prestables/search'
  */
 searchWithPrestables.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -200,7 +200,7 @@ searchWithPrestables.head = (options?: RouteQueryOptions): RouteDefinition<'head
 
     /**
 * @see \App\Http\Controllers\CompraController::searchWithPrestables
- * @see app/Http/Controllers/CompraController.php:2480
+ * @see app/Http/Controllers/CompraController.php:2493
  * @route '/api/compras/con-prestables/search'
  */
     const searchWithPrestablesForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -210,7 +210,7 @@ searchWithPrestables.head = (options?: RouteQueryOptions): RouteDefinition<'head
 
             /**
 * @see \App\Http\Controllers\CompraController::searchWithPrestables
- * @see app/Http/Controllers/CompraController.php:2480
+ * @see app/Http/Controllers/CompraController.php:2493
  * @route '/api/compras/con-prestables/search'
  */
         searchWithPrestablesForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -219,7 +219,7 @@ searchWithPrestables.head = (options?: RouteQueryOptions): RouteDefinition<'head
         })
             /**
 * @see \App\Http\Controllers\CompraController::searchWithPrestables
- * @see app/Http/Controllers/CompraController.php:2480
+ * @see app/Http/Controllers/CompraController.php:2493
  * @route '/api/compras/con-prestables/search'
  */
         searchWithPrestablesForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -533,7 +533,7 @@ export const show = {
 
 /**
 * @see \App\Http\Controllers\CompraController::comprasParaImpresion
- * @see app/Http/Controllers/CompraController.php:2269
+ * @see app/Http/Controllers/CompraController.php:2282
  * @route '/api/compras/para-impresion'
  */
 export const comprasParaImpresion = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -548,7 +548,7 @@ comprasParaImpresion.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::comprasParaImpresion
- * @see app/Http/Controllers/CompraController.php:2269
+ * @see app/Http/Controllers/CompraController.php:2282
  * @route '/api/compras/para-impresion'
  */
 comprasParaImpresion.url = (options?: RouteQueryOptions) => {
@@ -557,7 +557,7 @@ comprasParaImpresion.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\CompraController::comprasParaImpresion
- * @see app/Http/Controllers/CompraController.php:2269
+ * @see app/Http/Controllers/CompraController.php:2282
  * @route '/api/compras/para-impresion'
  */
 comprasParaImpresion.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -566,7 +566,7 @@ comprasParaImpresion.get = (options?: RouteQueryOptions): RouteDefinition<'get'>
 })
 /**
 * @see \App\Http\Controllers\CompraController::comprasParaImpresion
- * @see app/Http/Controllers/CompraController.php:2269
+ * @see app/Http/Controllers/CompraController.php:2282
  * @route '/api/compras/para-impresion'
  */
 comprasParaImpresion.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -576,7 +576,7 @@ comprasParaImpresion.head = (options?: RouteQueryOptions): RouteDefinition<'head
 
     /**
 * @see \App\Http\Controllers\CompraController::comprasParaImpresion
- * @see app/Http/Controllers/CompraController.php:2269
+ * @see app/Http/Controllers/CompraController.php:2282
  * @route '/api/compras/para-impresion'
  */
     const comprasParaImpresionForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -586,7 +586,7 @@ comprasParaImpresion.head = (options?: RouteQueryOptions): RouteDefinition<'head
 
             /**
 * @see \App\Http\Controllers\CompraController::comprasParaImpresion
- * @see app/Http/Controllers/CompraController.php:2269
+ * @see app/Http/Controllers/CompraController.php:2282
  * @route '/api/compras/para-impresion'
  */
         comprasParaImpresionForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -595,7 +595,7 @@ comprasParaImpresion.head = (options?: RouteQueryOptions): RouteDefinition<'head
         })
             /**
 * @see \App\Http\Controllers\CompraController::comprasParaImpresion
- * @see app/Http/Controllers/CompraController.php:2269
+ * @see app/Http/Controllers/CompraController.php:2282
  * @route '/api/compras/para-impresion'
  */
         comprasParaImpresionForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1364,7 +1364,7 @@ duplicar.head = (args: { compra: string | number } | [compra: string | number ] 
     duplicar.form = duplicarForm
 /**
 * @see \App\Http\Controllers\CompraController::editarAsignarLotes
- * @see app/Http/Controllers/CompraController.php:2568
+ * @see app/Http/Controllers/CompraController.php:2581
  * @route '/compras/{compra}/editar-lotes'
  */
 export const editarAsignarLotes = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1379,7 +1379,7 @@ editarAsignarLotes.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::editarAsignarLotes
- * @see app/Http/Controllers/CompraController.php:2568
+ * @see app/Http/Controllers/CompraController.php:2581
  * @route '/compras/{compra}/editar-lotes'
  */
 editarAsignarLotes.url = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -1412,7 +1412,7 @@ editarAsignarLotes.url = (args: { compra: number | { id: number } } | [compra: n
 
 /**
 * @see \App\Http\Controllers\CompraController::editarAsignarLotes
- * @see app/Http/Controllers/CompraController.php:2568
+ * @see app/Http/Controllers/CompraController.php:2581
  * @route '/compras/{compra}/editar-lotes'
  */
 editarAsignarLotes.get = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1421,7 +1421,7 @@ editarAsignarLotes.get = (args: { compra: number | { id: number } } | [compra: n
 })
 /**
 * @see \App\Http\Controllers\CompraController::editarAsignarLotes
- * @see app/Http/Controllers/CompraController.php:2568
+ * @see app/Http/Controllers/CompraController.php:2581
  * @route '/compras/{compra}/editar-lotes'
  */
 editarAsignarLotes.head = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -1431,7 +1431,7 @@ editarAsignarLotes.head = (args: { compra: number | { id: number } } | [compra: 
 
     /**
 * @see \App\Http\Controllers\CompraController::editarAsignarLotes
- * @see app/Http/Controllers/CompraController.php:2568
+ * @see app/Http/Controllers/CompraController.php:2581
  * @route '/compras/{compra}/editar-lotes'
  */
     const editarAsignarLotesForm = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1441,7 +1441,7 @@ editarAsignarLotes.head = (args: { compra: number | { id: number } } | [compra: 
 
             /**
 * @see \App\Http\Controllers\CompraController::editarAsignarLotes
- * @see app/Http/Controllers/CompraController.php:2568
+ * @see app/Http/Controllers/CompraController.php:2581
  * @route '/compras/{compra}/editar-lotes'
  */
         editarAsignarLotesForm.get = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1450,7 +1450,7 @@ editarAsignarLotes.head = (args: { compra: number | { id: number } } | [compra: 
         })
             /**
 * @see \App\Http\Controllers\CompraController::editarAsignarLotes
- * @see app/Http/Controllers/CompraController.php:2568
+ * @see app/Http/Controllers/CompraController.php:2581
  * @route '/compras/{compra}/editar-lotes'
  */
         editarAsignarLotesForm.head = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1466,7 +1466,7 @@ editarAsignarLotes.head = (args: { compra: number | { id: number } } | [compra: 
     editarAsignarLotes.form = editarAsignarLotesForm
 /**
 * @see \App\Http\Controllers\CompraController::asignarLotes
- * @see app/Http/Controllers/CompraController.php:2807
+ * @see app/Http/Controllers/CompraController.php:2837
  * @route '/compras/{compra}/guardar-lotes'
  */
 export const asignarLotes = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1481,7 +1481,7 @@ asignarLotes.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::asignarLotes
- * @see app/Http/Controllers/CompraController.php:2807
+ * @see app/Http/Controllers/CompraController.php:2837
  * @route '/compras/{compra}/guardar-lotes'
  */
 asignarLotes.url = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -1514,7 +1514,7 @@ asignarLotes.url = (args: { compra: number | { id: number } } | [compra: number 
 
 /**
 * @see \App\Http\Controllers\CompraController::asignarLotes
- * @see app/Http/Controllers/CompraController.php:2807
+ * @see app/Http/Controllers/CompraController.php:2837
  * @route '/compras/{compra}/guardar-lotes'
  */
 asignarLotes.post = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1524,7 +1524,7 @@ asignarLotes.post = (args: { compra: number | { id: number } } | [compra: number
 
     /**
 * @see \App\Http\Controllers\CompraController::asignarLotes
- * @see app/Http/Controllers/CompraController.php:2807
+ * @see app/Http/Controllers/CompraController.php:2837
  * @route '/compras/{compra}/guardar-lotes'
  */
     const asignarLotesForm = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1534,7 +1534,7 @@ asignarLotes.post = (args: { compra: number | { id: number } } | [compra: number
 
             /**
 * @see \App\Http\Controllers\CompraController::asignarLotes
- * @see app/Http/Controllers/CompraController.php:2807
+ * @see app/Http/Controllers/CompraController.php:2837
  * @route '/compras/{compra}/guardar-lotes'
  */
         asignarLotesForm.post = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1720,7 +1720,7 @@ edit.head = (args: { compra: string | number } | [compra: string | number ] | st
     edit.form = editForm
 /**
 * @see \App\Http\Controllers\CompraController::previewCompra
- * @see app/Http/Controllers/CompraController.php:2060
+ * @see app/Http/Controllers/CompraController.php:2073
  * @route '/compras/{compra}/preview'
  */
 export const previewCompra = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1735,7 +1735,7 @@ previewCompra.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::previewCompra
- * @see app/Http/Controllers/CompraController.php:2060
+ * @see app/Http/Controllers/CompraController.php:2073
  * @route '/compras/{compra}/preview'
  */
 previewCompra.url = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -1768,7 +1768,7 @@ previewCompra.url = (args: { compra: number | { id: number } } | [compra: number
 
 /**
 * @see \App\Http\Controllers\CompraController::previewCompra
- * @see app/Http/Controllers/CompraController.php:2060
+ * @see app/Http/Controllers/CompraController.php:2073
  * @route '/compras/{compra}/preview'
  */
 previewCompra.get = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1777,7 +1777,7 @@ previewCompra.get = (args: { compra: number | { id: number } } | [compra: number
 })
 /**
 * @see \App\Http\Controllers\CompraController::previewCompra
- * @see app/Http/Controllers/CompraController.php:2060
+ * @see app/Http/Controllers/CompraController.php:2073
  * @route '/compras/{compra}/preview'
  */
 previewCompra.head = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -1787,7 +1787,7 @@ previewCompra.head = (args: { compra: number | { id: number } } | [compra: numbe
 
     /**
 * @see \App\Http\Controllers\CompraController::previewCompra
- * @see app/Http/Controllers/CompraController.php:2060
+ * @see app/Http/Controllers/CompraController.php:2073
  * @route '/compras/{compra}/preview'
  */
     const previewCompraForm = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1797,7 +1797,7 @@ previewCompra.head = (args: { compra: number | { id: number } } | [compra: numbe
 
             /**
 * @see \App\Http\Controllers\CompraController::previewCompra
- * @see app/Http/Controllers/CompraController.php:2060
+ * @see app/Http/Controllers/CompraController.php:2073
  * @route '/compras/{compra}/preview'
  */
         previewCompraForm.get = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1806,7 +1806,7 @@ previewCompra.head = (args: { compra: number | { id: number } } | [compra: numbe
         })
             /**
 * @see \App\Http\Controllers\CompraController::previewCompra
- * @see app/Http/Controllers/CompraController.php:2060
+ * @see app/Http/Controllers/CompraController.php:2073
  * @route '/compras/{compra}/preview'
  */
         previewCompraForm.head = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1822,7 +1822,7 @@ previewCompra.head = (args: { compra: number | { id: number } } | [compra: numbe
     previewCompra.form = previewCompraForm
 /**
 * @see \App\Http\Controllers\CompraController::exportarExcel
- * @see app/Http/Controllers/CompraController.php:2166
+ * @see app/Http/Controllers/CompraController.php:2179
  * @route '/compras/{compra}/exportar-excel'
  */
 export const exportarExcel = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1837,7 +1837,7 @@ exportarExcel.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::exportarExcel
- * @see app/Http/Controllers/CompraController.php:2166
+ * @see app/Http/Controllers/CompraController.php:2179
  * @route '/compras/{compra}/exportar-excel'
  */
 exportarExcel.url = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -1870,7 +1870,7 @@ exportarExcel.url = (args: { compra: number | { id: number } } | [compra: number
 
 /**
 * @see \App\Http\Controllers\CompraController::exportarExcel
- * @see app/Http/Controllers/CompraController.php:2166
+ * @see app/Http/Controllers/CompraController.php:2179
  * @route '/compras/{compra}/exportar-excel'
  */
 exportarExcel.get = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1879,7 +1879,7 @@ exportarExcel.get = (args: { compra: number | { id: number } } | [compra: number
 })
 /**
 * @see \App\Http\Controllers\CompraController::exportarExcel
- * @see app/Http/Controllers/CompraController.php:2166
+ * @see app/Http/Controllers/CompraController.php:2179
  * @route '/compras/{compra}/exportar-excel'
  */
 exportarExcel.head = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -1889,7 +1889,7 @@ exportarExcel.head = (args: { compra: number | { id: number } } | [compra: numbe
 
     /**
 * @see \App\Http\Controllers\CompraController::exportarExcel
- * @see app/Http/Controllers/CompraController.php:2166
+ * @see app/Http/Controllers/CompraController.php:2179
  * @route '/compras/{compra}/exportar-excel'
  */
     const exportarExcelForm = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1899,7 +1899,7 @@ exportarExcel.head = (args: { compra: number | { id: number } } | [compra: numbe
 
             /**
 * @see \App\Http\Controllers\CompraController::exportarExcel
- * @see app/Http/Controllers/CompraController.php:2166
+ * @see app/Http/Controllers/CompraController.php:2179
  * @route '/compras/{compra}/exportar-excel'
  */
         exportarExcelForm.get = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1908,7 +1908,7 @@ exportarExcel.head = (args: { compra: number | { id: number } } | [compra: numbe
         })
             /**
 * @see \App\Http\Controllers\CompraController::exportarExcel
- * @see app/Http/Controllers/CompraController.php:2166
+ * @see app/Http/Controllers/CompraController.php:2179
  * @route '/compras/{compra}/exportar-excel'
  */
         exportarExcelForm.head = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1924,7 +1924,7 @@ exportarExcel.head = (args: { compra: number | { id: number } } | [compra: numbe
     exportarExcel.form = exportarExcelForm
 /**
 * @see \App\Http\Controllers\CompraController::exportarPdf
- * @see app/Http/Controllers/CompraController.php:2190
+ * @see app/Http/Controllers/CompraController.php:2203
  * @route '/compras/{compra}/exportar-pdf'
  */
 export const exportarPdf = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1939,7 +1939,7 @@ exportarPdf.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::exportarPdf
- * @see app/Http/Controllers/CompraController.php:2190
+ * @see app/Http/Controllers/CompraController.php:2203
  * @route '/compras/{compra}/exportar-pdf'
  */
 exportarPdf.url = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -1972,7 +1972,7 @@ exportarPdf.url = (args: { compra: number | { id: number } } | [compra: number |
 
 /**
 * @see \App\Http\Controllers\CompraController::exportarPdf
- * @see app/Http/Controllers/CompraController.php:2190
+ * @see app/Http/Controllers/CompraController.php:2203
  * @route '/compras/{compra}/exportar-pdf'
  */
 exportarPdf.get = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1981,7 +1981,7 @@ exportarPdf.get = (args: { compra: number | { id: number } } | [compra: number |
 })
 /**
 * @see \App\Http\Controllers\CompraController::exportarPdf
- * @see app/Http/Controllers/CompraController.php:2190
+ * @see app/Http/Controllers/CompraController.php:2203
  * @route '/compras/{compra}/exportar-pdf'
  */
 exportarPdf.head = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -1991,7 +1991,7 @@ exportarPdf.head = (args: { compra: number | { id: number } } | [compra: number 
 
     /**
 * @see \App\Http\Controllers\CompraController::exportarPdf
- * @see app/Http/Controllers/CompraController.php:2190
+ * @see app/Http/Controllers/CompraController.php:2203
  * @route '/compras/{compra}/exportar-pdf'
  */
     const exportarPdfForm = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2001,7 +2001,7 @@ exportarPdf.head = (args: { compra: number | { id: number } } | [compra: number 
 
             /**
 * @see \App\Http\Controllers\CompraController::exportarPdf
- * @see app/Http/Controllers/CompraController.php:2190
+ * @see app/Http/Controllers/CompraController.php:2203
  * @route '/compras/{compra}/exportar-pdf'
  */
         exportarPdfForm.get = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2010,7 +2010,7 @@ exportarPdf.head = (args: { compra: number | { id: number } } | [compra: number 
         })
             /**
 * @see \App\Http\Controllers\CompraController::exportarPdf
- * @see app/Http/Controllers/CompraController.php:2190
+ * @see app/Http/Controllers/CompraController.php:2203
  * @route '/compras/{compra}/exportar-pdf'
  */
         exportarPdfForm.head = (args: { compra: number | { id: number } } | [compra: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

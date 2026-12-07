@@ -394,6 +394,7 @@ Route::middleware(['auth:sanctum,web', 'platform'])->group(function () {
     Route::get('/app/productos/filtros', [ProductoController::class, 'filtros']);  // ✅ NUEVO: Obtener categorías y marcas
     Route::get('/app/productos/buscar', [ProductoController::class, 'buscarApi']);
     Route::get('/app/productos/listar', [ProductoController::class, 'listarApi']); // ✅ NIVEL 2: Listar todos para Fuse.js - DEBE IR ANTES DE {producto}
+    Route::get('/app/productos/imagenes', [ProductoController::class, 'imagenesApi']); // Miniaturas por ids (?ids=1,2,3) - DEBE IR ANTES DE {producto}
     Route::get('/app/productos/{producto}', [ProductoController::class, 'showApi']);
 
     // ==========================================

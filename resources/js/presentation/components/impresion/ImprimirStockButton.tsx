@@ -1,25 +1,44 @@
 /**
- * Componente: Botón de Impresión para Listado de Stock
+ * Componente: Botón de impresión del listado de stock
  *
- * Reemplaza FormatoSelector con OutputSelectionModal para seleccionar formato de impresión.
- * Soporta formatos: A4 (Carta), TICKET_80, TICKET_58
+ * Abre un modal para elegir formato (A4, ticket 80 mm, ticket 58 mm) y ver o descargar el PDF.
+ * Envía las filas EN EL ORDEN en que se ven en la tabla; el PDF respeta ese orden.
  */
 
-import { Fragment, useState } from 'react';
-import { Dialog, Transition } from '@headlessui/react';
-import { Button } from '@/presentation/components/ui/button';
-import { Printer, Download, FileText, ChevronLeft, X } from 'lucide-react';
 import { NotificationService } from '@/infrastructure/services/notification.service';
+import { Dialog, Transition } from '@headlessui/react';
+import { Download, Eye, Loader2, Printer, X } from 'lucide-react';
+import { Fragment, useState } from 'react';
+
+interface LoteItem {
+    lote?: string | null;
+    fecha_vencimiento?: string | null;
+}
 
 interface StockItem {
     id: number;
     producto_id: number;
     almacen_id: number;
     cantidad: number;
+    cantidad_disponible?: number;
+    cantidad_reservada?: number;
+    precio_venta?: number;
     producto_nombre: string;
-    producto_codigo: string;
+    producto_codigo?: string;
+    producto_codigo_barra?: string;
     producto_sku: string;
     almacen_nombre: string;
+    unidad_medida_nombre?: string;
+    fecha_vencimiento_proximo?: string | null;
+    detalles_lotes?: LoteItem[];
+}
+
+interface FiltrosImpresion {
+    busqueda?: string;
+    almacenId?: string;
+    rangoStock?: string;
+    ordenamiento?: string;
+    soloConStock?: boolean;
 }
 
 interface ImprimirStockButtonProps {
@@ -29,16 +48,37 @@ interface ImprimirStockButtonProps {
     rangoStockFiltro?: string;
     ordenamientoFiltro?: string;
     soloConStockFiltro?: boolean;
-    filtrosCompletos?: any;
+    filtrosCompletos?: FiltrosImpresion;
     className?: string;
     iconOnly?: boolean;
 }
 
 const FORMATOS_STOCK = [
-    { formato: 'A4', nombre: 'Hoja Completa (A4)', descripcion: 'Formato estándar carta' },
-    { formato: 'TICKET_80', nombre: 'Ticket 80mm', descripcion: 'Impresora térmica 80mm' },
-    { formato: 'TICKET_58', nombre: 'Ticket 58mm', descripcion: 'Impresora térmica 58mm' },
+    { formato: 'A4', nombre: 'Hoja A4', descripcion: 'Reporte completo con resumen y totales' },
+    { formato: 'TICKET_80', nombre: 'Ticket 80 mm', descripcion: 'Impresora térmica' },
+    { formato: 'TICKET_58', nombre: 'Ticket 58 mm', descripcion: 'Impresora térmica angosta' },
 ];
+
+// Solo los campos que usa el PDF (los lotes completos y conversiones no hacen falta)
+const filaParaImprimir = (s: StockItem) => {
+    const lotes = s.detalles_lotes ?? [];
+    return {
+        producto_id: s.producto_id,
+        producto_nombre: s.producto_nombre,
+        producto_sku: s.producto_sku,
+        producto_codigo_barra: s.producto_codigo_barra,
+        unidad_medida_nombre: s.unidad_medida_nombre,
+        almacen_id: s.almacen_id,
+        almacen_nombre: s.almacen_nombre,
+        cantidad: Number(s.cantidad || 0),
+        cantidad_disponible: Number(s.cantidad_disponible || 0),
+        cantidad_reservada: Number(s.cantidad_reservada || 0),
+        precio_venta: Number(s.precio_venta || 0),
+        fecha_vencimiento_proximo: s.fecha_vencimiento_proximo ?? null,
+        lotes_cantidad: lotes.length,
+        lote: lotes.length === 1 ? (lotes[0]?.lote ?? null) : null,
+    };
+};
 
 export function ImprimirStockButton({
     stock,
@@ -51,17 +91,14 @@ export function ImprimirStockButton({
     className = '',
     iconOnly = false,
 }: ImprimirStockButtonProps) {
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [accion, setAccion] = useState<'imprimir' | 'pdf' | null>(null);
-    const [formatoSeleccionado, setFormatoSeleccionado] = useState<string>('A4');
+    const [abierto, setAbierto] = useState(false);
+    const [enviando, setEnviando] = useState<'stream' | 'download' | null>(null);
+    const [formato, setFormato] = useState('A4');
 
-    const prepararImpresion = async (formato: string, accionURL: 'download' | 'stream' = 'stream') => {
-        console.log('Preparando impresión de stock:', { formato, cantidad: stock.length, accion: accionURL, filtros: filtrosCompletos });
-        setLoading(true);
-
+    const generar = async (accion: 'stream' | 'download') => {
+        setEnviando(accion);
         try {
-            // Realizar petición POST para guardar datos en sesión
+            // Los datos se guardan en sesión y luego se abre la URL del PDF
             const response = await fetch('/api/stock/preparar-impresion', {
                 method: 'POST',
                 headers: {
@@ -69,270 +106,176 @@ export function ImprimirStockButton({
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
                 },
                 body: JSON.stringify({
-                    stock,
+                    stock: stock.map(filaParaImprimir),
                     almacen_filtro: almacenFiltro || null,
                     busqueda_filtro: busquedaFiltro || null,
                     rango_stock_filtro: rangoStockFiltro || null,
                     ordenamiento_filtro: ordenamientoFiltro || null,
-                    solo_con_stock_filtro: soloConStockFiltro || null,
+                    solo_con_stock_filtro: !!soloConStockFiltro,
                     filtros_completos: filtrosCompletos || null,
                 }),
             });
+            if (!response.ok) throw new Error('Error al preparar la impresión');
 
-            if (!response.ok) {
-                throw new Error('Error al preparar la impresión');
-            }
-
-            // Construir URL de impresión
-            const url = `/stock/imprimir?formato=${formato}&accion=${accionURL}`;
-
-            console.log('URL de impresión generada:', url);
-
-            // Abrir en nueva ventana para preview, o descargar
-            if (accionURL === 'stream') {
-                window.open(url, '_blank');
-            } else {
-                window.location.href = url;
-            }
-
-            NotificationService.success('Reporte de stock enviado');
-            handleClose();
+            const url = `/stock/imprimir?formato=${formato}&accion=${accion}`;
+            if (accion === 'stream') window.open(url, '_blank');
+            else window.location.href = url;
+            setAbierto(false);
         } catch (error) {
             console.error('Error al imprimir:', error);
-            NotificationService.error('Error al preparar la impresión. Intenta nuevamente.');
+            NotificationService.error('No se pudo preparar el reporte. Intenta nuevamente.');
         } finally {
-            setLoading(false);
+            setEnviando(null);
         }
     };
 
-    const handleImprimir = async () => {
-        const formato = formatoSeleccionado || 'A4';
-        await prepararImpresion(formato, 'stream');
-    };
+    if (stock.length === 0) return null;
 
-    const handleDescargar = async () => {
-        const formato = formatoSeleccionado || 'A4';
-        await prepararImpresion(formato, 'download');
-    };
-
-    const handleClose = () => {
-        setAccion(null);
-        setFormatoSeleccionado('A4');
-        setIsModalOpen(false);
-    };
-
-    const handleVolver = () => {
-        setAccion(null);
-    };
-
-    // No mostrar si no hay stock
-    if (stock.length === 0) {
-        return null;
-    }
+    const filtros = [
+        almacenFiltro && `Almacén: ${almacenFiltro}`,
+        busquedaFiltro && `Búsqueda: “${busquedaFiltro}”`,
+        rangoStockFiltro && `Rango: ${rangoStockFiltro}`,
+        soloConStockFiltro && 'Solo con stock',
+    ].filter(Boolean) as string[];
 
     return (
         <>
             {iconOnly ? (
                 <button
-                    onClick={() => setIsModalOpen(true)}
-                    disabled={loading}
-                    className={`inline-flex items-center p-2 text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-300 hover:bg-green-50 dark:hover:bg-green-900/20 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+                    type="button"
+                    onClick={() => setAbierto(true)}
                     title="Imprimir"
+                    className={`inline-flex items-center rounded-md p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100 ${className}`}
                 >
                     <Printer className="h-4 w-4" />
                 </button>
             ) : (
-                <Button
-                    variant="outline"
-                    disabled={loading}
-                    className={className}
-                    onClick={() => setIsModalOpen(true)}
+                <button
+                    type="button"
+                    onClick={() => setAbierto(true)}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${className}`}
                 >
-                    <Printer className="mr-2 h-4 w-4" />
-                    {loading ? 'Generando...' : 'Imprimir'}
-                </Button>
+                    <Printer className="h-3.5 w-3.5" />
+                    Imprimir
+                </button>
             )}
 
-            {/* Modal de Selección de Formato (Reemplaza FormatoSelector) */}
-            <Transition appear show={isModalOpen} as={Fragment}>
-                <Dialog as="div" className="relative z-50" onClose={handleClose}>
+            <Transition appear show={abierto} as={Fragment}>
+                <Dialog as="div" className="relative z-50" onClose={() => !enviando && setAbierto(false)}>
                     <Transition.Child
                         as={Fragment}
-                        enter="ease-out duration-300"
+                        enter="ease-out duration-200"
                         enterFrom="opacity-0"
                         enterTo="opacity-100"
-                        leave="ease-in duration-200"
+                        leave="ease-in duration-150"
                         leaveFrom="opacity-100"
                         leaveTo="opacity-0"
                     >
-                        <div className="fixed inset-0 bg-black bg-opacity-25" />
+                        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm" />
                     </Transition.Child>
 
                     <div className="fixed inset-0 overflow-y-auto">
-                        <div className="flex min-h-full items-center justify-center p-4 text-center">
+                        <div className="flex min-h-full items-center justify-center p-4">
                             <Transition.Child
                                 as={Fragment}
-                                enter="ease-out duration-300"
+                                enter="ease-out duration-200"
                                 enterFrom="opacity-0 scale-95"
                                 enterTo="opacity-100 scale-100"
-                                leave="ease-in duration-200"
+                                leave="ease-in duration-150"
                                 leaveFrom="opacity-100 scale-100"
                                 leaveTo="opacity-0 scale-95"
                             >
-                                <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-6 text-left align-middle shadow-xl transition-all">
-                                    {/* Header */}
-                                    <div className="flex items-center justify-between mb-6">
-                                        <div className="flex items-center gap-3">
-                                            {accion && (
-                                                <button
-                                                    onClick={handleVolver}
-                                                    className="p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded transition"
-                                                >
-                                                    <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-                                                </button>
-                                            )}
-                                            <Dialog.Title className="text-xl font-semibold text-gray-900 dark:text-white">
-                                                {accion ? 'Seleccionar formato' : 'Reporte de Stock'}
-                                            </Dialog.Title>
+                                <Dialog.Panel className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                                    <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+                                        <div>
+                                            <Dialog.Title className="text-base font-semibold text-slate-900 dark:text-slate-100">Reporte de stock</Dialog.Title>
+                                            <p className="mt-0.5 text-sm text-slate-500 tabular-nums dark:text-slate-400">
+                                                {stock.length.toLocaleString('es-BO')} {stock.length === 1 ? 'registro' : 'registros'}
+                                                {ordenamientoFiltro ? ` · ordenado por ${ordenamientoFiltro.toLowerCase()}` : ''}
+                                            </p>
                                         </div>
                                         <button
-                                            onClick={handleClose}
-                                            className="p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded transition"
+                                            type="button"
+                                            onClick={() => setAbierto(false)}
+                                            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                                            aria-label="Cerrar"
                                         >
-                                            <X className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                                            <X className="h-4 w-4" />
                                         </button>
                                     </div>
 
-                                    {/* Información de filtros aplicados */}
-                                    <div className="mb-6 space-y-3">
-                                        <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                                            <p className="text-sm font-semibold text-blue-900 dark:text-blue-300 mb-2">
-                                                📊 Registros a imprimir: <span className="text-lg">{stock.length}</span>
-                                            </p>
-                                        </div>
-
-                                        {/* Filtros activos */}
-                                        {(almacenFiltro || busquedaFiltro || rangoStockFiltro || ordenamientoFiltro || soloConStockFiltro) && (
-                                            <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-                                                <p className="text-xs font-semibold text-green-900 dark:text-green-300 mb-2 uppercase">
-                                                    ✓ Filtros aplicados:
-                                                </p>
-                                                <div className="space-y-1 text-xs text-green-800 dark:text-green-400">
-                                                    {almacenFiltro && (
-                                                        <p>• <span className="font-medium">Almacén:</span> {almacenFiltro}</p>
-                                                    )}
-                                                    {busquedaFiltro && (
-                                                        <p>• <span className="font-medium">Búsqueda:</span> {busquedaFiltro}</p>
-                                                    )}
-                                                    {rangoStockFiltro && (
-                                                        <p>• <span className="font-medium">Rango de Stock:</span> {rangoStockFiltro}</p>
-                                                    )}
-                                                    {soloConStockFiltro && (
-                                                        <p>• <span className="font-medium">📦 Solo con stock</span> (≥ 1)</p>
-                                                    )}
-                                                    {ordenamientoFiltro && ordenamientoFiltro !== 'cantidad-desc' && (
-                                                        <p>• <span className="font-medium">Ordenamiento:</span> {
-                                                            ordenamientoFiltro === 'cantidad-asc' ? 'Cantidad (Menor a Mayor)' :
-                                                            ordenamientoFiltro === 'producto' ? 'Producto (A-Z)' :
-                                                            ordenamientoFiltro === 'almacen' ? 'Almacén (A-Z)' :
-                                                            ordenamientoFiltro
-                                                        }</p>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* Pantalla principal: seleccionar acción */}
-                                    {!accion ? (
-                                        <div className="space-y-3">
-                                            <button
-                                                autoFocus
-                                                onClick={() => setAccion('imprimir')}
-                                                className="w-full p-4 text-left border border-gray-200 dark:border-zinc-700 rounded-lg hover:border-blue-400 dark:hover:border-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition group"
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <Printer className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                                                    <div>
-                                                        <p className="font-medium text-gray-900 dark:text-white">
-                                                            Imprimir
-                                                        </p>
-                                                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                                                            Ver en pantalla
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </button>
-
-                                            <button
-                                                onClick={() => setAccion('pdf')}
-                                                className="w-full p-4 text-left border border-gray-200 dark:border-zinc-700 rounded-lg hover:border-green-400 dark:hover:border-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 transition group"
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <Download className="h-5 w-5 text-green-600 dark:text-green-400" />
-                                                    <div>
-                                                        <p className="font-medium text-gray-900 dark:text-white">
-                                                            Descargar PDF
-                                                        </p>
-                                                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                                                            Guardar como archivo
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        /* Pantalla de selección de formato */
-                                        <div className="space-y-6">
+                                    <div className="space-y-4 px-5 py-4">
+                                        {filtros.length > 0 && (
                                             <div>
-                                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                                    Formato de impresión
-                                                </label>
-                                                <div className="space-y-2">
-                                                    {FORMATOS_STOCK.map((formato) => (
-                                                        <button
-                                                            key={formato.formato}
-                                                            onClick={() => setFormatoSeleccionado(formato.formato)}
-                                                            className={`w-full p-3 text-left rounded-lg border transition ${formatoSeleccionado === formato.formato
-                                                                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                                                                    : 'border-gray-200 dark:border-zinc-700 hover:border-gray-300 dark:hover:border-zinc-600'
-                                                                }`}
+                                                <p className="text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">Filtros</p>
+                                                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                                    {filtros.map((f) => (
+                                                        <span
+                                                            key={f}
+                                                            className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                                                         >
-                                                            <p className="font-medium text-gray-900 dark:text-white">
-                                                                {formato.nombre}
-                                                            </p>
-                                                            <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-                                                                {formato.descripcion}
-                                                            </p>
-                                                        </button>
+                                                            {f}
+                                                        </span>
                                                     ))}
                                                 </div>
                                             </div>
+                                        )}
 
-                                            {/* Footer con botones */}
-                                            <div className="flex gap-3 pt-4 border-t border-gray-200 dark:border-zinc-700">
-                                                <Button
-                                                    variant="outline"
-                                                    onClick={handleVolver}
-                                                    disabled={loading}
-                                                    className="flex-1"
-                                                >
-                                                    Atrás
-                                                </Button>
-                                                <Button
-                                                    onClick={accion === 'imprimir' ? handleImprimir : handleDescargar}
-                                                    disabled={loading}
-                                                    className="flex-1 bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800 text-white"
-                                                >
-                                                    {loading
-                                                        ? 'Procesando...'
-                                                        : accion === 'imprimir'
-                                                            ? 'Imprimir'
-                                                            : 'Descargar'}
-                                                </Button>
+                                        <div>
+                                            <p className="text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">Formato</p>
+                                            <div className="mt-1.5 space-y-1.5" role="radiogroup" aria-label="Formato">
+                                                {FORMATOS_STOCK.map((f) => {
+                                                    const activo = formato === f.formato;
+                                                    return (
+                                                        <button
+                                                            key={f.formato}
+                                                            type="button"
+                                                            role="radio"
+                                                            aria-checked={activo}
+                                                            onClick={() => setFormato(f.formato)}
+                                                            className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition ${
+                                                                activo
+                                                                    ? 'border-slate-900 bg-slate-50 dark:border-slate-300 dark:bg-slate-800'
+                                                                    : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
+                                                            }`}
+                                                        >
+                                                            <span
+                                                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${activo ? 'border-slate-900 dark:border-slate-200' : 'border-slate-300 dark:border-slate-600'}`}
+                                                            >
+                                                                {activo && <span className="h-2 w-2 rounded-full bg-slate-900 dark:bg-slate-200" />}
+                                                            </span>
+                                                            <span>
+                                                                <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">{f.nombre}</span>
+                                                                <span className="block text-xs text-slate-500 dark:text-slate-400">{f.descripcion}</span>
+                                                            </span>
+                                                        </button>
+                                                    );
+                                                })}
                                             </div>
                                         </div>
-                                    )}
+                                    </div>
+
+                                    <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800">
+                                        <button
+                                            type="button"
+                                            onClick={() => generar('download')}
+                                            disabled={!!enviando}
+                                            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                                        >
+                                            {enviando === 'download' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                                            Descargar PDF
+                                        </button>
+                                        <button
+                                            type="button"
+                                            autoFocus
+                                            onClick={() => generar('stream')}
+                                            disabled={!!enviando}
+                                            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-4 text-sm font-medium text-white transition hover:bg-slate-700 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                                        >
+                                            {enviando === 'stream' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
+                                            Ver e imprimir
+                                        </button>
+                                    </div>
                                 </Dialog.Panel>
                             </Transition.Child>
                         </div>

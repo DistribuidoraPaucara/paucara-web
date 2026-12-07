@@ -2385,6 +2385,12 @@ class ProductoController extends Controller
         // Cargar relaciones necesarias
         $productosConRelaciones = $productos
             ->load([
+                // Imagen principal (o la primera) para miniaturas en el buscador y en la tabla de productos
+                'imagenes' => function ($q) {
+                    $q->select('id', 'producto_id', 'url', 'es_principal', 'orden')
+                        ->orderByDesc('es_principal')
+                        ->orderBy('orden');
+                },
                 'codigosBarra' => function ($q) {
                     $q->where('activo', true)->select('id', 'producto_id', 'codigo', 'tipo', 'es_principal');
                 },
@@ -2644,6 +2650,7 @@ class ProductoController extends Controller
                     'nombre'                         => $producto->nombre,
                     'codigo'                         => $producto->codigo,
                     'sku'                            => $producto->sku,
+                    'imagen'                         => optional($producto->imagenes->first())->url,
                     'codigo_barras'                  => $producto->codigo_barras,
                     'codigos_barras'                 => $codigosTexto,
                     'codigos_barra'                  => $segundoCodigoBarra,
@@ -4062,6 +4069,35 @@ class ProductoController extends Controller
      * Usado por el frontend para cargar el índice Fuse.js una sola vez
      * Retorna todos los productos sin filtro de búsqueda
      */
+    /**
+     * Imagen principal (o la primera) de varios productos: { producto_id: url|null }.
+     * La usa la tabla de productos para las líneas cargadas sin imagen (borradores, proformas, ediciones).
+     */
+    public function imagenesApi(Request $request): JsonResponse
+    {
+        $ids = collect(explode(',', (string) $request->query('ids', '')))
+            ->map(fn($id) => (int) $id)
+            ->filter(fn($id) => $id > 0)
+            ->unique()
+            ->take(200)
+            ->values();
+
+        $mapa = $ids->mapWithKeys(fn($id) => [$id => null])->all();
+
+        if ($ids->isNotEmpty()) {
+            \App\Models\ImagenProducto::query()
+                ->whereIn('producto_id', $ids)
+                ->orderByDesc('es_principal')
+                ->orderBy('orden')
+                ->get(['producto_id', 'url'])
+                ->each(function ($img) use (&$mapa) {
+                    $mapa[$img->producto_id] ??= $img->url;
+                });
+        }
+
+        return response()->json(['success' => true, 'data' => (object) $mapa]);
+    }
+
     public function listarApi(Request $request): JsonResponse
     {
         $limite    = min($request->integer('limite', 2000), 5000); // Max 5000

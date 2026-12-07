@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Button } from '@/presentation/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/presentation/components/ui/dialog';
-import { AlertTriangle, Trash2, Ban } from 'lucide-react';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 import type { Compra } from '@/domain/entities/compras';
 
 interface Props {
@@ -85,31 +85,20 @@ const EliminarCompraDialog: React.FC<Props> = ({ compra, onSuccess }) => {
         }).format(amount);
     };
 
-    if (!puedeEliminar()) {
-        return (
-            <Button
-                size="sm"
-                variant="outline"
-                disabled
-                className="text-gray-400 cursor-not-allowed"
-                title="No se puede eliminar una compra en este estado"
-            >
-                <Ban className="w-4 h-4" />
-            </Button>
-        );
-    }
+    // En estados que no se pueden eliminar no se muestra el botón (evita un ícono deshabilitado en cada fila)
+    if (!puedeEliminar()) return null;
 
     return (
         <>
-            <Button
-                size="sm"
-                variant="outline"
+            <button
+                type="button"
                 onClick={() => setIsOpen(true)}
-                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-900/20 dark:hover:text-rose-400"
                 title="Eliminar compra"
+                aria-label={`Eliminar compra ${compra.numero}`}
             >
-                <Trash2 className="w-4 h-4" />
-            </Button>
+                <Trash2 className="h-4 w-4" />
+            </button>
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
                 <DialogContent className="max-w-md">

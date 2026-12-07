@@ -37,7 +37,8 @@ interface DesglosePago {
 }
 
 interface EntregaActionsModalProps {
-    entrega: Entrega | null;
+    /** Solo se usan id, estado y dirección de la entrega */
+    entrega: Pick<Entrega, 'id' | 'estado' | 'direccion'> | null;
     venta?: Venta | null; // ✅ Venta específica a confirmar (opcional)
     confirmacionExistente?: any; // ✅ Datos de una confirmación existente para editar (opcional)
     isOpen: boolean;

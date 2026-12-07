@@ -1,6 +1,4 @@
 import type { Entrega, EstadoEntregaVenta, VentaEntrega } from '@/domain/entities/entregas';
-import { Badge } from '@/presentation/components/ui/badge';
-import { Button } from '@/presentation/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -13,8 +11,8 @@ import { ConfirmacionesModal } from '@/presentation/components/ventas/Confirmaci
 import RegistrarConfirmacionModal from '@/presentation/components/ventas/RegistrarConfirmacionModal';
 import QuitarVentaDeEntregaModal from '@/presentation/components/ventas/QuitarVentaDeEntregaModal';
 import { Link } from '@inertiajs/react';
-import { CheckCircle, ChevronDown, Eye, Navigation, Plus, ShoppingCart } from 'lucide-react';
-import React, { useState } from 'react';
+import { ChevronRight, Eye, History, MinusCircle, MoreHorizontal, Navigation, Plus, RefreshCw, ShoppingCart } from 'lucide-react';
+import React, { useState, type ReactNode } from 'react';
 import { ReasignarVentaModal } from './ReasignarVentaModal';
 
 interface DesglosePago {
@@ -32,12 +30,38 @@ interface VentasEntregaSectionProps {
     onConfirmarEntrega?: (venta: VentaEntrega) => void;
 }
 
-const COLOR_UNIDADES: Record<EstadoEntregaVenta, string> = {
-    ENTREGADO: 'text-green-600 dark:text-green-400',
+/* ── Tokens ───────────────────────────────────────────────────── */
+const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const TH = 'px-3 py-2.5 text-left text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const TD = 'px-3 py-2.5 align-top';
+
+type Tono = 'emerald' | 'amber' | 'sky' | 'violet' | 'rose' | 'slate';
+const PILL: Record<Tono, string> = {
+    emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30',
+    sky: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/30',
+    violet: 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/30',
+    rose: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30',
+    slate: 'bg-slate-50 text-slate-600 ring-slate-500/20 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-400/30',
+};
+
+function Pill({ tono, children, title }: { tono: Tono; children: ReactNode; title?: string }) {
+    return (
+        <span
+            title={title}
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[tono]}`}
+        >
+            {children}
+        </span>
+    );
+}
+
+const TONO_UNIDADES: Record<EstadoEntregaVenta, string> = {
+    ENTREGADO: 'text-emerald-600 dark:text-emerald-400',
     PARCIAL: 'text-amber-600 dark:text-amber-400',
-    NO_ENTREGADO: 'text-red-600 dark:text-red-400',
-    PENDIENTE: 'text-gray-500 dark:text-gray-400',
-    POR_REVISAR: 'text-purple-600 dark:text-purple-400',
+    NO_ENTREGADO: 'text-rose-600 dark:text-rose-400',
+    PENDIENTE: 'text-slate-500 dark:text-slate-400',
+    POR_REVISAR: 'text-violet-600 dark:text-violet-400',
 };
 
 const NOMBRE_ESTADO_UNIDADES: Record<EstadoEntregaVenta, string> = {
@@ -48,675 +72,457 @@ const NOMBRE_ESTADO_UNIDADES: Record<EstadoEntregaVenta, string> = {
     POR_REVISAR: 'Devolución que no cuadra con lo vendido: revisar',
 };
 
-const getEstadoColor = (estado: string) => {
-    const estadoMap: Record<string, string> = {
-        EN_PREPARACION: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-200',
-        EN_TRANSITO: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-200',
-        ENTREGADA: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200',
-        PROBLEMAS: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-200',
-        CANCELADA: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100',
-        PROGRAMADO: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200',
-    };
-    return estadoMap[estado] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
+const ESTADO_DOCUMENTO: Record<string, { tono: Tono; nombre: string }> = {
+    BORRADOR: { tono: 'slate', nombre: 'Borrador' },
+    PENDIENTE: { tono: 'amber', nombre: 'Pendiente' },
+    APROBADO: { tono: 'emerald', nombre: 'Aprobado' },
+    FACTURADO: { tono: 'sky', nombre: 'Facturado' },
+    ANULADO: { tono: 'rose', nombre: 'Anulado' },
+    CANCELADO: { tono: 'rose', nombre: 'Cancelado' },
 };
 
-const getTipoPagoColor = (codigo?: string) => {
-    const tipoPagoMap: Record<string, string> = {
-        EFECTIVO: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200',
-        TRANSFERENCIA: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-200',
-        CHEQUE: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-200',
-        CREDITO: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-200',
-        QR: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-200',
-    };
-    return tipoPagoMap[codigo || ''] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
+function tonoLogistica(codigo?: string | null): Tono {
+    const c = (codigo ?? '').toUpperCase();
+    if (c.includes('ENTREGAD')) return 'emerald';
+    if (/CANCEL|ANUL|RECHAZ|NOVEDAD|FALL|NO_ENTREG|PROBLEM/.test(c)) return 'rose';
+    if (/TRANSITO|CAMINO|RUTA|LLEGO/.test(c)) return 'violet';
+    if (/LISTO|PROGRAM|ASIGN/.test(c)) return 'sky';
+    if (/CARGA|PREPAR|PENDIENTE/.test(c)) return 'amber';
+    return 'slate';
+}
+
+const TIPO_CONFIRMACION: Record<string, { tono: Tono; nombre: string }> = {
+    COMPLETA: { tono: 'emerald', nombre: 'Completa' },
+    DEVOLUCION_PARCIAL: { tono: 'amber', nombre: 'Devolución parcial' },
+    RECHAZADO: { tono: 'rose', nombre: 'Rechazado' },
+    CLIENTE_CERRADO: { tono: 'rose', nombre: 'Cliente cerrado' },
 };
 
-const getEstadoDocumentoColor = (codigo?: string) => {
-    const estadoDocumentoMap: Record<string, { clase: string; emoji: string; nombre: string }> = {
-        BORRADOR: {
-            clase: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-200',
-            emoji: '📝',
-            nombre: 'Borrador',
-        },
-        PENDIENTE: {
-            clase: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
-            emoji: '⏳',
-            nombre: 'Pendiente',
-        },
-        APROBADO: {
-            clase: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200',
-            emoji: '✅',
-            nombre: 'Aprobado',
-        },
-        FACTURADO: {
-            clase: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-200',
-            emoji: '📄',
-            nombre: 'Facturado',
-        },
-        ANULADO: {
-            clase: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-200',
-            emoji: '❌',
-            nombre: 'Anulado',
-        },
-        CANCELADO: {
-            clase: 'bg-red-200 text-red-900 dark:bg-red-900/50 dark:text-red-100',
-            emoji: '🚫',
-            nombre: 'Cancelado',
-        },
-    };
+const tipoConfirmacion = (codigo?: string | null) =>
+    TIPO_CONFIRMACION[codigo ?? ''] ?? { tono: 'slate' as Tono, nombre: (codigo ?? 'N/A').replace(/_/g, ' ').toLowerCase() };
 
-    const estado = estadoDocumentoMap[codigo || ''] || {
-        clase: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100',
-        emoji: '❓',
-        nombre: 'Desconocido',
-    };
+const bs = (n: number) => `Bs ${Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-    return { ...estado };
-};
+const IMG_FALLBACK =
+    'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 w=%22200%22 h=%22200%22%3E%3Crect fill=%22%23e5e7eb%22 width=%22200%22 height=%22200%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22 fill=%22%23999%22 font-size=%2212%22%3ENo disponible%3C/text%3E%3C/svg%3E';
 
-export default function VentasEntregaSection({ entrega, ventas, onCorregirPago, onConfirmarEntrega }: VentasEntregaSectionProps) {
-    // console.log('🚀 ~ file: VentasEntregaSection.tsx:1 ~ VentasEntregaSection ~ entrega:', entrega);
-    // console.log('🚀 ~ file: VentasEntregaSection.tsx:1 ~ VentasEntregaSection ~ ventas:', ventas);
+function Bloque({ titulo, children, className = '' }: { titulo: string; children: ReactNode; className?: string }) {
+    return (
+        <div className={`rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 ${className}`}>
+            <p className={`${EYEBROW} mb-2`}>{titulo}</p>
+            {children}
+        </div>
+    );
+}
+
+/** Detalle de la última confirmación de entrega de una venta. */
+function DetalleConfirmacion({ confirmacion }: { confirmacion: any }) {
+    if (!confirmacion) {
+        return (
+            <p className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                Todavía no hay confirmación de entrega registrada para esta venta.
+            </p>
+        );
+    }
+
+    const tipo = tipoConfirmacion(confirmacion.tipo_confirmacion);
+    const esCredito = confirmacion.venta?.tipo_pago?.codigo === 'CREDITO';
+    const muestraDinero = ['COMPLETA', 'DEVOLUCION_PARCIAL'].includes(confirmacion.tipo_confirmacion) && !esCredito;
+    const pendiente = Number(confirmacion.monto_pendiente || 0);
+    const pagos: any[] = Array.isArray(confirmacion.desglose_pagos) ? confirmacion.desglose_pagos : [];
+    const devueltos: any[] =
+        confirmacion.tipo_confirmacion === 'DEVOLUCION_PARCIAL' && Array.isArray(confirmacion.productos_devueltos)
+            ? confirmacion.productos_devueltos
+            : [];
+    const fotos: string[] = Array.isArray(confirmacion.fotos) ? confirmacion.fotos : [];
+
+    return (
+        <div className="space-y-3">
+            {/* Encabezado */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Confirmación de entrega</span>
+                <Pill tono={tipo.tono}>{tipo.nombre}</Pill>
+                {confirmacion.confirmado_en && (
+                    <span className="text-[13px] text-slate-500 dark:text-slate-400">
+                        {new Date(confirmacion.confirmado_en).toLocaleString('es-BO', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                        })}
+                    </span>
+                )}
+                {confirmacion.confirmado_por?.name && (
+                    <span className="text-[13px] text-slate-500 dark:text-slate-400">
+                        por <span className="font-medium text-slate-700 dark:text-slate-300">{confirmacion.confirmado_por.name}</span>
+                    </span>
+                )}
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {(muestraDinero || (pendiente > 0 && !esCredito)) && (
+                    <Bloque titulo="Cobro">
+                        <div className="flex flex-wrap gap-x-6 gap-y-2">
+                            {muestraDinero && (
+                                <div>
+                                    <p className="text-[12px] text-slate-500 dark:text-slate-400">Dinero recibido</p>
+                                    <p className="text-base font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                        {bs(confirmacion.total_dinero_recibido)}
+                                    </p>
+                                </div>
+                            )}
+                            {pendiente > 0 && !esCredito && (
+                                <div>
+                                    <p className="text-[12px] text-slate-500 dark:text-slate-400">Monto pendiente</p>
+                                    <p className="text-base font-semibold text-rose-600 tabular-nums dark:text-rose-400">{bs(pendiente)}</p>
+                                </div>
+                            )}
+                        </div>
+                    </Bloque>
+                )}
+
+                {pagos.length > 0 && (
+                    <Bloque titulo="Pagos por tipo">
+                        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {pagos.map((pago, idx) => (
+                                <li key={idx} className="flex items-baseline justify-between gap-3 py-1.5 text-sm first:pt-0 last:pb-0">
+                                    <span className="min-w-0 text-slate-600 dark:text-slate-300">
+                                        {pago.tipo_pago_nombre}
+                                        {pago.referencia && <span className="ml-1 text-[12px] text-slate-400">({pago.referencia})</span>}
+                                    </span>
+                                    <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">{bs(pago.monto)}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </Bloque>
+                )}
+
+                {confirmacion.observaciones_logistica && (
+                    <Bloque titulo="Observaciones">
+                        <p className="text-sm whitespace-pre-line text-slate-700 dark:text-slate-300">{confirmacion.observaciones_logistica}</p>
+                    </Bloque>
+                )}
+
+                {devueltos.length > 0 && (
+                    <Bloque titulo={`Productos devueltos (${devueltos.length})`} className="md:col-span-2 xl:col-span-3">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="text-[12px] text-slate-500 dark:text-slate-400">
+                                    <th className="pb-1 text-left font-medium">Producto</th>
+                                    <th className="pb-1 text-right font-medium">Cant.</th>
+                                    <th className="pb-1 text-right font-medium">P. unit.</th>
+                                    <th className="pb-1 text-right font-medium">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {devueltos.map((prod, idx) => (
+                                    <tr key={idx}>
+                                        <td className="py-1.5 text-slate-800 dark:text-slate-200">{prod.producto_nombre}</td>
+                                        <td className="py-1.5 text-right font-medium text-amber-700 tabular-nums dark:text-amber-400">-{prod.cantidad}</td>
+                                        <td className="py-1.5 text-right text-slate-600 tabular-nums dark:text-slate-400">{bs(prod.precio_unitario)}</td>
+                                        <td className="py-1.5 text-right text-slate-800 tabular-nums dark:text-slate-200">{bs(prod.subtotal)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            {confirmacion.monto_devuelto && (
+                                <tfoot>
+                                    <tr className="border-t border-slate-200 dark:border-slate-700">
+                                        <td colSpan={3} className="pt-1.5 text-right font-medium text-slate-600 dark:text-slate-300">
+                                            Total devuelto
+                                        </td>
+                                        <td className="pt-1.5 text-right font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                            {bs(confirmacion.monto_devuelto)}
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            )}
+                        </table>
+                    </Bloque>
+                )}
+
+                {fotos.length > 0 && (
+                    <Bloque titulo={`Fotos de entrega (${fotos.length})`} className="md:col-span-2 xl:col-span-3">
+                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+                            {fotos.map((foto, idx) => (
+                                <a
+                                    key={idx}
+                                    href={foto}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group relative aspect-square overflow-hidden rounded-md bg-slate-100 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+                                >
+                                    <img
+                                        src={foto}
+                                        alt={`Foto ${idx + 1}`}
+                                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                                        onError={(e) => {
+                                            (e.target as HTMLImageElement).src = IMG_FALLBACK;
+                                        }}
+                                    />
+                                </a>
+                            ))}
+                        </div>
+                    </Bloque>
+                )}
+            </div>
+        </div>
+    );
+}
+
+export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaSectionProps) {
     const [expandedVentaId, setExpandedVentaId] = useState<number | null>(null);
     const [reasignarModalOpen, setReasignarModalOpen] = useState(false);
     const [ventaAReasignar, setVentaAReasignar] = useState<VentaEntrega | undefined>(undefined);
-    // ✅ NUEVO: Estados para modales de confirmación
     const [showConfirmacionesModal, setShowConfirmacionesModal] = useState(false);
     const [ventaSeleccionadaModal, setVentaSeleccionadaModal] = useState<VentaEntrega | null>(null);
     const [showRegistrarConfirmacionModal, setShowRegistrarConfirmacionModal] = useState(false);
-    // ✅ NUEVO: Estado para modal de actualizar estado logístico
     const [showActualizarEstadoModal, setShowActualizarEstadoModal] = useState(false);
     const [ventaActualizarEstado, setVentaActualizarEstado] = useState<VentaEntrega | null>(null);
-    // ✅ NUEVO: Estado para modal de quitar venta de entrega
     const [showQuitarVentaModal, setShowQuitarVentaModal] = useState(false);
     const [ventaAQuitar, setVentaAQuitar] = useState<VentaEntrega | null>(null);
 
-    // ✅ Helper para obtener la ÚLTIMA confirmación de una venta
-    const obtenerConfirmacionVenta = (ventaId: number) => {
-        if (!entrega?.confirmacionesVentas) return null;
-        return entrega.confirmacionesVentas.find((c: any) => c.venta_id === ventaId);
-    };
+    // Última confirmación de una venta
+    const obtenerConfirmacionVenta = (ventaId: number) => entrega?.confirmacionesVentas?.find((c: any) => c.venta_id === ventaId) ?? null;
 
-    // ✅ NUEVO: Helper para obtener TODAS las confirmaciones de una venta
-    const obtenerTodasConfirmacionesVenta = (ventaId: number) => {
-        if (!entrega?.confirmacionesVentas) return [];
-        return entrega.confirmacionesVentas.filter((c: any) => c.venta_id === ventaId);
-    };
+    // Todas las confirmaciones de una venta
+    const obtenerTodasConfirmacionesVenta = (ventaId: number) =>
+        entrega?.confirmacionesVentas?.filter((c: any) => c.venta_id === ventaId) ?? [];
 
     if (!ventas || ventas.length === 0) {
         return (
-            <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-950">
-                <div className="flex items-center gap-3 text-gray-500 dark:text-slate-400">
-                    <ShoppingCart className="h-5 w-5" />
-                    <p className="text-gray-600 dark:text-slate-300">No hay ventas asociadas a esta entrega</p>
-                </div>
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-10 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                <ShoppingCart className="h-4 w-4" /> No hay ventas asociadas a esta entrega
             </div>
         );
     }
 
-    const totales = entrega?.totales;
-    const cantidadExcluidas = totales?.cantidad_excluidas ?? 0;
-
-    // Usar el peso de la entrega si está disponible, sino calcular desde las ventas
-    let pesoTotal = 0;
-    if (entrega?.peso_kg) {
-        pesoTotal = typeof entrega.peso_kg === 'string' ? parseFloat(entrega.peso_kg) : entrega.peso_kg;
-    } else {
-        pesoTotal = ventas.reduce((sum, v) => sum + (v.peso_estimado || 0), 0);
-    }
-    pesoTotal = Number(pesoTotal) || 0;
+    const cantidadExcluidas = entrega?.totales?.cantidad_excluidas ?? 0;
 
     return (
-        <div className="space-y-6 rounded-lg border border-gray-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-950">
-            {/* Header */}
-            <div>
-                <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
-                    <ShoppingCart className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                    Ventas asignadas
-                </h2>
-
-                {/* Resumen de métricas */}
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                    <div className="items-center justify-center rounded-lg border border-blue-200 bg-gradient-to-br from-blue-50 to-blue-50/50 p-2 dark:border-slate-700 dark:from-slate-800 dark:to-slate-800/70">
-                        <p className="text-sm text-center font-medium text-blue-700 dark:text-blue-300">Total Ventas</p>
-                        <p className="text-2xl text-center font-bold text-blue-900 dark:text-blue-100">{totales?.cantidad_ventas ?? 0}</p>
-                        {cantidadExcluidas > 0 && (
-                            <p className="text-xs text-center text-blue-700 dark:text-blue-300">
-                                {cantidadExcluidas} sin sumar (anuladas o canceladas)
-                            </p>
-                        )}
-                    </div>
-                    <div className="items-center justify-center rounded-lg border border-green-200 bg-gradient-to-br from-green-50 to-green-50/50 p-2 dark:border-slate-700 dark:from-slate-800 dark:to-slate-800/70">
-                        <p className="text-sm text-center font-medium text-green-700 dark:text-green-300">Monto Total</p>
-                        <p className="text-2xl text-center font-bold text-green-900 dark:text-green-100">Bs. {(totales?.subtotal ?? 0).toFixed(2)}</p>
-                    </div>
-                    <div className="items-center justify-center rounded-lg border border-purple-200 bg-gradient-to-br from-purple-50 to-purple-50/50 p-2 dark:border-slate-700 dark:from-slate-800 dark:to-slate-800/70">
-                        <p className="text-sm text-center font-medium text-purple-700 dark:text-purple-300">Peso Total</p>
-                        <p className="text-2xl text-center font-bold text-purple-900 dark:text-purple-100">{pesoTotal.toFixed(2)} kg</p>
-                    </div>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            {cantidadExcluidas > 0 && (
+                <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-[13px] text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+                    {cantidadExcluidas} {cantidadExcluidas === 1 ? 'venta anulada o cancelada no suma' : 'ventas anuladas o canceladas no suman'} en los
+                    totales (se muestran atenuadas).
                 </div>
-            </div>
+            )}
+            <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                    <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+                        <tr>
+                            <th className="w-8 px-2 py-2.5" />
+                            <th className={TH}>Venta</th>
+                            <th className={TH}>Cliente</th>
+                            <th className={`${TH} text-right`}>Monto</th>
+                            <th className={TH}>Estado</th>
+                            <th className={TH}>Logística</th>
+                            <th className={TH}>Confirmación</th>
+                            <th className={TH}>Cobrado</th>
+                            <th className={`${TH} text-right`} title="Unidades entregadas / vendidas">
+                                Unid.
+                            </th>
+                            <th className={`${TH} text-right`}>Peso</th>
+                            <th className="w-10 px-2 py-2.5" />
+                        </tr>
+                    </thead>
 
-            {/* Tabla de ventas */}
-            <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-slate-800">
-                <div className="overflow-x-auto">
-                    <table className="w-full">
-                        {/* Header de tabla */}
-                        <thead>
-                            <tr className="border-b border-gray-200 bg-gray-50 dark:border-slate-800 dark:bg-slate-900/80">
-                                <th className="px-2 py-2 text-center text-sm font-semibold text-gray-900 dark:text-white">Folio</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-white">Cliente</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-white">Monto</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-white">Estado Venta</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-white">Logistica</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-white">Confirmacion</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-white">Cobrado</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-white" title="Unidades entregadas / vendidas">
-                                    Productos
-                                </th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-white">Peso</th>
-                                <th className="w-12 px-2 py-2 text-center text-sm font-semibold text-gray-900 dark:text-white">-</th>
-                            </tr>
-                        </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {ventas.map((venta) => {
+                            const ventaId = Number(venta.id);
+                            const isExpanded = expandedVentaId === ventaId;
+                            const ventaTotal = Number(venta.subtotal) || 0;
+                            const pesoVenta = Number(venta.peso_total_estimado) || 0;
+                            const excluida = venta.es_vigente === false;
+                            const confirmacion = obtenerConfirmacionVenta(ventaId);
+                            const docEstado = ESTADO_DOCUMENTO[venta.estado_documento?.codigo ?? ''] ?? {
+                                tono: 'slate' as Tono,
+                                nombre: venta.estado_documento?.nombre ?? '—',
+                            };
+                            const logistica = venta.estado_logistica;
+                            const faltante = venta.faltante_cobro ?? 0;
+                            const tieneCobro = !excluida && ((venta.cobro && venta.cobro.length > 0) || faltante > 0);
 
-                        {/* Body de tabla */}
-                        <tbody className="divide-y divide-gray-200 dark:divide-slate-800">
-                            {ventas.map((venta, index) => {
-                                const isExpanded = expandedVentaId === Number(venta.id);
-                                const ventaTotal = (typeof venta.subtotal === 'string' ? parseFloat(venta.subtotal) : venta.subtotal) || 0;
-                                const pesoVenta = venta.peso_total_estimado || 0;
-                                const excluida = venta.es_vigente === false;
-
-                                return (
-                                    <React.Fragment key={`venta-${venta.id}`}>
-                                        {/* Fila principal de la venta */}
-                                        <tr className={`transition hover:bg-gray-50 dark:hover:bg-slate-800/50 ${excluida ? 'opacity-60' : ''}`}>
-                                            <td className="px-2 py-2 text-center">
-                                                <Link
-                                                    href={`/ventas/${venta.id}`}
-                                                    className="rounded bg-gray-200 px-2 py-1 font-mono text-xs text-gray-800 dark:bg-gray-700 dark:text-gray-200"
-                                                >
-                                                    {venta.id ? `#${venta.id}` : 'Venta Desconocida'}
-                                                </Link>
-                                            </td>
-                                            <td className="px-2 py-2">
-                                                <p className="text-xs text-gray-900 dark:text-white">{venta.cliente?.nombre || 'N/A'}</p>
-                                            </td>
-
-                                            <td className="px-2 py-2">
-                                                <p>
-                                                    <span className={excluida ? 'font-semibold text-gray-500 line-through dark:text-gray-400' : 'font-semibold text-green-600 dark:text-green-400'}>
-                                                        Bs. {ventaTotal.toFixed(2)}
-                                                    </span>
-                                                </p>
-                                                <Badge className={getTipoPagoColor(venta.tipo_pago?.codigo)}>
-                                                    💳 {venta.tipo_pago?.nombre || 'N/A'}
-                                                </Badge>
-                                            </td>
-                                            <td className="px-2 py-2">
-                                                {(() => {
-                                                    const estado = getEstadoDocumentoColor(venta.estado_documento?.codigo);
-                                                    return (
-                                                        <Badge className={estado.clase}>
-                                                            {estado.emoji} {estado.nombre}
-                                                        </Badge>
-                                                    );
-                                                })()}
-                                            </td>
-                                            <td className="px-2 py-2">
-                                                {(() => {
-                                                    const estado = venta.estado_logistica;
-                                                    if (!estado) {
-                                                        return <Badge className={getEstadoColor('PROGRAMADO')}>📦 PROGRAMADO</Badge>;
-                                                    }
-
-                                                    // ✅ NUEVO: Usar color e icono del backend
-                                                    const bgColor = estado.color || '#e5e7eb';
-                                                    const textColor = estado.color ? `hsl(0, 0%, 100%)` : '#1f2937';
-
-                                                    return (
-                                                        <div
-                                                            className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs"
-                                                            style={{
-                                                                backgroundColor: bgColor + '20', // 20% opacity
-                                                                color: bgColor,
-                                                                border: `1.5px solid ${bgColor}`,
-                                                            }}
-                                                            title={estado.nombre}
-                                                        >
-                                                            <span className="text-base leading-none">{estado.icono || '📦'}</span>
-                                                            <span className="font-semibold">{estado.nombre || estado.codigo}</span>
+                            return (
+                                <React.Fragment key={`venta-${venta.id}`}>
+                                    <tr
+                                        className={`transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${isExpanded ? 'bg-slate-50/70 dark:bg-slate-800/40' : ''} ${excluida ? 'opacity-55' : ''}`}
+                                    >
+                                        <td className="px-2 py-2.5 align-top">
+                                            <button
+                                                type="button"
+                                                onClick={() => setExpandedVentaId(isExpanded ? null : ventaId)}
+                                                className="rounded p-0.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                                                title={isExpanded ? 'Ocultar detalle' : 'Ver detalle de la confirmación'}
+                                                aria-expanded={isExpanded}
+                                            >
+                                                <ChevronRight className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+                                            </button>
+                                        </td>
+                                        <td className={TD}>
+                                            <Link
+                                                href={`/ventas/${venta.id}`}
+                                                className="font-medium text-slate-900 hover:underline dark:text-slate-100"
+                                            >
+                                                #{venta.id}
+                                            </Link>
+                                            {venta.numero && (
+                                                <p className="font-mono text-[12px] text-slate-500 dark:text-slate-400">{venta.numero}</p>
+                                            )}
+                                        </td>
+                                        <td className={`${TD} max-w-[220px]`}>
+                                            <p className="truncate text-slate-800 dark:text-slate-200" title={venta.cliente?.nombre}>
+                                                {venta.cliente?.nombre || 'N/A'}
+                                            </p>
+                                        </td>
+                                        <td className={`${TD} text-right whitespace-nowrap`}>
+                                            <p
+                                                className={`font-medium tabular-nums ${excluida ? 'text-slate-500 line-through' : 'text-slate-900 dark:text-slate-100'}`}
+                                            >
+                                                {bs(ventaTotal)}
+                                            </p>
+                                            <p className="text-[12px] text-slate-500 dark:text-slate-400">{venta.tipo_pago?.nombre || '—'}</p>
+                                        </td>
+                                        <td className={TD}>
+                                            <Pill tono={docEstado.tono}>{docEstado.nombre}</Pill>
+                                        </td>
+                                        <td className={TD}>
+                                            {logistica ? (
+                                                <Pill tono={tonoLogistica(logistica.codigo)} title={logistica.nombre}>
+                                                    {logistica.nombre || logistica.codigo}
+                                                </Pill>
+                                            ) : (
+                                                <Pill tono="sky">Programado</Pill>
+                                            )}
+                                        </td>
+                                        <td className={TD}>
+                                            {confirmacion ? (
+                                                <Pill tono={tipoConfirmacion(confirmacion.tipo_confirmacion).tono}>
+                                                    {tipoConfirmacion(confirmacion.tipo_confirmacion).nombre}
+                                                </Pill>
+                                            ) : (
+                                                <span className="text-[13px] text-slate-400 dark:text-slate-500">Sin confirmar</span>
+                                            )}
+                                        </td>
+                                        <td className={`${TD} text-[13px]`}>
+                                            {tieneCobro ? (
+                                                <div className="space-y-0.5">
+                                                    {venta.cobro?.map((pago) => (
+                                                        <div key={`${venta.id}-${pago.tipo_pago_id ?? pago.tipo_pago}`} className="whitespace-nowrap">
+                                                            <span className="text-slate-500 dark:text-slate-400">{pago.tipo_pago}</span>{' '}
+                                                            <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">
+                                                                {bs(pago.monto)}
+                                                            </span>
                                                         </div>
-                                                    );
-                                                })()}
-                                            </td>
-                                            <td className="px-2 py-2">
-                                                {(() => {
-                                                    const confirmacion = obtenerConfirmacionVenta(Number(venta.id));
-                                                    if (!confirmacion) {
-                                                        return <span className="text-sm text-gray-500 dark:text-gray-400">Sin confirmar</span>;
-                                                    }
-                                                    const isTipoEntregaCompleta = confirmacion.tipo_confirmacion === 'COMPLETA';
-                                                    return (
-                                                        <div>
-                                                            <Badge
-                                                                className={
-                                                                    isTipoEntregaCompleta
-                                                                        ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200'
-                                                                        : 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400'
-                                                                }
-                                                            >
-                                                                {confirmacion.tipo_confirmacion === 'COMPLETA' ? '✅ ' : '⚠️ '}
-                                                                {confirmacion.tipo_confirmacion || 'N/A'}
-                                                            </Badge>
+                                                    ))}
+                                                    {faltante > 0 && (
+                                                        <div className="font-medium whitespace-nowrap text-rose-600 tabular-nums dark:text-rose-400">
+                                                            Falta {bs(faltante)}
                                                         </div>
-                                                    );
-                                                })()}
-                                            </td>
-                                            <td className="px-2 py-2 text-xs">
-                                                {!excluida && ((venta.cobro && venta.cobro.length > 0) || (venta.faltante_cobro ?? 0) > 0) ? (
-                                                    <div className="space-y-0.5">
-                                                        {venta.cobro?.map((pago) => (
-                                                            <div key={`${venta.id}-${pago.tipo_pago_id ?? pago.tipo_pago}`} className="whitespace-nowrap">
-                                                                <span className="text-gray-500 dark:text-gray-400">{pago.tipo_pago}:</span>{' '}
-                                                                <span
-                                                                    className={`font-semibold ${
-                                                                        (venta.faltante_cobro ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'
-                                                                    }`}
-                                                                >
-                                                                    Bs. {pago.monto.toFixed(2)}
-                                                                </span>
-                                                            </div>
-                                                        ))}
-                                                        {(venta.faltante_cobro ?? 0) > 0 && (
-                                                            <div className="whitespace-nowrap rounded bg-red-100 px-1.5 py-0.5 font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-300">
-                                                                Falta Bs. {(venta.faltante_cobro ?? 0).toFixed(2)}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-gray-400 dark:text-gray-500">—</span>
-                                                )}
-                                            </td>
-                                            <td className="px-2 py-2 text-xs whitespace-nowrap">
-                                                {!excluida && venta.unidades ? (
-                                                    <span
-                                                        className={`font-semibold ${COLOR_UNIDADES[venta.unidades.estado]}`}
-                                                        title={NOMBRE_ESTADO_UNIDADES[venta.unidades.estado]}
-                                                    >
-                                                        {venta.unidades.entregadas} / {venta.unidades.vendidas}
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-gray-400 dark:text-gray-500">—</span>
-                                                )}
-                                            </td>
-                                            <td className="px-2 py-2 text-xs text-gray-900 dark:text-white">{pesoVenta} kg</td>
-
-                                            <td className="px-1 py-2">
-                                                {/* ✅ NUEVO: Botones para modales */}
-                                                <div className="flex gap-1">
-                                                    {/* ✅ NUEVO: Menú dropdown de acciones */}
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button size="sm" variant="outline" className="gap-2">
-                                                                ⚙️ Acciones
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end" className="w-48">
-                                                            <DropdownMenuItem
-                                                                onClick={() => {
-                                                                    setVentaSeleccionadaModal(venta);
-                                                                    setShowConfirmacionesModal(true);
-                                                                }}
-                                                                className="cursor-pointer gap-2"
-                                                            >
-                                                                <Eye className="h-4 w-4" />
-                                                                Ver Historial
-                                                            </DropdownMenuItem>
-
-                                                            <DropdownMenuItem
-                                                                onClick={() => {
-                                                                    setVentaSeleccionadaModal(venta);
-                                                                    setShowRegistrarConfirmacionModal(true);
-                                                                }}
-                                                                className="cursor-pointer gap-2"
-                                                            >
-                                                                <Plus className="h-4 w-4" />
-                                                                Nueva Confirmación
-                                                            </DropdownMenuItem>
-
-                                                            <DropdownMenuSeparator />
-
-                                                            <DropdownMenuItem
-                                                                onClick={() => {
-                                                                    setVentaActualizarEstado(venta);
-                                                                    setShowActualizarEstadoModal(true);
-                                                                }}
-                                                                className="cursor-pointer gap-2"
-                                                            >
-                                                                📦 Cambiar Estado
-                                                            </DropdownMenuItem>
-
-                                                            <DropdownMenuItem
-                                                                onClick={() => {
-                                                                    setVentaAReasignar(venta);
-                                                                    setReasignarModalOpen(true);
-                                                                }}
-                                                                className="cursor-pointer gap-2 text-orange-600 dark:text-orange-400"
-                                                            >
-                                                                <Navigation className="h-4 w-4" />
-                                                                🚚 Reasignar Entrega
-                                                            </DropdownMenuItem>
-
-                                                            <DropdownMenuSeparator />
-
-                                                            <DropdownMenuItem
-                                                                onClick={() => {
-                                                                    setVentaAQuitar(venta);
-                                                                    setShowQuitarVentaModal(true);
-                                                                }}
-                                                                className="cursor-pointer gap-2 text-red-600 dark:text-red-400"
-                                                            >
-                                                                ❌ Quitar de Entrega
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-
-                                                    <button
-                                                        onClick={() => setExpandedVentaId(isExpanded ? null : Number(venta.id))}
-                                                        className="rounded p-1 transition hover:bg-gray-200 dark:hover:bg-slate-800"
-                                                        title={isExpanded ? 'Ocultar' : 'Ver detalles'}
-                                                    >
-                                                        <ChevronDown
-                                                            className={`h-5 w-5 text-gray-600 transition-transform dark:text-slate-400 ${
-                                                                isExpanded ? 'rotate-180' : ''
-                                                            }`}
-                                                        />
-                                                    </button>
+                                                    )}
                                                 </div>
+                                            ) : (
+                                                <span className="text-slate-400 dark:text-slate-500">—</span>
+                                            )}
+                                        </td>
+                                        <td className={`${TD} text-right whitespace-nowrap tabular-nums`}>
+                                            {!excluida && venta.unidades ? (
+                                                <span
+                                                    className={`font-medium ${TONO_UNIDADES[venta.unidades.estado]}`}
+                                                    title={NOMBRE_ESTADO_UNIDADES[venta.unidades.estado]}
+                                                >
+                                                    {venta.unidades.entregadas} / {venta.unidades.vendidas}
+                                                </span>
+                                            ) : (
+                                                <span className="text-slate-400 dark:text-slate-500">—</span>
+                                            )}
+                                        </td>
+                                        <td className={`${TD} text-right whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-300`}>
+                                            {pesoVenta.toLocaleString('es-BO', { maximumFractionDigits: 2 })} kg
+                                        </td>
+                                        <td className="px-2 py-2 align-top">
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <button
+                                                        type="button"
+                                                        className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                                        title="Acciones"
+                                                    >
+                                                        <MoreHorizontal className="h-4 w-4" />
+                                                    </button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end" className="w-64">
+                                                    <DropdownMenuItem asChild className="cursor-pointer gap-2">
+                                                        <Link href={`/ventas/${venta.id}`}>
+                                                            <Eye className="h-4 w-4" /> Ver venta
+                                                        </Link>
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        onClick={() => {
+                                                            setVentaSeleccionadaModal(venta);
+                                                            setShowConfirmacionesModal(true);
+                                                        }}
+                                                        className="cursor-pointer gap-2"
+                                                    >
+                                                        <History className="h-4 w-4" /> Historial de confirmaciones
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        onClick={() => {
+                                                            setVentaSeleccionadaModal(venta);
+                                                            setShowRegistrarConfirmacionModal(true);
+                                                        }}
+                                                        className="cursor-pointer gap-2"
+                                                    >
+                                                        <Plus className="h-4 w-4" /> Nueva confirmación
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuItem
+                                                        onClick={() => {
+                                                            setVentaActualizarEstado(venta);
+                                                            setShowActualizarEstadoModal(true);
+                                                        }}
+                                                        className="cursor-pointer gap-2"
+                                                    >
+                                                        <RefreshCw className="h-4 w-4" /> Cambiar estado logístico
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        onClick={() => {
+                                                            setVentaAReasignar(venta);
+                                                            setReasignarModalOpen(true);
+                                                        }}
+                                                        className="cursor-pointer gap-2"
+                                                    >
+                                                        <Navigation className="h-4 w-4" /> Reasignar a otra entrega
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuItem
+                                                        onClick={() => {
+                                                            setVentaAQuitar(venta);
+                                                            setShowQuitarVentaModal(true);
+                                                        }}
+                                                        className="cursor-pointer gap-2 text-rose-600 focus:text-rose-600 dark:text-rose-400"
+                                                    >
+                                                        <MinusCircle className="h-4 w-4" /> Quitar de la entrega
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </td>
+                                    </tr>
+
+                                    {isExpanded && (
+                                        <tr className="bg-slate-50/70 dark:bg-slate-800/30">
+                                            <td colSpan={11} className="px-4 pt-1 pb-4 pl-10">
+                                                <DetalleConfirmacion confirmacion={confirmacion} />
                                             </td>
                                         </tr>
-
-                                        {/* Fila expandible - Detalles de la venta */}
-                                        {isExpanded && (
-                                            <tr className="bg-gray-50 dark:bg-slate-900/50">
-                                                <td colSpan={11} className="px-2 py-4">
-                                                    <div className="space-y-4">
-                                                        {/* ✅ REFACTORIZADO: Información de Confirmación de Entrega */}
-                                                        {(() => {
-                                                            const confirmacion = obtenerConfirmacionVenta(Number(venta.id));
-                                                            if (!confirmacion) {
-                                                                return (
-                                                                    <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
-                                                                        <p className="text-sm text-blue-800 dark:text-blue-200">
-                                                                            📋 No hay confirmación de entrega registrada aún
-                                                                        </p>
-                                                                    </div>
-                                                                );
-                                                            }
-
-                                                            return (
-                                                                <div
-                                                                    className={`space-y-4 rounded-lg border p-4 ${
-                                                                        confirmacion.tipo_entrega === 'COMPLETA'
-                                                                            ? 'border-green-200 bg-green-50/50 dark:border-green-800 dark:bg-green-900/10'
-                                                                            : 'border-orange-200 bg-orange-50/50 dark:border-orange-800 dark:bg-orange-900/10'
-                                                                    }`}
-                                                                >
-                                                                    {/* Encabezado de Confirmación */}
-                                                                    <div
-                                                                        className={`flex flex-col gap-3 border-b pb-3 sm:flex-row sm:items-center sm:justify-between ${
-                                                                            confirmacion.tipo_entrega === 'COMPLETA'
-                                                                                ? 'border-green-200 dark:border-green-800'
-                                                                                : 'border-orange-200 dark:border-orange-800'
-                                                                        }`}
-                                                                    >
-                                                                        <div className="flex flex-col gap-1">
-                                                                            <h4
-                                                                                className={`flex items-center gap-2 text-sm font-semibold ${
-                                                                                    confirmacion.tipo_entrega === 'COMPLETA'
-                                                                                        ? 'text-green-900 dark:text-green-100'
-                                                                                        : 'text-orange-900 dark:text-orange-100'
-                                                                                }`}
-                                                                            >
-                                                                                <CheckCircle
-                                                                                    className={`h-5 w-5 ${
-                                                                                        confirmacion.tipo_entrega === 'COMPLETA'
-                                                                                            ? 'text-green-600 dark:text-green-400'
-                                                                                            : 'text-orange-600 dark:text-orange-400'
-                                                                                    }`}
-                                                                                />
-                                                                                {confirmacion.tipo_entrega === 'COMPLETA' ? '✅' : '⚠️'} Confirmación
-                                                                                de Entrega
-                                                                            </h4>
-                                                                            {confirmacion.confirmado_en && (
-                                                                                <span
-                                                                                    className={`text-xs ${
-                                                                                        confirmacion.tipo_entrega === 'COMPLETA'
-                                                                                            ? 'text-green-700 dark:text-green-300'
-                                                                                            : 'text-orange-700 dark:text-orange-300'
-                                                                                    }`}
-                                                                                >
-                                                                                    {new Date(confirmacion.confirmado_en).toLocaleDateString(
-                                                                                        'es-ES',
-                                                                                        {
-                                                                                            day: '2-digit',
-                                                                                            month: 'short',
-                                                                                            year: 'numeric',
-                                                                                            hour: '2-digit',
-                                                                                            minute: '2-digit',
-                                                                                        },
-                                                                                    )}
-                                                                                </span>
-                                                                            )}
-                                                                            {/* CONFIRMADO POR */}
-                                                                            {confirmacion.confirmado_por && (
-                                                                                <span
-                                                                                    className={`text-xs ${
-                                                                                        confirmacion.tipo_entrega === 'COMPLETA'
-                                                                                            ? 'text-green-700 dark:text-green-300'
-                                                                                            : 'text-orange-700 dark:text-orange-300'
-                                                                                    }`}
-                                                                                >
-                                                                                    Confirmado por: {confirmacion.confirmado_por.name}
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-
-                                                                    {/* Grid: Tipo Confirmación y Monto Recibido */}
-                                                                    <div
-                                                                        className={`grid gap-2 ${confirmacion.tipo_confirmacion === 'COMPLETA' || confirmacion.tipo_confirmacion === 'DEVOLUCION_PARCIAL' ? 'grid-cols-2 sm:grid-cols-2' : 'grid-cols-1'}`}
-                                                                    >
-                                                                        <div>
-                                                                            <p className="text-xs font-semibold uppercase">Tipo Confirmación</p>
-                                                                            <Badge
-                                                                                className={
-                                                                                    confirmacion.tipo_confirmacion === 'COMPLETA'
-                                                                                        ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200'
-                                                                                        : 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-200'
-                                                                                }
-                                                                            >
-                                                                                {confirmacion.tipo_confirmacion === 'COMPLETA'
-                                                                                    ? '✅ Completa'
-                                                                                    : confirmacion.tipo_confirmacion === 'DEVOLUCION_PARCIAL'
-                                                                                      ? '🔄 Devolución Parcial'
-                                                                                      : confirmacion.tipo_confirmacion === 'RECHAZADO'
-                                                                                        ? '❌ Rechazado'
-                                                                                        : confirmacion.tipo_confirmacion === 'CLIENTE_CERRADO'
-                                                                                          ? '🏪 Cliente Cerrado'
-                                                                                          : '❓ ' + confirmacion.tipo_confirmacion}
-                                                                            </Badge>
-                                                                        </div>
-                                                                        {/* ✅ Mostrar dinero recibido solo si es COMPLETA o DEVOLUCION_PARCIAL y NO es CREDITO */}
-                                                                        {(confirmacion.tipo_confirmacion === 'COMPLETA' ||
-                                                                            confirmacion.tipo_confirmacion === 'DEVOLUCION_PARCIAL') &&
-                                                                            confirmacion.venta?.tipo_pago?.codigo !== 'CREDITO' && (
-                                                                                <div>
-                                                                                    <p className="text-xs font-semibold text-green-700 uppercase dark:text-green-300">
-                                                                                        Dinero Recibido
-                                                                                    </p>
-                                                                                    <p className="text-lg font-bold text-green-600 dark:text-green-400">
-                                                                                        Bs.{' '}
-                                                                                        {Number(confirmacion.total_dinero_recibido || 0).toFixed(2)}
-                                                                                    </p>
-                                                                                </div>
-                                                                            )}
-                                                                    </div>
-
-                                                                    {/* Resumen de Pagos por Tipo */}
-                                                                    {confirmacion.desglose_pagos &&
-                                                                        Array.isArray(confirmacion.desglose_pagos) &&
-                                                                        confirmacion.desglose_pagos.length > 0 && (
-                                                                            <div className="rounded border border-green-200 bg-white p-3 dark:border-green-800 dark:bg-slate-800/50">
-                                                                                <p className="mb-2 text-xs font-semibold text-gray-700 uppercase dark:text-gray-300">
-                                                                                    💳 Resumen de Pagos
-                                                                                </p>
-                                                                                <div className="grid grid-cols-2 gap-3">
-                                                                                    {confirmacion.desglose_pagos.map((pago: any, idx: number) => (
-                                                                                        <div
-                                                                                            key={idx}
-                                                                                            className="rounded bg-gray-100 p-2 dark:bg-slate-700/50"
-                                                                                        >
-                                                                                            <p className="text-xs text-gray-600 dark:text-gray-400">
-                                                                                                {pago.tipo_pago_nombre}
-                                                                                                {pago.referencia && (
-                                                                                                    <span className="ml-1 block text-xs text-gray-500 dark:text-gray-500">
-                                                                                                        ({pago.referencia})
-                                                                                                    </span>
-                                                                                                )}
-                                                                                            </p>
-                                                                                            <p className="mt-1 font-semibold text-green-600 dark:text-green-400">
-                                                                                                Bs. {Number(pago.monto).toFixed(2)}
-                                                                                            </p>
-                                                                                        </div>
-                                                                                    ))}
-                                                                                </div>
-                                                                            </div>
-                                                                        )}
-
-                                                                    {/* Monto Pendiente - No mostrar si es CREDITO (promesa de pago) */}
-                                                                    {Number(confirmacion.monto_pendiente || 0) > 0 &&
-                                                                        confirmacion.venta?.tipo_pago?.codigo !== 'CREDITO' && (
-                                                                            <div className="rounded border border-orange-200 bg-orange-50 p-3 dark:border-orange-800 dark:bg-orange-900/20">
-                                                                                <p className="text-xs font-semibold text-orange-700 uppercase dark:text-orange-300">
-                                                                                    ⚠️ Monto Pendiente
-                                                                                </p>
-                                                                                <p className="text-lg font-bold text-orange-600 dark:text-orange-400">
-                                                                                    Bs. {Number(confirmacion.monto_pendiente).toFixed(2)}
-                                                                                </p>
-                                                                            </div>
-                                                                        )}
-
-                                                                    {/* Observaciones Logística */}
-                                                                    {confirmacion.observaciones_logistica && (
-                                                                        <div className="rounded border border-gray-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800/50">
-                                                                            <p className="mb-2 text-xs font-semibold text-gray-700 uppercase dark:text-gray-300">
-                                                                                📝 Observaciones
-                                                                            </p>
-                                                                            <p className="text-sm text-gray-700 dark:text-gray-300">
-                                                                                {confirmacion.observaciones_logistica}
-                                                                            </p>
-                                                                        </div>
-                                                                    )}
-
-                                                                    {/* Productos Devueltos (solo si tipo_confirmacion = DEVOLUCION_PARCIAL) */}
-                                                                    {confirmacion.tipo_confirmacion === 'DEVOLUCION_PARCIAL' &&
-                                                                        confirmacion.productos_devueltos &&
-                                                                        Array.isArray(confirmacion.productos_devueltos) &&
-                                                                        confirmacion.productos_devueltos.length > 0 && (
-                                                                            <div className="rounded border border-orange-200 bg-orange-50 p-3 dark:border-orange-800 dark:bg-orange-900/20">
-                                                                                <p className="mb-2 text-xs font-semibold text-orange-700 uppercase dark:text-orange-300">
-                                                                                    🔄 Productos Devueltos ({confirmacion.productos_devueltos.length})
-                                                                                </p>
-                                                                                <div className="space-y-2">
-                                                                                    {confirmacion.productos_devueltos.map(
-                                                                                        (prod: any, idx: number) => (
-                                                                                            <div key={idx} className="text-sm">
-                                                                                                <div className="flex items-center justify-between font-medium">
-                                                                                                    <span className="text-orange-900 dark:text-orange-100">
-                                                                                                        {prod.producto_nombre}
-                                                                                                    </span>
-                                                                                                    <span className="text-orange-600 dark:text-orange-400">
-                                                                                                        -{prod.cantidad}
-                                                                                                    </span>
-                                                                                                </div>
-                                                                                                <div className="mt-1 flex items-center justify-between text-xs text-gray-600 dark:text-gray-400">
-                                                                                                    <span>
-                                                                                                        Bs. {Number(prod.precio_unitario).toFixed(2)}{' '}
-                                                                                                        c/u
-                                                                                                    </span>
-                                                                                                    <span>
-                                                                                                        Subtotal: Bs.{' '}
-                                                                                                        {Number(prod.subtotal).toFixed(2)}
-                                                                                                    </span>
-                                                                                                </div>
-                                                                                            </div>
-                                                                                        ),
-                                                                                    )}
-                                                                                    {confirmacion.monto_devuelto && (
-                                                                                        <div className="border-t border-orange-200 pt-2 dark:border-orange-800">
-                                                                                            <div className="flex items-center justify-between font-semibold text-orange-700 dark:text-orange-300">
-                                                                                                <span>Total Devuelto:</span>
-                                                                                                <span>
-                                                                                                    Bs.{' '}
-                                                                                                    {Number(confirmacion.monto_devuelto).toFixed(2)}
-                                                                                                </span>
-                                                                                            </div>
-                                                                                        </div>
-                                                                                    )}
-                                                                                </div>
-                                                                            </div>
-                                                                        )}
-
-                                                                    {/* Fotos de Entrega */}
-                                                                    {confirmacion.fotos &&
-                                                                        Array.isArray(confirmacion.fotos) &&
-                                                                        confirmacion.fotos.length > 0 && (
-                                                                            <div className="rounded border border-gray-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800/50">
-                                                                                <p className="mb-3 text-xs font-semibold text-gray-700 uppercase dark:text-gray-300">
-                                                                                    📷 Fotos de Entrega ({confirmacion.fotos.length})
-                                                                                </p>
-                                                                                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                                                                                    {confirmacion.fotos.map((foto: string, idx: number) => (
-                                                                                        <a
-                                                                                            key={idx}
-                                                                                            href={foto}
-                                                                                            target="_blank"
-                                                                                            rel="noopener noreferrer"
-                                                                                            className="group relative aspect-square overflow-hidden rounded-lg bg-gray-200 dark:bg-gray-700"
-                                                                                        >
-                                                                                            <img
-                                                                                                src={foto}
-                                                                                                alt={`Foto ${idx + 1}`}
-                                                                                                className="h-full w-full object-cover transition-transform group-hover:scale-110"
-                                                                                                onError={(e) => {
-                                                                                                    const img = e.target as HTMLImageElement;
-                                                                                                    img.src =
-                                                                                                        'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 w=%22200%22 h=%22200%22%3E%3Crect fill=%22%23e5e7eb%22 width=%22200%22 height=%22200%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22 fill=%22%23999%22 font-size=%2212%22%3ENo disponible%3C/text%3E%3C/svg%3E';
-                                                                                                }}
-                                                                                            />
-                                                                                        </a>
-                                                                                    ))}
-                                                                                </div>
-                                                                            </div>
-                                                                        )}
-                                                                </div>
-                                                            );
-                                                        })()}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </React.Fragment>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                </div>
+                                    )}
+                                </React.Fragment>
+                            );
+                        })}
+                    </tbody>
+                </table>
             </div>
 
-            {/* ✅ Modal para reasignar venta */}
             <ReasignarVentaModal
                 isOpen={reasignarModalOpen}
                 venta={ventaAReasignar}
@@ -725,13 +531,9 @@ export default function VentasEntregaSection({ entrega, ventas, onCorregirPago, 
                     setReasignarModalOpen(false);
                     setVentaAReasignar(undefined);
                 }}
-                onSuccess={() => {
-                    // Recargar la página para ver los cambios actualizados
-                    window.location.reload();
-                }}
+                onSuccess={() => window.location.reload()}
             />
 
-            {/* ✅ NUEVO: Modal para ver confirmaciones de entrega */}
             {ventaSeleccionadaModal && (
                 <ConfirmacionesModal
                     open={showConfirmacionesModal}
@@ -745,25 +547,32 @@ export default function VentasEntregaSection({ entrega, ventas, onCorregirPago, 
                 />
             )}
 
-            {/* ✅ NUEVO: Modal para registrar nueva confirmación de entrega */}
             {ventaSeleccionadaModal && (
                 <RegistrarConfirmacionModal
                     isOpen={showRegistrarConfirmacionModal}
                     ventaId={Number(ventaSeleccionadaModal.id)}
                     ventaNumero={ventaSeleccionadaModal.numero || ''}
-                    entregaId={entrega?.id}
+                    entregaId={entrega?.id != null ? Number(entrega.id) : undefined}
                     politicaPago={ventaSeleccionadaModal.tipo_pago?.codigo || ''}
-                    detalles={ventaSeleccionadaModal.detalles || []}
+                    detalles={(ventaSeleccionadaModal.detalles ?? []).map((d) => ({
+                        id: Number(d.id),
+                        cantidad: Number(d.cantidad) || 0,
+                        precio_unitario: Number(d.precio_unitario) || 0,
+                        producto: {
+                            id: Number(d.producto?.id ?? 0),
+                            nombre: d.producto?.nombre ?? 'Producto',
+                            sku: d.producto?.codigo,
+                            precio_unitario: Number(d.precio_unitario) || 0,
+                        },
+                    }))}
                     onClose={() => setShowRegistrarConfirmacionModal(false)}
                     onSuccess={() => {
                         setShowRegistrarConfirmacionModal(false);
-                        // Recargar la página para mostrar la nueva confirmación
                         setTimeout(() => window.location.reload(), 500);
                     }}
                 />
             )}
 
-            {/* ✅ NUEVO: Modal para actualizar estado logístico */}
             {ventaActualizarEstado && (
                 <ActualizarEstadoLogisticoModal
                     isOpen={showActualizarEstadoModal}
@@ -774,19 +583,17 @@ export default function VentasEntregaSection({ entrega, ventas, onCorregirPago, 
                     }}
                     onSuccess={() => {
                         setShowActualizarEstadoModal(false);
-                        // Recargar la página para mostrar el estado actualizado
                         setTimeout(() => window.location.reload(), 500);
                     }}
                 />
             )}
 
-            {/* ✅ NUEVO: Modal para quitar venta de entrega */}
             {ventaAQuitar && (
                 <QuitarVentaDeEntregaModal
                     isOpen={showQuitarVentaModal}
                     ventaId={Number(ventaAQuitar.id)}
                     ventaNumero={ventaAQuitar.numero || ''}
-                    entregaId={entrega?.id || 0}
+                    entregaId={Number(entrega?.id ?? 0)}
                     entregaNumero={entrega?.numero_entrega || ''}
                     onClose={() => {
                         setShowQuitarVentaModal(false);
@@ -794,7 +601,6 @@ export default function VentasEntregaSection({ entrega, ventas, onCorregirPago, 
                     }}
                     onSuccess={() => {
                         setShowQuitarVentaModal(false);
-                        // Recargar la página para mostrar los cambios
                         setTimeout(() => window.location.reload(), 500);
                     }}
                 />
