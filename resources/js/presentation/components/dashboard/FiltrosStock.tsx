@@ -1,9 +1,11 @@
 /**
  * Componente: Filtros de Stock
  *
- * Permite filtrar la tabla de stock por producto, almacén, rango de cantidad y ordenamiento
+ * Barra de filtros de la tabla de stock: búsqueda (con Enter), almacén, rango y "solo con stock".
+ * El orden se elige desde las cabeceras de la tabla (StockYProductos).
  */
 
+import { Search, X } from 'lucide-react';
 import { useState } from 'react';
 
 interface Almacen {
@@ -19,177 +21,123 @@ interface FiltrosStockProps {
 export interface FiltrosState {
     busqueda: string;
     almacenId: string;
-    rangoStock: string; // 'todos', 'bajo', 'normal', 'alto'
+    rangoStock: string; // 'todos', 'cero', 'bajo', 'normal', 'alto'
     ordenamiento: string; // 'cantidad-asc', 'cantidad-desc', 'producto', 'almacen'
     soloConStock: boolean; // Mostrar solo productos con stock >= 1
 }
 
 const RANGOS_STOCK = {
-    todos: { label: 'Todos', min: 0, max: Infinity },
-    cero: { label: 'Sin Stock (0)', min: 0, max: 0 },
-    bajo: { label: 'Stock Bajo (< 10)', min: 0, max: 10 },
-    normal: { label: 'Stock Normal (10-100)', min: 10, max: 100 },
-    alto: { label: 'Stock Alto (> 100)', min: 100, max: Infinity },
+    todos: { label: 'Todo el stock', min: 0, max: Infinity },
+    cero: { label: 'Sin stock (0)', min: 0, max: 0 },
+    bajo: { label: 'Bajo (< 10)', min: 0, max: 10 },
+    normal: { label: 'Normal (10-100)', min: 10, max: 100 },
+    alto: { label: 'Alto (> 100)', min: 100, max: Infinity },
 };
 
+// El backend devuelve por producto (A-Z); el orden visible lo aplica la tabla al hacer clic en las cabeceras
+export const FILTROS_INICIALES: FiltrosState = {
+    busqueda: '',
+    almacenId: '',
+    rangoStock: 'todos',
+    ordenamiento: 'producto',
+    soloConStock: false,
+};
+
+const SELECT =
+    'h-9 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-slate-800';
+
 export default function FiltrosStock({ almacenes, onFiltrosChange }: FiltrosStockProps) {
-    // Estado local para edición (no envía al padre inmediatamente)
+    // Texto que se está escribiendo (se aplica con Enter o con el botón)
     const [busquedaLocal, setBusquedaLocal] = useState('');
+    const [filtros, setFiltros] = useState<FiltrosState>(FILTROS_INICIALES);
 
-    // Estado de filtros aplicados (se envía al padre)
-    const [filtros, setFiltros] = useState<FiltrosState>({
-        busqueda: '',
-        almacenId: '',
-        rangoStock: 'todos',
-        ordenamiento: 'cantidad-desc',
-        soloConStock: false,
-    });
-
-    // Aplica los filtros cuando se presiona Buscar o Enter
-    const aplicarBusqueda = () => {
-        const filtrosActualizados = { ...filtros, busqueda: busquedaLocal };
-        setFiltros(filtrosActualizados);
-        onFiltrosChange(filtrosActualizados);
+    const aplicar = (nuevos: Partial<FiltrosState>) => {
+        const actualizados = { ...filtros, ...nuevos };
+        setFiltros(actualizados);
+        onFiltrosChange(actualizados);
     };
 
-    // Aplica cambios en select inmediatamente (almacén, rango, ordenamiento)
-    const handleFiltroChange = (nuevos: Partial<FiltrosState>) => {
-        const filtrosActualizados = { ...filtros, ...nuevos };
-        setFiltros(filtrosActualizados);
-        onFiltrosChange(filtrosActualizados);
-    };
+    const hayFiltros =
+        filtros.busqueda !== '' ||
+        filtros.almacenId !== '' ||
+        filtros.rangoStock !== 'todos' ||
+        filtros.soloConStock;
 
-    // Maneja Enter en el input de búsqueda
-    const handleKeyPress = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
-            aplicarBusqueda();
-        }
-    };
-
-    const limpiarFiltros = () => {
-        const filtrosLimpios: FiltrosState = {
-            busqueda: '',
-            almacenId: '',
-            rangoStock: 'todos',
-            ordenamiento: 'cantidad-desc',
-            soloConStock: false,
-        };
+    const limpiar = () => {
         setBusquedaLocal('');
-        setFiltros(filtrosLimpios);
-        onFiltrosChange(filtrosLimpios);
+        setFiltros(FILTROS_INICIALES);
+        onFiltrosChange(FILTROS_INICIALES);
     };
 
     return (
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-700 dark:to-gray-800 p-6 rounded-lg mb-6 border border-blue-200 dark:border-gray-600">
-            <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                    Filtros
-                </h3>
-                {(filtros.busqueda || filtros.almacenId || filtros.rangoStock !== 'todos' || filtros.ordenamiento !== 'cantidad-desc' || filtros.soloConStock) && (
+        <div className="flex flex-wrap items-center gap-2">
+            <form
+                className="relative w-full sm:w-72"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    aplicar({ busqueda: busquedaLocal.trim() });
+                }}
+            >
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                    type="text"
+                    placeholder="Buscar por ID, SKU o nombre… (Enter)"
+                    value={busquedaLocal}
+                    onChange={(e) => setBusquedaLocal(e.target.value)}
+                    aria-label="Buscar producto"
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white pr-8 pl-9 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-slate-800"
+                />
+                {(busquedaLocal || filtros.busqueda) && (
                     <button
-                        onClick={limpiarFiltros}
-                        className="text-sm px-3 py-1 rounded bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900 dark:text-red-200 dark:hover:bg-red-800 transition"
+                        type="button"
+                        title="Limpiar búsqueda"
+                        onClick={() => {
+                            setBusquedaLocal('');
+                            if (filtros.busqueda) aplicar({ busqueda: '' });
+                        }}
+                        className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
                     >
-                        Limpiar filtros
+                        <X className="h-3.5 w-3.5" />
                     </button>
                 )}
-            </div>
+            </form>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <select value={filtros.almacenId} onChange={(e) => aplicar({ almacenId: e.target.value })} aria-label="Almacén" className={SELECT}>
+                <option value="">Todos los almacenes</option>
+                {almacenes.map((almacen) => (
+                    <option key={almacen.id} value={String(almacen.id)}>
+                        {almacen.nombre}
+                    </option>
+                ))}
+            </select>
 
+            <select value={filtros.rangoStock} onChange={(e) => aplicar({ rangoStock: e.target.value })} aria-label="Rango de stock" className={SELECT}>
+                {Object.entries(RANGOS_STOCK).map(([key, value]) => (
+                    <option key={key} value={key}>
+                        {value.label}
+                    </option>
+                ))}
+            </select>
 
-                {/* Filtro por Almacén */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Almacén
-                    </label>
-                    <select
-                        value={filtros.almacenId}
-                        onChange={(e) => handleFiltroChange({ almacenId: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                    >
-                        <option value="">Todos los almacenes</option>
-                        {almacenes.map((almacen) => (
-                            <option key={almacen.id} value={String(almacen.id)}>
-                                {almacen.nombre}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+                <input
+                    type="checkbox"
+                    checked={filtros.soloConStock}
+                    onChange={(e) => aplicar({ soloConStock: e.target.checked })}
+                    className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-400 dark:border-slate-600"
+                />
+                Solo con stock
+            </label>
 
-                {/* Rango de Stock */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Rango de Stock
-                    </label>
-                    <select
-                        value={filtros.rangoStock}
-                        onChange={(e) => handleFiltroChange({ rangoStock: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                    >
-                        {Object.entries(RANGOS_STOCK).map(([key, value]) => (
-                            <option key={key} value={key}>
-                                {value.label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                {/* Ordenamiento */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Ordenar por
-                    </label>
-                    <select
-                        value={filtros.ordenamiento}
-                        onChange={(e) => handleFiltroChange({ ordenamiento: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                    >
-                        <option value="cantidad-desc">Cantidad (Mayor a Menor)</option>
-                        <option value="cantidad-asc">Cantidad (Menor a Mayor)</option>
-                        <option value="producto">Producto (A-Z)</option>
-                        <option value="almacen">Almacén (A-Z)</option>
-                    </select>
-                </div>
-
-                {/* Toggle: Solo con Stock */}
-                <div className="flex items-end">
-                    <label className="flex items-center gap-3 cursor-pointer p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition flex-1">
-                        <input
-                            type="checkbox"
-                            checked={filtros.soloConStock}
-                            onChange={(e) => handleFiltroChange({ soloConStock: e.target.checked })}
-                            className="w-5 h-5 text-blue-600 rounded border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                        />
-                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                            Solo con stock
-                        </span>
-                    </label>
-                </div>
-
-                {/* Búsqueda por Producto */}
-                <div className="lg:col-span-2 flex flex-col">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Buscar Producto (ID, SKU o Nombre)
-                    </label>
-                    <div className="flex gap-2">
-                        <input
-                            type="text"
-                            placeholder="Presiona Enter para buscar..."
-                            value={busquedaLocal}
-                            onChange={(e) => setBusquedaLocal(e.target.value)}
-                            onKeyPress={handleKeyPress}
-                            className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                        />
-                        <button
-                            onClick={aplicarBusqueda}
-                            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition whitespace-nowrap"
-                        >
-                            Buscar
-                        </button>
-                    </div>
-                </div>
-            </div>
+            {hayFiltros && (
+                <button
+                    type="button"
+                    onClick={limpiar}
+                    className="inline-flex h-9 items-center rounded-md px-2 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                >
+                    Limpiar filtros
+                </button>
+            )}
         </div>
     );
 }

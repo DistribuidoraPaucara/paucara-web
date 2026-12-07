@@ -106,13 +106,12 @@ export function useProformaModals() {
 
         setProcesandoId(proformaSeleccionada.id);
         try {
+            // El servicio ya muestra la notificación de éxito o el mensaje de error del backend
             await logisticaService.rechazarProforma(proformaSeleccionada.id, motivoFinal);
-            toast.success('Proforma rechazada');
             cerrarModalRechazo();
             router.reload();
-        } catch (error) {
-            console.error(error);
-            toast.error('Error al rechazar la proforma');
+        } catch {
+            // Notificado por el servicio
         } finally {
             setProcesandoId(null);
         }

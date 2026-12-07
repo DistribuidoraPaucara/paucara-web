@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { formatCurrencyWith2Decimals } from '@/lib/utils';
 import BarcodeScannerModal from './BarcodeScannerModal';
+import { MiniaturaProducto } from './celdas';
 import type { Producto } from '@/domain/entities/ventas';
 import { useProductSearch } from '../hooks/useProductSearch';
+import { AlertCircle, Loader2, Pill, ScanBarcode, Search, Syringe, X } from 'lucide-react';
 
 interface ProductSearchBarProps {
     tipo: 'compra' | 'venta';
@@ -61,24 +63,6 @@ export default function ProductSearchBar({
         }
     }, [productosDisponibles.length]);
 
-    // ✅ Logging cuando los productos disponibles cambian
-    useEffect(() => {
-        if (productosDisponibles.length > 0) {
-            const modoDescripcion = tipo === 'compra' ? 'COMPRA (Precio Costo)' : 'VENTA (Precio Venta)';
-            console.log(`📍 [ProductSearchBar] Modo ${modoDescripcion} - Mostrando ${productosDisponibles.length} productos en tabla`);
-            console.log(`🔍 [ProductSearchBar] VERIFICACIÓN tipo='${tipo}' (tipo === 'compra' ? ${tipo === 'compra'} : false)`);
-            console.table(productosDisponibles.slice(0, 3).map(p => ({
-                nombre: p.nombre,
-                código: p.codigo,
-                precio: p.precio_venta,
-                tipoPrecio: tipo === 'compra' ? 'Costo' : (p.tipo_precio_nombre_recomendado || 'Base'),
-                tipo_precio_nombre_recomendado: p.tipo_precio_nombre_recomendado,
-                stock: (p as any).stock,
-                preciosDisponibles: p.precios?.length || 0
-            })));
-        }
-    }, [productosDisponibles, tipo]);
-
     // ✅ Manejadores del modal escáner
     const openScannerModal = () => {
         setScannerError(null);
@@ -92,7 +76,6 @@ export default function ProductSearchBar({
 
     const handleScannerError = (error: string) => {
         setScannerError(error);
-        console.warn('Error del escáner:', error);
     };
 
     const handleScan = (result: string) => {
@@ -141,12 +124,21 @@ export default function ProductSearchBar({
         }
     };
 
+    const stockDe = (p: Producto) => Number((p as any).stock ?? (p as any).stock_disponible ?? 0);
+    const hayResultados = !isLoading && productosDisponibles.length > 0;
+    const mostrarPanel =
+        showSuggestions && (productosDisponibles.length > 0 || !!searchError || (!!productSearch && !isLoading && productosDisponibles.length === 0));
+    const BTN_ICONO =
+        'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
+    const TH = 'px-3 py-2 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+
     return (
         <>
             {/* Buscador de productos */}
-            <div className="sticky top-0 z-10 pb-1 mb-2">
+            <div className="relative mb-3">
                 <div className="flex gap-2">
-                    <div className="flex-1 relative">
+                    <div className="relative flex-1">
+                        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
                         <input
                             type="text"
                             data-buscador-productos
@@ -157,224 +149,149 @@ export default function ProductSearchBar({
                                     e.preventDefault();
                                     buscarProductos();
                                 }
+                                if (e.key === 'Escape') setShowSuggestions(false);
                             }}
                             onFocus={() => setIsFocused(true)}
                             onBlur={() => setIsFocused(false)}
                             autoComplete="off"
                             disabled={readOnly}
-                            className={`w-full px-2 py-1 border border-gray-300 dark:border-zinc-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-zinc-800 dark:text-white disabled:opacity-50 disabled:cursor-not-allowed ${productSearch ? 'pt-3' : ''}`}
-                            placeholder=""
+                            aria-label="Buscar productos"
+                            placeholder="Buscar producto por nombre, SKU o código de barras y presionar Enter"
+                            className={`h-9 w-full rounded-md border bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-slate-700 ${
+                                isFocused ? 'border-slate-400 dark:border-slate-500' : 'border-slate-200 dark:border-slate-700'
+                            }`}
                         />
-                        <label className={`absolute left-3 transition-all duration-200 pointer-events-none ${productSearch || isFocused
-                            ? 'top-[-20px] text-xs font-medium text-blue-600 dark:text-blue-400'
-                            : 'top-1/2 -translate-y-1/2 text-xs text-gray-600 dark:text-gray-400'
-                            }`}>
-                            Buscar productos
-                        </label>
+                        {isLoading && <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />}
                     </div>
                     <button
                         type="button"
                         disabled={readOnly || isLoading}
                         onClick={() => buscarProductos()}
-                        className="px-2 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-zinc-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
                         title="Buscar producto"
                     >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                        </svg>
+                        <Search className="h-4 w-4" />
+                        <span className="hidden sm:inline">Buscar</span>
                     </button>
-                    <button
-                        type="button"
-                        disabled={readOnly}
-                        onClick={openScannerModal}
-                        className="px-2 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-zinc-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center sm:hidden"
-                        title="Escanear código de barras"
-                    >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M12 15h4.01M12 21h4.01M12 18h4.01M12 9h4.01M12 6h4.01M12 3h4.01" />
-                        </svg>
+                    <button type="button" disabled={readOnly} onClick={openScannerModal} className={`${BTN_ICONO} sm:hidden`} title="Escanear código de barras">
+                        <ScanBarcode className="h-4 w-4" />
                     </button>
 
-                    {/* ✅ NUEVO (2026-05-08): Botón para cargar inyectables (solo en farmacias) */}
+                    {/* Farmacias: cargar todos los inyectables */}
                     {es_farmacia && (
                         <button
                             type="button"
                             disabled={readOnly || loadingInyectables}
                             onClick={handleCargarInyectables}
-                            className="px-3 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 dark:focus:ring-offset-zinc-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
+                            className={BTN_ICONO}
                             title="Cargar todos los productos inyectables"
                         >
-                            <span className="hidden sm:inline text-sm font-medium">💊</span>
+                            {loadingInyectables ? <Loader2 className="h-4 w-4 animate-spin" /> : <Syringe className="h-4 w-4" />}
                         </button>
                     )}
                 </div>
 
-                {/* ✅ Mostrar resultados solo si hay búsqueda realizada */}
-                {showSuggestions && (productosDisponibles.length > 0 || searchError || (productSearch && !isLoading && productosDisponibles.length === 0)) && (
-                    <div className="mt-1 max-h-[300px] overflow-y-auto border border-gray-200 dark:border-zinc-600 rounded-md">
-                        {/* ✅ ESTADO: Cargando */}
-                        {isLoading && (
-                            <div className="px-2.5 py-1.5 text-xs text-gray-500 dark:text-gray-400 text-center">
-                                🔍 Buscando...
-                            </div>
-                        )}
+                {/* Resultados de la búsqueda */}
+                {mostrarPanel && (
+                    <div className="mt-1.5 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+                        {isLoading && <div className="px-3 py-3 text-center text-xs text-slate-500 dark:text-slate-400">Buscando…</div>}
 
-                        {/* ✅ ESTADO: Error */}
                         {searchError && !isLoading && (
-                            <div className="px-2.5 py-1.5 text-xs text-red-600 dark:text-red-400 text-center">
-                                ❌ {searchError}
+                            <div className="flex items-center justify-center gap-1.5 px-3 py-3 text-xs text-rose-600 dark:text-rose-400">
+                                <AlertCircle className="h-3.5 w-3.5" />
+                                {searchError}
                             </div>
                         )}
 
-                        {/* ✅ ESTADO: Resultados encontrados - TABLA MODERNA */}
-                        {!isLoading && productosDisponibles.length > 0 && (
+                        {hayResultados && (
                             <>
-                                <table className="w-full border-collapse">
-                                    {/* ✅ ENCABEZADO: Tabla */}
-                                    <thead>
-                                        <tr className={`border-b-2 ${tipo === 'compra'
-                                            ? 'bg-gradient-to-r from-red-50 to-orange-50 dark:from-red-900/30 dark:to-orange-900/30 border-red-200 dark:border-red-800'
-                                            : 'bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/30 dark:to-emerald-900/30 border-green-200 dark:border-green-800'
-                                        }`}>
-                                            <th colSpan={8} className="px-4 py-3 text-left">
-                                                <div className="flex items-center justify-between">
-                                                    <div className="flex items-center gap-3">
-                                                        <span className={`font-semibold text-sm ${tipo === 'compra'
-                                                            ? 'text-red-900 dark:text-red-200'
-                                                            : 'text-green-900 dark:text-green-200'
-                                                        }`}>
-                                                            ✨ {productosDisponibles.length} {productosDisponibles.length === 1 ? 'producto encontrado' : 'productos encontrados'}
-                                                        </span>
-                                                        <span className={`text-xs ${tipo === 'compra'
-                                                            ? 'text-red-700 dark:text-red-300'
-                                                            : 'text-green-700 dark:text-green-300'
-                                                        }`}>Haz clic en una fila para agregar</span>
-                                                    </div>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setShowSuggestions(false)}
-                                                        className={`flex items-center justify-center w-6 h-6 rounded-md transition-colors ${tipo === 'compra'
-                                                            ? 'hover:bg-red-200 dark:hover:bg-red-900/40'
-                                                            : 'hover:bg-green-200 dark:hover:bg-green-900/40'
-                                                        }`}
-                                                        title="Cerrar sugerencias"
-                                                    >
-                                                        <span className={`text-lg font-bold ${tipo === 'compra'
-                                                            ? 'text-red-700 dark:text-red-400'
-                                                            : 'text-green-700 dark:text-green-400'
-                                                        }`}>✕</span>
-                                                    </button>
-                                                </div>
-                                            </th>
-                                        </tr>
-                                        <tr className="border-b border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/50">
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-300">Producto</th>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-300">Código</th>
-                                            <th className="px-3 py-2.5 text-right text-xs font-semibold text-gray-700 dark:text-gray-300">
-                                                {tipo === 'compra' ? 'Precio Costo' : 'Precio Venta'}
-                                            </th>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-300">
-                                                {tipo === 'compra' ? 'Tipo' : 'Tipo Precio'}
-                                            </th>
-                                            <th className="px-3 py-2.5 text-center text-xs font-semibold text-gray-700 dark:text-gray-300">Stock</th>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-300">Unidad</th>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-300">Marca</th>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-gray-700 dark:text-gray-300">Categoría</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {productosDisponibles.map((producto) => (
-                                            <tr
-                                                key={producto.id}
-                                                onClick={() => handleSelectProducto(producto)}
-                                                className={`border-b border-gray-100 dark:border-zinc-700 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${tipo === 'compra'
-                                                    ? 'hover:bg-red-50 dark:hover:bg-red-900/20'
-                                                    : 'hover:bg-green-50 dark:hover:bg-green-900/20'
-                                                }`}
-                                            >
-                                                <td className="px-3 py-3 text-sm font-semibold text-gray-900 dark:text-white">
-                                                    {producto.nombre}
-                                                </td>
-                                                <td className="px-3 py-3 text-sm font-medium text-gray-600 dark:text-gray-300">
-                                                    {producto.codigo}
-                                                </td>
-                                                <td className="px-3 py-3 text-sm font-bold text-right text-green-700 dark:text-green-400">
-                                                    {formatCurrencyWith2Decimals(producto.precio_venta || 0)}
-                                                </td>
-                                                <td className="px-3 py-3 text-xs">
-                                                    {(() => {
-                                                        const esCompra = tipo === 'compra';
-                                                        const tieneRecomendado = !!producto.tipo_precio_nombre_recomendado;
-
-                                                        // console.log(`🏷️ [ProductSearchBar-Badge] ${producto.nombre} | tipo='${tipo}' esCompra=${esCompra} tieneRecomendado=${tieneRecomendado} valor='${producto.tipo_precio_nombre_recomendado}'`);
-
-                                                        if (esCompra) {
-                                                            return (
-                                                                <span className="inline-block bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 px-2.5 py-1 rounded-full font-medium">
-                                                                    Costo
-                                                                </span>
-                                                            );
-                                                        } else if (tieneRecomendado) {
-                                                            return (
-                                                                <span className="inline-block bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 px-2.5 py-1 rounded-full font-medium">
-                                                                    {producto.tipo_precio_nombre_recomendado}
-                                                                </span>
-                                                            );
-                                                        } else {
-                                                            return <span className="text-gray-400 text-xs">Base</span>;
-                                                        }
-                                                    })()}
-                                                </td>
-                                                <td className="px-3 py-3 text-sm text-center font-medium">
-                                                    <span className="text-blue-600 dark:text-blue-400 font-semibold">
-                                                        {(producto as any).stock ?? (producto as any).stock_disponible ?? 0}
-                                                    </span>
-                                                </td>
-                                                <td className="px-3 py-3 text-xs">
-                                                    {producto.unidad ? (
-                                                        <span className="inline-block bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded-full font-medium">
-                                                            {producto.unidad.nombre}
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-gray-400">-</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-3 text-xs">
-                                                    {producto.marca ? (
-                                                        <span className="inline-block bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2.5 py-1 rounded-full font-medium">
-                                                            {producto.marca.nombre}
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-gray-400">-</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-3 text-xs">
-                                                    {producto.categoria ? (
-                                                        <span className="inline-block bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2.5 py-1 rounded-full font-medium">
-                                                            {producto.categoria.nombre}
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-gray-400">-</span>
-                                                    )}
-                                                </td>
+                                <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+                                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                                        <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">{productosDisponibles.length}</span>{' '}
+                                        {productosDisponibles.length === 1 ? 'producto encontrado' : 'productos encontrados'}
+                                        <span className="ml-2 text-slate-400">· clic en una fila para agregar · Esc para cerrar</span>
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowSuggestions(false)}
+                                        className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                        title="Cerrar resultados"
+                                    >
+                                        <X className="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                                <div className="max-h-[300px] overflow-y-auto">
+                                    <table className="w-full border-collapse text-sm">
+                                        <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800/80">
+                                            <tr className="border-b border-slate-200 dark:border-slate-800">
+                                                <th className={`${TH} text-left`}>Producto</th>
+                                                <th className={`${TH} text-left`}>Código</th>
+                                                <th className={`${TH} text-right`}>{tipo === 'compra' ? 'Costo' : 'Precio'}</th>
+                                                <th className={`${TH} text-left`}>{tipo === 'compra' ? 'Tipo' : 'Tipo precio'}</th>
+                                                <th className={`${TH} text-right`}>Stock</th>
+                                                <th className={`${TH} text-left`}>Unidad</th>
+                                                <th className={`${TH} hidden text-left lg:table-cell`}>Marca</th>
+                                                <th className={`${TH} hidden text-left lg:table-cell`}>Categoría</th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                            {productosDisponibles.map((producto) => {
+                                                const stock = stockDe(producto);
+                                                return (
+                                                    <tr
+                                                        key={producto.id}
+                                                        onClick={() => handleSelectProducto(producto)}
+                                                        className="cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                                                    >
+                                                        <td className="px-3 py-1.5 font-medium text-slate-900 dark:text-slate-100">
+                                                            <div className="flex items-center gap-2.5">
+                                                                <MiniaturaProducto url={producto.imagen} nombre={producto.nombre} tamano="sm" />
+                                                                <span>{producto.nombre}</span>
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-slate-400">{producto.codigo}</td>
+                                                        <td className="px-3 py-2 text-right font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                                            {formatCurrencyWith2Decimals(producto.precio_venta || 0)}
+                                                        </td>
+                                                        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
+                                                            {tipo === 'compra' ? 'Costo' : producto.tipo_precio_nombre_recomendado ? String(producto.tipo_precio_nombre_recomendado) : <span className="text-slate-400">Base</span>}
+                                                        </td>
+                                                        <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+                                                            <span
+                                                                className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle ${
+                                                                    stock <= 0 ? 'bg-rose-500' : stock < 5 ? 'bg-amber-500' : 'bg-emerald-500'
+                                                                }`}
+                                                            />
+                                                            <span className="font-medium text-slate-700 dark:text-slate-200">{stock}</span>
+                                                        </td>
+                                                        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-300">{(producto.unidad as { nombre?: string } | null | undefined)?.nombre || '—'}</td>
+                                                        <td className="hidden px-3 py-2 text-xs text-slate-600 lg:table-cell dark:text-slate-300">
+                                                            {(producto.marca as { nombre?: string } | null | undefined)?.nombre || '—'}
+                                                        </td>
+                                                        <td className="hidden px-3 py-2 text-xs text-slate-600 lg:table-cell dark:text-slate-300">
+                                                            {(producto.categoria as { nombre?: string } | null | undefined)?.nombre || '—'}
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
 
-                                {/* ✅ Botón para mostrar info de medicamentos (solo para farmacias) */}
-                                {es_farmacia && productosDisponibles.some(p => p.principio_activo || p.uso_de_medicacion) && (
-                                    <div className="bg-blue-50 dark:bg-blue-900/20 border-t border-blue-200 dark:border-blue-800 px-4 py-2.5 flex gap-2 flex-wrap">
+                                {/* Farmacias: información de medicamentos */}
+                                {es_farmacia && productosDisponibles.some((p) => p.principio_activo || p.uso_de_medicacion) && (
+                                    <div className="flex flex-wrap gap-1.5 border-t border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
                                         {productosDisponibles
-                                            .filter(p => p.principio_activo || p.uso_de_medicacion)
-                                            .map(producto => (
+                                            .filter((p) => p.principio_activo || p.uso_de_medicacion)
+                                            .map((producto) => (
                                                 <button
                                                     key={`med-${producto.id}`}
                                                     type="button"
                                                     onClick={() => onMedicamentoInfo(producto)}
-                                                    className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-semibold bg-white dark:bg-zinc-800 px-2.5 py-1 rounded border border-blue-200 dark:border-blue-700 hover:border-blue-400 dark:hover:border-blue-500 transition"
+                                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                                                 >
-                                                    💊 {producto.nombre}
+                                                    <Pill className="h-3 w-3" />
+                                                    {producto.nombre}
                                                 </button>
                                             ))}
                                     </div>
@@ -382,11 +299,8 @@ export default function ProductSearchBar({
                             </>
                         )}
 
-                        {/* ✅ ESTADO: Sin resultados */}
                         {!isLoading && productosDisponibles.length === 0 && !searchError && (
-                            <div className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300 text-center bg-gray-50 dark:bg-zinc-800/50">
-                                🔍 No se encontraron productos
-                            </div>
+                            <div className="px-3 py-4 text-center text-sm text-slate-500 dark:text-slate-400">No se encontraron productos</div>
                         )}
                     </div>
                 )}

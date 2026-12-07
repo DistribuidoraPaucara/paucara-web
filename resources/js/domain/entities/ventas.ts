@@ -50,6 +50,7 @@ export interface Producto extends BaseEntity {
     codigo?: string;
     codigo_barras?: string;
     descripcion?: string;
+    imagen?: string | null; // URL de la imagen principal
     precio_venta?: number;
     precio_costo?: number; // ✅ NUEVO: Precio de costo registrado
     precio_compra?: number; // ✅ NUEVO: Precio de compra (usado en compras)
@@ -280,6 +281,8 @@ export interface FiltrosVentas {
     moneda_id?: Id | null;
     usuario_id?: Id | null;
     tipo_pago_id?: Id | null;  // ✅ NUEVO: Filtro por tipo de pago
+    excluir_tipo_pago_id?: Id | null;
+    todas_fechas?: number | boolean | null;  // Ver todas las fechas (sin el filtro de HOY por defecto)  // Todos los tipos de pago menos este (p. ej. sin CRÉDITO)
     estado_pago?: string | null;  // ✅ NUEVO: Filtro por estado de pago
     estado_logistico?: string | null;  // ✅ NUEVO: Filtro por estado logístico
     preventista_id?: Id | null;  // ✅ NUEVO (2026-03-01): Filtro por preventista

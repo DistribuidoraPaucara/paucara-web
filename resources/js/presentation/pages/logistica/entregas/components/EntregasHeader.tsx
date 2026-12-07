@@ -1,4 +1,3 @@
-import { Button } from '@/presentation/components/ui/button';
 import { Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 
@@ -8,27 +7,28 @@ interface Props {
 }
 
 /**
- * Header con toggle de vista (simple/dashboard)
- * Permite cambiar instantáneamente entre las dos vistas sin recargar
+ * Encabezado de la página de entregas
  */
-export function EntregasHeader({ view, onChangeView }: Props) {
+export function EntregasHeader({ view }: Props) {
     return (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-                    {view === 'simple' ? '📋 Entregas' : '📊 Dashboard de Entregas'}
+                <p className="text-[13px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">Logística · Entregas</p>
+                <h1 className="mt-0.5 text-[22px] font-semibold text-slate-900 dark:text-slate-50">
+                    {view === 'simple' ? 'Entregas' : 'Resumen de entregas'}
                 </h1>
-                <p className="mt-1 text-slate-600 dark:text-slate-400">
+                <p className="mt-0.5 text-[14px] text-slate-500 dark:text-slate-400">
                     {view === 'simple'
-                        ? 'Gestiona y visualiza el listado completo de entregas'
-                        : 'Visualización completa de estadísticas de entregas y rendimiento'}
+                        ? 'Cargas armadas con sus ventas, vehículo, chofer y estado de despacho.'
+                        : 'Estadísticas de entregas y rendimiento.'}
                 </p>
             </div>
-            <Link href="/logistica/entregas/create" className="ml-auto">
-                <Button>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Crear Entrega
-                </Button>
+            <Link
+                href="/logistica/entregas/create"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-[14px] font-medium text-white transition-colors hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
+            >
+                <Plus className="h-3.5 w-3.5" />
+                Nueva entrega
             </Link>
         </div>
     );

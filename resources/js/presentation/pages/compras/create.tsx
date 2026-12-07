@@ -5,7 +5,8 @@ import AppLayout from '@/layouts/app-layout';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/application/hooks/use-auth';
 import { Alert, AlertTitle, AlertDescription } from '@/presentation/components/ui/alert';
-import { formatCurrency, formatCurrencyMinimalDecimals } from '@/lib/utils';
+import { formatCurrencyWith2Decimals } from '@/lib/utils';
+import { Check, Copy, Eraser, Layers, Loader2, Package, Truck } from 'lucide-react';
 import { NotificationService } from '@/infrastructure/services/notification.service';
 import SearchSelect, { SelectOption } from '@/presentation/components/ui/search-select';
 import InputSearch from '@/presentation/components/ui/input-search';
@@ -42,6 +43,7 @@ interface DetalleForm {
     precio_compra?: number;
     precio_venta?: number;
     sku?: string; // ✅ NUEVO 2026-03-06
+    imagen?: string | null; // URL de la imagen principal (miniatura en la tabla)
     marca?: { id?: number; nombre?: string } | null; // ✅ NUEVO 2026-03-06: Mantener como objeto
     unidad?: { id?: number; codigo?: string; nombre?: string } | null; // ✅ NUEVO 2026-03-06: Mantener como objeto
   };
@@ -156,26 +158,6 @@ export default function CompraForm() {
   const { props } = usePage<PageProps>();
   const { user, can } = useAuth();
 
-  // Función para obtener colores según estado
-  const getEstadoColor = (estado: EstadoDocumento) => {
-    switch (estado.nombre.toUpperCase()) {
-      case 'BORRADOR':
-        return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200';
-      case 'PENDIENTE':
-        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300';
-      case 'APROBADO':
-        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300';
-      case 'FACTURADO':
-        return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-300';
-      case 'CANCELADO':
-        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
-      case 'ANULADO':
-        return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
-      default:
-        return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300';
-    }
-  };
-
   // Debug temporal - verificar qué props están llegando
   console.log('Props recibidas:', {
     proveedores: props.proveedores?.length || 0,
@@ -206,7 +188,7 @@ export default function CompraForm() {
   // ✅ FIX 2026-03-19: BORRADOR y APROBADO son editables | FACTURADO+: Solo lectura
   const editableBorrador = !estadoActual || estadoActual === 'BORRADOR' || estadoActual === 'APROBADO'; // BORRADOR y APROBADO pueden editar todo
   const editableAprobado = false; // Ya no se usa para deshabilitar campos
-  const soloLectura = ['FACTURADO', 'CANCELADO', 'ANULADO'].includes(estadoActual || '');
+  const soloLectura = ['FACTURADO', 'CANCELADO', 'ANULADO'].includes((estadoActual || '').toUpperCase());
 
   const { data, setData, post, put, processing, errors } = useForm<CompraFormData>({
     numero: compraBase?.numero || undefined, // Solo para edición
@@ -1137,6 +1119,36 @@ export default function CompraForm() {
 
   const selectedMoneda = props.monedas.find(m => m.id === Number(data.moneda_id));
 
+  // ── Helpers de presentación ─────────────────────────────
+  const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+  const LABEL = 'mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300';
+  const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+  const CARD_HEAD = 'flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800';
+  const INPUT =
+    'h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-500 dark:focus:ring-slate-800 dark:disabled:bg-slate-900';
+  const ERROR = 'mt-1 text-xs text-rose-600 dark:text-rose-400';
+  const fmt = (v: number | string | null | undefined) => formatCurrencyWith2Decimals(Number(v || 0), selectedMoneda?.codigo);
+  const lineasConProducto = data.detalles.filter((d) => d.producto_id !== '').length;
+  const unidadesTotales = data.detalles.reduce((acc, d) => acc + (d.producto_id !== '' ? Number(d.cantidad || 0) : 0), 0);
+  const sinPermiso = (!canCreate && !isEditing) || (!canUpdate && isEditing);
+  const estadoMayus = (estadoActual || '').toUpperCase();
+  const descripcionEstado: Record<string, string> = {
+    BORRADOR: 'Compra en desarrollo: puedes editar todos los campos.',
+    PENDIENTE: 'Esperando aprobación: puedes pasarla a Aprobado o anularla.',
+    APROBADO: 'Compra aprobada y stock registrado. Aún puedes editarla, pasarla a Facturado o anularla.',
+    FACTURADO: 'Compra facturada: solo lectura.',
+    CANCELADO: 'Compra cancelada: solo lectura.',
+    ANULADO: 'Compra anulada: solo lectura.',
+  };
+  const toneEstado: Record<string, string> = {
+    BORRADOR: 'bg-slate-50 text-slate-700 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600',
+    PENDIENTE: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30',
+    APROBADO: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30',
+    FACTURADO: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/30',
+    CANCELADO: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30',
+    ANULADO: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30',
+  };
+
   return (
     <AppLayout breadcrumbs={[
       { title: 'Compras', href: '/compras' },
@@ -1153,259 +1165,210 @@ export default function CompraForm() {
             e.preventDefault();
           }
         }}
-        className="space-y-6 p-6"
+        className="flex min-h-full flex-col gap-4 p-4 md:p-6"
       >
         {/* Campo hidden para moneda_id */}
         <input type="hidden" name="moneda_id" value={data.moneda_id} />
 
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{title}</h1>
-          <div className="flex gap-3">
-            {!isEditing && (
-              <button
-                type="button"
-                onClick={clearDraft}
-                title="Descarta el borrador guardado en este navegador"
-                className="px-3 py-2 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-md shadow-sm hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:bg-gray-800 dark:text-red-300 dark:border-red-800 dark:hover:bg-red-900/20 transition ease-in-out duration-150"
-              >
-                Limpiar borrador
-              </button>
-            )}
-            {/* ✅ NUEVO 2026-05-18: Botón para asignar lotes cuando compra está APROBADA */}
-            {isEditing && estadoActual === 'Aprobado' && (
-              <Link
-                href={route('compras.editar-lotes', props.compra?.id)}
-                className="px-4 py-2 bg-purple-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-purple-700 focus:bg-purple-700 active:bg-purple-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition ease-in-out duration-150"
-              >
-                📦 Asignar Lotes
-              </Link>
-            )}
-            <Link
-              href="/compras"
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-            >
-              Cancelar
-            </Link>
-            <button
-              type="submit"
-              title="Guardar (Ctrl+Enter)"
-              disabled={(!canCreate && !isEditing) || (!canUpdate && isEditing) || processing}
-              className="px-4 py-2 bg-blue-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-blue-700 focus:bg-blue-700 active:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition ease-in-out duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {processing ? 'Guardando...' : isEditing ? 'Actualizar' : 'Guardar'}
-            </button>
-          </div>
-        </div>
-
         {isDuplicando && (
-          <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-100">
-            Copia de la compra <strong className="font-mono">{props.compra_duplicar?.origen_numero}</strong>. Revisa proveedor, productos, precios, lotes y fechas antes de guardar. Se guardará como compra nueva con su propio número.
+          <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-100">
+            <Copy className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+              Copia de la compra <strong className="font-mono">{props.compra_duplicar?.origen_numero}</strong>. Revisa proveedor, productos, precios, lotes y fechas antes de guardar. Se guardará como compra nueva con su propio número.
+            </p>
           </div>
         )}
 
-        {((!canCreate && !isEditing) || (!canUpdate && isEditing)) && (
-          <Alert className="border-amber-300 bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
+        {sinPermiso && (
+          <Alert className="rounded-xl border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
             <AlertTitle>Permiso requerido</AlertTitle>
             <AlertDescription>
-              No tiene permiso para {isEditing ? 'editar' : 'crear'} compras. Puede revisar la información pero no podrá guardar cambios.
+              No tienes permiso para {isEditing ? 'editar' : 'crear'} compras. Puedes revisar la información pero no podrás guardar cambios.
             </AlertDescription>
           </Alert>
         )}
 
-        {/* Indicador de estado actual para compras existentes */}
-        {isEditing && props.compra?.estadoDocumento ? (() => {
-          const estadoDoc = props.compra.estadoDocumento;
-          return (
-            <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-medium text-gray-900 dark:text-white">
-                    Estado: {estadoDoc.nombre}
-                  </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                    {estadoActual === 'Borrador' && 'Compra en desarrollo. Puede editar todos los campos.'}
-                    {estadoActual === 'Pendiente' && 'Esperando aprobación. Puede cambiar a Aprobado o Anular.'}
-                    {estadoActual === 'Aprobado' && '✅ Compra aprobada. Stock registrado. Puede editar todos los campos. Puede cambiar a Facturado o Anular.'}
-                    {estadoActual === 'Facturado' && 'Compra facturada. Solo lectura. Puede cambiar a Cancelado o Anular.'}
-                    {estadoActual === 'Cancelado' && 'Compra cancelada. Solo lectura.'}
-                    {estadoActual === 'Anulado' && 'Compra anulada. Solo lectura.'}
-                  </p>
-                </div>
-                <div className={`px-3 py-1 rounded-full text-sm font-medium ${getEstadoColor(estadoDoc)}`}>
-                  {estadoDoc.nombre}
-                </div>
+        {/* Estado actual (solo en edición) */}
+        {isEditing && Boolean(estadoActual) && (
+          <div className={`${CARD} flex flex-wrap items-center gap-3 px-4 py-3`}>
+            <span className={EYEBROW}>Estado</span>
+            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${toneEstado[estadoMayus] ?? toneEstado.BORRADOR}`}>
+              {String(estadoActual)}
+            </span>
+            <span className="text-sm text-slate-600 dark:text-slate-400">{descripcionEstado[estadoMayus] ?? ''}</span>
+          </div>
+        )}
+
+        {/* Proveedor y documento */}
+        <section className={`${CARD} relative z-20`}>
+          <div className={CARD_HEAD}>
+            <Truck className="h-4 w-4 text-slate-400" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Proveedor y documento</h2>
+          </div>
+          <div className="space-y-4 p-4">
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12">
+              <div className="md:col-span-5">
+                <InputSearch
+                  id="proveedor_search"
+                  label="Proveedor"
+                  value={proveedorValue}
+                  displayValue={proveedorDisplay}
+                  onSearch={proveedorSearch.search}
+                  onChange={(value, option) => {
+                    setData('proveedor_id', value || '');
+                    setProveedorValue(value);
+                    if (option) {
+                      setProveedorDisplay(option.label);
+                    } else {
+                      setProveedorDisplay('');
+                    }
+                  }}
+                  placeholder="Escribir nombre del proveedor..."
+                  emptyText="No se encontraron proveedores"
+                  error={errors.proveedor_id || (intentoGuardar && !data.proveedor_id ? 'Selecciona un proveedor' : undefined)}
+                  disabled={soloLectura}
+                  isSelected={!!proveedorValue}
+                  required={true}
+                  allowScanner={false}
+                  showCreateButton={true}
+                  onCreateClick={handleCreateProveedor}
+                  createButtonText="Crear Proveedor"
+                  showCreateIconButton={true}
+                  createIconButtonTitle="Crear nuevo proveedor"
+                  compact={true}
+                  className="w-full"
+                />
+              </div>
+
+              <div className="md:col-span-3">
+                <SearchSelect
+                  id="tipo_pago_id"
+                  label="Tipo de pago"
+                  disabled={soloLectura}
+                  value={data.tipo_pago_id}
+                  options={tipoPagoOptions}
+                  onChange={(value: any) => setData('tipo_pago_id', value || '')}
+                  placeholder="Seleccionar tipo de pago"
+                  emptyText="No se encontraron tipos de pago"
+                  searchPlaceholder="Buscar tipo de pago..."
+                  error={errors.tipo_pago_id || (intentoGuardar && !data.tipo_pago_id ? 'Selecciona el tipo de pago' : undefined)}
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <SearchSelect
+                  id="almacen_id"
+                  label="Almacén"
+                  required
+                  disabled={soloLectura}
+                  value={data.almacen_id}
+                  options={almacenOptions}
+                  onChange={(value: any) => setData('almacen_id', value || '')}
+                  placeholder="Seleccionar almacén"
+                  emptyText="No se encontraron almacenes"
+                  searchPlaceholder="Buscar almacén..."
+                  error={errors.almacen_id || (intentoGuardar && !data.almacen_id ? 'Selecciona un almacén' : undefined)}
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <SearchSelect
+                  id="estado_documento_id"
+                  label="Estado"
+                  required
+                  disabled={soloLectura}
+                  value={data.estado_documento_id}
+                  options={estadoOptions}
+                  onChange={(value: any) => setData('estado_documento_id', value || '')}
+                  placeholder="Seleccionar estado"
+                  emptyText="No se encontraron estados"
+                  searchPlaceholder="Buscar estado..."
+                  error={errors.estado_documento_id}
+                />
               </div>
             </div>
-          );
-        })() : null}
 
-        {/* Información general */}
-        <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-2">
-          {/* <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Información General</h3> */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+              {/* Número solo en edición */}
+              {isEditing && (
+                <div className="md:col-span-2">
+                  <label htmlFor="numero" className={LABEL}>Número</label>
+                  <input
+                    id="numero"
+                    type="text"
+                    className={`${INPUT} font-mono`}
+                    value={data.numero || ''}
+                    disabled={soloLectura}
+                    onChange={e => setData('numero', (e.target as HTMLInputElement).value)}
+                    placeholder="Ej: COMP-001"
+                  />
+                  {errors.numero && <p className={ERROR}>{errors.numero}</p>}
+                </div>
+              )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Campo de número solo se muestra en modo edición */}
-            {isEditing && (
-              <div>
-                <label htmlFor="numero" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Número *
-                </label>
-                <input
-                  id="numero"
-                  type="text"
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
-                  value={data.numero || ''}
-                  onChange={e => setData('numero', (e.target as HTMLInputElement).value)}
-                  placeholder="Ej: COMP-001"
-                />
-                {errors.numero && <p className="text-red-600 text-xs mt-1">{errors.numero}</p>}
-              </div>
-            )}
-
-            <div>
-              <div className="relative">
-                <label htmlFor="fecha" className={`absolute left-3 transition-all duration-200 pointer-events-none ${data.fecha
-                  ? 'top-[-6px] text-xs font-medium text-blue-600 dark:text-blue-400'
-                  : 'top-1/2 -translate-y-1/2 text-sm text-gray-500 dark:text-gray-400'
-                  }`}>
-                  Fecha *
+              <div className="md:col-span-2">
+                <label htmlFor="fecha" className={LABEL}>
+                  Fecha <span className="text-rose-500">*</span>
                 </label>
                 <input
                   id="fecha"
                   type="date"
                   disabled={soloLectura}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white disabled:bg-gray-50 disabled:text-gray-500 disabled:cursor-not-allowed dark:disabled:bg-gray-800 dark:disabled:text-gray-400 pt-2"
+                  className={INPUT}
                   value={data.fecha}
                   onChange={e => setData('fecha', e.target.value)}
                 />
+                {errors.fecha && <p className={ERROR}>{errors.fecha}</p>}
+                {!errors.fecha && intentoGuardar && !data.fecha && <p className={ERROR}>Ingresa la fecha</p>}
               </div>
-              {errors.fecha && <p className="text-red-600 text-xs mt-1">{errors.fecha}</p>}
-              {!errors.fecha && intentoGuardar && !data.fecha && <p className="text-red-600 text-xs mt-1">Ingresa la fecha</p>}
-            </div>
 
-            <div>
-              <InputSearch
-                id="proveedor_search"
-                label="Proveedor"
-                value={proveedorValue}
-                displayValue={proveedorDisplay}
-                onSearch={proveedorSearch.search}
-                onChange={(value, option) => {
-                  setData('proveedor_id', value || '');
-                  setProveedorValue(value);
-                  if (option) {
-                    setProveedorDisplay(option.label);
-                  } else {
-                    setProveedorDisplay('');
-                  }
-                }}
-                placeholder="Escribir nombre del proveedor..."
-                emptyText="No se encontraron proveedores"
-                error={errors.proveedor_id || (intentoGuardar && !data.proveedor_id ? 'Selecciona un proveedor' : undefined)}
-                disabled={soloLectura}
-                isSelected={!!proveedorValue}
-                required={true}
-                allowScanner={false}
-                showCreateButton={true}
-                onCreateClick={handleCreateProveedor}
-                createButtonText="Crear Proveedor"
-                showCreateIconButton={true}
-                createIconButtonTitle="Crear nuevo proveedor"
-                className="w-full"
-              />
-              {/* ✅ Indicador de proveedor seleccionado */}
-              {/* {proveedorDisplay && (
-                <div className="mt-2 p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md flex items-center gap-2">
-                  <span className="text-green-600 dark:text-green-400">✅</span>
-                  <span className="text-sm text-green-700 dark:text-green-300">
-                    Proveedor: <strong>{proveedorDisplay}</strong>
-                  </span>
-                </div>
-              )} */}
-            </div>
-
-            <div>
-              <SearchSelect
-                id="tipo_pago_id"
-                label="Tipo de Pago"
-                disabled={soloLectura}
-                value={data.tipo_pago_id}
-                options={tipoPagoOptions}
-                onChange={(value: any) => setData('tipo_pago_id', value || '')}
-                placeholder="Seleccionar tipo de pago"
-                emptyText="No se encontraron tipos de pago"
-                searchPlaceholder="Buscar tipo de pago..."
-                error={errors.tipo_pago_id || (intentoGuardar && !data.tipo_pago_id ? 'Selecciona el tipo de pago' : undefined)}
-              />
-            </div>
-
-            <div>
-              <SearchSelect
-                id="estado_documento_id"
-                label="Estado"
-                required
-                disabled={soloLectura}
-                value={data.estado_documento_id}
-                options={estadoOptions}
-                onChange={(value: any) => setData('estado_documento_id', value || '')}
-                placeholder="Seleccionar estado"
-                emptyText="No se encontraron estados"
-                searchPlaceholder="Buscar estado..."
-                error={errors.estado_documento_id}
-              />
-            </div>
-
-            <div>
-              <SearchSelect
-                id="almacen_id"
-                label="Almacén"
-                required
-                disabled={soloLectura}
-                value={data.almacen_id}
-                options={almacenOptions}
-                onChange={(value: any) => setData('almacen_id', value || '')}
-                placeholder="Seleccionar almacén"
-                emptyText="No se encontraron almacenes"
-                searchPlaceholder="Buscar almacén..."
-                error={errors.almacen_id || (intentoGuardar && !data.almacen_id ? 'Selecciona un almacén' : undefined)}
-              />
-            </div>
-
-            <div>
-              <div className="relative">
-                <label htmlFor="numero_factura" className={`absolute left-3 transition-all duration-200 pointer-events-none ${data.numero_factura
-                  ? 'top-[-6px] text-xs font-medium text-blue-600 dark:text-blue-400'
-                  : 'top-1/2 -translate-y-1/2 text-sm text-gray-500 dark:text-gray-400'
-                  }`}>
-                  Número de Recibo/Factura Proveedor
+              <div className="md:col-span-3">
+                <label htmlFor="numero_factura" className={LABEL}>
+                  N° de recibo / factura <span className="font-normal text-slate-400">(opcional)</span>
                 </label>
                 <input
                   id="numero_factura"
                   type="text"
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white pt-2"
+                  disabled={soloLectura}
+                  className={`${INPUT} font-mono`}
                   value={data.numero_factura}
                   onChange={e => setData('numero_factura', e.target.value)}
+                  placeholder="Del proveedor"
                 />
+                {errors.numero_factura && <p className={ERROR}>{errors.numero_factura}</p>}
               </div>
-              {errors.numero_factura && <p className="text-red-600 text-xs mt-1">{errors.numero_factura}</p>}
-            </div>
 
-            <div>
-              <label htmlFor="observaciones" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Observaciones
-              </label>
-              <input
-                id="observaciones"
-                type="text"
-                className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
-                value={data.observaciones}
-                onChange={e => setData('observaciones', e.target.value)}
-                placeholder="Observaciones adicionales"
-              />
-              {errors.observaciones && <p className="text-red-600 text-xs mt-1">{errors.observaciones}</p>}
+              <div className={isEditing ? 'md:col-span-5' : 'md:col-span-7'}>
+                <label htmlFor="observaciones" className={LABEL}>
+                  Observaciones <span className="font-normal text-slate-400">(opcional)</span>
+                </label>
+                <input
+                  id="observaciones"
+                  type="text"
+                  disabled={soloLectura}
+                  className={INPUT}
+                  value={data.observaciones}
+                  onChange={e => setData('observaciones', e.target.value)}
+                  placeholder="Notas internas de la compra"
+                />
+                {errors.observaciones && <p className={ERROR}>{errors.observaciones}</p>}
+              </div>
             </div>
           </div>
-          <br />
+        </section>
+
+        {/* Productos */}
+        <section className={`${CARD} relative z-10`}>
+          <div className={CARD_HEAD}>
+            <Package className="h-4 w-4 text-slate-400" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Productos</h2>
+            {lineasConProducto > 0 && (
+              <span className="ml-auto text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                {lineasConProducto} {lineasConProducto === 1 ? 'línea' : 'líneas'} · {unidadesTotales.toLocaleString('es-BO')} unidades
+              </span>
+            )}
+          </div>
+          <div className="p-4">
           <ProductosTable
             tipo="compra" // ✅ NUEVO: Indicar que es una compra (no filtrar por stock)
             productos={props.productos.map(p => ({
@@ -1440,6 +1403,8 @@ export default function CompraForm() {
                   id: producto.id,
                   nombre: producto.nombre,
                   codigo: producto.codigo,
+                  sku: typeof producto.sku === 'string' ? producto.sku : undefined,
+                  imagen: producto.imagen ?? null,
                   codigo_barras: producto.codigo_barras,
                   precio_costo: precioCosto,
                   es_fraccionado: producto.es_fraccionado || false,
@@ -1481,68 +1446,94 @@ export default function CompraForm() {
           {intentoGuardar && data.detalles.filter((d) => d.producto_id !== '').length === 0 && (
             <p className="mt-2 text-sm text-red-600 dark:text-red-400">Agrega al menos un producto para guardar la compra.</p>
           )}
-        </div>
+          </div>
+        </section>
 
-        {/* Resumen financiero */}
-        <div className="sticky bottom-0 z-20 rounded-lg border-t border-gray-200 bg-white/95 p-3 shadow-lg backdrop-blur dark:border-gray-700 dark:bg-gray-800/95">
-          {/* <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Resumen</h3> */}
-          <div className="flex items-center justify-end gap-6">
-            <div className="w-64 space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Subtotal:</span>
-                <span className="font-mono">{formatCurrencyMinimalDecimals(parseFloat(String(formatearNumero(data.subtotal))), selectedMoneda?.simbolo)}</span>
+        {/* Barra de acciones fija */}
+        <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-auto border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:-mb-6 md:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div className="flex items-center gap-6 text-xs">
+              <div>
+                <div className={EYEBROW}>Productos</div>
+                <div className="text-sm font-semibold text-slate-900 tabular-nums dark:text-white">{lineasConProducto}</div>
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Descuento:</span>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="text"
-                    inputMode="decimal" // ✅ Mostrar teclado decimal en móvil
-                    className="w-20 px-2 py-1 text-right text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                    value={formatearNumero(data.descuento)}
-                    onChange={e => {
-                      // ✅ Solo permitir números decimales positivos
-                      const valor = e.target.value;
-                      if (valor === '' || /^\d*\.?\d*$/.test(valor)) {
-                        const num = valor === '' ? 0 : parseFloat(valor);
-                        if (num >= 0) {
-                          setData('descuento', num);
-                        }
+              <div className="hidden sm:block">
+                <div className={EYEBROW}>Subtotal</div>
+                <div className="text-sm font-medium text-slate-700 tabular-nums dark:text-slate-300">{fmt(formatearNumero(data.subtotal))}</div>
+              </div>
+              <div>
+                <label htmlFor="descuento_compra" className={EYEBROW}>Descuento</label>
+                <input
+                  id="descuento_compra"
+                  type="text"
+                  inputMode="decimal"
+                  disabled={soloLectura}
+                  className="mt-0.5 block h-7 w-24 rounded-md border border-slate-200 bg-white px-2 text-right text-sm text-slate-900 tabular-nums outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-slate-800"
+                  value={formatearNumero(data.descuento)}
+                  onChange={e => {
+                    // ✅ Solo permitir números decimales positivos
+                    const valor = e.target.value;
+                    if (valor === '' || /^\d*\.?\d*$/.test(valor)) {
+                      const num = valor === '' ? 0 : parseFloat(valor);
+                      if (num >= 0) {
+                        setData('descuento', num);
                       }
-                    }}
-                  />
-                  <span className="font-mono">{formatCurrencyMinimalDecimals(parseFloat(String(formatearNumero(data.descuento))), selectedMoneda?.simbolo)}</span>
-                </div>
+                    }
+                  }}
+                />
               </div>
-              {/* <div className="flex justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Impuestos:</span>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="w-20 px-2 py-1 text-right text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                    value={data.impuesto}
-                    onChange={e => setData('impuesto', Number(e.target.value))}
-                  />
-                  <span className="font-mono">{formatCurrency(data.impuesto, selectedMoneda?.simbolo)}</span>
-                </div>
-              </div> */}
-              <div className="border-t pt-2">
-                <div className="flex justify-between font-semibold">
-                  <span>Total:</span>
-                  <span className="font-mono text-lg">{formatCurrencyMinimalDecimals(parseFloat(String(formatearNumero(data.total))), selectedMoneda?.simbolo)}</span>
-                </div>
+              <div>
+                <div className={EYEBROW}>Total</div>
+                <div className="text-lg leading-tight font-semibold text-slate-900 tabular-nums dark:text-white">{fmt(formatearNumero(data.total))}</div>
               </div>
             </div>
-            <button
-              type="submit"
-              title="Guardar (Ctrl+Enter)"
-              disabled={(!canCreate && !isEditing) || (!canUpdate && isEditing) || processing}
-              className="px-4 py-2 bg-blue-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition ease-in-out duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {processing ? 'Guardando...' : isEditing ? 'Actualizar' : 'Guardar'}
-            </button>
+
+            <div className="ml-auto flex items-center gap-2">
+              {/* Asignar lotes cuando la compra está APROBADA */}
+              {isEditing && estadoMayus === 'APROBADO' && (
+                <Link
+                  href={route('compras.editar-lotes', props.compra?.id)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <Layers className="h-4 w-4" />
+                  <span className="hidden sm:inline">Asignar lotes</span>
+                </Link>
+              )}
+              {!isEditing && (
+                <button
+                  type="button"
+                  onClick={clearDraft}
+                  title="Descartar el borrador guardado en este navegador"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  <Eraser className="h-4 w-4" />
+                  <span className="hidden sm:inline">Limpiar borrador</span>
+                </button>
+              )}
+              <Link
+                href="/compras"
+                className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Cancelar
+              </Link>
+              <button
+                type="submit"
+                title="Guardar (Ctrl+Enter)"
+                disabled={sinPermiso || processing}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-4 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+              >
+                {processing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Guardando…
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-4 w-4" />
+                    {isEditing ? 'Actualizar compra' : 'Crear compra'}
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </form>

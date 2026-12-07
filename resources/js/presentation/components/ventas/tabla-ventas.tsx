@@ -5,9 +5,37 @@ import { useCajaWarning } from '@/application/hooks/use-caja-warning';
 import ventasService from '@/infrastructure/services/ventas.service';
 import { formatCurrencyWith2Decimals, formatDate } from '@/lib/utils';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/presentation/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/presentation/components/ui/table';
 import { Link, router } from '@inertiajs/react';
-import { Calendar, ChevronDown, ChevronUp, Copy, Eye, FileText, MapPin, Package, Printer, RotateCcw, Trash2 } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    Calendar,
+    CheckCircle2,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    Copy,
+    Eye,
+    FileText,
+    MapPin,
+    MoreHorizontal,
+    Package,
+    Plus,
+    Printer,
+    RotateCcw,
+    Store,
+    Trash2,
+    Truck,
+} from 'lucide-react';
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 import AnularVentaModal from './AnularVentaModal';
@@ -23,7 +51,6 @@ interface TablaVentasProps {
 }
 
 export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
-    console.log('🚀 ~ file: tabla-ventas.tsx:22 ~ TablaVentas ~ ventas:', ventas);
     const { can } = useAuth();
     const { shouldShowBanner: sinCajaAbierta } = useCajaWarning();
     const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
@@ -193,542 +220,415 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
     };
 
     const handleSort = (field: string) => {
-        const currentSortDir = filtros?.sort_by === field && filtros?.sort_dir === 'asc' ? 'desc' : 'asc';
-        ventasService.sort(field, currentSortDir);
+        const nuevoOrden = filtros?.sort_by === field && filtros?.sort_order === 'desc' ? 'asc' : 'desc';
+        ventasService.sort(field, nuevoOrden);
     };
 
-    const getSortIcon = (field: string) => {
-        if (filtros?.sort_by !== field) {
-            return '↕️';
-        }
-        return filtros?.sort_dir === 'asc' ? '↑' : '↓';
+    const SortIcon = ({ field }: { field: string }) => {
+        const activo = (filtros?.sort_by || 'id') === field;
+        if (!activo) return <ArrowUpDown className="h-3 w-3 opacity-40" />;
+        return (filtros?.sort_order || 'desc') === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
     };
 
-    // ✅ NUEVO: Icono diferencial para tipo de pago
-    const getTipoPagoIcon = (codigo?: string): string => {
-        const iconMap: { [key: string]: string } = {
-            EFECTIVO: '💵',
-            TRANSFERENCIA: '🏦',
-            QR: '📱',
-            TARJETA: '💳',
-            CHEQUE: '📄',
-            DEPOSITO: '🏧',
-        };
-        return iconMap[codigo || ''] || '💳';
-    };
+    const TH = 'h-9 px-3 text-left text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
+    const TH_SORT = `${TH} cursor-pointer select-none transition hover:text-slate-900 dark:hover:text-white`;
+    const ICON_BTN =
+        'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white';
+
+    const totalNumero = (v: Venta) => (typeof v.total === 'string' ? parseFloat(v.total) : Number(v.total || 0));
+    const monedaPagina = ventas.data?.[0]?.moneda?.codigo;
+    const sumaPagina = (ventas.data || [])
+        .filter((v) => v.estado_documento?.codigo !== 'ANULADO')
+        .reduce((acc, v) => acc + totalNumero(v), 0);
+
+    const fechaCorta = (iso?: string) =>
+        iso ? new Date(iso).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+    const horaCorta = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : '');
 
     if (!ventas.data || ventas.data.length === 0) {
+        const conFiltros = Object.entries(filtros || {}).some(
+            ([k, v]) => !['sort_by', 'sort_order', 'fecha_desde', 'fecha_hasta'].includes(k) && v !== undefined && v !== null && v !== '',
+        );
         return (
-            <div className="rounded-lg border border-gray-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                <div className="p-8 text-center">
-                    <FileText className="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-white">No hay ventas</h3>
-                    <p className="mt-1 text-sm text-gray-500 dark:text-zinc-400">
-                        {Object.keys(filtros || {}).length > 0
-                            ? 'No se encontraron ventas con los filtros aplicados.'
-                            : 'Comienza creando tu primera venta.'}
-                    </p>
-                    <div className="mt-6">
-                        <Link
-                            href="/ventas/create"
-                            className="inline-flex items-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
-                        >
-                            <FileText className="mr-2 h-4 w-4" />
-                            Nueva venta
-                        </Link>
-                    </div>
+            <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-700 dark:bg-slate-900">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
+                    <FileText className="h-5 w-5 text-slate-500 dark:text-slate-400" />
                 </div>
+                <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">No hay ventas para mostrar</h3>
+                <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
+                    {conFiltros
+                        ? 'Ninguna venta coincide con la búsqueda o los filtros aplicados. Prueba ampliar el rango de fechas.'
+                        : 'No se registraron ventas en el periodo seleccionado.'}
+                </p>
+                {can('ventas.create') && (
+                    <Link
+                        href="/ventas/create"
+                        className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                    >
+                        <Plus className="h-3.5 w-3.5" />
+                        Nueva venta
+                    </Link>
+                )}
             </div>
         );
     }
 
     return (
-        <div className="rounded-lg border border-gray-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-            {/* Header con información de paginación */}
-            <div className="border-b border-gray-200 px-2 py-3 dark:border-zinc-700">
-                <div className="flex items-center justify-between">
-                    <div className="text-sm text-gray-700 dark:text-gray-300">
-                        Mostrando <span className="font-medium">{ventas.from}</span> - <span className="font-medium">{ventas.to}</span> de{' '}
-                        <span className="font-medium">{ventas.total}</span> ventas
-                    </div>
-
-                    <div className="flex items-center space-x-2">
-                        <select
-                            value={filtros?.per_page || 15}
-                            onChange={(e) => ventasService.changePerPage(Number(e.target.value))}
-                            className="rounded-md border-gray-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white"
-                        >
-                            <option value={10}>10 por página</option>
-                            <option value={15}>15 por página</option>
-                            <option value={25}>25 por página</option>
-                            <option value={50}>50 por página</option>
-                        </select>
-                    </div>
-                </div>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            {/* Resumen del listado */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
+                <span className="text-slate-600 dark:text-slate-300">
+                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{(ventas.total ?? ventas.data.length).toLocaleString('es-BO')}</span> ventas
+                    {ventas.from != null && (
+                        <span className="text-slate-400 dark:text-slate-500">
+                            {' '}
+                            · {ventas.from}–{ventas.to}
+                        </span>
+                    )}
+                </span>
+                <span className="text-slate-500 dark:text-slate-400">
+                    Suma en página{' '}
+                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{formatCurrencyWith2Decimals(sumaPagina, monedaPagina)}</span>
+                    <span className="text-slate-400 dark:text-slate-500"> (sin anuladas)</span>
+                </span>
+                <label className="ml-auto flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                    Filas
+                    <select
+                        value={ventas.per_page || filtros?.per_page || 50}
+                        onChange={(e) => ventasService.changePerPage(Number(e.target.value))}
+                        className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 tabular-nums dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                    >
+                        {[15, 25, 50, 100].map((n) => (
+                            <option key={n} value={n}>
+                                {n}
+                            </option>
+                        ))}
+                    </select>
+                </label>
             </div>
 
-            {/* Tabla */}
             <div className="overflow-x-auto">
-                <Table className="divide-y divide-gray-200 dark:divide-zinc-700">
-                    <TableHeader className="border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800">
-                        <TableRow className="border-gray-200 dark:border-gray-700">
-                            <TableHead className="px-2 py-2 text-center text-xs tracking-wider text-gray-500 uppercase dark:text-gray-300">
-                                Folio
+                <Table>
+                    <TableHeader className="bg-slate-50 dark:bg-slate-950/50">
+                        <TableRow className="border-slate-200 hover:bg-transparent dark:border-slate-800">
+                            <TableHead className={TH_SORT} onClick={() => handleSort('id')}>
+                                <span className="inline-flex items-center gap-1">
+                                    Folio <SortIcon field="id" />
+                                </span>
                             </TableHead>
-                            <TableHead
-                                className="cursor-pointer px-2 py-2 text-left text-xs tracking-wider text-gray-500 uppercase hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-700"
-                                onClick={() => handleSort('numero')}
-                            >
-                                Estado {getSortIcon('estado_documento.codigo')}
+                            <TableHead className={TH}>Cliente</TableHead>
+                            <TableHead className={TH}>Estado</TableHead>
+                            <TableHead className={TH}>Pago</TableHead>
+                            <TableHead className={TH}>Entrega</TableHead>
+                            <TableHead className={TH}>Creada por</TableHead>
+                            <TableHead className={TH_SORT} onClick={() => handleSort('created_at')}>
+                                <span className="inline-flex items-center gap-1">
+                                    Fecha <SortIcon field="created_at" />
+                                </span>
                             </TableHead>
-                            <TableHead
-                                className="cursor-pointer px-2 py-2 text-left text-xs tracking-wider text-gray-500 uppercase hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-700"
-                                onClick={() => handleSort('cliente_id')}
-                            >
-                                Cliente {getSortIcon('cliente_id')}
+                            <TableHead className={`${TH_SORT} text-right`} onClick={() => handleSort('total')}>
+                                <span className="inline-flex items-center gap-1">
+                                    Total <SortIcon field="total" />
+                                </span>
                             </TableHead>
-                            <TableHead
-                                className="cursor-pointer px-2 py-2 text-left text-xs tracking-wider text-gray-500 uppercase hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-700"
-                                onClick={() => handleSort('total')}
-                            >
-                                Total {getSortIcon('total')}
+                            <TableHead className={`${TH} w-[1%] text-right`}>
+                                <span className="sr-only">Acciones</span>
                             </TableHead>
-                            <TableHead
-                                className="cursor-pointer px-2 py-2 text-left text-xs tracking-wider text-gray-500 uppercase hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-700"
-                                onClick={() => handleSort('efectivo')}
-                            >
-                                Pago {getSortIcon('efectivo')}
-                            </TableHead>
-
-                            {/* preventista */}
-                            {/* <TableHead className="cursor-pointer px-2 py-2 text-left text-xs tracking-wider text-gray-500 uppercase hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-700">
-                                Preventista {getSortIcon('preventista_id')}
-                            </TableHead> */}
-                            {/* creada por */}
-                            <TableHead className="cursor-pointer px-2 py-2 text-left text-xs tracking-wider text-gray-500 uppercase hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-700">
-                                Creada por {getSortIcon('usuario_id')}
-                            </TableHead>
-
-                            <TableHead className="px-2 py-2 text-left text-xs tracking-wider text-gray-500 uppercase dark:text-gray-300">
-                                🕐 Creada
-                            </TableHead>
-                            <TableHead
-                                className="cursor-pointer px-2 py-2 text-left text-xs tracking-wider text-gray-500 uppercase hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-700"
-                                onClick={() => handleSort('requiere_envio')}
-                            >
-                                🚚 Est. Logisitico {getSortIcon('requiere_envio')}
-                            </TableHead>
-                            <TableHead className="px-2 py-2 text-center">-</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {ventas.data.map((venta) => (
-                            <React.Fragment key={venta.id}>
-                                <TableRow className="transition-colors hover:bg-gray-50 dark:hover:bg-zinc-800">
-                                    <TableCell className="text-center text-xs">#{venta.id}</TableCell>
-                                    <TableCell className="px-2 py-2">
-                                        <EstadoVentaBadge
-                                            estado={venta.estado_documento?.codigo || 'PENDIENTE'}
-                                            tamaño="xs"
-                                            conIcono={true}
-                                            mostrarLabel={true}
-                                        />
-                                    </TableCell>
-
-                                    <TableCell className="px-2 py-2">
-                                        <div className="text-xs text-gray-900 dark:text-white">{venta.cliente?.nombre || 'Sin cliente'}</div>
-                                    </TableCell>
-
-                                    <TableCell className="px-2 py-2">
-                                        <div className="text-xs text-gray-900 dark:text-white">
-                                            {typeof venta.total === 'string'
-                                                ? formatCurrencyWith2Decimals(parseFloat(venta.total), venta.moneda?.codigo)
-                                                : formatCurrencyWith2Decimals(venta.total, venta.moneda?.codigo)}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="px-2 py-2 text-left">
-                                        <div className="text-xs text-left text-gray-500 dark:text-gray-400">
-                                            {venta.tipoPago ? (
-                                                <div className="flex items-center space-x-2">
-                                                    <div className="flex h-4 w-4 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/30">
-                                                        <span className="text-xs">{getTipoPagoIcon(venta.tipoPago.codigo)}</span>
-                                                    </div>
-                                                    <div>
-                                                        <p className="font-small text-xs text-gray-900 dark:text-white">{venta.tipoPago.nombre}</p>
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <span className="text-xs text-gray-500 dark:text-gray-400">Sin datos</span>
+                        {ventas.data.map((venta) => {
+                            const anulada = venta.estado_documento?.codigo === 'ANULADO';
+                            const aprobada = venta.estado_documento?.codigo === 'APROBADO';
+                            const expandida = expandedRows.has(Number(venta.id));
+                            const logistica = venta.estadoLogistica as { nombre?: string; color?: string } | null | undefined;
+                            return (
+                                <React.Fragment key={venta.id}>
+                                    <TableRow
+                                        className={`border-slate-100 text-xs transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50 ${
+                                            expandida ? 'bg-slate-50 dark:bg-slate-800/40' : ''
+                                        }`}
+                                    >
+                                        <TableCell className="px-3 py-2 whitespace-nowrap">
+                                            <Link href={ventasService.showUrl(venta.id)} className="font-semibold text-slate-900 tabular-nums hover:underline dark:text-white">
+                                                #{venta.id}
+                                            </Link>
+                                            {venta.numero && <div className="text-[11px] text-slate-400 tabular-nums dark:text-slate-500">{venta.numero}</div>}
+                                        </TableCell>
+                                        <TableCell className="max-w-[240px] px-3 py-2">
+                                            <div className="truncate font-medium text-slate-900 dark:text-white" title={venta.cliente?.nombre}>
+                                                {venta.cliente?.nombre || 'Sin cliente'}
+                                            </div>
+                                            {venta.cliente?.nit && (
+                                                <div className="truncate text-[11px] text-slate-400 tabular-nums dark:text-slate-500">NIT/CI {venta.cliente.nit}</div>
                                             )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="px-2 py-2">
-                                        <div className="truncate text-xs text-gray-900 dark:text-white" title={venta.usuario?.name || 'Sin usuario'}>
-                                            {(venta.usuario?.name || 'Sin usuario').substring(0, 10)}
-                                        </div>
-                                    </TableCell>
-
-                                    {/* ✅ NUEVO: Fecha de Creación */}
-                                    <TableCell className="px-2 py-2">
-                                        <div className="text-xs text-gray-700 dark:text-gray-300">
+                                        </TableCell>
+                                        <TableCell className="px-3 py-2">
+                                            <EstadoDocumentoPill codigo={venta.estado_documento?.codigo || 'PENDIENTE'} nombre={venta.estado_documento?.nombre} />
+                                        </TableCell>
+                                        <TableCell className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                                            {(venta.tipoPago as { nombre?: string } | undefined)?.nombre || <span className="text-slate-400">—</span>}
+                                        </TableCell>
+                                        <TableCell className="px-3 py-2 whitespace-nowrap">
+                                            {venta.requiere_envio ? (
+                                                logistica ? (
+                                                    <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                                                        <span
+                                                            className="h-1.5 w-1.5 rounded-full"
+                                                            style={{ backgroundColor: logistica.color || '#64748b' }}
+                                                        />
+                                                        {logistica.nombre}
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+                                                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                                                        Sin asignar
+                                                    </span>
+                                                )
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                                                    <Store className="h-3.5 w-3.5" />
+                                                    Presencial
+                                                </span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="max-w-[140px] px-3 py-2">
+                                            <div className="truncate text-slate-600 dark:text-slate-400" title={venta.usuario?.name}>
+                                                {venta.usuario?.name || '—'}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="px-3 py-2 whitespace-nowrap">
                                             {venta.created_at ? (
                                                 <>
-                                                    <div>
-                                                        {new Date(venta.created_at).toLocaleDateString('es-BO', {
-                                                            day: 'numeric',
-                                                            month: 'short',
-                                                            year: 'numeric',
-                                                        })}
-                                                    </div>
-                                                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                                                        {new Date(venta.created_at).toLocaleTimeString('es-BO', {
-                                                            hour: '2-digit',
-                                                            minute: '2-digit',
-                                                        })}
-                                                    </div>
+                                                    <div className="text-slate-700 tabular-nums dark:text-slate-300">{fechaCorta(venta.created_at)}</div>
+                                                    <div className="text-[11px] text-slate-400 tabular-nums dark:text-slate-500">{horaCorta(venta.created_at)}</div>
                                                 </>
                                             ) : (
-                                                <span className="text-gray-400">-</span>
+                                                <span className="text-slate-400">—</span>
                                             )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="px-2 py-2">
-                                        <div className="flex flex-wrap items-start">
-                                            {venta.requiere_envio ? (
-                                                <>
-                                                    <div>
-                                                        {venta.estadoLogistica ? (
-                                                            <div
-                                                                className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-white"
-                                                                style={{
-                                                                    backgroundColor: venta.estadoLogistica.color || '#6B7280',
-                                                                }}
-                                                            >
-                                                                {venta.estadoLogistica.icono && <span>{venta.estadoLogistica.icono}</span>}
-                                                                <span>{venta.estadoLogistica.nombre}</span>
-                                                            </div>
-                                                        ) : (
-                                                            <div className="mt-1 text-xs text-orange-600 dark:text-orange-400">Sin asignar</div>
-                                                        )}
-                                                    </div>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <span className="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                                                        🏪 Presencial
-                                                    </span>
-                                                </>
-                                            )}
-                                        </div>
-                                    </TableCell>
-
-                                    <TableCell className="px-2 py-2 text-center text-xs">
-                                        <div className="flex items-center justify-end space-x-2">
-                                            {/* Ver */}
-                                            <Link
-                                                href={ventasService.showUrl(venta.id)}
-                                                className="rounded p-1 text-blue-600 transition-colors hover:bg-blue-50 hover:text-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/20 dark:hover:text-blue-300"
-                                                title="Ver venta"
-                                            >
-                                                <Eye className="h-4 w-4" />
-                                            </Link>
-
-                                            {/* Duplicar - Abre nueva venta prellenada con esta venta (se guarda con id nuevo al confirmar) */}
-                                            {can('ventas.create') && (
-                                                <Link
-                                                    href={`/ventas/${venta.id}/duplicar`}
-                                                    className="rounded p-1 text-green-600 transition-colors hover:bg-green-50 hover:text-green-800 dark:text-green-400 dark:hover:bg-green-900/20 dark:hover:text-green-300"
-                                                    title="Duplicar venta"
-                                                >
-                                                    <Copy className="h-4 w-4" />
+                                        </TableCell>
+                                        <TableCell
+                                            className={`px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums ${
+                                                anulada ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-900 dark:text-white'
+                                            }`}
+                                        >
+                                            {formatCurrencyWith2Decimals(totalNumero(venta), venta.moneda?.codigo)}
+                                        </TableCell>
+                                        <TableCell className="px-2 py-2">
+                                            <div className="flex items-center justify-end gap-0.5">
+                                                <Link href={ventasService.showUrl(venta.id)} className={ICON_BTN} title="Ver venta" aria-label="Ver venta">
+                                                    <Eye className="h-4 w-4" />
                                                 </Link>
-                                            )}
-
-                                            {/* Anular y duplicar - Anula la venta y abre la copia para rehacerla (requiere caja abierta para la copia) */}
-                                            {venta.estado_documento?.codigo === 'APROBADO' && can('ventas.anular') && can('ventas.create') && (
                                                 <button
-                                                    onClick={() => openAnularModal(venta, true)}
-                                                    disabled={sinCajaAbierta}
-                                                    className="rounded p-1 text-amber-600 transition-colors hover:bg-amber-50 hover:text-amber-800 disabled:cursor-not-allowed disabled:opacity-40 dark:text-amber-400 dark:hover:bg-amber-900/20 dark:hover:text-amber-300"
-                                                    title={sinCajaAbierta ? 'Abre la caja para anular y duplicar' : 'Anular y duplicar (para rehacer la venta)'}
+                                                    type="button"
+                                                    onClick={() => setOutputModal({ isOpen: true, venta })}
+                                                    className={ICON_BTN}
+                                                    title="Imprimir o exportar"
+                                                    aria-label="Imprimir o exportar"
                                                 >
-                                                    <RotateCcw className="h-4 w-4" />
+                                                    <Printer className="h-4 w-4" />
                                                 </button>
-                                            )}
-
-                                            {/* Anular - Solo si está APROBADO */}
-                                            {venta.estado_documento?.codigo === 'APROBADO' && (
-                                                <button
-                                                    onClick={() => openAnularModal(venta)}
-                                                    className="rounded p-1 text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-900/20 dark:hover:text-red-300"
-                                                    title="Anular venta"
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </button>
-                                            )}
-
-                                            {/* ✅ Descargar en formato - Usar OutputSelectionModal */}
-                                            <button
-                                                onClick={() => setOutputModal({ isOpen: true, venta })}
-                                                className="rounded p-1 text-gray-600 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:text-gray-400 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-                                                title="Exportar documento"
-                                            >
-                                                <Printer className="h-4 w-4" />
-                                            </button>
-
-                                            {/* Expandir detalles de entrega - Solo si requiere envío */}
-                                            {venta.requiere_envio && (
-                                                <button
-                                                    onClick={() => toggleRowExpanded(Number(venta.id))}
-                                                    className="rounded p-1 transition-colors hover:bg-blue-50 dark:hover:bg-blue-900/20"
-                                                    title="Ver detalles de entrega"
-                                                >
-                                                    {expandedRows.has(Number(venta.id)) ? (
-                                                        <ChevronUp className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                                                    ) : (
-                                                        <ChevronDown className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                                                    )}
-                                                </button>
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-
-                                {/* Fila expandible para detalles de delivery */}
-                                {venta.requiere_envio && expandedRows.has(Number(venta.id)) && (
-                                    <tr className="border-t-2 border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/10">
-                                        <td colSpan={12} className="px-2 py-2">
-                                            <div className="space-y-4">
-                                                {/* ✅ NUEVO: Información de Entrega Asignada */}
-                                                {venta.entrega && (
-                                                    <div className="flex items-start space-x-3 rounded border border-blue-300 bg-blue-100 p-3 dark:border-blue-700 dark:bg-blue-900/20">
-                                                        <Package className="mt-0.5 h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                                                        <div className="flex-1">
-                                                            <h4 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">
-                                                                📦 Entrega Asignada
-                                                            </h4>
-                                                            <div className="flex flex-wrap gap-4 space-y-1 text-xs text-gray-700 dark:text-gray-300">
-                                                                <div>
-                                                                    <span className="font-medium">Folio:</span>
-                                                                    {' #'}
-                                                                    {venta.entrega.id}
-                                                                </div>
-                                                                {venta.entrega.chofer && (
-                                                                    <div>
-                                                                        <span className="font-medium">Chofer:</span>{' '}
-                                                                        {venta.entrega.chofer.name || venta.entrega.chofer.nombre}
-                                                                    </div>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <button type="button" className={ICON_BTN} aria-label="Más acciones">
+                                                            <MoreHorizontal className="h-4 w-4" />
+                                                        </button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" className="w-56">
+                                                        {can('ventas.create') && (
+                                                            <DropdownMenuItem asChild>
+                                                                <Link href={`/ventas/${venta.id}/duplicar`} className="cursor-pointer">
+                                                                    <Copy className="mr-2 h-4 w-4" />
+                                                                    Duplicar venta
+                                                                </Link>
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {venta.requiere_envio && (
+                                                            <DropdownMenuItem onSelect={() => toggleRowExpanded(Number(venta.id))}>
+                                                                <Truck className="mr-2 h-4 w-4" />
+                                                                {expandida ? 'Ocultar entrega' : 'Ver detalles de entrega'}
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {aprobada && (
+                                                            <>
+                                                                <DropdownMenuSeparator />
+                                                                {can('ventas.anular') && can('ventas.create') && (
+                                                                    <DropdownMenuItem disabled={sinCajaAbierta} onSelect={() => openAnularModal(venta, true)}>
+                                                                        <RotateCcw className="mr-2 h-4 w-4" />
+                                                                        <span className="flex flex-col">
+                                                                            Anular y duplicar
+                                                                            {sinCajaAbierta && (
+                                                                                <span className="text-[11px] text-slate-400">Requiere caja abierta</span>
+                                                                            )}
+                                                                        </span>
+                                                                    </DropdownMenuItem>
                                                                 )}
-                                                                {/* entregador */}
-                                                                {venta.entrega.entregador && (
-                                                                    <div>
-                                                                        <span className="font-medium">Entregador:</span>{' '}
-                                                                        {venta.entrega.entregador.name || venta.entrega.entregador.nombre}
-                                                                    </div>
+                                                                <DropdownMenuItem
+                                                                    onSelect={() => openAnularModal(venta)}
+                                                                    className="text-rose-600 focus:bg-rose-50 focus:text-rose-700 dark:text-rose-400 dark:focus:bg-rose-950/40"
+                                                                >
+                                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                                    Anular venta
+                                                                </DropdownMenuItem>
+                                                            </>
+                                                        )}
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                                {venta.requiere_envio ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleRowExpanded(Number(venta.id))}
+                                                        className={ICON_BTN}
+                                                        aria-expanded={expandida}
+                                                        title={expandida ? 'Ocultar entrega' : 'Ver detalles de entrega'}
+                                                        aria-label={expandida ? 'Ocultar entrega' : 'Ver detalles de entrega'}
+                                                    >
+                                                        <ChevronDown className={`h-4 w-4 transition-transform ${expandida ? 'rotate-180' : ''}`} />
+                                                    </button>
+                                                ) : (
+                                                    <span className="w-7" aria-hidden />
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+
+                                    {/* Detalle de entrega */}
+                                    {venta.requiere_envio && expandida && (
+                                        <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/40">
+                                            <td colSpan={9} className="px-3 py-3">
+                                                <div className="grid gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 text-xs sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-800">
+                                                    <DetalleCelda icono={<Package className="h-3.5 w-3.5" />} titulo="Entrega asignada">
+                                                        {venta.entrega ? (
+                                                            <div className="space-y-0.5">
+                                                                <Link
+                                                                    href={`/logistica/entregas/${venta.entrega.id}`}
+                                                                    className="font-semibold text-slate-900 tabular-nums hover:underline dark:text-white"
+                                                                >
+                                                                    #{venta.entrega.id}
+                                                                </Link>
+                                                                {(venta.entrega.chofer?.name || venta.entrega.chofer?.nombre) && (
+                                                                    <div>Chofer: {venta.entrega.chofer.name || venta.entrega.chofer.nombre}</div>
+                                                                )}
+                                                                {(venta.entrega.entregador?.name || venta.entrega.entregador?.nombre) && (
+                                                                    <div>Entregador: {venta.entrega.entregador.name || venta.entrega.entregador.nombre}</div>
                                                                 )}
                                                                 {venta.entrega.vehiculo && (
                                                                     <div>
-                                                                        <span className="font-medium">Vehículo:</span> {venta.entrega.vehiculo.placa}{' '}
-                                                                        ({venta.entrega.vehiculo.marca})
+                                                                        Vehículo: {venta.entrega.vehiculo.placa}
+                                                                        {venta.entrega.vehiculo.marca ? ` · ${venta.entrega.vehiculo.marca}` : ''}
                                                                     </div>
                                                                 )}
                                                                 {venta.entrega.fecha_programada && (
-                                                                    <div>
-                                                                        <span className="font-medium">Fecha Programada:</span>{' '}
-                                                                        {formatDate(String(venta.entrega.fecha_programada))}
-                                                                    </div>
+                                                                    <div>Programada: {formatDate(String(venta.entrega.fecha_programada))}</div>
                                                                 )}
                                                             </div>
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                <div className="flex flex-wrap items-start gap-4">
-                                                    {/* Dirección de entrega */}
-                                                    <div className="flex items-start space-x-3">
-                                                        <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                                                        <div className="flex-1">
-                                                            <h4 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">
-                                                                Dirección de Entrega
-                                                            </h4>
-                                                            <div className="space-y-2">
-                                                                {/* Dirección */}
-                                                                {/* {venta.direccionCliente?.direccion && (
-                                                                    <div>
-                                                                        <p className="text-sm text-gray-700 dark:text-gray-300">
-                                                                            📍 {venta.direccionCliente.direccion}
-                                                                        </p>
-                                                                    </div>
-                                                                )} */}
-
-                                                                {/* Localidad */}
-                                                                {venta.direccionCliente?.localidad && (
-                                                                    <div>
-                                                                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                                                                            🏘️ Localidad: {venta.direccionCliente.localidad}
-                                                                        </p>
-                                                                    </div>
+                                                        ) : (
+                                                            <span className="text-amber-700 dark:text-amber-400">Aún no asignada a una entrega</span>
+                                                        )}
+                                                    </DetalleCelda>
+                                                    <DetalleCelda icono={<MapPin className="h-3.5 w-3.5" />} titulo="Dirección">
+                                                        {venta.direccionCliente ? (
+                                                            <div className="space-y-0.5">
+                                                                {venta.direccionCliente.direccion && (
+                                                                    <div className="text-slate-900 dark:text-white">{venta.direccionCliente.direccion}</div>
                                                                 )}
-
-                                                                {/* Referencias */}
-                                                                {venta.direccionCliente?.referencias && (
-                                                                    <div>
-                                                                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                                                                            🏷️ Referencias: {venta.direccionCliente.referencias}
-                                                                        </p>
-                                                                    </div>
-                                                                )}
-
-                                                                {/* Observaciones */}
-                                                                {venta.direccionCliente?.observaciones && (
-                                                                    <div>
-                                                                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                                                                            📝 Observaciones: {venta.direccionCliente.observaciones}
-                                                                        </p>
-                                                                    </div>
+                                                                {venta.direccionCliente.localidad && <div>{venta.direccionCliente.localidad}</div>}
+                                                                {venta.direccionCliente.observaciones && (
+                                                                    <div className="text-slate-500 dark:text-slate-400">{venta.direccionCliente.observaciones}</div>
                                                                 )}
                                                             </div>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Estado logístico */}
-                                                    <div className="flex items-start space-x-3">
-                                                        <Package className="mt-0.5 h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                                                        <div>
-                                                            <h4 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">
-                                                                Estado Logístico
-                                                            </h4>
-                                                            <div className="flex items-center space-x-3">
-                                                                {/* Badge mejorado del estado */}
-                                                                <EstadoVentaBadge
-                                                                    estado={venta.estado_logistico || 'SIN_ENTREGA'}
-                                                                    tamaño="md"
-                                                                    conIcono={true}
-                                                                    mostrarLabel={true}
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Fecha de entrega prometida */}
-                                                    {venta.fecha_entrega_comprometida && (
-                                                        <div className="flex items-start space-x-3">
-                                                            <Calendar className="mt-0.5 h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                                                            <div>
-                                                                <h4 className="mb-1 text-sm font-semibold text-gray-900 dark:text-white">
-                                                                    Fecha Prometida de Entrega
-                                                                </h4>
-                                                                <p className="text-sm text-gray-700 dark:text-gray-300">
-                                                                    {formatDate(String(venta.fecha_entrega_comprometida))}
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                    )}
-
-                                                    {/* Peso de la venta */}
-                                                    {venta.peso_total_estimado && (
-                                                        <div className="flex items-start space-x-3">
-                                                            <Package className="mt-0.5 h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                                                            <div>
-                                                                <h4 className="mb-1 text-sm font-semibold text-gray-900 dark:text-white">
-                                                                    Peso Total Estimado
-                                                                </h4>
-                                                                <p className="text-sm text-gray-700 dark:text-gray-300">
-                                                                    {Number(venta.peso_total_estimado).toFixed(2)} kg
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                    )}
-
-                                                    {/* ✅ Botón para ver todas las confirmaciones de entrega */}
-                                                    {venta.entregaConfirmacion && (
-                                                        <div className="flex items-start">
-                                                            <div className="flex-1">
-                                                                <button
-                                                                    onClick={() => {
-                                                                        setSelectedVentaForConfirmaciones(venta);
-                                                                        setShowConfirmacionesModal(true);
-                                                                    }}
-                                                                    className="inline-flex items-center rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600"
-                                                                >
-                                                                    ✓ Ver Confirmaciones
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    )}
+                                                        ) : (
+                                                            <span className="text-slate-400">Sin dirección registrada</span>
+                                                        )}
+                                                    </DetalleCelda>
+                                                    <DetalleCelda icono={<Truck className="h-3.5 w-3.5" />} titulo="Estado logístico">
+                                                        <EstadoVentaBadge estado={venta.estado_logistico || 'SIN_ENTREGA'} tamaño="sm" conIcono={false} mostrarLabel />
+                                                        {venta.peso_total_estimado ? (
+                                                            <div className="mt-1 tabular-nums">Peso estimado: {Number(venta.peso_total_estimado).toFixed(2)} kg</div>
+                                                        ) : null}
+                                                    </DetalleCelda>
+                                                    <DetalleCelda icono={<Calendar className="h-3.5 w-3.5" />} titulo="Compromiso">
+                                                        {venta.fecha_entrega_comprometida ? (
+                                                            <div className="text-slate-900 dark:text-white">{formatDate(String(venta.fecha_entrega_comprometida))}</div>
+                                                        ) : (
+                                                            <span className="text-slate-400">Sin fecha comprometida</span>
+                                                        )}
+                                                        {venta.entregaConfirmacion && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setSelectedVentaForConfirmaciones(venta);
+                                                                    setShowConfirmacionesModal(true);
+                                                                }}
+                                                                className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                                            >
+                                                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                                                Ver confirmaciones
+                                                            </button>
+                                                        )}
+                                                    </DetalleCelda>
                                                 </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
-                            </React.Fragment>
-                        ))}
+                                            </td>
+                                        </tr>
+                                    )}
+                                </React.Fragment>
+                            );
+                        })}
                     </TableBody>
                 </Table>
             </div>
 
             {/* Paginación */}
             {ventas.last_page > 1 && (
-                <div className="border-t border-gray-200 px-4 py-3 dark:border-zinc-700">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                            <button
-                                onClick={() => ventasService.goToPage(ventas.current_page - 1)}
-                                disabled={ventas.current_page <= 1}
-                                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-gray-400 dark:hover:bg-zinc-700"
-                            >
-                                Anterior
-                            </button>
-
-                            <div className="flex items-center space-x-1">
-                                {/* Renderizar números de página */}
-                                {(() => {
-                                    const maxButtons = 5;
-                                    let startPage = Math.max(1, ventas.current_page - Math.floor(maxButtons / 2));
-                                    const endPage = Math.min(ventas.last_page, startPage + maxButtons - 1);
-
-                                    // Ajustar si estamos cerca del final
-                                    if (endPage - startPage < maxButtons - 1) {
-                                        startPage = Math.max(1, endPage - maxButtons + 1);
-                                    }
-
-                                    const pages = [];
-                                    for (let i = startPage; i <= endPage; i++) {
-                                        pages.push(i);
-                                    }
-
-                                    return pages.map((pageNum) => (
-                                        <button
-                                            key={pageNum}
-                                            onClick={() => ventasService.goToPage(pageNum)}
-                                            className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                                                pageNum === ventas.current_page
-                                                    ? 'bg-blue-600 text-white'
-                                                    : 'border border-gray-300 bg-white text-gray-500 hover:bg-gray-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-gray-400 dark:hover:bg-zinc-700'
-                                            }`}
-                                        >
-                                            {pageNum}
-                                        </button>
-                                    ));
-                                })()}
-                            </div>
-
-                            <button
-                                onClick={() => ventasService.goToPage(ventas.current_page + 1)}
-                                disabled={ventas.current_page >= ventas.last_page}
-                                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-gray-400 dark:hover:bg-zinc-700"
-                            >
-                                Siguiente
-                            </button>
-                        </div>
-
-                        <div className="text-sm text-gray-700 dark:text-gray-300">
-                            Página {ventas.current_page} de {ventas.last_page}
-                        </div>
+                <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
+                    <span className="text-slate-500 tabular-nums dark:text-slate-400">
+                        Página {ventas.current_page} de {ventas.last_page}
+                    </span>
+                    <div className="flex items-center gap-1">
+                        <button
+                            type="button"
+                            onClick={() => ventasService.goToPage(ventas.current_page - 1)}
+                            disabled={ventas.current_page <= 1}
+                            className={`${ICON_BTN} border border-slate-200 disabled:pointer-events-none disabled:opacity-40 dark:border-slate-700`}
+                            aria-label="Página anterior"
+                        >
+                            <ChevronLeft className="h-4 w-4" />
+                        </button>
+                        {(() => {
+                            const maxButtons = 5;
+                            let startPage = Math.max(1, ventas.current_page - Math.floor(maxButtons / 2));
+                            const endPage = Math.min(ventas.last_page, startPage + maxButtons - 1);
+                            if (endPage - startPage < maxButtons - 1) startPage = Math.max(1, endPage - maxButtons + 1);
+                            const pages: number[] = [];
+                            for (let i = startPage; i <= endPage; i++) pages.push(i);
+                            return pages.map((pageNum) => (
+                                <button
+                                    key={pageNum}
+                                    type="button"
+                                    onClick={() => ventasService.goToPage(pageNum)}
+                                    aria-current={pageNum === ventas.current_page ? 'page' : undefined}
+                                    className={`h-7 min-w-7 rounded-md px-2 font-medium tabular-nums transition ${
+                                        pageNum === ventas.current_page
+                                            ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                                            : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                    }`}
+                                >
+                                    {pageNum}
+                                </button>
+                            ));
+                        })()}
+                        <button
+                            type="button"
+                            onClick={() => ventasService.goToPage(ventas.current_page + 1)}
+                            disabled={ventas.current_page >= ventas.last_page}
+                            className={`${ICON_BTN} border border-slate-200 disabled:pointer-events-none disabled:opacity-40 dark:border-slate-700`}
+                            aria-label="Página siguiente"
+                        >
+                            <ChevronRight className="h-4 w-4" />
+                        </button>
                     </div>
                 </div>
             )}
-
             {/* Modal de anulación */}
             <AnularVentaModal
                 isOpen={anularModal.isOpen}
@@ -782,6 +682,51 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                     venta={selectedVentaForConfirmaciones}
                 />
             )}
+        </div>
+    );
+}
+
+const TONOS_ESTADO: Record<string, string> = {
+    APROBADO: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900',
+    PENDIENTE: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900',
+    BORRADOR: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+    ANULADO: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900',
+    CANCELADA: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900',
+    FACTURADA: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-900',
+    PAGADA: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-900',
+};
+
+const ETIQUETAS_ESTADO: Record<string, string> = {
+    APROBADO: 'Aprobada',
+    PENDIENTE: 'Pendiente',
+    BORRADOR: 'Borrador',
+    ANULADO: 'Anulada',
+    CANCELADA: 'Cancelada',
+    FACTURADA: 'Facturada',
+    PAGADA: 'Pagada',
+};
+
+function EstadoDocumentoPill({ codigo, nombre }: { codigo: string; nombre?: string }) {
+    const clave = codigo.toUpperCase();
+    return (
+        <span
+            className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset ${
+                TONOS_ESTADO[clave] ?? TONOS_ESTADO.BORRADOR
+            }`}
+        >
+            {ETIQUETAS_ESTADO[clave] ?? nombre ?? codigo}
+        </span>
+    );
+}
+
+function DetalleCelda({ icono, titulo, children }: { icono: React.ReactNode; titulo: string; children: React.ReactNode }) {
+    return (
+        <div className="bg-white p-3 text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                {icono}
+                {titulo}
+            </div>
+            {children}
         </div>
     );
 }

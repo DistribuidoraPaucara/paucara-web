@@ -52,6 +52,9 @@ export function useProformaFilters(initialPaginationInfo: any) {
     const [filtroFechaEntregaSolicitadaHasta, setFiltroFechaEntregaSolicitadaHasta] = useState(urlParams.get('fecha_entrega_solicitada_hasta') || '');
     const [filtroHoraEntregaSolicitadaDesde, setFiltroHoraEntregaSolicitadaDesde] = useState(urlParams.get('hora_entrega_solicitada_desde') || '');
     const [filtroHoraEntregaSolicitadaHasta, setFiltroHoraEntregaSolicitadaHasta] = useState(urlParams.get('hora_entrega_solicitada_hasta') || '');
+    // Sin filtro de fecha, el backend muestra solo las entregas de hoy; esta bandera
+    // pide explícitamente todas las fechas (se activa al limpiar filtros o "Mostrar todas").
+    const [todasLasFechas, setTodasLasFechas] = useState(urlParams.get('todas_fechas') === '1');
     const [debounceTimeout, setDebounceTimeout] = useState<NodeJS.Timeout | null>(null);
     const [paginationInfo, setPaginationInfo] = useState(initialPaginationInfo);
 
@@ -137,6 +140,10 @@ export function useProformaFilters(initialPaginationInfo: any) {
             params.hora_entrega_solicitada_hasta = filtroHoraEntregaSolicitadaHasta;
         }
 
+        if (todasLasFechas) {
+            params.todas_fechas = '1';
+        }
+
         // Actualizar paginación inmediatamente (CRITICAL FIX: evitar race condition)
         setPaginationInfo((prev: any) => ({
             ...prev,
@@ -147,7 +154,7 @@ export function useProformaFilters(initialPaginationInfo: any) {
 
         // Use FilterService for navigation (proper service layer abstraction)
         FilterService.navigateProformaFilters(params);
-    }, [filtroEstadoProforma, searchProforma, soloVencidas, filtroLocalidad, filtroTipoEntrega, filtroPoliticaPago, filtroEstadoLogistica, filtroCoordinacionCompletada, filtroUsuarioAprobador, filtroFechaVencimientoDesde, filtroFechaVencimientoHasta, filtroFechaCreacionDesde, filtroFechaCreacionHasta, filtroFechaEntregaSolicitadaDesde, filtroFechaEntregaSolicitadaHasta, filtroHoraEntregaSolicitadaDesde, filtroHoraEntregaSolicitadaHasta]);
+    }, [filtroEstadoProforma, searchProforma, soloVencidas, filtroLocalidad, filtroTipoEntrega, filtroPoliticaPago, filtroEstadoLogistica, filtroCoordinacionCompletada, filtroUsuarioAprobador, filtroFechaVencimientoDesde, filtroFechaVencimientoHasta, filtroFechaCreacionDesde, filtroFechaCreacionHasta, filtroFechaEntregaSolicitadaDesde, filtroFechaEntregaSolicitadaHasta, filtroHoraEntregaSolicitadaDesde, filtroHoraEntregaSolicitadaHasta, todasLasFechas]);
 
     // Aplicar filtros con debounce
     useEffect(() => {
@@ -164,7 +171,7 @@ export function useProformaFilters(initialPaginationInfo: any) {
         return () => {
             if (timeout) clearTimeout(timeout);
         };
-    }, [filtroEstadoProforma, soloVencidas, searchProforma, filtroLocalidad, filtroTipoEntrega, filtroPoliticaPago, filtroEstadoLogistica, filtroCoordinacionCompletada, filtroUsuarioAprobador, filtroFechaVencimientoDesde, filtroFechaVencimientoHasta, filtroFechaCreacionDesde, filtroFechaCreacionHasta, filtroFechaEntregaSolicitadaDesde, filtroFechaEntregaSolicitadaHasta, filtroHoraEntregaSolicitadaDesde, filtroHoraEntregaSolicitadaHasta, aplicarFiltros]);
+    }, [filtroEstadoProforma, soloVencidas, searchProforma, filtroLocalidad, filtroTipoEntrega, filtroPoliticaPago, filtroEstadoLogistica, filtroCoordinacionCompletada, filtroUsuarioAprobador, filtroFechaVencimientoDesde, filtroFechaVencimientoHasta, filtroFechaCreacionDesde, filtroFechaCreacionHasta, filtroFechaEntregaSolicitadaDesde, filtroFechaEntregaSolicitadaHasta, filtroHoraEntregaSolicitadaDesde, filtroHoraEntregaSolicitadaHasta, todasLasFechas, aplicarFiltros]);
 
     // Cambiar página
     const cambiarPagina = (page: number) => {
@@ -206,6 +213,8 @@ export function useProformaFilters(initialPaginationInfo: any) {
         setFiltroHoraEntregaSolicitadaDesde,
         filtroHoraEntregaSolicitadaHasta,
         setFiltroHoraEntregaSolicitadaHasta,
+        todasLasFechas,
+        setTodasLasFechas,
         paginationInfo,
         setPaginationInfo,
         cambiarPagina,

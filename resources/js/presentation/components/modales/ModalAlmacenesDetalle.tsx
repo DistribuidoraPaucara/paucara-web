@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { X, Plus, Trash2 } from 'lucide-react';
-import { Button } from '@/presentation/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
+import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 interface AlmacenItem {
     almacenes_prestables_id: number;
@@ -19,7 +19,7 @@ interface ModalAlmacenesDetalleProps {
         cantidad_disponible: number;
     }>;
     almacenesActuales?: AlmacenItem[];
-    // Nuevos props para canastilla/embases
+    // Canastilla: sus embases se reparten en los mismos almacenes (cantidad × capacidad)
     esCanastilla?: boolean;
     capacidadCanastilla?: number;
     embaseNombre?: string;
@@ -28,6 +28,8 @@ interface ModalAlmacenesDetalleProps {
         cantidad_disponible: number;
     }>;
 }
+
+const n = (v: number) => v.toLocaleString('es-BO');
 
 export default function ModalAlmacenesDetalle({
     isOpen,
@@ -43,328 +45,197 @@ export default function ModalAlmacenesDetalle({
     embaseNombre = '',
     embaseStockDisponible = [],
 }: ModalAlmacenesDetalleProps) {
-    const [almacenesSeleccionados, setAlmacenesSeleccionados] = useState<AlmacenItem[]>(almacenesActuales);
-    const [almacenesEmbase, setAlmacenesEmbase] = useState<AlmacenItem[]>([]);
+    const [filas, setFilas] = useState<AlmacenItem[]>([]);
 
+    // Copia propia al abrir: editar aquí no toca el estado del formulario hasta guardar
     useEffect(() => {
-        if (isOpen) {
-            console.log('🔓 Modal Abierto - Información de Almacenes:', {
-                prestableNombre,
-                cantidadTotal,
-                almacenesDisponibles: almacenes,
-                stockDisponible: stockDisponible,
-                almacenesActuales: almacenesActuales,
-                esCanastilla,
-                capacidadCanastilla,
-                embaseNombre,
-                embaseStockDisponible,
-            });
+        if (isOpen) setFilas(almacenesActuales.map((a) => ({ ...a })));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen]);
 
-            // ✅ LOG adicional para debug de stock
-            console.log('%c📊 STOCK DISPONIBLE RECIBIDO:', 'color: #ff6600; font-weight: bold');
-            if (stockDisponible && stockDisponible.length > 0) {
-                console.table(stockDisponible);
-            } else {
-                console.warn('⚠️ SIN STOCK DISPONIBLE - Array vacío o undefined');
-            }
+    const disponibleEn = (lista: typeof stockDisponible, almacenId: number) =>
+        Number(lista.find((s) => Number(s.almacenes_prestables_id) === Number(almacenId))?.cantidad_disponible || 0);
 
-            // Usar solo los almacenes actuales, sin pre-cargar
-            const almacenesAMostrar = almacenesActuales.length > 0 ? almacenesActuales : [];
+    const embases: AlmacenItem[] =
+        esCanastilla && capacidadCanastilla ? filas.map((f) => ({ almacenes_prestables_id: f.almacenes_prestables_id, cantidad: f.cantidad * capacidadCanastilla })) : [];
 
-            console.log('📋 Almacenes a mostrar:', almacenesAMostrar.length > 0 ? almacenesAMostrar : 'Ninguno (modal vacío)');
+    const cambiar = (idx: number, cambios: Partial<AlmacenItem>) => setFilas((prev) => prev.map((f, i) => (i === idx ? { ...f, ...cambios } : f)));
 
-            setAlmacenesSeleccionados(almacenesAMostrar);
-
-            // Si es canastilla, calcular embases
-            if (esCanastilla && almacenesAMostrar.length > 0) {
-                calcularEmbasesAutomatico(almacenesAMostrar);
-            } else {
-                setAlmacenesEmbase([]);
-            }
-        }
-    }, [isOpen, almacenesActuales, esCanastilla, capacidadCanastilla, prestableNombre, cantidadTotal]);
-
-    // Calcular almacenes de embase basado en canastilla
-    const calcularEmbasesAutomatico = (almacenesCanastilla: AlmacenItem[]) => {
-        if (!esCanastilla || !capacidadCanastilla) return;
-
-        const almacenesCalculados = almacenesCanastilla.map(almData => ({
-            almacenes_prestables_id: almData.almacenes_prestables_id,
-            cantidad: almData.cantidad * capacidadCanastilla,
-        }));
-
-        setAlmacenesEmbase(almacenesCalculados);
+    const agregar = () => {
+        const usados = new Set(filas.map((f) => Number(f.almacenes_prestables_id)));
+        const libre = almacenes.find((a) => !usados.has(a.id));
+        if (!libre) return;
+        const pendiente = Math.max(0, cantidadTotal - filas.reduce((s, f) => s + f.cantidad, 0));
+        setFilas((prev) => [...prev, { almacenes_prestables_id: libre.id, cantidad: pendiente || 1 }]);
     };
 
-    const handleAgregarAlmacen = () => {
-        if (almacenesSeleccionados.length < almacenes.length) {
-            const almacenesUsados = almacenesSeleccionados.map(a => a.almacenes_prestables_id);
-            const proximoAlmacen = almacenes.find(a => !almacenesUsados.includes(a.id));
-            if (proximoAlmacen) {
-                console.log('➕ Agregando Almacén:', {
-                    nombre: proximoAlmacen.nombre,
-                    id: proximoAlmacen.id,
-                    stockDisponible: stockDisponible.find(s => s.almacenes_prestables_id === proximoAlmacen.id)?.cantidad_disponible,
-                });
-                setAlmacenesSeleccionados([...almacenesSeleccionados, {
-                    almacenes_prestables_id: proximoAlmacen.id,
-                    cantidad: 1,
-                }]);
-            }
-        }
+    const distribuido = filas.reduce((s, f) => s + f.cantidad, 0);
+    const faltan = cantidadTotal - distribuido;
+    const sinStock = filas.some((f) => f.cantidad > disponibleEn(stockDisponible, f.almacenes_prestables_id));
+    // Se permite repartir menos que el total (devoluciones parciales); nunca más
+    const esValido = filas.length > 0 && distribuido > 0 && distribuido <= cantidadTotal;
+    const pct = cantidadTotal > 0 ? Math.min(100, (distribuido / cantidadTotal) * 100) : 0;
+
+    const guardar = () => {
+        if (!esValido) return;
+        onSave(filas, esCanastilla ? embases : undefined);
+        onClose();
     };
-
-    const handleActualizarCantidad = (index: number, cantidad: number) => {
-        const nuevos = [...almacenesSeleccionados];
-        const almacenActualizado = almacenes.find(a => a.id === nuevos[index].almacenes_prestables_id);
-
-        console.log('📝 Cantidad Actualizada:', {
-            almacen: almacenActualizado?.nombre,
-            cantidadAnterior: nuevos[index].cantidad,
-            cantidadNueva: cantidad,
-            stockDisponible: stockDisponible.find(s => s.almacenes_prestables_id === nuevos[index].almacenes_prestables_id)?.cantidad_disponible,
-        });
-
-        nuevos[index].cantidad = cantidad;
-        setAlmacenesSeleccionados(nuevos);
-
-        // Si es canastilla, recalcular embases automáticamente
-        if (esCanastilla) {
-            console.log('🔖 Recalculando embases...');
-            calcularEmbasesAutomatico(nuevos);
-        }
-    };
-
-    const handleEliminarAlmacen = (index: number) => {
-        const almacenAEliminar = almacenesSeleccionados[index];
-        const almacenInfo = almacenes.find(a => a.id === almacenAEliminar.almacenes_prestables_id);
-        console.log('❌ Eliminando Almacén:', {
-            nombre: almacenInfo?.nombre,
-            id: almacenInfo?.id,
-            cantidad: almacenAEliminar.cantidad,
-        });
-        setAlmacenesSeleccionados(almacenesSeleccionados.filter((_, i) => i !== index));
-    };
-
-    const cantidadDistribuida = almacenesSeleccionados.reduce((sum, a) => sum + a.cantidad, 0);
-    // ✅ MODIFICADO: Permitir devoluciones parciales (cantidadDistribuida <= cantidadTotal)
-    const esValido = cantidadDistribuida > 0 && cantidadDistribuida <= cantidadTotal && almacenesSeleccionados.length > 0;
-
-    const handleGuardar = () => {
-        if (esValido) {
-            console.log('💾 Guardando Almacenes:', {
-                canastilla: {
-                    almacenes: almacenesSeleccionados.map(a => ({
-                        nombre: almacenes.find(al => al.id === a.almacenes_prestables_id)?.nombre,
-                        cantidad: a.cantidad,
-                    })),
-                    cantidadTotal: cantidadDistribuida,
-                },
-                ...(esCanastilla && {
-                    embases: {
-                        almacenes: almacenesEmbase.map(a => ({
-                            nombre: almacenes.find(al => al.id === a.almacenes_prestables_id)?.nombre,
-                            cantidad: a.cantidad,
-                        })),
-                        cantidadTotal: almacenesEmbase.reduce((sum, a) => sum + a.cantidad, 0),
-                    },
-                }),
-            });
-            onSave(almacenesSeleccionados, esCanastilla ? almacenesEmbase : undefined);
-            onClose();
-        }
-    };
-
-    if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
-                {/* Encabezado */}
-                <div className="sticky top-0 flex justify-between items-center p-6 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+        <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
+            <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-md">
+                <DialogHeader className="border-b border-slate-200 px-5 py-4 text-left dark:border-slate-800">
+                    <DialogTitle className="text-base font-semibold text-slate-900 dark:text-slate-100">Repartir entre almacenes</DialogTitle>
+                    <DialogDescription className="text-[13px] text-slate-500 dark:text-slate-400">
+                        {prestableNombre} · {n(cantidadTotal)} en total
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                    {/* Filas */}
                     <div>
-                        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                            🏭 Seleccionar Almacenes
-                        </h2>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                            {prestableNombre}
-                        </p>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                    >
-                        <X size={20} />
-                    </button>
-                </div>
-
-                {/* Contenido */}
-                <div className="p-6 space-y-4">
-                    {/* Cantidad Total */}
-                    <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-                        <div className="text-sm text-blue-700 dark:text-blue-300 font-medium">
-                            Cantidad Total Requerida
+                        <div className="mb-1.5 grid grid-cols-[minmax(0,1fr)_88px_32px] gap-2 text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                            <span>Almacén</span>
+                            <span className="text-right">Cantidad</span>
+                            <span />
                         </div>
-                        <div className="text-2xl font-bold text-blue-900 dark:text-blue-100 mt-2">
-                            {cantidadTotal}
-                        </div>
-                    </div>
-
-                    {/* Distribución de Almacenes */}
-                    <div>
-                        <label className="text-sm font-semibold text-gray-900 dark:text-white">
-                            Distribución por Almacén
-                        </label>
-                        <div className="mt-3 space-y-2">
-                            {almacenesSeleccionados.map((almacenData, idx) => {
-                                const almacenInfo = almacenes.find(a => a.id === almacenData.almacenes_prestables_id);
-                                const stockInfo = stockDisponible.find(s => s.almacenes_prestables_id === almacenData.almacenes_prestables_id);
-                                const disponible = stockInfo?.cantidad_disponible || 0;
-                                const esValida = almacenData.cantidad <= disponible;
-
+                        {filas.length === 0 && (
+                            <p className="rounded-md border border-dashed border-slate-300 px-3 py-3 text-center text-[13px] text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                                Agrega al menos un almacén.
+                            </p>
+                        )}
+                        <div className="space-y-2">
+                            {filas.map((f, idx) => {
+                                const disponible = disponibleEn(stockDisponible, f.almacenes_prestables_id);
+                                const excede = f.cantidad > disponible;
+                                const usadosEnOtras = new Set(filas.filter((_, i) => i !== idx).map((x) => Number(x.almacenes_prestables_id)));
                                 return (
-                                    <div key={idx} className="flex gap-2 items-center">
-                                        <select
-                                            value={almacenData.almacenes_prestables_id}
-                                            onChange={(e) => {
-                                                const nuevos = [...almacenesSeleccionados];
-                                                nuevos[idx].almacenes_prestables_id = parseInt(e.target.value);
-                                                setAlmacenesSeleccionados(nuevos);
-                                            }}
-                                            className="flex-1 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-white text-sm"
-                                        >
-                                            {almacenes.map(a => (
-                                                <option key={a.id} value={a.id}>
-                                                    {a.nombre}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <div className="flex items-center gap-1">
+                                    <div key={idx}>
+                                        <div className="grid grid-cols-[minmax(0,1fr)_88px_32px] items-center gap-2">
+                                            <select
+                                                value={f.almacenes_prestables_id}
+                                                onChange={(e) => cambiar(idx, { almacenes_prestables_id: parseInt(e.target.value) })}
+                                                className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm! text-slate-900 focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                            >
+                                                {almacenes.map((a) => (
+                                                    <option key={a.id} value={a.id} disabled={usadosEnOtras.has(a.id)}>
+                                                        {a.nombre}
+                                                    </option>
+                                                ))}
+                                            </select>
                                             <input
-                                                type="number"
-                                                min="1"
-                                                max={disponible}
-                                                value={almacenData.cantidad}
-                                                onChange={(e) => handleActualizarCantidad(idx, parseInt(e.target.value) || 0)}
-                                                className={`w-16 px-2 py-1 border rounded text-center text-sm font-medium ${
-                                                    esValida
-                                                        ? 'border-green-300 bg-green-50 dark:border-green-700 dark:bg-green-900/20 text-green-900 dark:text-green-100'
-                                                        : 'border-red-300 bg-red-50 dark:border-red-700 dark:bg-red-900/20 text-red-900 dark:text-red-100'
+                                                type="text"
+                                                inputMode="numeric"
+                                                value={f.cantidad}
+                                                onChange={(e) => {
+                                                    const v = e.target.value;
+                                                    if (v === '' || /^\d+$/.test(v)) cambiar(idx, { cantidad: v === '' ? 0 : parseInt(v) });
+                                                }}
+                                                onFocus={(e) => e.target.select()}
+                                                className={`h-9 w-full rounded-md border bg-white px-2 text-right text-sm! font-medium tabular-nums focus:outline-none dark:bg-slate-900 ${
+                                                    excede
+                                                        ? 'border-rose-300 text-rose-700 focus:border-rose-400 dark:border-rose-800 dark:text-rose-300'
+                                                        : 'border-slate-200 text-slate-900 focus:border-slate-400 dark:border-slate-700 dark:text-slate-100'
                                                 }`}
                                             />
-                                            <span className="text-xs text-gray-500 dark:text-gray-400">
-                                                / {disponible}
-                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setFilas((prev) => prev.filter((_, i) => i !== idx))}
+                                                title="Quitar almacén"
+                                                className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30"
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
                                         </div>
-                                        <button
-                                            onClick={() => handleEliminarAlmacen(idx)}
-                                            className="text-red-400 hover:text-red-600 dark:hover:text-red-300 p-1"
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
+                                        <p className={`mt-0.5 text-[12px] tabular-nums ${excede ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                                            {excede ? `Solo hay ${n(disponible)} disponibles` : `${n(disponible)} disponibles`}
+                                        </p>
                                     </div>
                                 );
                             })}
                         </div>
+                        {filas.length < almacenes.length && (
+                            <button
+                                type="button"
+                                onClick={agregar}
+                                className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+                            >
+                                <Plus className="h-3.5 w-3.5" /> Agregar almacén
+                            </button>
+                        )}
                     </div>
 
-                    {/* Botón Agregar Almacén */}
-                    {almacenesSeleccionados.length < almacenes.length && (
-                        <button
-                            onClick={handleAgregarAlmacen}
-                            className="w-full flex items-center justify-center gap-2 px-3 py-2 border border-dashed border-blue-300 dark:border-blue-700 rounded text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 text-sm font-medium transition"
-                        >
-                            <Plus size={16} />
-                            Agregar Almacén
-                        </button>
-                    )}
-
-                    {/* Sección de Embases (solo si es canastilla) */}
-                    {esCanastilla && almacenesEmbase.length > 0 && (
-                        <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
-                            <div className="text-sm font-semibold text-green-700 dark:text-green-300 mb-3">
-                                🔖 Embases Automáticos: {embaseNombre}
-                            </div>
-                            <div className="text-xs text-green-600 dark:text-green-400 mb-3">
-                                Cantidad: {almacenesEmbase.reduce((sum, a) => sum + a.cantidad, 0)}
-                                ({capacidadCanastilla} × {cantidadTotal})
-                            </div>
-                            <div className="space-y-2">
-                                {almacenesEmbase.map((almacenData, idx) => {
-                                    const almacenInfo = almacenes.find(a => a.id === almacenData.almacenes_prestables_id);
-                                    const stockInfo = embaseStockDisponible.find(s => s.almacenes_prestables_id === almacenData.almacenes_prestables_id);
-                                    const disponible = stockInfo?.cantidad_disponible || 0;
-                                    const esValida = almacenData.cantidad <= disponible;
-
+                    {/* Embases que acompañan a la canastilla */}
+                    {esCanastilla && embases.length > 0 && (
+                        <div className="rounded-lg border border-slate-200 dark:border-slate-800">
+                            <p className="border-b border-slate-200 px-3 py-2 text-[13px] dark:border-slate-800">
+                                <span className="font-medium text-slate-800 dark:text-slate-200">{embaseNombre || 'Embases'}</span>
+                                <span className="text-slate-500 dark:text-slate-400">
+                                    {' '}
+                                    · {n(embases.reduce((s, e) => s + e.cantidad, 0))} ({capacidadCanastilla} por canastilla)
+                                </span>
+                            </p>
+                            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {embases.map((e, i) => {
+                                    const disponible = disponibleEn(embaseStockDisponible, e.almacenes_prestables_id);
+                                    const excede = e.cantidad > disponible;
                                     return (
-                                        <div key={idx} className="flex gap-2 items-center text-xs">
-                                            <span className="flex-1 text-green-700 dark:text-green-300">
-                                                {almacenInfo?.nombre}
+                                        <li key={i} className="flex items-center justify-between px-3 py-1.5 text-[13px]">
+                                            <span className="text-slate-600 dark:text-slate-300">
+                                                {almacenes.find((a) => a.id === Number(e.almacenes_prestables_id))?.nombre || `Almacén #${e.almacenes_prestables_id}`}
                                             </span>
-                                            <div className="flex items-center gap-1">
-                                                <span className={`font-semibold px-2 py-1 rounded ${
-                                                    esValida
-                                                        ? 'bg-green-200 dark:bg-green-900/40 text-green-800 dark:text-green-200'
-                                                        : 'bg-red-200 dark:bg-red-900/40 text-red-800 dark:text-red-200'
-                                                }`}>
-                                                    {almacenData.cantidad}
-                                                </span>
-                                                <span className="text-green-600 dark:text-green-400">
-                                                    / {disponible}
-                                                </span>
-                                            </div>
-                                        </div>
+                                            <span className={`tabular-nums ${excede ? 'font-medium text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                                                {n(e.cantidad)} <span className="text-slate-400">/ {n(disponible)}</span>
+                                            </span>
+                                        </li>
                                     );
                                 })}
-                            </div>
+                            </ul>
                         </div>
                     )}
+                </div>
 
-                    {/* Validación */}
+                <div className="space-y-3 border-t border-slate-200 bg-slate-50/60 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/60">
                     <div>
-                        <div className="flex justify-between text-sm mb-2">
-                            <span className="text-gray-600 dark:text-gray-400">
-                                Distribuido:
-                            </span>
-                            <span className={`font-semibold ${
-                                // ✅ MODIFICADO: Verde si es válido (0 < cantidad <= total)
-                                cantidadDistribuida > 0 && cantidadDistribuida <= cantidadTotal
-                                    ? 'text-green-600 dark:text-green-400'
-                                    : 'text-red-600 dark:text-red-400'
-                            }`}>
-                                {cantidadDistribuida} / {cantidadTotal}
+                        <div className="mb-1 flex items-baseline justify-between text-[13px]">
+                            <span className="text-slate-500 dark:text-slate-400">Repartido</span>
+                            <span
+                                className={`font-medium tabular-nums ${
+                                    faltan < 0 ? 'text-rose-600 dark:text-rose-400' : faltan > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
+                                }`}
+                            >
+                                {n(distribuido)} / {n(cantidadTotal)}
+                                {faltan > 0 && ` · faltan ${n(faltan)}`}
+                                {faltan < 0 && ` · sobran ${n(-faltan)}`}
                             </span>
                         </div>
-                        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                        <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                             <div
-                                className="bg-blue-600 dark:bg-blue-500 h-2 rounded-full transition-all"
-                                style={{ width: `${Math.min(100, (cantidadDistribuida / cantidadTotal) * 100)}%` }}
+                                className={`h-full rounded-full transition-all ${faltan < 0 || sinStock ? 'bg-rose-500' : faltan > 0 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                                style={{ width: `${pct}%` }}
                             />
                         </div>
                     </div>
+                    <div className="flex justify-end gap-2">
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="inline-flex h-9 items-center rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="button"
+                            onClick={guardar}
+                            disabled={!esValido}
+                            className="inline-flex h-9 items-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
+                        >
+                            Guardar reparto
+                        </button>
+                    </div>
                 </div>
-
-                {/* Botones */}
-                <div className="sticky bottom-0 flex gap-2 p-6 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-                    <button
-                        onClick={onClose}
-                        className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 font-medium text-sm transition"
-                    >
-                        Cancelar
-                    </button>
-                    <button
-                        onClick={handleGuardar}
-                        disabled={!esValido}
-                        className={`flex-1 px-4 py-2 rounded text-white font-medium text-sm transition ${
-                            esValido
-                                ? 'bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600'
-                                : 'bg-gray-300 dark:bg-gray-700 cursor-not-allowed'
-                        }`}
-                    >
-                        Guardar Almacenes
-                    </button>
-                </div>
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }

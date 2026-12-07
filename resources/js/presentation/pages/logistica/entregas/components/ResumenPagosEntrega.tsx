@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle, CreditCard, DollarSign, TrendingUp, Zap } from 'lucide-react';
-import { useToastNotifications } from '@/application/hooks/use-toast-notifications';
+import { Fragment, useEffect, useState } from 'react';
+import { AlertCircle, ChevronRight, Loader2 } from 'lucide-react';
 
-// ✅ NUEVA 2026-02-12: Interfaces para resumen de pagos
 interface PagoVenta {
     venta_id: number;
     venta_numero: string;
@@ -45,265 +43,228 @@ interface ResumenPagosEntregaProps {
     entregaId: number | string;
 }
 
+const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+const TH = 'px-4 py-2.5 text-left text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+
+const bs = (n: number) => `Bs ${Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 export default function ResumenPagosEntrega({ entregaId }: ResumenPagosEntregaProps) {
     const [resumen, setResumen] = useState<ResumenPagosData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const { showNotification } = useToastNotifications();
+    const [abierto, setAbierto] = useState<number | null>(null);
 
     useEffect(() => {
+        let cancelado = false;
         const fetchResumen = async () => {
             try {
                 setIsLoading(true);
                 setError(null);
-
-                const response = await fetch(
-                    `/api/chofer/entregas/${entregaId}/resumen-pagos`,
-                    {
-                        method: 'GET',
-                        headers: {
-                            Accept: 'application/json',
-                            'Content-Type': 'application/json',
-                        },
-                    }
-                );
-
-                console.log('[ResumenPagos] Fetching resumen from API...', { entregaId, response });
-
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-
+                const response = await fetch(`/api/chofer/entregas/${entregaId}/resumen-pagos`, {
+                    headers: { Accept: 'application/json' },
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const json = await response.json();
-
-                console.log('[ResumenPagos] 📊 RESPUESTA COMPLETA DEL BACKEND:', JSON.stringify(json, null, 2));
-                console.log('[ResumenPagos] 💳 Pagos retornados:', json.data?.pagos);
-                console.log('[ResumenPagos] 📋 Sin registrar:', json.data?.sin_registrar);
-
-                if (json.success && json.data) {
-                    setResumen(json.data);
-                } else {
-                    setError('No se pudo obtener el resumen de pagos');
-                }
+                if (cancelado) return;
+                if (json.success && json.data) setResumen(json.data);
+                else setError('No se pudo obtener el resumen de pagos');
             } catch (err) {
-                const message = err instanceof Error ? err.message : 'Error desconocido';
-                setError(`Error al cargar resumen: ${message}`);
-                console.error('[ResumenPagos]', err);
+                if (!cancelado) setError(`Error al cargar el resumen: ${err instanceof Error ? err.message : 'Error desconocido'}`);
             } finally {
-                setIsLoading(false);
+                if (!cancelado) setIsLoading(false);
             }
         };
-
         fetchResumen();
+        return () => {
+            cancelado = true;
+        };
     }, [entregaId]);
 
     if (isLoading) {
         return (
-            <div className="bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-700 p-6">
-                <div className="flex items-center justify-center gap-2">
-                    <Zap className="w-5 h-5 animate-spin text-blue-500" />
-                    <p className="text-gray-600 dark:text-gray-400">Cargando resumen de pagos...</p>
-                </div>
+            <div className={`${CARD} flex items-center justify-center gap-2 px-4 py-10 text-sm text-slate-500 dark:text-slate-400`}>
+                <Loader2 className="h-4 w-4 animate-spin" /> Cargando resumen de pagos…
             </div>
         );
     }
 
     if (error || !resumen) {
         return (
-            <div className="bg-white dark:bg-slate-900 rounded-lg border border-red-200 dark:border-red-800 p-6">
-                <div className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
-                    <div>
-                        <p className="text-red-800 dark:text-red-200 font-medium">{error || 'Sin datos'}</p>
-                        <p className="text-sm text-red-600 dark:text-red-400 mt-1">
-                            No se pudo cargar el resumen de pagos para esta entrega
-                        </p>
-                    </div>
+            <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-4 text-sm dark:border-rose-900/60 dark:bg-rose-950/30">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <div>
+                    <p className="font-medium text-rose-800 dark:text-rose-200">{error || 'Sin datos'}</p>
+                    <p className="mt-0.5 text-rose-700/80 dark:text-rose-300/80">No se pudo cargar el resumen de pagos de esta entrega.</p>
                 </div>
             </div>
         );
     }
 
-    // Calcular estado
-    const estaPerfecto = resumen.total_recibido >= resumen.total_esperado;
-    const esParcial = resumen.total_recibido > 0 && resumen.total_recibido < resumen.total_esperado;
-    const sinPagar = resumen.total_recibido === 0;
-
-    // Colores según estado
-    const statusColor = estaPerfecto
-        ? 'from-green-50 to-green-50/50 dark:from-green-900/20 dark:to-green-900/10 border-green-200 dark:border-green-800'
-        : esParcial
-            ? 'from-orange-50 to-orange-50/50 dark:from-orange-900/20 dark:to-orange-900/10 border-orange-200 dark:border-orange-800'
-            : 'from-red-50 to-red-50/50 dark:from-red-900/20 dark:to-red-900/10 border-red-200 dark:border-red-800';
-
-    const statusTextColor = estaPerfecto
-        ? 'text-green-900 dark:text-green-200'
-        : esParcial
-            ? 'text-orange-900 dark:text-orange-200'
-            : 'text-red-900 dark:text-red-200';
-
-    const statusBadgeColor = estaPerfecto
-        ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200'
-        : esParcial
-            ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-200'
-            : 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200';
-
-    const progressColor = estaPerfecto
-        ? 'bg-green-500'
-        : esParcial
-            ? 'bg-orange-500'
-            : 'bg-red-500';
+    const completo = resumen.total_recibido >= resumen.total_esperado;
+    const parcial = resumen.total_recibido > 0 && !completo;
+    const estado = completo
+        ? { texto: 'Cobro completo', pill: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30', barra: 'bg-emerald-500' }
+        : parcial
+          ? { texto: 'Cobro parcial', pill: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30', barra: 'bg-amber-500' }
+          : { texto: 'Sin cobrar', pill: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30', barra: 'bg-rose-500' };
+    const porcentaje = Math.max(0, Math.min(Number(resumen.porcentaje_recibido) || 0, 100));
+    const totalSinRegistrar = resumen.sin_registrar.reduce((s, v) => s + (Number(v.monto) || 0), 0);
 
     return (
-        <div className={`bg-gradient-to-br ${statusColor} rounded-lg border p-6 space-y-4`}>
-            {/* Header */}
-            <div className="flex items-start justify-between">
-                <div className="space-y-2">
-                    <h3 className={`text-lg font-semibold flex items-center gap-2 ${statusTextColor}`}>
-                        <CreditCard className="w-5 h-5" />
-                        Resumen de Pagos
-                    </h3>
-                    <p className={`text-sm ${statusTextColor} opacity-75`}>
-                        {resumen.numero_entrega}
-                    </p>
-                </div>
-
-                {/* Estado Badge */}
-                <div className={`px-3 py-1 rounded-full text-sm font-medium ${statusBadgeColor}`}>
-                    {estaPerfecto ? '✅ Pagado Completo' : esParcial ? '⚠️ Pagado Parcial' : '❌ Sin Pagar'}
-                </div>
-            </div>
-
-            {/* Totales Principales */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Total Esperado */}
-                <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-gray-100 dark:border-slate-700">
-                    <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Total Esperado</span>
-                        <DollarSign className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+        <div className="space-y-4">
+            {/* Totales + progreso */}
+            <div className={`${CARD} overflow-hidden`}>
+                <div className="grid grid-cols-1 gap-px bg-slate-200 sm:grid-cols-3 dark:bg-slate-800">
+                    <div className="bg-white px-4 py-3 dark:bg-slate-900">
+                        <p className={EYEBROW}>Total esperado</p>
+                        <p className="mt-1 text-[22px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">{bs(resumen.total_esperado)}</p>
                     </div>
-                    <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                        Bs. {resumen.total_esperado.toLocaleString('es-BO', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                        })}
-                    </p>
-                </div>
-
-                {/* Total Recibido */}
-                <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-gray-100 dark:border-slate-700">
-                    <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Total Recibido</span>
-                        <CheckCircle className={`w-4 h-4 ${estaPerfecto ? 'text-green-600 dark:text-green-400' : 'text-orange-600 dark:text-orange-400'}`} />
+                    <div className="bg-white px-4 py-3 dark:bg-slate-900">
+                        <p className={EYEBROW}>Total recibido</p>
+                        <p className="mt-1 text-[22px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">{bs(resumen.total_recibido)}</p>
                     </div>
-                    <p className={`text-2xl font-bold ${estaPerfecto ? 'text-green-600 dark:text-green-400' : esParcial ? 'text-orange-600 dark:text-orange-400' : 'text-red-600 dark:text-red-400'}`}>
-                        Bs. {resumen.total_recibido.toLocaleString('es-BO', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                        })}
-                    </p>
-                </div>
-
-                {/* Diferencia */}
-                <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-gray-100 dark:border-slate-700">
-                    <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Falta por Recibir</span>
-                        <AlertCircle className={`w-4 h-4 ${resumen.diferencia > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`} />
+                    <div className="bg-white px-4 py-3 dark:bg-slate-900">
+                        <p className={EYEBROW}>Falta por recibir</p>
+                        <p
+                            className={`mt-1 text-[22px] font-semibold tabular-nums ${resumen.diferencia > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}`}
+                        >
+                            {bs(Math.max(resumen.diferencia, 0))}
+                        </p>
                     </div>
-                    <p className={`text-2xl font-bold ${resumen.diferencia > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
-                        Bs. {resumen.diferencia.toLocaleString('es-BO', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                        })}
-                    </p>
                 </div>
-            </div>
-
-            {/* Barra de progreso */}
-            <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Progreso de Pago</span>
-                    <span className="text-sm font-semibold text-gray-900 dark:text-white">
-                        {resumen.porcentaje_recibido}%
+                <div className="flex items-center gap-3 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${estado.pill}`}>
+                        {estado.texto}
                     </span>
-                </div>
-                <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
-                    <div
-                        className={`${progressColor} h-full transition-all duration-300`}
-                        style={{ width: `${Math.min(resumen.porcentaje_recibido, 100)}%` }}
-                    />
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        <div className={`h-full ${estado.barra} transition-all duration-300`} style={{ width: `${porcentaje}%` }} />
+                    </div>
+                    <span className="w-12 text-right text-sm font-medium text-slate-700 tabular-nums dark:text-slate-300">{porcentaje}%</span>
                 </div>
             </div>
 
-            {/* Desglose por Tipo de Pago */}
-            {resumen.pagos.length > 0 && (
-                <div className="space-y-3">
-                    <h4 className="font-semibold text-gray-900 dark:text-white text-sm">Desglose por Tipo de Pago</h4>
-                    <div className="space-y-2">
-                        {resumen.pagos.map((pago) => (
-                            <div
-                                key={pago.tipo_pago_id}
-                                className="flex items-center justify-between bg-white dark:bg-slate-800/50 p-3 rounded-lg border border-gray-100 dark:border-slate-700"
-                            >
-                                <div className="flex-1">
-                                    <p className="font-medium text-gray-900 dark:text-white">{pago.tipo_pago}</p>
-                                    <p className="text-xs text-gray-600 dark:text-gray-400">
-                                        {pago.cantidad_ventas} venta{pago.cantidad_ventas !== 1 ? 's' : ''}
-                                    </p>
-                                </div>
-                                <div className="text-right">
-                                    <p className="font-bold text-gray-900 dark:text-white">
-                                        Bs. {pago.total.toLocaleString('es-BO', {
-                                            minimumFractionDigits: 2,
-                                            maximumFractionDigits: 2,
-                                        })}
-                                    </p>
-                                </div>
-                            </div>
-                        ))}
+            <div className="grid gap-4 lg:grid-cols-2">
+                {/* Desglose por tipo de pago */}
+                <div className={`${CARD} overflow-hidden`}>
+                    <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Recibido por tipo de pago</p>
                     </div>
+                    {resumen.pagos.length === 0 ? (
+                        <p className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">Todavía no hay pagos registrados.</p>
+                    ) : (
+                        <table className="w-full text-sm">
+                            <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+                                <tr>
+                                    <th className={TH}>Tipo</th>
+                                    <th className={`${TH} text-right`}>Ventas</th>
+                                    <th className={`${TH} text-right`}>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {resumen.pagos.map((pago) => {
+                                    const open = abierto === pago.tipo_pago_id;
+                                    const tieneVentas = pago.ventas?.length > 0;
+                                    return (
+                                        <Fragment key={`t-${pago.tipo_pago_id}`}>
+                                            <tr
+                                                className={tieneVentas ? 'cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/40' : ''}
+                                                onClick={() => tieneVentas && setAbierto(open ? null : pago.tipo_pago_id)}
+                                            >
+                                                <td className="px-4 py-2.5 text-slate-800 dark:text-slate-200">
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        {tieneVentas && (
+                                                            <ChevronRight className={`h-3.5 w-3.5 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} />
+                                                        )}
+                                                        {pago.tipo_pago}
+                                                    </span>
+                                                </td>
+                                                <td className="px-4 py-2.5 text-right text-slate-600 tabular-nums dark:text-slate-400">{pago.cantidad_ventas}</td>
+                                                <td className="px-4 py-2.5 text-right font-medium text-slate-900 tabular-nums dark:text-slate-100">{bs(pago.total)}</td>
+                                            </tr>
+                                            {open &&
+                                                pago.ventas.map((v, i) => (
+                                                    <tr key={`v-${pago.tipo_pago_id}-${v.venta_id}-${i}`} className="bg-slate-50/60 text-[13px] dark:bg-slate-800/30">
+                                                        <td className="py-1.5 pr-4 pl-10 text-slate-600 dark:text-slate-300">
+                                                            <span className="font-mono">{v.venta_numero}</span>
+                                                            {v.referencia && <span className="ml-1.5 text-slate-400">· ref. {v.referencia}</span>}
+                                                        </td>
+                                                        <td className="px-4 py-1.5 text-right text-[12px] text-slate-500 dark:text-slate-400">
+                                                            {(v.tipo_novedad || v.tipo_entrega || '').replace(/_/g, ' ').toLowerCase()}
+                                                        </td>
+                                                        <td className="px-4 py-1.5 text-right text-slate-700 tabular-nums dark:text-slate-300">{bs(v.monto_recibido)}</td>
+                                                    </tr>
+                                                ))}
+                                        </Fragment>
+                                    );
+                                })}
+                            </tbody>
+                            <tfoot>
+                                <tr className="border-t border-slate-200 dark:border-slate-800">
+                                    <td className="px-4 py-2.5 font-medium text-slate-600 dark:text-slate-300" colSpan={2}>
+                                        Total recibido
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                        {bs(resumen.total_recibido)}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    )}
                 </div>
-            )}
 
-            {/* Ventas sin Pagar */}
-            {resumen.sin_registrar.length > 0 && (
-                <div className="space-y-3 pt-2 border-t border-gray-200/50 dark:border-slate-700/50">
-                    <h4 className="font-semibold text-gray-900 dark:text-white text-sm flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-orange-600 dark:text-orange-400" />
-                        Ventas sin Pago Registrado ({resumen.sin_registrar.length})
-                    </h4>
-                    <div className="space-y-2">
-                        {resumen.sin_registrar.map((venta) => (
-                            <div
-                                key={venta.venta_id}
-                                className="flex items-center justify-between bg-orange-50 dark:bg-orange-900/20 p-3 rounded-lg border border-orange-200 dark:border-orange-800"
-                            >
-                                <div className="flex-1 flex items-center gap-3">
-                                    <div>
-                                        <p className="font-medium text-orange-900 dark:text-orange-200">{venta.venta_numero}</p>
-                                        <span className="inline-block mt-1 px-2 py-1 text-xs font-semibold rounded bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
-                                            💳 {venta.tipo_pago || 'N/A'}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <p className="font-bold text-orange-900 dark:text-orange-200">
-                                        Bs. {venta.monto.toLocaleString('es-BO', {
-                                            minimumFractionDigits: 2,
-                                            maximumFractionDigits: 2,
-                                        })}
-                                    </p>
-                                </div>
-                            </div>
-                        ))}
+                {/* Ventas sin pago registrado */}
+                <div className={`${CARD} overflow-hidden`}>
+                    <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            Ventas sin pago registrado
+                            {resumen.sin_registrar.length > 0 && (
+                                <span className="ml-1.5 rounded-full bg-amber-50 px-1.5 text-[12px] text-amber-700 tabular-nums ring-1 ring-amber-600/20 ring-inset dark:bg-amber-500/10 dark:text-amber-300">
+                                    {resumen.sin_registrar.length}
+                                </span>
+                            )}
+                        </p>
                     </div>
+                    {resumen.sin_registrar.length === 0 ? (
+                        <p className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">Todas las ventas tienen su pago registrado.</p>
+                    ) : (
+                        <table className="w-full text-sm">
+                            <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+                                <tr>
+                                    <th className={TH}>Venta</th>
+                                    <th className={TH}>Tipo de pago</th>
+                                    <th className={`${TH} text-right`}>Monto</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {resumen.sin_registrar.map((venta) => (
+                                    <tr key={venta.venta_id}>
+                                        <td className="px-4 py-2.5">
+                                            <a href={`/ventas/${venta.venta_id}`} className="font-mono text-[13px] text-slate-800 hover:underline dark:text-slate-200">
+                                                {venta.venta_numero}
+                                            </a>
+                                        </td>
+                                        <td className="px-4 py-2.5 text-slate-600 dark:text-slate-400">{venta.tipo_pago || '—'}</td>
+                                        <td className="px-4 py-2.5 text-right font-medium text-slate-900 tabular-nums dark:text-slate-100">{bs(venta.monto)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot>
+                                <tr className="border-t border-slate-200 dark:border-slate-800">
+                                    <td className="px-4 py-2.5 font-medium text-slate-600 dark:text-slate-300" colSpan={2}>
+                                        Total pendiente de registrar
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right font-semibold text-amber-700 tabular-nums dark:text-amber-400">{bs(totalSinRegistrar)}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    )}
                 </div>
-            )}
-
-            {/* Info Footer */}
-            <div className="text-xs text-gray-600 dark:text-gray-400 pt-2 border-t border-gray-200/50 dark:border-slate-700/50">
-                📊 Este resumen se obtiene de los pagos registrados en el sistema de logística
             </div>
+
+            <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                Calculado con los pagos registrados en las confirmaciones de entrega ({resumen.numero_entrega}).
+            </p>
         </div>
     );
 }

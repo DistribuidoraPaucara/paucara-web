@@ -1,10 +1,9 @@
 import { useAuth } from '@/application/hooks/use-auth';
-import { useExport } from '@/infrastructure/hooks/use-export';
 import AppLayout from '@/layouts/app-layout';
-import { compraToExportData, getDefaultCompraExportOptions } from '@/lib/export-helpers';
 import AnularCompraModal, { type ErrorAnulacion } from '@/presentation/components/compras/AnularCompraModal';
 import { PrintableContent } from '@/presentation/components/Export/PrintableContent';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
+import { MiniaturaProducto } from '@/presentation/components/productos-table/components/celdas';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -14,8 +13,8 @@ import {
 } from '@/presentation/components/ui/dropdown-menu';
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { AlertCircle, Calendar, ChevronDown, Copy, CreditCard, Edit, FileText, Hash, Package, Printer, RotateCcw, User } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { AlertCircle, Ban, Copy, Edit, ExternalLink, MoreHorizontal, Printer, RotateCcw } from 'lucide-react';
+import { type ReactNode, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 
 // Importar tipos del domain
@@ -52,84 +51,83 @@ interface PageProps extends InertiaPageProps {
     anulacion?: AnulacionResumen;
 }
 
+const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+const BTN_SECUNDARIO =
+    'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+const PILL = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset';
+
 // Color del vencimiento: vencido (rojo), vence en 30 días o menos (ámbar), normal (gris)
 const claseVencimiento = (fecha?: string | null): string => {
-    if (!fecha) return 'text-gray-500 dark:text-gray-400';
+    if (!fecha) return 'text-slate-500 dark:text-slate-400';
     const dias = Math.ceil((new Date(fecha).getTime() - Date.now()) / 86400000);
-    if (dias < 0) return 'font-semibold text-red-600 dark:text-red-400';
+    if (dias < 0) return 'font-semibold text-rose-600 dark:text-rose-400';
     if (dias <= 30) return 'font-semibold text-amber-600 dark:text-amber-400';
-    return 'text-gray-500 dark:text-gray-400';
+    return 'text-slate-600 dark:text-slate-300';
 };
 
-// ✅ NUEVO 2026-03-24: Formateador de números que muestra decimales solo cuando existen
+// Cantidades: decimales solo cuando existen
 const formatDecimal = (value: number | string | null | undefined): string => {
-    if (value === null || value === undefined) return '0';
-
-    const num = typeof value === 'string' ? parseFloat(value) : value;
+    const num = typeof value === 'string' ? parseFloat(value) : (value ?? 0);
     if (isNaN(num)) return '0';
-
-    // Convertir a string con suficientes decimales
-    const str = num.toString();
-
-    // Si es un número entero o no tiene decimales significativos
-    if (!str.includes('.') || /\.0+$/.test(str)) {
-        return Math.round(num).toString();
-    }
-
-    // Si tiene decimales, eliminar ceros al final
-    return parseFloat(num.toFixed(10)).toString();
+    return num.toLocaleString('es-BO', { maximumFractionDigits: 4 });
 };
 
-// ✅ NUEVO 2026-03-24: Formateador de moneda inteligente (sin decimales innecesarios)
-const formatCurrencySmartDecimal = (value: number | string | null | undefined, symbol: string = '$'): string => {
-    if (value === null || value === undefined) return symbol + '0';
-
-    const num = typeof value === 'string' ? parseFloat(value) : value;
-    if (isNaN(num)) return symbol + '0';
-
-    // Formatear el número quitando decimales innecesarios
-    const formatted = formatDecimal(num);
-
-    // Formatear como número con separadores de miles
-    const parts = formatted.split('.');
-    const intPart = parts[0];
-    const decPart = parts[1];
-
-    const formattedInt = parseFloat(intPart).toLocaleString('es-ES');
-
-    if (decPart) {
-        return symbol + formattedInt + ',' + decPart;
-    }
-
-    return symbol + formattedInt;
+// Montos: siempre 2 decimales
+const formatMonto = (value: number | string | null | undefined, simbolo: string): string => {
+    const num = typeof value === 'string' ? parseFloat(value) : (value ?? 0);
+    const seguro = isNaN(num) ? 0 : num;
+    return `${simbolo} ${seguro.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
-const getEstadoColor = (estado?: EstadoDocumento) => {
-    if (!estado) return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300';
-
-    switch (estado.nombre.toLowerCase()) {
-        case 'pendiente':
-            return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300';
-        case 'completada':
-        case 'aprobada':
-            return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
-        case 'cancelada':
-            return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
-        default:
-            return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300';
-    }
+const formatFecha = (fecha?: string | null, conHora = false): string => {
+    if (!fecha) return '—';
+    const d = new Date(fecha);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('es-BO', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        ...(conHora ? { hour: '2-digit', minute: '2-digit' } : {}),
+    });
 };
+
+const toneEstado = (estado?: EstadoDocumento): string => {
+    const clave = `${estado?.codigo ?? ''} ${estado?.nombre ?? ''}`.toLowerCase();
+    if (clave.includes('anul') || clave.includes('cancel')) return 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30';
+    if (clave.includes('aprob') || clave.includes('complet')) return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30';
+    if (clave.includes('pend') || clave.includes('borr')) return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30';
+    return 'bg-slate-50 text-slate-700 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600';
+};
+
+function Dato({ etiqueta, children, mono = false }: { etiqueta: string; children: ReactNode; mono?: boolean }) {
+    return (
+        <div className="bg-white px-4 py-3 dark:bg-slate-900">
+            <dt className={EYEBROW}>{etiqueta}</dt>
+            <dd className={`mt-1 truncate text-sm text-slate-900 dark:text-slate-100 ${mono ? 'font-mono' : ''}`}>{children}</dd>
+        </div>
+    );
+}
+
+function FilaResumen({ etiqueta, valor, clase = '' }: { etiqueta: string; valor: string; clase?: string }) {
+    return (
+        <div className="flex items-center justify-between text-sm">
+            <dt className="text-slate-500 dark:text-slate-400">{etiqueta}</dt>
+            <dd className={`tabular-nums text-slate-900 dark:text-slate-100 ${clase}`}>{valor}</dd>
+        </div>
+    );
+}
 
 export default function CompraShow() {
     const { props } = usePage<PageProps>();
     const { can } = useAuth();
-    const { isExporting, exportToPDF, exportToExcel, exportToCSV, print, error } = useExport();
     const compra = props.compra;
     const cuenta = props.cuenta_por_pagar ?? null;
     const anulacion = props.anulacion;
-    const simbolo = compra.moneda?.simbolo || '$';
-    const totalUnidades = (compra.detalles || []).reduce((acc, d) => acc + Number(d.cantidad || 0), 0);
-    const subtotalLineas = (compra.detalles || []).reduce((acc, d) => acc + Number(d.subtotal || 0), 0);
+    const simbolo = compra.moneda?.simbolo || 'Bs';
+    const detalles = compra.detalles || [];
+    const totalUnidades = detalles.reduce((acc, d) => acc + Number(d.cantidad || 0), 0);
+    const subtotalLineas = detalles.reduce((acc, d) => acc + Number(d.subtotal || 0), 0);
     const printableRef = useRef<HTMLDivElement>(null);
     const [mostrarModalAnular, setMostrarModalAnular] = useState(false);
     // Anular y duplicar: al anular con éxito se abre la copia para rehacer la compra
@@ -137,6 +135,16 @@ export default function CompraShow() {
     const [errorAnulacion, setErrorAnulacion] = useState<ErrorAnulacion | null>(null);
     const [isAnulando, setIsAnulando] = useState(false);
     const [outputModal, setOutputModal] = useState(false);
+
+    const codigoEstado = `${compra.estado_documento?.codigo ?? ''}`.toUpperCase();
+    const esAnulada = codigoEstado === 'ANULADO' || codigoEstado === 'CANCELADO' || /anul/i.test(compra.estado_documento?.nombre ?? '');
+    const esCredito = compra.tipo_pago?.codigo === 'CREDITO';
+
+    const abrirAnular = (duplicar: boolean) => {
+        setErrorAnulacion(null);
+        setDuplicarDespuesAnular(duplicar);
+        setMostrarModalAnular(true);
+    };
 
     // Verificar si la compra está APROBADA
     const esAprobada = compra.estado_documento?.nombre?.toLowerCase() === 'aprobada' || compra.estado_documento?.codigo === 'APROBADO';
@@ -183,35 +191,9 @@ export default function CompraShow() {
         }
     };
 
-    // Preparar datos para exportación
-    const exportData = compraToExportData(compra);
-    const defaultExportOptions = getDefaultCompraExportOptions(compra);
-
-    const handleExport = async (format: 'pdf' | 'excel' | 'csv') => {
-        try {
-            switch (format) {
-                case 'pdf':
-                    await exportToPDF(exportData, defaultExportOptions);
-                    break;
-                case 'excel':
-                    await exportToExcel(exportData, defaultExportOptions);
-                    break;
-                case 'csv':
-                    await exportToCSV(exportData, defaultExportOptions);
-                    break;
-            }
-        } catch (err) {
-            console.error(`Error exportando a ${format}:`, err);
-        }
-    };
-
-    const handlePrint = async () => {
-        try {
-            await print('printable-content', defaultExportOptions);
-        } catch (err) {
-            console.error('Error imprimiendo:', err);
-        }
-    };
+    const puedeAnular = can('compras.update') && esAprobada;
+    const puedeAnularYDuplicar = can('compras.anular') && can('compras.create') && esAprobada;
+    const hayMasAcciones = can('compras.create') || puedeAnular || puedeAnularYDuplicar;
 
     return (
         <AppLayout
@@ -222,124 +204,96 @@ export default function CompraShow() {
         >
             <Head title={`Compra ${compra.numero}`} />
 
-            {/* Header mejorado */}
-            <div className="mb-2 flex items-center justify-between p-2">
-                <div className="flex items-center space-x-4">
-                    {/* <Link
-                        href="/compras"
-                        className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                    >
-                        <ArrowLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-                    </Link> */}
-                    <div>
-                        <div className="flex items-center space-x-3">
-                            <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
-                                Folio #{compra.id} | {compra.numero}
-                            </h1>
-                            <span className={`inline-flex rounded-full px-2 py-1 text-sm font-medium ${getEstadoColor(compra.estado_documento)}`}>
-                                {compra.estado_documento?.nombre || 'Sin estado'}
-                            </span>
+            <div className="space-y-4 p-4">
+                {/* Encabezado */}
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0">
+                        <p className={EYEBROW}>Abastecimiento · Folio #{compra.id}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Compra {compra.numero}</h1>
+                            <span className={`${PILL} ${toneEstado(compra.estado_documento)}`}>{compra.estado_documento?.nombre || 'Sin estado'}</span>
+                            {esCredito && (
+                                <span className={`${PILL} bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/30`}>
+                                    Crédito
+                                </span>
+                            )}
                         </div>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                            Creada el{' '}
-                            {compra.created_at
-                                ? new Date(compra.created_at).toLocaleDateString('es-ES', {
-                                      year: 'numeric',
-                                      month: 'long',
-                                      day: 'numeric',
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                  })
-                                : 'Fecha no disponible'}
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            Registrada el {formatFecha(compra.created_at, true)}
+                            {compra.usuario?.name ? ` por ${compra.usuario.name}` : ''}
                         </p>
+                    </div>
 
-                        {anulacion?.aprobada && anulacion.motivos.length === 0 && (
-                            <p className="text-xs text-green-700 dark:text-green-400">Esta compra se puede anular.</p>
+                    <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setOutputModal(true)} className={BTN_SECUNDARIO}>
+                            <Printer className="h-3.5 w-3.5" />
+                            Imprimir
+                        </button>
+
+                        {can('compras.update') && !esAprobada && !esAnulada && (
+                            <Link
+                                href={`/compras/${compra.id}/edit`}
+                                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
+                            >
+                                <Edit className="h-3.5 w-3.5" />
+                                Editar
+                            </Link>
+                        )}
+
+                        {hayMasAcciones && (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <button type="button" className={BTN_SECUNDARIO} aria-label="Más acciones">
+                                        <MoreHorizontal className="h-4 w-4" />
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-56">
+                                    {can('compras.create') && (
+                                        <DropdownMenuItem asChild>
+                                            <Link href={`/compras/${compra.id}/duplicar`}>
+                                                <Copy className="mr-2 h-4 w-4" />
+                                                Duplicar
+                                            </Link>
+                                        </DropdownMenuItem>
+                                    )}
+                                    {(puedeAnular || puedeAnularYDuplicar) && <DropdownMenuSeparator />}
+                                    {puedeAnular && (
+                                        <DropdownMenuItem
+                                            onClick={() => abrirAnular(false)}
+                                            disabled={isAnulando}
+                                            className="text-rose-600 focus:text-rose-700 dark:text-rose-400"
+                                        >
+                                            <AlertCircle className="mr-2 h-4 w-4" />
+                                            {isAnulando ? 'Anulando...' : 'Anular'}
+                                        </DropdownMenuItem>
+                                    )}
+                                    {puedeAnularYDuplicar && (
+                                        <DropdownMenuItem
+                                            onClick={() => abrirAnular(true)}
+                                            disabled={isAnulando}
+                                            className="text-amber-600 focus:text-amber-700 dark:text-amber-400"
+                                        >
+                                            <RotateCcw className="mr-2 h-4 w-4" />
+                                            Anular y duplicar
+                                        </DropdownMenuItem>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         )}
                     </div>
                 </div>
 
-                <div className="flex gap-3">
-                    {/* Editar: acción principal, solo si la compra no está aprobada */}
-                    {can('compras.update') && !esAprobada && (
-                        <Link
-                            href={`/compras/${compra.id}/edit`}
-                            className="inline-flex items-center rounded-md border border-transparent bg-blue-600 px-2 py-2 text-xs font-semibold tracking-widest text-white uppercase transition duration-150 ease-in-out hover:bg-blue-700 focus:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none active:bg-blue-900 dark:focus:ring-offset-gray-800"
-                        >
-                            <Edit className="mr-2 h-4 w-4" />
-                            Editar
-                        </Link>
-                    )}
-
-                    {/* Acciones secundarias agrupadas */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <button
-                                type="button"
-                                className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-                            >
-                                Acciones
-                                <ChevronDown className="h-4 w-4" />
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-60">
-                            <DropdownMenuItem onClick={() => setOutputModal(true)}>
-                                <Printer className="mr-2 h-4 w-4" />
-                                Exportar / Imprimir
-                            </DropdownMenuItem>
-
-                            {can('compras.create') && (
-                                <DropdownMenuItem asChild>
-                                    <Link href={`/compras/${compra.id}/duplicar`}>
-                                        <Copy className="mr-2 h-4 w-4" />
-                                        Duplicar
-                                    </Link>
-                                </DropdownMenuItem>
-                            )}
-
-                            {can('compras.update') && esAprobada && (
-                                <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                        onClick={() => {
-                                            setErrorAnulacion(null);
-                                            setDuplicarDespuesAnular(false);
-                                            setMostrarModalAnular(true);
-                                        }}
-                                        disabled={isAnulando}
-                                        className="text-red-600 focus:text-red-700 dark:text-red-400"
-                                    >
-                                        <AlertCircle className="mr-2 h-4 w-4" />
-                                        {isAnulando ? 'Anulando...' : 'Anular'}
-                                    </DropdownMenuItem>
-                                </>
-                            )}
-
-                            {can('compras.anular') && can('compras.create') && esAprobada && (
-                                <DropdownMenuItem
-                                    onClick={() => {
-                                        setErrorAnulacion(null);
-                                        setDuplicarDespuesAnular(true);
-                                        setMostrarModalAnular(true);
-                                    }}
-                                    disabled={isAnulando}
-                                    className="text-amber-600 focus:text-amber-700 dark:text-amber-400"
-                                >
-                                    <RotateCcw className="mr-2 h-4 w-4" />
-                                    Anular y duplicar
-                                </DropdownMenuItem>
-                            )}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            </div>
-
-            <div className="space-y-2 px-2">
-                {/* Aviso: por qué la compra no se puede anular (o confirmación de que sí se puede) */}
+                {/* Avisos */}
+                {esAnulada && (
+                    <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                        <Ban className="mt-0.5 h-4 w-4 shrink-0" />
+                        <p>Esta compra está anulada: no suma en los totales ni afecta el inventario.</p>
+                    </div>
+                )}
                 {anulacion?.aprobada && anulacion.motivos.length > 0 && (
-                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-100">
-                        <p className="font-semibold">Esta compra no se puede anular por ahora:</p>
-                        <ul className="mt-2 list-disc space-y-1 pl-5">
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
+                        <p className="font-medium">Esta compra no se puede anular por ahora:</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5">
                             {anulacion.motivos.map((motivo, i) => (
                                 <li key={i}>{motivo}</li>
                             ))}
@@ -347,401 +301,248 @@ export default function CompraShow() {
                     </div>
                 )}
 
-                {/* Información General - Card Principal Consolidado */}
-                <div className="overflow-hidden rounded-lg bg-white shadow dark:bg-gray-800">
-                    {/* SECCIÓN 1: Información General de la Compra */}
-                    <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-                        <h3 className="flex items-center text-lg font-medium text-gray-900 dark:text-white">
-                            <FileText className="mr-2 h-5 w-5" />
-                            Información General
-                        </h3>
-                    </div>
-                    <div className="border-b border-gray-200 p-2 dark:border-gray-700">
-                        <dl className="grid grid-cols-1 gap-6 md:grid-cols-4">
-                            <div className="flex items-start space-x-3">
-                                <Hash className="mt-0.5 h-5 w-5 text-gray-400" />
-                                <div>
-                                    <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Número de Compra</dt>
-                                    <dd className="mt-1 font-mono text-sm text-gray-900 dark:text-white">{compra.numero}</dd>
-                                </div>
-                            </div>
-
-                            <div className="flex items-start space-x-3">
-                                <Calendar className="mt-0.5 h-5 w-5 text-gray-400" />
-                                <div>
-                                    <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Fecha de Compra</dt>
-                                    <dd className="mt-1 text-sm text-gray-900 dark:text-white">
-                                        {new Date(compra.fecha).toLocaleDateString('es-ES', {
-                                            year: 'numeric',
-                                            month: 'long',
-                                            day: 'numeric',
-                                        })}
-                                    </dd>
-                                </div>
-                            </div>
-
-                            {/* <div className="flex items-start space-x-3">
-                                <CreditCard className="h-5 w-5 text-gray-400 mt-0.5" />
-                                <div>
-                                    <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        Moneda
-                                    </dt>
-                                    <dd className="mt-1 text-sm text-gray-900 dark:text-white">
-                                        <span className="bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 px-2 py-1 rounded text-xs font-medium">
-                                            {compra.moneda ? `${compra.moneda.codigo} - ${compra.moneda.nombre}` : 'Moneda no especificada'}
-                                        </span>
-                                    </dd>
-                                </div>
-                            </div> */}
-
-                            <div className="flex items-start space-x-3">
-                                <User className="mt-0.5 h-5 w-5 text-gray-400" />
-                                <div>
-                                    <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Registrado por</dt>
-                                    <dd className="mt-1 text-sm text-gray-900 dark:text-white">
-                                        {compra.usuario?.name || 'Usuario no especificado'}
-                                    </dd>
-                                </div>
-                            </div>
-                            {compra.proveedor?.nombre && (
-                                <div className="flex items-start space-x-3">
-                                    <User className="mt-0.5 h-5 w-5 text-gray-400" />
-                                    <div>
-                                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Proveedor</dt>
-                                        <dd className="mt-1 text-sm text-gray-900 dark:text-white">{compra.proveedor.nombre}</dd>
-                                    </div>
-                                </div>
-                            )}
-                            {compra.numero_factura && (
-                                <div className="flex items-start space-x-3">
-                                    <FileText className="mt-0.5 h-5 w-5 text-gray-400" />
-                                    <div>
-                                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Número de Factura</dt>
-                                        <dd className="mt-1 text-sm text-gray-900 dark:text-white">
-                                            <span className="rounded bg-gray-100 px-2 py-1 font-mono text-xs dark:bg-gray-700">
-                                                {compra.numero_factura}
-                                            </span>
-                                        </dd>
-                                    </div>
-                                </div>
-                            )}
-                            {compra.observaciones && (
-                                <div className="flex items-start space-x-3 md:col-span-2">
-                                    <FileText className="mt-0.5 h-5 w-5 text-gray-400" />
-                                    <div className="flex-1">
-                                        <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Observaciones</dt>
-                                        <dd className="mt-1 text-sm text-gray-900 dark:text-white">
-                                            <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-700">{compra.observaciones}</div>
-                                        </dd>
-                                    </div>
-                                </div>
-                            )}
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                    {/* Columna principal */}
+                    <div className="min-w-0 space-y-4">
+                        {/* Datos */}
+                        <dl className={`${CARD} grid grid-cols-2 gap-px overflow-hidden bg-slate-200 md:grid-cols-3 dark:bg-slate-800`}>
+                            <Dato etiqueta="Proveedor">{compra.proveedor?.nombre || '—'}</Dato>
+                            <Dato etiqueta="Fecha de compra">{formatFecha(compra.fecha)}</Dato>
+                            <Dato etiqueta="N° de factura" mono>
+                                {compra.numero_factura || '—'}
+                            </Dato>
+                            <Dato etiqueta="Tipo de pago">{compra.tipo_pago?.nombre || '—'}</Dato>
+                            <Dato etiqueta="Moneda">{compra.moneda ? `${compra.moneda.codigo} · ${compra.moneda.nombre}` : '—'}</Dato>
+                            <Dato etiqueta="Registrado por">{compra.usuario?.name || '—'}</Dato>
                         </dl>
-                    </div>
-                    <div className="border-b border-gray-200 p-2 dark:border-gray-700">
-                        <dl className="space-y-4">
-                            {compra.descuento > 0 && (
-                                <div className="flex justify-between text-sm">
-                                    <dt className="text-gray-600 dark:text-gray-400">Descuento:</dt>
-                                    <dd className="font-mono text-red-600 dark:text-red-400">
-                                        -{formatCurrencySmartDecimal(compra.descuento, compra.moneda?.simbolo || '$')}
-                                    </dd>
-                                </div>
-                            )}
 
-                            <div className="border-t pt-4">
-                                <div className="flex justify-between">
-                                    <dt className="text-base font-semibold text-gray-900 dark:text-white">Total:</dt>
-                                    <dd className="font-mono text-base font-bold text-gray-900 dark:text-white">
-                                        {formatCurrencySmartDecimal(compra.total, compra.moneda?.simbolo || '$')}
-                                    </dd>
-                                </div>
+                        {/* Productos */}
+                        <div className={`${CARD} overflow-hidden`}>
+                            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Productos</h2>
+                                <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                                    {detalles.length} {detalles.length === 1 ? 'línea' : 'líneas'} · {formatDecimal(totalUnidades)} unidades
+                                </span>
                             </div>
-                        </dl>
-                    </div>
 
-                    {/* Pagos y cuenta por pagar */}
-                    <div className="border-b border-gray-200 p-2 dark:border-gray-700">
-                        <h3 className="mb-2 flex items-center text-lg font-medium text-gray-900 dark:text-white">
-                            <CreditCard className="mr-2 h-5 w-5" />
-                            Pagos y cuenta por pagar
-                        </h3>
-
-                        {cuenta ? (
-                            <div className="space-y-4">
-                                <dl className="grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
-                                    <div>
-                                        <dt className="text-gray-500 dark:text-gray-400">Monto total</dt>
-                                        <dd className="font-mono font-semibold text-gray-900 dark:text-white">
-                                            {formatCurrencySmartDecimal(cuenta.monto_total, simbolo)}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt className="text-gray-500 dark:text-gray-400">Pagado</dt>
-                                        <dd className="font-mono font-semibold text-gray-900 dark:text-white">
-                                            {formatCurrencySmartDecimal(cuenta.monto_pagado, simbolo)}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt className="text-gray-500 dark:text-gray-400">Saldo pendiente</dt>
-                                        <dd
-                                            className={`font-mono font-semibold ${Number(cuenta.saldo_pendiente) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'}`}
-                                        >
-                                            {formatCurrencySmartDecimal(cuenta.saldo_pendiente, simbolo)}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt className="text-gray-500 dark:text-gray-400">Estado</dt>
-                                        <dd className="font-medium text-gray-900 dark:text-white">{cuenta.estado ?? 'Sin estado'}</dd>
-                                    </div>
-                                </dl>
-
-                                {cuenta.fecha_vencimiento && (
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                                        Vence el {new Date(cuenta.fecha_vencimiento).toLocaleDateString('es-ES')}
-                                    </p>
-                                )}
-
-                                {cuenta.pagos.length === 0 ? (
-                                    <p className="text-sm text-gray-500 dark:text-gray-400">Sin pagos registrados.</p>
-                                ) : (
-                                    <ul className="divide-y divide-gray-200 dark:divide-gray-700">
-                                        {cuenta.pagos.map((pago) => (
-                                            <li
-                                                key={pago.id}
-                                                className={`flex items-center justify-between py-2 text-sm ${pago.anulado ? 'text-gray-400 line-through' : 'text-gray-900 dark:text-white'}`}
-                                            >
-                                                <span>
-                                                    {pago.numero_pago ?? `Pago #${pago.id}`}
-                                                    {pago.fecha && (
-                                                        <span className="ml-2 text-gray-500 dark:text-gray-400">
-                                                            {new Date(pago.fecha).toLocaleDateString('es-ES')}
-                                                        </span>
-                                                    )}
+                            {/* Móvil: una tarjeta por producto */}
+                            <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+                                {detalles.map((detalle) => (
+                                    <li key={`m-${detalle.id}`} className="flex gap-3 px-4 py-3 text-sm">
+                                        <MiniaturaProducto url={detalle.imagen_url} nombre={detalle.producto?.nombre} />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <p className="truncate font-medium text-slate-900 dark:text-slate-100">{detalle.producto?.nombre}</p>
+                                                <span className="shrink-0 font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                                                    {formatMonto(detalle.subtotal, simbolo)}
                                                 </span>
-                                                <span className="font-mono">
-                                                    {formatCurrencySmartDecimal(pago.monto, simbolo)}
-                                                    {pago.anulado && <span className="ml-2 text-xs no-underline">(anulado)</span>}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </div>
-                        ) : (
-                            <p className="text-sm text-gray-500 dark:text-gray-400">Esta compra no tiene cuenta por pagar.</p>
-                        )}
-                    </div>
-                </div>
-
-                {/* Detalles de productos mejorados */}
-                <div className="rounded-lg bg-white shadow dark:bg-gray-800">
-                    <div className="border-b border-gray-200 px-2 py-2 dark:border-gray-700">
-                        <h3 className="flex items-center text-lg font-medium text-gray-900 dark:text-white">
-                            <Package className="mr-2 h-5 w-5" />
-                            Productos ({compra.detalles?.length || 0})
-                        </h3>
-                    </div>
-                    {/* Vista móvil: una tarjeta por producto */}
-                    <ul className="divide-y divide-gray-200 md:hidden dark:divide-gray-700">
-                        {(compra.detalles || []).map((detalle) => (
-                            <li key={`m-${detalle.id}`} className="space-y-2 px-4 py-3 text-sm">
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                        {detalle.imagen_url && (
-                                            <img
-                                                src={detalle.imagen_url}
-                                                alt={detalle.producto?.nombre}
-                                                loading="lazy"
-                                                className="mb-1 h-14 w-14 rounded border border-gray-200 object-cover dark:border-gray-600"
-                                            />
-                                        )}
-                                        {can('productos.manage') && detalle.producto ? (
-                                            <a
-                                                href={`/productos/${detalle.producto.id}/edit`}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="block truncate font-medium text-blue-600 hover:underline dark:text-blue-400"
-                                            >
-                                                {detalle.producto.nombre}
-                                            </a>
-                                        ) : (
-                                            <p className="truncate font-medium text-gray-900 dark:text-white">{detalle.producto?.nombre}</p>
-                                        )}
-                                        <p className="font-mono text-xs text-gray-500 dark:text-gray-400">
-                                            {detalle.producto?.sku ? `SKU ${detalle.producto.sku}` : `ID ${detalle.producto?.id}`}
-                                        </p>
-                                    </div>
-                                    <span className="shrink-0 font-mono font-semibold text-gray-900 dark:text-white">
-                                        {formatCurrencySmartDecimal(detalle.subtotal, simbolo)}
-                                    </span>
-                                </div>
-                                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
-                                    <span>
-                                        {Number(detalle.cantidad).toLocaleString()} × {formatCurrencySmartDecimal(detalle.precio_unitario, simbolo)}
-                                    </span>
-                                    <span>Lote: {detalle.lote || '-'}</span>
-                                    <span className={claseVencimiento(detalle.fecha_vencimiento)}>
-                                        Vence: {detalle.fecha_vencimiento ? new Date(detalle.fecha_vencimiento).toLocaleDateString('es-ES') : '-'}
-                                    </span>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-
-                    <div className="hidden overflow-x-auto md:block">
-                        <table className="min-w-full divide-y divide-gray-200 text-xs dark:divide-gray-700">
-                            <thead className="bg-gray-50 dark:bg-gray-700">
-                                <tr>
-                                    <th className="px-3 py-2 text-left font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">ID</th>
-                                    <th className="px-3 py-2 text-center font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Imagen
-                                    </th>
-                                    <th className="px-3 py-2 text-left font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Nombre
-                                    </th>
-                                    <th className="px-3 py-2 text-left font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">SKU</th>
-                                    {/* <th className="px-3 py-2 text-left font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                            Códigos de Barra
-                                        </th> */}
-                                    <th className="px-3 py-2 text-center font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Cantidad
-                                    </th>
-                                    <th className="px-3 py-2 text-right font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Precio Unit.
-                                    </th>
-                                    <th className="px-3 py-2 text-right font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Subtotal
-                                    </th>
-                                    {/* <th className="px-3 py-2 text-center font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                            Stock Ant.
-                                        </th>
-                                        <th className="px-3 py-2 text-center font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                            Stock Post.
-                                        </th> */}
-                                    <th className="px-3 py-2 text-center font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Lote
-                                    </th>
-                                    <th className="px-3 py-2 text-center font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Vencimiento
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
-                                {(compra.detalles || []).map((detalle) => (
-                                    <tr key={detalle.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                                        <td className="px-3 py-2 text-gray-900 dark:text-white">
-                                            <div className="font-medium">#{detalle.producto.id}</div>
-                                        </td>
-                                        <td className="px-3 py-2 text-center">
-                                            {detalle.imagen_url ? (
-                                                <img
-                                                    src={detalle.imagen_url}
-                                                    alt={detalle.producto.nombre}
-                                                    loading="lazy"
-                                                    className="mx-auto h-12 w-12 rounded border border-gray-200 object-cover dark:border-gray-600"
-                                                />
-                                            ) : (
-                                                <span className="text-gray-400">-</span>
-                                            )}
-                                        </td>
-                                        <td>
-                                            <div className="text-xs text-gray-500 dark:text-gray-400">
-                                                {can('productos.manage') && detalle.producto ? (
-                                                    <a
-                                                        href={`/productos/${detalle.producto.id}/edit`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-blue-600 hover:underline dark:text-blue-400"
-                                                        title="Editar producto (se abre en otra pestaña)"
-                                                    >
-                                                        {detalle.producto.nombre}
-                                                    </a>
-                                                ) : (
-                                                    detalle.producto.nombre
-                                                )}
                                             </div>
-                                        </td>
-                                        <td className="px-3 py-2 font-mono text-xs text-gray-900 dark:text-white">{detalle.producto.sku || '-'}</td>
-                                        {/* <td className="px-3 py-2 text-gray-900 dark:text-white text-xs">
-                                                {detalle.producto.codigosBarra && detalle.producto.codigosBarra.length > 0 ? (
-                                                    <div className="space-y-1">
-                                                        {detalle.producto.codigosBarra.map((codigo) => (
-                                                            <div key={codigo.id} className="font-mono">
-                                                                {codigo.codigo}
-                                                                {codigo.es_principal && (
-                                                                    <span className="ml-1 inline-block bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 px-1 rounded text-xs">
-                                                                        Principal
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-gray-400">-</span>
-                                                )}
-                                            </td> */}
-                                        <td className="px-3 py-2 text-center font-mono text-gray-900 dark:text-white">
-                                            {formatDecimal(detalle.cantidad)}
-                                        </td>
-                                        <td className="px-3 py-2 text-right font-mono text-gray-900 dark:text-white">
-                                            {formatCurrencySmartDecimal(detalle.precio_unitario, compra.moneda?.simbolo || '$')}
-                                        </td>
-                                        <td className="px-3 py-2 text-right font-mono font-semibold text-gray-900 dark:text-white">
-                                            {formatCurrencySmartDecimal(detalle.subtotal, compra.moneda?.simbolo || '$')}
-                                        </td>
-                                        {/* <td className="px-3 py-2 text-center text-gray-900 dark:text-white font-mono">
-                                                {detalle.cantidad_anterior !== null ? (
-                                                    <span>{formatDecimal(detalle.cantidad_anterior)}</span>
-                                                ) : (
-                                                    <span className="text-gray-400">-</span>
-                                                )}
-                                            </td>
-                                            <td className="px-3 py-2 text-center text-gray-900 dark:text-white font-mono">
-                                                {detalle.cantidad_posterior !== null ? (
-                                                    <span>{formatDecimal(detalle.cantidad_posterior)}</span>
-                                                ) : (
-                                                    <span className="text-gray-400">-</span>
-                                                )}
-                                            </td>*/}
-                                        <td className="px-3 py-2 text-center text-gray-500 dark:text-gray-400">
-                                            {detalle.lote ? (
-                                                <span className="rounded bg-gray-100 px-2 py-1 font-mono text-xs dark:bg-gray-700">
-                                                    {detalle.lote}
-                                                </span>
-                                            ) : (
-                                                <span className="text-gray-400">-</span>
+                                            <p className="mt-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                                                {formatDecimal(detalle.cantidad)} × {formatMonto(detalle.precio_unitario, simbolo)}
+                                                {detalle.lote ? ` · Lote ${detalle.lote}` : ''}
+                                            </p>
+                                            {detalle.fecha_vencimiento && (
+                                                <p className={`mt-0.5 text-xs ${claseVencimiento(detalle.fecha_vencimiento)}`}>
+                                                    Vence {formatFecha(detalle.fecha_vencimiento)}
+                                                </p>
                                             )}
-                                        </td>
-                                        <td className="px-3 py-2 text-center text-gray-500 dark:text-gray-400">
-                                            {detalle.fecha_vencimiento ? (
-                                                <span className={`text-xs ${claseVencimiento(detalle.fecha_vencimiento)}`}>
-                                                    {new Date(detalle.fecha_vencimiento).toLocaleDateString('es-ES')}
-                                                </span>
-                                            ) : (
-                                                <span className="text-gray-400">-</span>
-                                            )}
-                                        </td>
-                                    </tr>
+                                        </div>
+                                    </li>
                                 ))}
-                            </tbody>
-                            <tfoot className="bg-gray-50 font-semibold dark:bg-gray-700">
-                                <tr>
-                                    <td colSpan={4} className="px-3 py-2 text-left text-gray-700 dark:text-gray-200">
-                                        Totales ({compra.detalles?.length || 0} productos)
-                                    </td>
-                                    <td className="px-3 py-2 text-center font-mono text-gray-900 dark:text-white">
-                                        {totalUnidades.toLocaleString()}
-                                    </td>
-                                    <td />
-                                    <td className="px-3 py-2 text-right font-mono text-gray-900 dark:text-white">
-                                        {formatCurrencySmartDecimal(subtotalLineas, simbolo)}
-                                    </td>
-                                    <td colSpan={2} />
-                                </tr>
-                            </tfoot>
-                        </table>
+                            </ul>
+
+                            {/* Escritorio */}
+                            <div className="hidden overflow-x-auto md:block">
+                                <table className="w-full min-w-[760px] text-sm">
+                                    <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50">
+                                        <tr className={EYEBROW}>
+                                            <th className="px-4 py-2 text-left font-medium">Producto</th>
+                                            <th className="px-4 py-2 text-right font-medium">Cantidad</th>
+                                            <th className="px-4 py-2 text-right font-medium">Precio unit.</th>
+                                            <th className="px-4 py-2 text-left font-medium">Lote</th>
+                                            <th className="px-4 py-2 text-left font-medium">Vencimiento</th>
+                                            <th className="px-4 py-2 text-right font-medium">Subtotal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {detalles.map((detalle, i) => (
+                                            <tr
+                                                key={detalle.id}
+                                                className={`${i % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/30' : 'bg-white dark:bg-slate-900'} hover:bg-slate-100/70 dark:hover:bg-slate-800/60`}
+                                            >
+                                                <td className="px-4 py-2">
+                                                    <div className="flex items-center gap-3">
+                                                        <MiniaturaProducto url={detalle.imagen_url} nombre={detalle.producto?.nombre} />
+                                                        <div className="min-w-0">
+                                                            {can('productos.manage') && detalle.producto ? (
+                                                                <a
+                                                                    href={`/productos/${detalle.producto.id}/edit`}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="block truncate font-medium text-slate-900 hover:underline dark:text-slate-100"
+                                                                    title="Editar producto (se abre en otra pestaña)"
+                                                                >
+                                                                    {detalle.producto.nombre}
+                                                                </a>
+                                                            ) : (
+                                                                <p className="truncate font-medium text-slate-900 dark:text-slate-100">{detalle.producto?.nombre}</p>
+                                                            )}
+                                                            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                                                #{detalle.producto?.id}
+                                                                {detalle.producto?.sku ? ` · ${detalle.producto.sku}` : ''}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-2 text-right tabular-nums text-slate-900 dark:text-slate-100">
+                                                    {formatDecimal(detalle.cantidad)}
+                                                </td>
+                                                <td className="px-4 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300">
+                                                    {formatMonto(detalle.precio_unitario, simbolo)}
+                                                </td>
+                                                <td className="px-4 py-2">
+                                                    {detalle.lote ? (
+                                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                            {detalle.lote}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-slate-400">—</span>
+                                                    )}
+                                                </td>
+                                                <td className={`px-4 py-2 text-xs tabular-nums ${claseVencimiento(detalle.fecha_vencimiento)}`}>
+                                                    {detalle.fecha_vencimiento ? formatFecha(detalle.fecha_vencimiento) : <span className="text-slate-400">—</span>}
+                                                </td>
+                                                <td className="px-4 py-2 text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                                                    {formatMonto(detalle.subtotal, simbolo)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                    <tfoot className="border-t border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50">
+                                        <tr className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                            <td className="px-4 py-2.5">Total</td>
+                                            <td className="px-4 py-2.5 text-right tabular-nums">{formatDecimal(totalUnidades)}</td>
+                                            <td colSpan={3} />
+                                            <td className="px-4 py-2.5 text-right tabular-nums">{formatMonto(subtotalLineas, simbolo)}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+
+                            {detalles.length === 0 && (
+                                <p className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">Esta compra no tiene productos.</p>
+                            )}
+                        </div>
                     </div>
+
+                    {/* Columna lateral */}
+                    <aside className="space-y-4">
+                        {/* Resumen */}
+                        <div className={`${CARD} p-4`}>
+                            <p className={EYEBROW}>Resumen</p>
+                            <dl className="mt-3 space-y-2">
+                                <FilaResumen etiqueta="Subtotal" valor={formatMonto(compra.subtotal ?? subtotalLineas, simbolo)} />
+                                {Number(compra.descuento) > 0 && (
+                                    <FilaResumen
+                                        etiqueta="Descuento"
+                                        valor={`− ${formatMonto(compra.descuento, simbolo)}`}
+                                        clase="text-rose-600 dark:text-rose-400"
+                                    />
+                                )}
+                                {Number(compra.impuesto) > 0 && <FilaResumen etiqueta="Impuesto" valor={formatMonto(compra.impuesto, simbolo)} />}
+                            </dl>
+                            <div className="mt-3 flex items-baseline justify-between border-t border-slate-200 pt-3 dark:border-slate-800">
+                                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Total</span>
+                                <span
+                                    className={`text-2xl font-semibold tracking-tight tabular-nums ${esAnulada ? 'text-slate-400 line-through' : 'text-slate-900 dark:text-slate-100'}`}
+                                >
+                                    {formatMonto(compra.total, simbolo)}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Cuenta por pagar */}
+                        <div className={`${CARD} p-4`}>
+                            <div className="flex items-center justify-between">
+                                <p className={EYEBROW}>Cuenta por pagar</p>
+                                {cuenta && (
+                                    <a
+                                        href={`/cuentas-por-pagar/${cuenta.id}/show`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                                    >
+                                        Ver CxP <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                )}
+                            </div>
+
+                            {cuenta ? (
+                                <>
+                                    <dl className="mt-3 space-y-2">
+                                        <FilaResumen etiqueta="Monto" valor={formatMonto(cuenta.monto_total, simbolo)} />
+                                        <FilaResumen etiqueta="Pagado" valor={formatMonto(cuenta.monto_pagado, simbolo)} />
+                                        <FilaResumen
+                                            etiqueta="Saldo"
+                                            valor={formatMonto(cuenta.saldo_pendiente, simbolo)}
+                                            clase={`font-semibold ${Number(cuenta.saldo_pendiente) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}
+                                        />
+                                    </dl>
+                                    {Number(cuenta.monto_total) > 0 && (
+                                        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                            <div
+                                                className="h-full rounded-full bg-emerald-500"
+                                                style={{ width: `${Math.min(100, (Number(cuenta.monto_pagado) / Number(cuenta.monto_total)) * 100)}%` }}
+                                            />
+                                        </div>
+                                    )}
+                                    <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                                        <span>{cuenta.estado ?? 'Sin estado'}</span>
+                                        {cuenta.fecha_vencimiento && (
+                                            <span className={claseVencimiento(Number(cuenta.saldo_pendiente) > 0 ? cuenta.fecha_vencimiento : null)}>
+                                                Vence {formatFecha(cuenta.fecha_vencimiento)}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+                                        <p className={EYEBROW}>Pagos</p>
+                                        {cuenta.pagos.length === 0 ? (
+                                            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Sin pagos registrados.</p>
+                                        ) : (
+                                            <ul className="mt-2 space-y-1.5">
+                                                {cuenta.pagos.map((pago) => (
+                                                    <li key={pago.id} className="flex items-center justify-between gap-2 text-xs">
+                                                        <span className={`min-w-0 truncate ${pago.anulado ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-300'}`}>
+                                                            {pago.numero_pago ?? `Pago #${pago.id}`}
+                                                            {pago.fecha && <span className="ml-1.5 text-slate-400">{formatFecha(pago.fecha)}</span>}
+                                                        </span>
+                                                        <span
+                                                            className={`shrink-0 tabular-nums ${pago.anulado ? 'text-slate-400 line-through' : 'font-medium text-slate-900 dark:text-slate-100'}`}
+                                                        >
+                                                            {formatMonto(pago.monto, simbolo)}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </div>
+                                </>
+                            ) : (
+                                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                                    {esCredito ? 'No se encontró la cuenta por pagar de esta compra.' : 'Compra al contado: no genera cuenta por pagar.'}
+                                </p>
+                            )}
+                        </div>
+
+                        {/* Observaciones */}
+                        {compra.observaciones && (
+                            <div className={`${CARD} p-4`}>
+                                <p className={EYEBROW}>Observaciones</p>
+                                <p className="mt-2 text-sm whitespace-pre-line text-slate-700 dark:text-slate-300">{compra.observaciones}</p>
+                            </div>
+                        )}
+                    </aside>
                 </div>
             </div>
 

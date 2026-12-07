@@ -1,46 +1,34 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { ModalComprasDiferenciaCostoComponent } from '@/presentation/components/precios/modal-compras-diferencia-costo';
-import { TOLERANCIA_COSTO, formatearCosto } from '@/lib/precios.utils';
 import { preciosService } from '@/application/services/precios.service';
 import type { Producto } from '@/domain/entities/ventas';
-import { DetalleProducto, ProductosTableProps } from './types';
+import { TOLERANCIA_COSTO, formatearCosto } from '@/lib/precios.utils';
+import { formatCurrencyMinimalDecimals } from '@/lib/utils';
+import { ModalComprasDiferenciaCostoComponent } from '@/presentation/components/precios/modal-compras-diferencia-costo';
+import { Loader2, Package } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import FarmaciaMedicamentoModal from './components/FarmaciaMedicamentoModal';
 import ProductSearchBar from './components/ProductSearchBar';
 import ProductoTableRow from './components/ProductoTableRow';
-import FarmaciaMedicamentoModal from './components/FarmaciaMedicamentoModal';
+import type { ComboItem, DetalleProducto, ProductosTableProps } from './types';
+import { claveLinea, validarTipoPrecio } from './utils';
 
-// ✅ HELPER FUNCTION: Normalizar fechas para inputs type="date"
-const normalizeDateForInput = (date: string | null | undefined): string => {
-    if (!date) return '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-    return date.slice(0, 10);
-};
+// Producto en el formato que espera el modal de cascada de precios
+type ProductoModalCascada = ComponentProps<typeof ModalComprasDiferenciaCostoComponent>['producto'];
 
-// ✅ HELPER FUNCTION: Validar si un precio corresponde a algún tipo de precio registrado
-const validarTipoPrecio = (producto: any, precioUnitario: number, tipoActualId?: number | string | null): { tipo_precio_id: number | null; tipo_precio_nombre: string | null } => {
-    if (!producto || !precioUnitario) {
-        return { tipo_precio_id: null, tipo_precio_nombre: null };
-    }
+interface EstadoModalCascada {
+    isOpen: boolean;
+    productoId: number | null;
+    precioActual: number | null;
+    precioCostoNuevo: number | null;
+    productoData: ProductoModalCascada;
+}
 
-    // Si el producto tiene precios disponibles, buscar coincidencia exacta
-    const precios = producto.precios || producto.precios_venta || [];
-    if (Array.isArray(precios)) {
-        // El costo no es un precio de venta
-        const coincidencias = precios.filter((p: any) =>
-            !/cost/i.test(p.nombre || '') && Math.abs(p.precio - precioUnitario) < 0.01 // Permitir pequeña tolerancia por decimales
-        );
-        // Si varios tipos valen lo mismo, se conserva el que ya tenía la fila
-        const precioCoincidet = coincidencias.find((p: any) => String(p.tipo_precio_id) === String(tipoActualId)) ?? coincidencias[0];
-
-        if (precioCoincidet) {
-            return {
-                tipo_precio_id: precioCoincidet.tipo_precio_id,
-                tipo_precio_nombre: precioCoincidet.nombre || precioCoincidet.tipo_precio_nombre
-            };
-        }
-    }
-
-    // Si no hay coincidencia, retornar null (representa "OTROS")
-    return { tipo_precio_id: null, tipo_precio_nombre: null };
+// Componentes iniciales de un combo: los obligatorios siempre; los opcionales si ya estaban elegidos
+const inicializarItemsCombo = (detalle: DetalleProducto): ComboItem[] => {
+    const seleccionados = new Set((detalle.combo_items_seleccionados || []).map((s) => s.id));
+    return (detalle.producto?.combo_items || []).map((item) => {
+        const incluido = item.es_obligatorio === true || seleccionados.has(item.id);
+        return { ...item, _isChecked: incluido, incluido };
+    });
 };
 
 export default function ProductosTable({
@@ -57,7 +45,6 @@ export default function ProductosTable({
     isCalculatingPrices = false,
     readOnly = false,
     tipo = 'compra',
-    onUpdateDetailUnidadConPrecio,
     mostrarPesoEnvio = false,
     resumirDatosProducto = false,
     enlaceEditarProducto = false,
@@ -69,416 +56,221 @@ export default function ProductosTable({
     carritoCalculado,
     onDetallesActualizados,
     es_farmacia = false,
-    permitirProductosSinStock = false, // ✅ NUEVO (2026-05-26): Permitir productos sin stock
-    proformaConvertida = false // ✅ NUEVO (2026-05-29): Ocultar disponibilidad si está convertida
+    permitirProductosSinStock = false,
+    proformaConvertida = false,
 }: ProductosTableProps) {
-    // ✅ DEBUG (2026-05-26): Verificar que permitirProductosSinStock llegue correctamente
-    // console.log('📦 [ProductosTable] permitirProductosSinStock recibido:', permitirProductosSinStock);
-
-    // ✅ Estados para edición de campos
-    const [editingField, setEditingField] = useState<{ index: number; field: string; value: string } | null>(null);
-
-    // ✅ Estado para tipos de precio seleccionados
-    const [selectedTipoPrecio, setSelectedTipoPrecio] = useState<Record<number, string | number>>({});
-
-    // ✅ Estado para combos expandidos
-    const [expandedCombos, setExpandedCombos] = useState<Record<number, boolean>>({});
-
-    // ✅ Estado para items de combos
-    const [comboItemsMap, setComboItemsMap] = useState<Record<number, Array<any>>>({});
-
-    // ✅ Estado para modal de medicamentos (farmacia)
-    const [farmaciaProdutoSeleccionado, setFarmaciaProdutoSeleccionado] = useState<Producto | null>(null);
-
-    // ✅ Estado para modal de cascada de precios
-    const [modalCascadaState, setModalCascadaState] = useState<{
-        isOpen: boolean;
-        productoId: number | null;
-        precioActual: number | null;
-        precioCostoNuevo: number | null;
-        detalleIndex: number | null;
-        productoData: any;
-    }>({
-        isOpen: false,
-        productoId: null,
-        precioActual: null,
-        precioCostoNuevo: null,
-        detalleIndex: null,
-        productoData: null
-    });
-
-    // ✅ useEffect: Auto-expand combos recién agregados
+    // ── Foco: al agregar un producto desde el buscador, pasa a la cantidad de la fila nueva ──
+    const tablaRef = useRef<HTMLDivElement>(null);
+    const enfocarNuevaFila = useRef(false);
+    const clavesPrevias = useRef(new Set(detalles.map(claveLinea)));
+    const handleAddProduct = useCallback(
+        (producto: Producto) => {
+            enfocarNuevaFila.current = true;
+            onAddProduct(producto);
+        },
+        [onAddProduct],
+    );
+    // La fila nueva se busca por su clave: ventas la agrega al inicio y compras al final
     useEffect(() => {
-        if (detalles.length === 0) return;
+        const claves = detalles.map(claveLinea);
+        const nueva = claves.find((c) => !clavesPrevias.current.has(c));
+        clavesPrevias.current = new Set(claves);
+        if (!nueva || !enfocarNuevaFila.current || readOnly) return;
+        enfocarNuevaFila.current = false;
+        const fila = Array.from(tablaRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-fila-producto]') ?? []).find(
+            (tr) => tr.dataset.filaProducto === nueva,
+        );
+        fila?.querySelector<HTMLInputElement>('[data-campo-fila]:not(:disabled)')?.focus();
+    }, [detalles, readOnly]);
 
-        const ultimoDetalle = detalles[detalles.length - 1];
-        const ultimoIndice = detalles.length - 1;
-        const comboId = ultimoDetalle?.producto?.id;
-
-        if (ultimoDetalle?.producto && (ultimoDetalle.producto as any).es_combo && comboId) {
-            const tieneComponentes = ((ultimoDetalle.producto as any).combo_items?.length || 0) > 0;
-
-            if (tieneComponentes && !expandedCombos[ultimoIndice]) {
-                setExpandedCombos(prev => ({
-                    ...prev,
-                    [ultimoIndice]: true
-                }));
-
-                const comboItems = ((ultimoDetalle.producto as any).combo_items || []).map((item: any) => ({
-                    ...item,
-                    incluido: item.es_obligatorio === true
-                }));
-
-                /* console.log('📦 [ProductosTable] Combo agregado:', {
-                    combo_id: comboId,
-                    combo_nombre: ultimoDetalle.producto?.nombre,
-                    items_cantidad: comboItems.length,
-                    items_detalles: comboItems.map((i: any) => ({
-                        id: i.id,
-                        producto_id: i.producto_id,
-                        cantidad: i.cantidad,
-                        es_obligatorio: i.es_obligatorio
-                    }))
-                }); */
-
-                setComboItemsMap(prev => ({
-                    ...prev,
-                    [comboId]: comboItems
-                }));
-            }
-        }
-
-        // ✅ Inicializar select de tipo de precio (PRIORIDAD del backend)
-        // ✅ REFACTORIZADO (2026-07-03): Usar producto_id como clave en lugar de index
-        // ✅ MODIFICADO (2026-08-28): Forzar inicialización SIEMPRE en lugar de solo si no está establecido
-        if (tipo === 'venta') {
-            // 1️⃣ PRIORIDAD: Si el detalle YA viene con tipo_precio_id del backend, usarlo
-            if (ultimoDetalle.tipo_precio_id && selectedTipoPrecio[ultimoDetalle.producto_id] !== String(ultimoDetalle.tipo_precio_id)) {
-                console.log(`✅ [ProductosTable] Inicializando selectedTipoPrecio con backend: ${ultimoDetalle.tipo_precio_id}`);
-                setSelectedTipoPrecio(prev => ({
-                    ...prev,
-                    [ultimoDetalle.producto_id]: String(ultimoDetalle.tipo_precio_id)
-                }));
-            }
-            // 2️⃣ Si no, usar el recomendado (CRÍTICO para CLIENTE GENERAL)
-            else if (ultimoDetalle.tipo_precio_id_recomendado && selectedTipoPrecio[ultimoDetalle.producto_id] !== String(ultimoDetalle.tipo_precio_id_recomendado)) {
-                console.log(`ℹ️ [ProductosTable] Inicializando selectedTipoPrecio con recomendado: ${ultimoDetalle.tipo_precio_id_recomendado}`);
-                setSelectedTipoPrecio(prev => ({
-                    ...prev,
-                    [ultimoDetalle.producto_id]: String(ultimoDetalle.tipo_precio_id_recomendado)
-                }));
-            }
-            // 3️⃣ Si no hay nada, buscar un precio de venta
-            else if (!selectedTipoPrecio[ultimoDetalle.producto_id]) {
-                const precios = ultimoDetalle.producto?.precios || [];
-                const preciosVenta = precios.filter(p => {
-                    const nombre = (p.nombre || '').toLowerCase();
-                    return !nombre.includes('costo') && !nombre.includes('cost');
-                });
-
-                const precioVenta = preciosVenta.find(p =>
-                    (p.nombre || '').toLowerCase().includes('venta')
-                ) || preciosVenta[0];
-
-                if (precioVenta) {
-                    console.log(`ℹ️ [ProductosTable] Inicializando selectedTipoPrecio con preciosVenta: ${precioVenta.tipo_precio_id}`);
-                    setSelectedTipoPrecio(prev => ({
-                        ...prev,
-                        [ultimoDetalle.producto_id]: String(precioVenta.tipo_precio_id)
-                    }));
-                }
-            }
-        }
-    }, [detalles.length, tipo]);
-
-    // ✅ NUEVO (2026-08-28): Sincronizar selectedTipoPrecio cuando tipo_precio_id cambia en detalles
+    // ── Miniaturas faltantes ─────────────────────────────────────────────
+    // Las líneas que no vienen del buscador (borradores, proformas, ediciones) no traen la imagen:
+    // se piden juntas por id. "undefined" = no se sabe; "null" = el producto no tiene imagen.
+    const [imagenesExtra, setImagenesExtra] = useState<Record<string, string | null>>({});
+    const imagenesPedidas = useRef(new Set<string>());
     useEffect(() => {
-        if (tipo !== 'venta' || detalles.length === 0) return;
+        const faltantes = detalles
+            .filter((d) => d.producto && d.producto.imagen === undefined)
+            .map((d) => String(d.producto_id))
+            .filter((id) => !imagenesPedidas.current.has(id));
+        if (faltantes.length === 0) return;
+        const unicos = Array.from(new Set(faltantes));
+        unicos.forEach((id) => imagenesPedidas.current.add(id));
+        fetch(`/api/app/productos/imagenes?ids=${unicos.join(',')}`, { headers: { Accept: 'application/json' } })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json) => json?.data && setImagenesExtra((prev) => ({ ...prev, ...json.data })))
+            .catch(() => unicos.forEach((id) => imagenesPedidas.current.delete(id))); // se reintenta en el próximo cambio
+    }, [detalles]);
 
-        let hasChanges = false;
-        const updatedSelectedTipoPrecio = { ...selectedTipoPrecio };
+    // ── Combos ───────────────────────────────────────────────────────────
+    // Expandidos por línea (producto_id) y componentes por combo: no dependen del índice,
+    // así borrar una fila de arriba no cambia qué combo está abierto.
+    const [expandedCombos, setExpandedCombos] = useState<Record<string, boolean>>({});
+    const [comboItemsMap, setComboItemsMap] = useState<Record<string, ComboItem[]>>({});
+    const combosVistos = useRef(new Set<string>());
 
+    // Cada combo con componentes se abre la primera vez que aparece (recién agregado o cargado del servidor)
+    useEffect(() => {
+        const nuevosExpandidos: Record<string, boolean> = {};
+        const nuevosItems: Record<string, ComboItem[]> = {};
+        // Un combo quitado y vuelto a agregar cuenta como nuevo
+        const presentes = new Set(detalles.map(claveLinea));
+        combosVistos.current.forEach((clave) => !presentes.has(clave) && combosVistos.current.delete(clave));
         detalles.forEach((detalle) => {
-            const productoId = detalle.producto_id;
-
-            // Si el detalle tiene tipo_precio_id y es diferente al selectedTipoPrecio, actualizar
-            if (detalle.tipo_precio_id) {
-                const currentSelected = selectedTipoPrecio[productoId];
-                const newValue = String(detalle.tipo_precio_id);
-
-                if (currentSelected !== newValue) {
-                    updatedSelectedTipoPrecio[productoId] = newValue;
-                    hasChanges = true;
-                    console.log(`🔄 [ProductosTable] Sincronizando tipo_precio para producto ${productoId}: ${currentSelected} → ${newValue}`);
-                }
-            }
+            const producto = detalle.producto;
+            const clave = claveLinea(detalle);
+            if (producto?.es_combo !== true || !producto.combo_items?.length || combosVistos.current.has(clave)) return;
+            combosVistos.current.add(clave);
+            nuevosExpandidos[clave] = true;
+            nuevosItems[String(producto.id)] = inicializarItemsCombo(detalle);
         });
+        if (Object.keys(nuevosExpandidos).length === 0) return;
+        setExpandedCombos((prev) => ({ ...prev, ...nuevosExpandidos }));
+        // No pisar componentes que el usuario ya ajustó
+        setComboItemsMap((prev) => ({ ...nuevosItems, ...prev }));
+    }, [detalles]);
 
-        if (hasChanges) {
-            setSelectedTipoPrecio(updatedSelectedTipoPrecio);
-        }
-    }, [detalles.map(d => `${d.producto_id}:${d.tipo_precio_id}`).join(','), tipo]);
-
-    // ✅ useEffect: Expandir combos pre-existentes del backend
+    // ── Precios por rango: aplicar el tipo de precio que sugiere el carrito calculado ──
     useEffect(() => {
-        if (detalles.length === 0) return;
+        if (!carritoCalculado || detalles.length === 0) return;
 
-        const newExpandedCombos: Record<number, boolean> = { ...expandedCombos };
-        const newComboItemsMap: Record<number, Array<any>> = { ...comboItemsMap };
-        let hasChanges = false;
-
-        detalles.forEach((detalle, index) => {
-            const producto = detalle.producto as any;
-            if (!producto) return;
-
-            const esCombo = producto.es_combo === true;
-            const comboItems = producto.combo_items || [];
-            const tieneComponentes = comboItems.length > 0;
-            const deberiaEstarExpandido = (detalle as any).expanded === true || tieneComponentes;
-
-            if (esCombo && tieneComponentes) {
-                const comboId = producto.id;
-
-                if (!expandedCombos[index] && deberiaEstarExpandido) {
-                    newExpandedCombos[index] = true;
-                    hasChanges = true;
-
-                    if (!comboItemsMap[comboId]) {
-                        const comboItemsSeleccionados = (detalle as any).combo_items_seleccionados || [];
-                        const inicializados = comboItems.map((item: any) => {
-                            // ✅ Buscar si está en combo_items_seleccionados
-                            const estaSeleccionado = comboItemsSeleccionados.some((s: any) => s.id === item.id);
-                            // ✅ IMPORTANTE: Los obligatorios SIEMPRE están incluidos
-                            const debeEstarIncluido = item.es_obligatorio === true || estaSeleccionado;
-
-                            return {
-                                ...item,
-                                _isChecked: debeEstarIncluido,
-                                incluido: debeEstarIncluido
-                            };
-                        });
-
-                        // console.log(`📦 [ProductosTable] Inicializando combo ${comboId}: ${inicializados.filter((i: any) => i._isChecked).length} items checked (obligatorios + seleccionados)`, inicializados);
-                        newComboItemsMap[comboId] = inicializados;
-                    }
-                }
-            }
-        });
-
-        if (hasChanges) {
-            setExpandedCombos(newExpandedCombos);
-            setComboItemsMap(newComboItemsMap);
-        }
-    }, [detalles.length]); // ✅ FIJO: Solo usar detalles.length para evitar re-renders infinitos
-
-    // ✅ useEffect: Actualizar precios cuando cambian los rangos
-    useEffect(() => {
-        if (!carritoCalculado || detalles.length === 0) {
-            return;
-        }
-
-        const detallesActualizados = detalles.map((detalle, index) => {
-            const detalleRango = carritoCalculado?.detalles?.find(
-                (dr: any) => dr.producto_id === detalle.producto_id
-            );
-
-            // ✅ CRÍTICO: No actualizar si:
-            // 1. El usuario seleccionó "OTROS" (tipo_precio_id === null)
-            // 2. El usuario cambió el tipo_precio_id manualmente
-            // 3. El rango sugiere cambiar el precio pero el usuario ya seleccionó manual
-            // ✅ REFACTORIZADO (2026-07-03): Usar producto_id en lugar de index
-            const tieneOtrosSeleccionado = detalle.tipo_precio_id === null;
-
+        const detallesActualizados = detalles.map((detalle) => {
+            const detalleRango = carritoCalculado?.detalles?.find((dr: { producto_id: number | string }) => dr.producto_id === detalle.producto_id);
+            // No tocar si el usuario eligió el tipo a mano o puso un precio personalizado ("otros")
             if (
                 detalleRango &&
                 detalleRango.tipo_precio_nombre !== null &&
                 detalleRango.tipo_precio_nombre !== detalle.tipo_precio_nombre &&
-                !manuallySelectedTipoPrecio[detalle.producto_id] &&
-                !tieneOtrosSeleccionado  // ✅ NUEVO: No tocar si tiene "OTROS" seleccionado
+                !manuallySelectedTipoPrecio[detalle.producto_id as number] &&
+                detalle.tipo_precio_id !== null
             ) {
-                const nuevoSubtotal = detalleRango.cantidad * (detalleRango.precio_unitario || detalle.precio_unitario);
-
                 return {
                     ...detalle,
                     tipo_precio_id: detalleRango.tipo_precio_id,
                     tipo_precio_nombre: detalleRango.tipo_precio_nombre,
                     precio_unitario: detalleRango.precio_unitario ?? detalle.precio_unitario,
-                    subtotal: nuevoSubtotal
+                    subtotal: detalleRango.cantidad * (detalleRango.precio_unitario || detalle.precio_unitario),
                 };
             }
-
             return detalle;
         });
 
-        const huboCambios = detallesActualizados.some((det, idx) =>
-            JSON.stringify(det) !== JSON.stringify(detalles[idx])
-        );
-
-        if (huboCambios && onDetallesActualizados) {
-            onDetallesActualizados(detallesActualizados);
-        }
+        const huboCambios = detallesActualizados.some((det, idx) => JSON.stringify(det) !== JSON.stringify(detalles[idx]));
+        if (huboCambios && onDetallesActualizados) onDetallesActualizados(detallesActualizados);
     }, [carritoCalculado, detalles, manuallySelectedTipoPrecio, onDetallesActualizados]);
 
-    // ✅ Handlers para modal de cascada
-    const handleGuardarPreciosModal = useCallback(async (
-        preciosCambiados: Array<{
-            precio_id: number;
-            precio_nuevo: number;
-            porcentaje_ganancia: number;
-            motivo: string;
-        }>
-    ) => {
-        return await preciosService.actualizarLote(preciosCambiados);
-    }, []);
-
+    // ── Modal de cascada de precios (compras) ────────────────────────────
+    const [modalCascada, setModalCascada] = useState<EstadoModalCascada>({
+        isOpen: false,
+        productoId: null,
+        precioActual: null,
+        precioCostoNuevo: null,
+        productoData: null,
+    });
     // Costo guardado desde el modal, por producto: se aplica a todas las filas de ese producto
     const [costosActualizados, setCostosActualizados] = useState<Record<string, number>>({});
-
-    // Precios guardados desde el modal, por id: mantienen al día el aviso de venta a pérdida
+    // Precios guardados desde el modal, por id: mantienen al día los avisos de la fila
     const [preciosGuardados, setPreciosGuardados] = useState<Record<string, number>>({});
+
+    const handleGuardarPreciosModal = useCallback(
+        async (cambios: Array<{ precio_id: number; precio_nuevo: number; porcentaje_ganancia: number; motivo: string }>) => {
+            await preciosService.actualizarLote(cambios);
+        },
+        [],
+    );
     const handlePreciosGuardados = useCallback((cambios: Array<{ id: number; precio: number }>) => {
-        setPreciosGuardados(prev => ({ ...prev, ...Object.fromEntries(cambios.map(c => [String(c.id), c.precio])) }));
+        setPreciosGuardados((prev) => ({ ...prev, ...Object.fromEntries(cambios.map((c) => [String(c.id), c.precio])) }));
     }, []);
-
-    const handleCostoActualizado = useCallback((costo: number) => {
-        setCostosActualizados(prev => {
-            const productoId = modalCascadaState.productoId;
-            return productoId == null ? prev : { ...prev, [String(productoId)]: costo };
-        });
-    }, [modalCascadaState.productoId]);
-
-    const handlePreciosActualizados = useCallback(() => {
-        setModalCascadaState(prev => ({ ...prev, isOpen: false }));
-    }, []);
-
-    const handleCerrarModalCascada = useCallback(() => {
-        setModalCascadaState(prev => ({ ...prev, isOpen: false }));
-    }, []);
-
-    const handleAbrirModalCascada = useCallback((index: number, detalle: DetalleProducto) => {
-        setModalCascadaState({
+    const handleCostoActualizado = useCallback(
+        (costo: number) => {
+            const productoId = modalCascada.productoId;
+            if (productoId != null) setCostosActualizados((prev) => ({ ...prev, [String(productoId)]: costo }));
+        },
+        [modalCascada.productoId],
+    );
+    const cerrarModalCascada = useCallback(() => setModalCascada((prev) => ({ ...prev, isOpen: false })), []);
+    const abrirModalCascada = useCallback((_index: number, detalle: DetalleProducto) => {
+        setModalCascada({
             isOpen: true,
-            productoId: typeof detalle.producto_id === 'string' ? parseInt(detalle.producto_id) : detalle.producto_id,
+            productoId: Number(detalle.producto_id),
             precioActual: detalle.precio_costo || null,
             precioCostoNuevo: detalle.precio_unitario || null,
-            detalleIndex: index,
-            productoData: detalle.producto || { id: detalle.producto_id, nombre: 'Producto' }
+            productoData: {
+                id: Number(detalle.producto_id),
+                nombre: detalle.producto?.nombre || 'Producto',
+                sku: detalle.producto?.sku,
+                precios: detalle.producto?.precios as NonNullable<ProductoModalCascada>['precios'],
+            },
         });
     }, []);
 
-    // ✅ Helper functions
-    const calcularPrecioPorUnidad = (precioBase: number, unidadDestinoId: number | string | undefined, conversiones?: Array<any>): number => {
-        if (!unidadDestinoId || !conversiones || conversiones.length === 0) {
-            return precioBase;
-        }
+    // ── Farmacia ─────────────────────────────────────────────────────────
+    const [medicamentoSeleccionado, setMedicamentoSeleccionado] = useState<Producto | null>(null);
 
-        const conversion = conversiones.find(c => c.unidad_destino_id === unidadDestinoId);
-        if (!conversion || conversion.factor_conversion === 0) {
-            return precioBase;
-        }
-
-        return precioBase / conversion.factor_conversion;
-    };
-
-    const formatearPrecioVenta = (precio: number): string => {
-        const parteDecimal = precio % 1;
-        if (parteDecimal === 0) {
-            return Math.floor(precio).toString();
-        }
-        return precio.toFixed(2);
-    };
-
-    // ✅ Handler para actualizar detalle (con lógica de combos)
+    // ── Edición de una línea ─────────────────────────────────────────────
     const handleUpdateDetail = (index: number, field: keyof DetalleProducto, value: number | string) => {
-        // ✅ NUEVO: Si se actualiza precio_unitario, validar si corresponde a un tipo de precio
-        // ✅ IMPORTANTE (2026-06-15): En modo COMPRA, permitir edición libre del precio sin validaciones de tipos de precios
+        const detalle = detalles[index];
+
+        // Ventas: el precio escrito decide el tipo de precio (si no coincide con ninguno, queda como "otros")
+        // Compras: el precio se edita libremente
         if (field === 'precio_unitario' && tipo === 'venta') {
-            const precioUnitario = typeof value === 'string' ? parseFloat(value) : value;
-            const detalle = detalles[index];
-            const producto = detalle?.producto;
+            const precio = typeof value === 'string' ? parseFloat(value) : value;
+            const { tipo_precio_id, tipo_precio_nombre } = validarTipoPrecio(detalle?.producto, precio, detalle?.tipo_precio_id);
 
-            // Validar si el precio corresponde a un tipo de precio registrado
-            const { tipo_precio_id, tipo_precio_nombre } = validarTipoPrecio(producto, precioUnitario, detalle?.tipo_precio_id);
-
-            // Si no hay coincidencia de tipo de precio, limpiar estos campos (marcará como "OTROS")
             if (tipo_precio_id === null) {
-
-                // ✅ CRÍTICO (2026-07-03): Actualizar el detalle con el nuevo precio y limpiar tipo_precio
-                // Hacer esto en UNA SOLA actualización de estado para evitar "stale closure"
                 if (onUpdateDetailMultiple) {
-                    // Usar la nueva función para consolidar múltiples actualizaciones
-                    onUpdateDetailMultiple(index, {
-                        precio_unitario: value,
-                        tipo_precio_id: null,
-                        tipo_precio_nombre: null
-                    });
+                    onUpdateDetailMultiple(index, { precio_unitario: value, tipo_precio_id: null, tipo_precio_nombre: null });
                 } else {
-                    // Fallback: si no está disponible, hacer las llamadas individuales
                     onUpdateDetail(index, field, value);
-                    onUpdateDetail(index, 'tipo_precio_id', null);
-                    onUpdateDetail(index, 'tipo_precio_nombre', null);
+                    onUpdateDetail(index, 'tipo_precio_id', null as unknown as string);
+                    onUpdateDetail(index, 'tipo_precio_nombre', null as unknown as string);
                 }
                 return;
-            } else if (onUpdateDetailMultiple && String(tipo_precio_id) !== String(detalle?.tipo_precio_id)) {
-                // El precio escrito es el de otro tipo: la fila pasa a ese tipo
-                onUpdateDetailMultiple(index, {
-                    precio_unitario: value,
-                    tipo_precio_id,
-                    tipo_precio_nombre,
-                });
+            }
+            if (onUpdateDetailMultiple && String(tipo_precio_id) !== String(detalle?.tipo_precio_id)) {
+                onUpdateDetailMultiple(index, { precio_unitario: value, tipo_precio_id, tipo_precio_nombre });
                 return;
             }
         }
 
-        if (field === 'cantidad' && detalles[index]?.producto && (detalles[index].producto as any).es_combo) {
-            const cantidadAnterior = detalles[index].cantidad;
-            const cantidadNueva = typeof value === 'number' ? value : parseInt(value as string, 10);
-
-            if (!isNaN(cantidadNueva) && cantidadAnterior !== cantidadNueva) {
-                const comboId = (detalles[index].producto as any)?.id;
-                const itemsActualesDelMapa = comboId ? comboItemsMap[comboId] : null;
-                const comboItems = ((detalles[index].producto as any).combo_items || []) as Array<any>;
-
-                // ✅ REFACTORIZADO (2026-03-28): Solo guardar cantidades ORIGINALES, no multiplicadas
-                // El backend será responsable de multiplicar por cantidad de combos
-                const comboItemsActualizados = comboItems.map((item) => {
-                    // Buscar este item en el mapa usando ID
-                    const itemDelMapa = itemsActualesDelMapa?.find((im: any) => im.id === item.id);
-
-                    // Obtener estado de incluido (si existe en el mapa, preservar; si no, usar default)
-                    const incluido = itemDelMapa?.incluido !== undefined
-                        ? itemDelMapa.incluido
-                        : (item.es_obligatorio !== false);
-
-                    // ✅ IMPORTANTE: Guardar SIEMPRE la cantidad ORIGINAL del combo, no la multiplicada
-                    // La multiplicación ocurre en el backend cuando se expande el combo
-                    return {
-                        ...item,
-                        cantidad: item.cantidad, // ✅ CANTIDAD ORIGINAL (ej: 10 o 1, no 30 o 3)
-                        incluido: incluido
-                    };
+        // Combos: al cambiar la cantidad se reenvían los componentes con su cantidad ORIGINAL por combo
+        // (el backend multiplica por la cantidad de combos) y su estado de inclusión
+        if (field === 'cantidad' && detalle?.producto?.es_combo) {
+            const cantidadNueva = typeof value === 'number' ? value : parseInt(value, 10);
+            const comboId = detalle.producto.id;
+            if (!isNaN(cantidadNueva) && detalle.cantidad !== cantidadNueva && comboId) {
+                const itemsDelMapa = comboItemsMap[String(comboId)];
+                const actualizados = (detalle.producto.combo_items || []).map((item) => {
+                    const delMapa = itemsDelMapa?.find((im) => im.id === item.id);
+                    return { ...item, cantidad: item.cantidad, incluido: delMapa?.incluido ?? item.es_obligatorio !== false };
                 });
-
-                if (comboId) {
-                    setComboItemsMap(prev => ({
-                        ...prev,
-                        [comboId]: comboItemsActualizados
-                    }));
-                    // ✅ IMPORTANTE: Notificar al padre (create.tsx) sobre los cambios en items del combo
-                    onComboItemsChange?.(index, comboItemsActualizados);
-                }
-
-                onUpdateDetail(index, field, value);
-                return;
+                setComboItemsMap((prev) => ({ ...prev, [String(comboId)]: actualizados }));
+                onComboItemsChange?.(index, actualizados);
             }
         }
 
         onUpdateDetail(index, field, value);
     };
 
+    // ── Pie común: productos, unidades y suma de subtotales ──────────────
+    const totalUnidades = detalles.reduce((suma, d) => suma + Number(d.cantidad || 0), 0);
+    const totalSubtotal = detalles.reduce((suma, d) => suma + Number(d.subtotal || 0), 0);
+    const pesoTotal = detalles.reduce((suma, d) => suma + Number(d.cantidad || 0) * Number(d.producto?.peso || 0), 0);
+    const costoDe = (d: DetalleProducto) => costosActualizados[String(d.producto_id)] ?? (d.precio_costo || d.producto?.precio_costo || 0);
+    const conCambioCosto =
+        tipo === 'compra'
+            ? detalles.filter((d) => {
+                  const costo = costoDe(d);
+                  return costo > 0 && Math.abs(d.precio_unitario - costo) > TOLERANCIA_COSTO;
+              }).length
+            : 0;
+    // Columnas antes de Subtotal: Producto, Disp., Cantidad + (compra: Precio, Lote, Venc. | venta: Precio, Tipo de precio)
+    const columnasAntesSubtotal = tipo === 'compra' ? 6 : 5;
+    const columnasDatosProducto = tipo !== 'compra' && !resumirDatosProducto ? 3 : 0;
+    const TH = 'px-3 py-2 text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
+
     return (
-        <div className="mt-4">
-            {/* Buscador de productos */}
+        <div className="mt-1">
             <ProductSearchBar
                 tipo={tipo}
                 almacen_id={almacen_id}
@@ -487,223 +279,171 @@ export default function ProductosTable({
                 readOnly={readOnly}
                 es_farmacia={es_farmacia}
                 permitirProductosSinStock={permitirProductosSinStock}
-                onProductSelected={onAddProduct}
-                onMedicamentoInfo={setFarmaciaProdutoSeleccionado}
+                onProductSelected={handleAddProduct}
+                onMedicamentoInfo={setMedicamentoSeleccionado}
             />
 
-            {/* Lista de productos agregados */}
             {detalles.length > 0 ? (
-                <div className="w-full overflow-x-auto relative">
-                    {/* Indicador de carga */}
+                <div ref={tablaRef} className="relative w-full overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
                     {isCalculatingPrices && (
-                        <div className="absolute top-0 right-0 flex items-center gap-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 px-3 py-1.5 rounded-bl-lg border-l border-b border-blue-200 dark:border-blue-800 z-10">
-                            <div className="w-3 h-3 border-2 border-blue-400 border-t-blue-700 dark:border-t-blue-300 rounded-full animate-spin"></div>
-                            <span className="text-xs font-medium">Actualizando...</span>
+                        <div className="absolute top-1.5 right-2 z-10 inline-flex items-center gap-1.5 rounded-md bg-white/90 px-2 py-1 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900/90 dark:text-slate-300 dark:ring-slate-700">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            Actualizando precios…
                         </div>
                     )}
 
-                    {/* Tabla de productos */}
-                    <table className="min-w-full divide-y divide-gray-200 dark:divide-zinc-700 border border-gray-300 dark:border-zinc-600 rounded-lg overflow-hidden">
-                        <thead className="bg-gradient-to-b from-gray-100 to-gray-50 dark:from-zinc-700 dark:to-zinc-800 border-b-2 border-gray-300 dark:border-zinc-600">
+                    <table className="min-w-full">
+                        <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50">
                             <tr>
-                                <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                    Producto
-                                </th>
-                                {tipo !== 'compra' && (
-                                <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                    SKU
-                                </th>
-                                )}
-                                <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                    Disp.
-                                </th>
-                                <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                    Cantidad
-                                </th>
+                                <th className={`${TH} w-full text-left`}>Producto</th>
+                                <th className={`${TH} text-left`}>Disp.</th>
+                                <th className={`${TH} text-right`}>Cantidad</th>
                                 {tipo === 'compra' && (
                                     <>
-                                        <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                            Precio Compra
-                                        </th>
-                                        <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                            Lote
-                                        </th>
-                                        <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                            Vencimiento
-                                        </th>
+                                        <th className={`${TH} text-right`}>Precio compra</th>
+                                        <th className={`${TH} text-left`}>Lote</th>
+                                        <th className={`${TH} text-left`}>Vencimiento</th>
                                     </>
                                 )}
                                 {tipo === 'venta' && (
-                                    <th className="px-2 py-2 text-left text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                        Precio Unitario
-                                    </th>
+                                    <>
+                                        <th className={`${TH} text-right`}>Precio unit.</th>
+                                        <th className={`${TH} text-left`}>Tipo de precio</th>
+                                    </>
                                 )}
-                                <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                    Subtotal
-                                </th>
+                                <th className={`${TH} text-right`}>Subtotal</th>
                                 {tipo === 'venta' && mostrarPesoEnvio && (
                                     <>
-                                        <th className="px-2 py-2 text-center text-xs font-bold uppercase text-teal-700 dark:text-teal-300">
-                                            Peso Unit.
-                                        </th>
-                                        <th className="px-2 py-2 text-center text-xs font-bold uppercase text-teal-700 dark:text-teal-300">
-                                            Peso Total
-                                        </th>
+                                        <th className={`${TH} text-right`}>Peso unit.</th>
+                                        <th className={`${TH} text-right`}>Peso total</th>
                                     </>
                                 )}
-                                {tipo !== 'compra' && !resumirDatosProducto && (
+                                {columnasDatosProducto > 0 && (
                                     <>
-                                 <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                    Categoría
-                                </th>
-                                <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                    Unidad
-                                </th>
-                                <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                    Marca
-                                </th>
+                                        <th className={`${TH} text-left`}>Categoría</th>
+                                        <th className={`${TH} text-left`}>Unidad</th>
+                                        <th className={`${TH} text-left`}>Marca</th>
                                     </>
                                 )}
-                                <th className="px-2 py-2 text-center text-xs font-bold text-gray-700 dark:text-gray-200 uppercase">
-                                    {tipo === 'compra' ? 'Acciones' : '-'}
+                                <th className={`${TH} w-px`}>
+                                    <span className="sr-only">Acciones</span>
                                 </th>
                             </tr>
                         </thead>
-                        <tbody className="bg-white dark:bg-zinc-900 divide-y divide-gray-200 dark:divide-zinc-700 font-small text-xs">
-                            {detalles.map((detalleOriginal, index) => {
-                                const costoGuardado = costosActualizados[String(detalleOriginal.producto_id)];
-                                const preciosFila = (detalleOriginal.producto as any)?.precios as Array<{ id: number }> | undefined;
-                                const detalle = {
-                                    ...detalleOriginal,
+                        <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+                            {detalles.map((original, index) => {
+                                // Costo y precios guardados desde el modal de cascada se reflejan en la fila
+                                const costoGuardado = costosActualizados[String(original.producto_id)];
+                                const detalle: DetalleProducto = {
+                                    ...original,
                                     ...(costoGuardado !== undefined ? { precio_costo: costoGuardado } : {}),
-                                    ...(detalleOriginal.producto && preciosFila
+                                    ...(original.producto
                                         ? {
                                               producto: {
-                                                  ...detalleOriginal.producto,
-                                                  precios: preciosFila.map(p =>
+                                                  ...original.producto,
+                                                  imagen: original.producto.imagen ?? imagenesExtra[String(original.producto_id)],
+                                                  precios: original.producto.precios?.map((p) =>
                                                       preciosGuardados[String(p.id)] !== undefined ? { ...p, precio: preciosGuardados[String(p.id)] } : p,
                                                   ),
                                               },
                                           }
                                         : {}),
                                 };
-                                const productoInfo = detalle.producto || productos.find(p => p.id === detalle.producto_id);
-                                const precioCosto = detalle.precio_costo || productoInfo?.precio_costo || 0;
+                                const precioCosto =
+                                    detalle.precio_costo || detalle.producto?.precio_costo || productos.find((p) => p.id === detalle.producto_id)?.precio_costo || 0;
                                 const tieneDiferencia = tipo === 'compra' && precioCosto > 0 && Math.abs(detalle.precio_unitario - precioCosto) > TOLERANCIA_COSTO;
-                                const esAumento = precioCosto > 0 && detalle.precio_unitario > precioCosto;
+                                const clave = claveLinea(detalle);
 
                                 return (
                                     <ProductoTableRow
-                                        key={`${detalle.producto_id}-${index}`}
+                                        key={`${clave}-${index}`}
                                         detalle={detalle}
                                         index={index}
                                         tipo={tipo}
                                         readOnly={readOnly}
-                                        editingField={editingField}
-                                        setEditingField={setEditingField}
-                                        manuallySelectedTipoPrecio={manuallySelectedTipoPrecio}
-                                        selectedTipoPrecio={selectedTipoPrecio}
-                                        setSelectedTipoPrecio={setSelectedTipoPrecio}
-                                        expandedCombos={expandedCombos}
-                                        setExpandedCombos={setExpandedCombos}
-                                        tieneDiferencia={tieneDiferencia}
-                                        esAumento={esAumento}
                                         es_farmacia={es_farmacia}
-                                        default_tipo_precio_id={default_tipo_precio_id}
+                                        comboExpandido={!!expandedCombos[clave]}
+                                        onToggleCombo={() => setExpandedCombos((prev) => ({ ...prev, [clave]: !prev[clave] }))}
                                         comboItemsMap={comboItemsMap}
                                         setComboItemsMap={setComboItemsMap}
+                                        onComboItemsChange={onComboItemsChange}
                                         onUpdateDetail={handleUpdateDetail}
                                         onUpdateDetailMultiple={onUpdateDetailMultiple}
                                         onRemoveDetail={onRemoveDetail}
+                                        tieneDiferencia={tieneDiferencia}
+                                        esAumento={precioCosto > 0 && detalle.precio_unitario > precioCosto}
+                                        onAbrirModalCascada={abrirModalCascada}
+                                        default_tipo_precio_id={default_tipo_precio_id}
                                         onManualTipoPrecioChange={onManualTipoPrecioChange}
-                                        onAbrirModalCascada={handleAbrirModalCascada}
-                                        onComboItemsChange={onComboItemsChange}
-                                        onMedicamentoInfo={setFarmaciaProdutoSeleccionado}
-                                        calcularPrecioPorUnidad={calcularPrecioPorUnidad}
-                                        formatearPrecioVenta={formatearPrecioVenta}
-                                        normalizeDateForInput={normalizeDateForInput}
-                                        onUpdateDetailUnidadConPrecio={onUpdateDetailUnidadConPrecio}
                                         mostrarPesoEnvio={mostrarPesoEnvio}
+                                        resumirDatosProducto={resumirDatosProducto}
                                         ocultarRangos={ocultarRangos || isClienteGeneral}
                                         enlaceEditarProducto={enlaceEditarProducto}
                                         enlaceReservas={enlaceReservas}
-                                        resumirDatosProducto={resumirDatosProducto}
                                         proformaConvertida={proformaConvertida}
                                     />
                                 );
                             })}
                         </tbody>
-                        {tipo === 'venta' && mostrarPesoEnvio && (() => {
-                            const pesoTotal = detalles.reduce(
-                                (suma, d) => suma + Number(d.cantidad || 0) * Number((d.producto as any)?.peso || 0),
-                                0,
-                            );
-                            return (
-                                <tfoot className="border-t-2 border-gray-300 bg-gray-50 text-xs font-semibold text-gray-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-gray-200">
-                                    <tr>
-                                        <td colSpan={7} className="px-2 py-2 text-right">Peso total de la venta</td>
-                                        <td className="px-2 py-2 text-center whitespace-nowrap font-bold text-teal-800 dark:text-teal-200">{pesoTotal.toLocaleString('es-BO', { maximumFractionDigits: 3 })} kg</td>
-                                        <td></td>
-                                    </tr>
-                                </tfoot>
-                            );
-                        })()}
-                        {tipo === 'compra' && (() => {
-                            const unidades = detalles.reduce((suma, d) => suma + Number(d.cantidad || 0), 0);
-                            const subtotal = detalles.reduce((suma, d) => suma + Number(d.subtotal || 0), 0);
-                            const conCambio = detalles.filter(d => {
-                                const costo = costosActualizados[String(d.producto_id)] ?? (d.precio_costo || d.producto?.precio_costo || 0);
-                                return costo > 0 && Math.abs(d.precio_unitario - costo) > TOLERANCIA_COSTO;
-                            }).length;
-                            return (
-                                <tfoot className="border-t-2 border-gray-300 bg-gray-50 text-xs font-semibold text-gray-700 dark:border-zinc-600 dark:bg-zinc-800 dark:text-gray-200">
-                                    <tr>
-                                        <td colSpan={2} className="px-2 py-2">{detalles.length} {detalles.length === 1 ? 'producto' : 'productos'}</td>
-                                        <td className="px-2 py-2 text-center">{unidades} {unidades === 1 ? 'unidad' : 'unidades'}</td>
-                                        <td className={`px-2 py-2 ${conCambio > 0 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
-                                            {conCambio === 0 ? 'Sin cambios de costo' : `${conCambio} con cambio de costo`}
+                        <tfoot className="border-t border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-800/50">
+                            <tr>
+                                <td colSpan={columnasAntesSubtotal} className="px-3 py-2 text-slate-600 dark:text-slate-300">
+                                    <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">{detalles.length}</span>{' '}
+                                    {detalles.length === 1 ? 'producto' : 'productos'}
+                                    <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                                    <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                        {totalUnidades.toLocaleString('es-BO', { maximumFractionDigits: 3 })}
+                                    </span>{' '}
+                                    {totalUnidades === 1 ? 'unidad' : 'unidades'}
+                                    {tipo === 'compra' && (
+                                        <>
+                                            <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                                            <span className={conCambioCosto > 0 ? 'font-medium text-amber-600 dark:text-amber-400' : ''}>
+                                                {conCambioCosto === 0 ? 'Sin cambios de costo' : `${conCambioCosto} con cambio de costo`}
+                                            </span>
+                                        </>
+                                    )}
+                                </td>
+                                <td className="px-3 py-2 text-right text-sm font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                                    {tipo === 'compra' ? formatearCosto(totalSubtotal) : formatCurrencyMinimalDecimals(totalSubtotal)}
+                                </td>
+                                {tipo === 'venta' && mostrarPesoEnvio && (
+                                    <>
+                                        <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Total</td>
+                                        <td className="px-3 py-2 text-right font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                                            {pesoTotal.toLocaleString('es-BO', { maximumFractionDigits: 3 })} kg
                                         </td>
-                                        <td colSpan={2}></td>
-                                        <td className="px-2 py-2 text-center whitespace-nowrap">{formatearCosto(subtotal)}</td>
-                                        <td></td>
-                                    </tr>
-                                </tfoot>
-                            );
-                        })()}
+                                    </>
+                                )}
+                                {columnasDatosProducto > 0 && <td colSpan={columnasDatosProducto} />}
+                                <td />
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             ) : (
-                <div className="text-center py-4">
-                    <svg className="mx-auto h-10 w-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                    </svg>
-                    <h3 className="mt-1.5 text-xs font-medium text-gray-900 dark:text-white">
-                        Sin productos
-                    </h3>
-                    <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                        Busca y agrega productos
+                <div className="flex flex-col items-center rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center dark:border-slate-700">
+                    <Package className="h-6 w-6 text-slate-400" />
+                    <p className="mt-2 text-sm font-medium text-slate-900 dark:text-slate-100">Sin productos</p>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {readOnly ? 'Este documento no tiene productos.' : 'Busca un producto arriba y presiona Enter para agregarlo.'}
                     </p>
                 </div>
             )}
 
-            {/* Modal de cascada de precios */}
             <ModalComprasDiferenciaCostoComponent
-                isOpen={modalCascadaState.isOpen}
-                onClose={handleCerrarModalCascada}
-                producto={modalCascadaState.productoData}
-                precioActual={modalCascadaState.precioActual}
-                precioCostoNuevo={modalCascadaState.precioCostoNuevo}
+                isOpen={modalCascada.isOpen}
+                onClose={cerrarModalCascada}
+                producto={modalCascada.productoData}
+                precioActual={modalCascada.precioActual}
+                precioCostoNuevo={modalCascada.precioCostoNuevo}
                 onActualizarPrecios={handleGuardarPreciosModal}
                 onCostoActualizado={handleCostoActualizado}
                 onPreciosGuardados={handlePreciosGuardados}
-                onSuccess={handlePreciosActualizados}
+                onSuccess={cerrarModalCascada}
             />
 
-            {/* Modal de información de medicamentos */}
-            <FarmaciaMedicamentoModal
-                producto={farmaciaProdutoSeleccionado}
-                onClose={() => setFarmaciaProdutoSeleccionado(null)}
-            />
+            <FarmaciaMedicamentoModal producto={medicamentoSeleccionado} onClose={() => setMedicamentoSeleccionado(null)} />
         </div>
     );
 }

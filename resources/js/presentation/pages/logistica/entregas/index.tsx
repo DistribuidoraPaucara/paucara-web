@@ -20,6 +20,7 @@ interface Props extends PageProps {
     };
     vehiculos?: Array<{ id: number; placa: string; marca: string; modelo: string; capacidad_kg: number }>;
     choferes?: Array<{ id: number; nombre: string }>;
+    entregadores?: Array<{ id: number; nombre: string }>;
     localidades?: Array<{ id: number; nombre: string; codigo: string }>;
     estadosLogisticos?: Array<{ id: number; codigo: string; nombre: string; color?: string; icono?: string }>;
 }
@@ -35,7 +36,15 @@ interface Props extends PageProps {
  * ✅ Lazy load: stats solo se cargan en vista dashboard
  * ✅ Filtros compartidos entre vistas
  */
-export default function EntregasIndex({ entregas, filtros, vehiculos = [], choferes = [], localidades = [], estadosLogisticos = [] }: Props) {
+export default function EntregasIndex({
+    entregas,
+    filtros,
+    vehiculos = [],
+    choferes = [],
+    entregadores = [],
+    localidades = [],
+    estadosLogisticos = [],
+}: Props) {
     // Estado de vista (inicializado desde filtros o 'simple' por defecto)
     const [view, setView] = useState<'simple' | 'dashboard'>((filtros?.view as 'simple' | 'dashboard') || 'simple');
 
@@ -53,13 +62,14 @@ export default function EntregasIndex({ entregas, filtros, vehiculos = [], chofe
         <AppLayout>
             <Head title={'Entregas'} />
 
-            <div className="space-y-6 p-4">
+            <div className="flex min-h-full flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
                 {/* Header con toggle */}
                 <EntregasHeader view={view} onChangeView={handleChangeView} />
                 <EntregasTableView
                     entregas={entregas}
                     vehiculos={vehiculos}
                     choferes={choferes}
+                    entregadores={entregadores}
                     localidades={localidades}
                     estadosLogisticos={estadosLogisticos}
                 />

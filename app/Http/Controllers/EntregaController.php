@@ -127,8 +127,9 @@ class EntregaController extends Controller
                 'creador:id,name',
             ])
             // ✅ CORRECCIÓN: Si hay rango de fechas O búsqueda O filtro específico, no filtrar por "hoy"
+            // `todas_fechas=1` lo pide la pantalla al limpiar filtros o con "Ver todas las fechas"
             ->when(
-                !$filtros['fecha_desde'] && !$filtros['fecha_hasta'] && !$filtros['search_entrega'] && !$filtros['search_ventas'] && !$filtros['turno'] && !$filtros['estado_logistica_id'],
+                !$filtros['fecha_desde'] && !$filtros['fecha_hasta'] && !$filtros['search_entrega'] && !$filtros['search_ventas'] && !$filtros['turno'] && !$filtros['estado_logistica_id'] && !$request->boolean('todas_fechas'),
                 fn($q) => $q->whereDate('created_at', today()),  // Default: solo entregas creadas HOY (solo si NO hay búsqueda)
                 fn($q) => $q  // Si hay fechas, turno, búsqueda o filtro de estado, continuar sin límite de created_at
             )

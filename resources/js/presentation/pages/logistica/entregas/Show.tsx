@@ -1,7 +1,10 @@
-import { Head } from '@inertiajs/react';
+import { useEntregaNotifications } from '@/application/hooks/use-entrega-notifications';
+import { useToastNotifications } from '@/application/hooks/use-toast-notifications';
+import { useWebSocket } from '@/application/hooks/use-websocket';
+import type { Entrega, VehiculoCompleto, VentaEntrega } from '@/domain/entities/entregas';
 import AppLayout from '@/layouts/app-layout';
-import { Button } from '@/presentation/components/ui/button';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/presentation/components/ui/tabs';
+import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
+import { EntregaActionsModal } from '@/presentation/components/logistica/entrega-actions-modal';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -9,24 +12,16 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/presentation/components/ui/dropdown-menu';
-import { CheckCircle2, Navigation, Flag, Printer, MoreVertical, MapPin, XCircle, Pencil } from 'lucide-react';
-import { router } from '@inertiajs/react';
-import type { Entrega, VehiculoCompleto } from '@/domain/entities/entregas';
-import VentasEntregaSection from './components/VentasEntregaSection';
-import ProductosAgrupados from './components/ProductosAgrupados';
-import ResumenPagosEntrega from './components/ResumenPagosEntrega';
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, CheckCircle2, Flag, Loader2, MapPin, MoreHorizontal, Navigation, Pencil, Printer, XCircle } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { CancelarEntregaModal } from './components/CancelarEntregaModal';
 import ConfirmacionesEntregaSection from './components/ConfirmacionesEntregaSection';
 import { CorregirPagoModal } from './components/CorregirPagoModal';
-import { CancelarEntregaModal } from './components/CancelarEntregaModal';
-import { EntregaActionsModal } from '@/presentation/components/logistica/entrega-actions-modal';
-import EstadoBadge from '@/presentation/components/logistica/EstadoBadge';
-import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
+import ProductosAgrupados from './components/ProductosAgrupados';
+import ResumenPagosEntrega from './components/ResumenPagosEntrega';
 import { UbicacionesMultiplesModal } from './components/UbicacionesMultiplesModal';
-import { useState, useEffect } from 'react';
-import { useEntregaNotifications } from '@/application/hooks/use-entrega-notifications';
-import { useToastNotifications } from '@/application/hooks/use-toast-notifications';
-import { useWebSocket } from '@/application/hooks/use-websocket';
-import type { VentaEntrega } from '@/domain/entities/entregas';
+import VentasEntregaSection from './components/VentasEntregaSection';
 
 interface TipoPago {
     id: number;
@@ -47,607 +42,454 @@ interface ShowProps {
     tiposPago: TipoPago[];
 }
 
+/* ── Tokens de estilo ─────────────────────────────────────────── */
+const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+const BTN_SEC =
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+const BTN_PRI =
+    'inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-sm font-medium text-white transition hover:bg-slate-700 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
+
+const PILL: Record<string, string> = {
+    emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30',
+    sky: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/30',
+    violet: 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/30',
+    rose: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30',
+    slate: 'bg-slate-50 text-slate-700 ring-slate-500/20 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-400/30',
+};
+
+function tonoEstado(codigo?: string | null): keyof typeof PILL {
+    const c = (codigo ?? '').toUpperCase();
+    if (c.includes('ENTREGAD')) return 'emerald';
+    if (/CANCEL|ANUL|RECHAZ|NOVEDAD|FALL/.test(c)) return 'rose';
+    if (/TRANSITO|CAMINO|RUTA|LLEGO/.test(c)) return 'violet';
+    if (/LISTO|PROGRAM|ASIGN/.test(c)) return 'sky';
+    if (/CARGA|PREPAR|PENDIENTE/.test(c)) return 'amber';
+    return 'slate';
+}
+
+/** Fecha solo-día interpretada como local (evita el corrimiento UTC de un día). */
+function fechaDia(valor?: string | null): Date | null {
+    if (!valor) return null;
+    const [y, m, d] = valor.slice(0, 10).split('-').map(Number);
+    if (!y || !m || !d) return null;
+    return new Date(y, m - 1, d);
+}
+
+const bs = (n: number) => `Bs ${n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function Dato({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
+    return (
+        <div className="min-w-0 bg-white px-4 py-3 dark:bg-slate-900">
+            <p className={EYEBROW}>{label}</p>
+            <div className="mt-1 truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{children}</div>
+            {sub && <div className="mt-0.5 truncate text-[13px] text-slate-500 dark:text-slate-400">{sub}</div>}
+        </div>
+    );
+}
+
+/** Acción de flujo según el estado actual de la entrega. */
+const ACCION_FLUJO: Record<string, { url: (id: Entrega['id']) => string; label: string; cargando: string; icon: typeof CheckCircle2 }> = {
+    PREPARACION_CARGA: {
+        url: (id) => `/api/entregas/${id}/listo-para-entrega`,
+        label: 'Marcar listo para entrega',
+        cargando: 'Procesando…',
+        icon: CheckCircle2,
+    },
+    LISTO_PARA_ENTREGA: {
+        url: (id) => `/api/chofer/entregas/${id}/iniciar-ruta`,
+        label: 'Iniciar ruta',
+        cargando: 'Iniciando…',
+        icon: Navigation,
+    },
+    EN_TRANSITO: {
+        url: (id) => `/api/chofer/entregas/${id}/finalizar-entrega`,
+        label: 'Finalizar entrega',
+        cargando: 'Finalizando…',
+        icon: Flag,
+    },
+};
+
+const tabClase = (activa: boolean) =>
+    `inline-flex shrink-0 items-center border-b-2 px-3 pt-2 pb-2.5 text-sm font-medium transition-colors ${
+        activa
+            ? 'border-slate-900 text-slate-900 dark:border-slate-100 dark:text-slate-100'
+            : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+    }`;
+
 export default function EntregaShow({ entrega: initialEntrega, tiposPago }: ShowProps) {
     const [entrega, setEntrega] = useState<Entrega>(initialEntrega);
     const [isOutputModalOpen, setIsOutputModalOpen] = useState(false);
-    const [isMarking, setIsMarking] = useState(false);
-    const [isInitiatingRoute, setIsInitiatingRoute] = useState(false);
-    const [isFinalizingDelivery, setIsFinalizingDelivery] = useState(false);
-    const [corrigiendo, setCorrigiendo] = useState<{ ventaId: number; ventaNumero: string; ventaTotal: number; desglose: DesglosePago[] } | null>(null);
-    // ✅ NUEVO: Estado para confirmación de entrega individual
+    const [accionEnCurso, setAccionEnCurso] = useState(false);
+    const [corrigiendo, setCorrigiendo] = useState<{ ventaId: number; ventaNumero: string; ventaTotal: number; desglose: DesglosePago[] } | null>(
+        null,
+    );
     const [confirmandoEntrega, setConfirmandoEntrega] = useState<VentaEntrega | null>(null);
-    // ✅ NUEVO: Estado para confirmación existente (editar)
     const [confirmacionExistente, setConfirmacionExistente] = useState<any>(null);
-    // ✅ NUEVO: Estado para modal de ubicaciones
     const [mostrarUbicaciones, setMostrarUbicaciones] = useState(false);
-    // ✅ NUEVO: Estado para modal de cancelar entrega
     const [mostrarCancelarModal, setMostrarCancelarModal] = useState(false);
+    const [tab, setTab] = useState<'ventas' | 'pagos' | 'reportes' | 'productos'>('ventas');
 
-    // ✅ DEBUG: Ver qué datos llegan del backend
     useEffect(() => {
-        console.log('📦 [SHOW] Datos de entrega recibida del backend:', initialEntrega);
-        /* console.log('📦 [SHOW] Datos de entrega recibida del backend:', {
-            entrega_id: initialEntrega.id,
-            numero_entrega: initialEntrega.numero_entrega,
-            estado: initialEntrega.estado_entrega_codigo,
-            total_ventas: initialEntrega.ventas?.length,
-            confirmaciones_entregas: initialEntrega.confirmacionesVentas?.length,
-            ventas_con_detalles: initialEntrega.ventas?.map((v: any) => ({
-                venta_id: v.id,
-                venta_numero: v.numero,
-                confirmacion_entrega: v.confirmacion_entrega,
-                todas_propiedades: v
-            })),
-            todo_entrega: initialEntrega,
-        }); */
+        setEntrega(initialEntrega);
     }, [initialEntrega]);
 
-    // ✅ Cargar confirmación existente cuando se selecciona una venta
+    // Cargar la confirmación existente cuando se selecciona una venta
     useEffect(() => {
         if (confirmandoEntrega && entrega.confirmacionesVentas) {
-            const confirmacion = entrega.confirmacionesVentas.find(
-                (c: any) => c.venta_id === confirmandoEntrega.id
-            );
+            const confirmacion = entrega.confirmacionesVentas.find((c: any) => c.venta_id === confirmandoEntrega.id);
             setConfirmacionExistente(confirmacion || null);
         } else {
             setConfirmacionExistente(null);
         }
     }, [confirmandoEntrega, entrega.confirmacionesVentas]);
 
-    // Hooks para sincronización en tiempo real
+    // Sincronización en tiempo real
     const { isConnected, on, off } = useWebSocket();
     const { showNotification } = useToastNotifications();
 
-    // Configurar notificaciones en tiempo real
     useEntregaNotifications(Number(entrega.id), {
         onNotification: (data) => showNotification(data),
-        enableLogging: true,
+        enableLogging: false,
     });
 
-    // WebSocket listener para cambios de estado en tiempo real
     useEffect(() => {
         if (!isConnected) return;
-
-        const channel = `entrega.${entrega.id}`;
-
-        const handleEstadoCambio = (newEntrega: Entrega) => {
-            console.log('[SHOW] Cambio de estado recibido:', {
-                estadoAnterior: entrega.estado_entrega_codigo,
-                estadoNuevo: newEntrega.estado_entrega_codigo,
-                timestamp: new Date().toISOString(),
-            });
-
-            // Actualizar estado localmente
-            setEntrega(newEntrega);
-
-            // Timeline se actualiza automáticamente porque depende de entrega.estado_entrega_codigo
-        };
-
-        on(`${channel}:estado-cambio`, handleEstadoCambio);
-
-        return () => {
-            off(`${channel}:estado-cambio`, handleEstadoCambio);
-        };
+        const evento = `entrega.${entrega.id}:estado-cambio`;
+        const handleEstadoCambio = (newEntrega: Entrega) => setEntrega(newEntrega);
+        on(evento, handleEstadoCambio);
+        return () => off(evento, handleEstadoCambio);
     }, [on, off, isConnected, entrega.id]);
 
-    // ✅ NUEVO: Handler para marcar entrega como listo para entrega
-    const handleMarcarListoParaEntrega = async () => {
-        setIsMarking(true);
-        console.log('[SHOW] 📤 Iniciando: Marcar como listo para entrega');
-        console.log(`[SHOW] 🔗 Endpoint: POST /api/entregas/${entrega.id}/listo-para-entrega`);
+    const estadoCodigo = entrega.estado_entrega_codigo ?? entrega.estado;
+    const estadoNombre = entrega.estado_entrega_nombre || entrega.estado_entrega?.nombre || String(entrega.estado ?? '').replace(/_/g, ' ');
+    const accion = ACCION_FLUJO[estadoCodigo as string];
+    const puedeCancelar = ['PROGRAMADO', 'PENDIENTE', 'EN_TRANSITO', 'PREPARACION_CARGA'].includes(estadoCodigo as string);
+
+    /** Ejecuta la acción de flujo (listo / iniciar ruta / finalizar). */
+    const ejecutarAccion = async () => {
+        if (!accion) return;
+        setAccionEnCurso(true);
         try {
-            const response = await fetch(`/api/entregas/${entrega.id}/listo-para-entrega`, {
+            const response = await fetch(accion.url(entrega.id), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    Accept: 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
                 },
             });
-
-            console.log('[SHOW] 📥 Respuesta recibida:', {
-                status: response.status,
-                statusText: response.statusText,
-                ok: response.ok,
-            });
-
-            const data = await response.json();
-            console.log('[SHOW] ✅ Datos parseados:', data);
-            console.log('[SHOW] 🔍 Completa respuesta JSON:', JSON.stringify(data, null, 2));
-
+            const data = await response.json().catch(() => ({}));
             if (response.ok && data.success) {
-                console.log('[SHOW] ✨ Éxito - Mostrando notificación');
-                showNotification({
-                    title: '✅ Éxito',
-                    description: data.message || 'Operación completada',
-                    type: 'success',
-                });
-                // Recargar la página para ver el cambio de estado
-                console.log('[SHOW] ⏳ Recargando página en 1.5 segundos...');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 1500);
+                showNotification({ title: 'Listo', description: data.message || 'Operación completada', type: 'success' });
+                setTimeout(() => window.location.reload(), 1200);
             } else {
-                console.log('[SHOW] ❌ Error en respuesta:', data);
-                console.log('[SHOW] 📊 Status:', response.status, response.statusText);
                 showNotification({
-                    title: '❌ Error',
+                    title: 'No se pudo completar',
                     description: data.message || data.error || 'Operación no completada',
                     type: 'error',
                 });
+                setAccionEnCurso(false);
             }
         } catch (error) {
-            console.error('[SHOW] ❌ Excepción al marcar listo para entrega:', error);
-            showNotification({
-                title: '❌ Error',
-                description: error instanceof Error ? error.message : 'Error desconocido',
-                type: 'error',
-            });
-        } finally {
-            setIsMarking(false);
+            showNotification({ title: 'Error', description: error instanceof Error ? error.message : 'Error desconocido', type: 'error' });
+            setAccionEnCurso(false);
         }
     };
 
-    // ✅ NUEVO: Handler para iniciar ruta
-    const handleIniciarRuta = async () => {
-        setIsInitiatingRoute(true);
-        console.log('[SHOW] 📤 Iniciando: Iniciar ruta');
-        console.log(`[SHOW] 🔗 Endpoint: POST /api/chofer/entregas/${entrega.id}/iniciar-ruta`);
-        try {
-            const response = await fetch(`/api/chofer/entregas/${entrega.id}/iniciar-ruta`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                },
-            });
+    const ventas = entrega.ventas ?? [];
+    const totales = entrega.totales;
+    const pesoEntrega = Number(entrega.peso_kg ?? 0) || ventas.reduce((s, v) => s + (Number(v.peso_estimado) || 0), 0);
+    const fechaProg = fechaDia(entrega.fecha_programada);
+    const creada = entrega.created_at ? new Date(entrega.created_at) : null;
+    const cantidadConfirmaciones = entrega.confirmacionesVentas?.length ?? 0;
 
-            console.log('[SHOW] 📥 Respuesta recibida:', {
-                status: response.status,
-                statusText: response.statusText,
-                ok: response.ok,
-            });
-
-            const data = await response.json();
-            console.log('[SHOW] ✅ Datos parseados:', data);
-            console.log('[SHOW] 🔍 Completa respuesta JSON:', JSON.stringify(data, null, 2));
-
-            if (response.ok && data.success) {
-                console.log('[SHOW] ✨ Éxito - Mostrando notificación');
-                showNotification({
-                    title: '✅ Éxito',
-                    description: data.message || 'Operación completada',
-                    type: 'success',
-                });
-                // Recargar la página para ver el cambio de estado
-                console.log('[SHOW] ⏳ Recargando página en 1.5 segundos...');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 1500);
-            } else {
-                console.log('[SHOW] ❌ Error en respuesta:', data);
-                console.log('[SHOW] 📊 Status:', response.status, response.statusText);
-                showNotification({
-                    title: '❌ Error',
-                    description: data.message || data.error || 'Operación no completada',
-                    type: 'error',
-                });
-            }
-        } catch (error) {
-            console.error('[SHOW] ❌ Excepción al iniciar ruta:', error);
-            showNotification({
-                title: '❌ Error',
-                description: error instanceof Error ? error.message : 'Error desconocido',
-                type: 'error',
-            });
-        } finally {
-            setIsInitiatingRoute(false);
-        }
-    };
-
-    // ✅ NUEVO: Handler para finalizar entrega
-    const handleFinalizarEntrega = async () => {
-        setIsFinalizingDelivery(true);
-        console.log('[SHOW] 📤 Iniciando: Finalizar entrega');
-        console.log(`[SHOW] 🔗 Endpoint: POST /api/chofer/entregas/${entrega.id}/finalizar-entrega`);
-        try {
-            const response = await fetch(`/api/chofer/entregas/${entrega.id}/finalizar-entrega`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                },
-            });
-
-            console.log('[SHOW] 📥 Respuesta recibida:', {
-                status: response.status,
-                statusText: response.statusText,
-                ok: response.ok,
-            });
-
-            const data = await response.json();
-            console.log('[SHOW] ✅ Datos parseados:', data);
-            console.log('[SHOW] 🔍 Completa respuesta JSON:', JSON.stringify(data, null, 2));
-
-            if (response.ok && data.success) {
-                console.log('[SHOW] ✨ Éxito - Mostrando notificación');
-                showNotification({
-                    title: '✅ Éxito',
-                    description: data.message || 'Operación completada',
-                    type: 'success',
-                });
-                // Recargar la página para ver el cambio de estado
-                console.log('[SHOW] ⏳ Recargando página en 1.5 segundos...');
-                setTimeout(() => {
-                    window.location.reload();
-                }, 1500);
-            } else {
-                console.log('[SHOW] ❌ Error en respuesta:', data);
-                console.log('[SHOW] 📊 Status:', response.status, response.statusText);
-                showNotification({
-                    title: '❌ Error',
-                    description: data.message || data.error || 'Operación no completada',
-                    type: 'error',
-                });
-            }
-        } catch (error) {
-            console.error('[SHOW] ❌ Excepción al finalizar entrega:', error);
-            showNotification({
-                title: '❌ Error',
-                description: error instanceof Error ? error.message : 'Error desconocido',
-                type: 'error',
-            });
-        } finally {
-            setIsFinalizingDelivery(false);
-        }
-    };
-
-    // console.log('Entrega data:', entrega.numero_entrega);
-    // const cliente: ClienteEntrega | undefined = entrega.venta?.cliente || entrega.proforma?.cliente;
-    const numero: string = String(entrega.proforma?.numero || entrega.venta?.numero || entrega.numero || `#${entrega.id}`);
-
-    // Usar estado_entrega_codigo (más confiable) o caer a estado como fallback
-    const estadoActualParaValidar = entrega.estado_entrega_codigo ?? entrega.estado;
+    const AccionIcon = accion?.icon;
 
     return (
         <AppLayout>
-            <Head title={`Entrega ${numero}`} />
+            <Head title={`Entrega #${entrega.id}`} />
 
-            <div className="space-y-2 p-4 sm:p-6 bg-white dark:bg-slate-950 w-full">
-                {/* Header - Responsive */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    {/* Título y Info */}
-                    <div className="flex items-start gap-3 sm:gap-4">
-                        <div className="min-w-0">
-                            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 dark:text-white break-words">
-                                Folio: {numero}
-                            </h1>
-                            <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 truncate">{entrega.numero_entrega}</p>
-                            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate">
-                                Creada por{' '}
-                                <span className="font-medium text-gray-700 dark:text-gray-300">
-                                    {entrega.creado_por?.name ?? 'Sin registro'}
-                                </span>
-                                {entrega.created_at &&
-                                    ` el ${new Date(entrega.created_at).toLocaleString('es-BO', {
-                                        day: 'numeric',
-                                        month: 'short',
-                                        year: 'numeric',
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                    })}`}
-                            </p>
+            <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
+                {/* ── Encabezado ── */}
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                    <div className="min-w-0">
+                        <Link
+                            href="/logistica/entregas"
+                            className="mb-1 inline-flex items-center gap-1 text-[13px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" /> Entregas
+                        </Link>
+                        <p className={EYEBROW}>Logística · Entrega</p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">Entrega #{entrega.id}</h1>
+                            {entrega.numero_entrega && (
+                                <span className="font-mono text-sm text-slate-500 dark:text-slate-400">{entrega.numero_entrega}</span>
+                            )}
+                            <span
+                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-medium ring-1 ring-inset ${PILL[tonoEstado(estadoCodigo as string)]}`}
+                            >
+                                {estadoNombre || 'Sin estado'}
+                            </span>
                         </div>
-                        {/* Estado Badge - Oculto en móvil */}
-                        <div className="hidden sm:block">
-                            <EstadoBadge entrega={entrega} />
-                        </div>
+                        <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
+                            Creada por{' '}
+                            <span className="font-medium text-slate-700 dark:text-slate-300">{entrega.creado_por?.name ?? 'sin registro'}</span>
+                            {creada &&
+                                ` · ${creada.toLocaleString('es-BO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`}
+                        </p>
                     </div>
 
-                    {/* Estado Badge - Visible en móvil arriba */}
-                    <div className="sm:hidden">
-                        <EstadoBadge entrega={entrega} />
-                    </div>
-
-                    {/* Botones - Stack en móvil */}
-                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                        {/* ✅ NUEVO: Botón para marcar como listo para entrega - SOLO en PREPARACION_CARGA */}
-                        {estadoActualParaValidar === 'PREPARACION_CARGA' && (
-                            <Button
-                                onClick={handleMarcarListoParaEntrega}
-                                disabled={isMarking}
-                                variant="default"
-                                className="bg-green-600 hover:bg-green-700 text-white w-full text-sm sm:text-base"
-                            >
-                                <CheckCircle2 className="w-4 h-4 mr-2 flex-shrink-0" />
-                                <span className="truncate">{isMarking ? 'Procesando...' : 'Listo para Entrega'}</span>
-                            </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {ventas.length > 0 && (
+                            <button type="button" className={BTN_SEC} onClick={() => setMostrarUbicaciones(true)}>
+                                <MapPin className="h-4 w-4" /> Mapa
+                            </button>
                         )}
-
-                        {/* ✅ NUEVO: Botón para iniciar ruta - SOLO en LISTO_PARA_ENTREGA */}
-                        {estadoActualParaValidar === 'LISTO_PARA_ENTREGA' && (
-                            <Button
-                                onClick={handleIniciarRuta}
-                                disabled={isInitiatingRoute}
-                                variant="default"
-                                className="bg-blue-600 hover:bg-blue-700 text-white w-full text-sm sm:text-base"
-                            >
-                                <Navigation className="w-4 h-4 mr-2 flex-shrink-0" />
-                                <span className="truncate">{isInitiatingRoute ? 'Iniciando...' : 'Iniciar Ruta'}</span>
-                            </Button>
+                        <button type="button" className={BTN_SEC} onClick={() => setIsOutputModalOpen(true)}>
+                            <Printer className="h-4 w-4" /> Imprimir
+                        </button>
+                        {accion && AccionIcon && (
+                            <button type="button" className={BTN_PRI} onClick={ejecutarAccion} disabled={accionEnCurso}>
+                                {accionEnCurso ? <Loader2 className="h-4 w-4 animate-spin" /> : <AccionIcon className="h-4 w-4" />}
+                                {accionEnCurso ? accion.cargando : accion.label}
+                            </button>
                         )}
-
-                        {/* ✅ NUEVO: Botón para finalizar entrega - SOLO en EN_TRANSITO */}
-                        {estadoActualParaValidar === 'EN_TRANSITO' && (
-                            <Button
-                                onClick={handleFinalizarEntrega}
-                                disabled={isFinalizingDelivery}
-                                variant="default"
-                                className="bg-red-600 hover:bg-red-700 text-white w-full text-sm sm:text-base"
-                            >
-                                <Flag className="w-4 h-4 mr-2 flex-shrink-0" />
-                                <span className="truncate">{isFinalizingDelivery ? 'Finalizando...' : 'Finalizar Entrega'}</span>
-                            </Button>
-                        )}
-
-                        {/* ✅ NUEVO: Menú desplegable con acciones adicionales */}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button size="sm" variant="outline" title="Más acciones">
-                                    <MoreVertical className="h-4 w-4" />
-                                    <span className="sr-only">Abrir menú</span>
-                                </Button>
+                                <button type="button" className={`${BTN_SEC} px-2`} title="Más acciones">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                    <span className="sr-only">Más acciones</span>
+                                </button>
                             </DropdownMenuTrigger>
-
-                            <DropdownMenuContent align="end" className="w-56">
-                                {/* Ver en Mapa */}
-                                {entrega.ventas && entrega.ventas.length > 0 && (
-                                    <>
-                                        <DropdownMenuItem onClick={() => setMostrarUbicaciones(true)}>
-                                            <MapPin className="mr-2 h-4 w-4" />
-                                            Ver en Mapa ({entrega.ventas.length})
-                                        </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                    </>
-                                )}
-
-                                {/* Imprimir */}
-                                <DropdownMenuItem onClick={() => setIsOutputModalOpen(true)}>
-                                    <Printer className="mr-2 h-4 w-4" />
-                                    Imprimir
-                                </DropdownMenuItem>
-
-                                {/* Editar Entrega */}
+                            <DropdownMenuContent align="end" className="w-52">
                                 <DropdownMenuItem onClick={() => router.visit(`/logistica/entregas/${entrega.id}/edit`)}>
-                                    <Pencil className="mr-2 h-4 w-4" />
-                                    Editar Entrega
+                                    <Pencil className="mr-2 h-4 w-4" /> Editar entrega
                                 </DropdownMenuItem>
-
-                                {/* Cancelar - solo si estado permite */}
-                                {['PROGRAMADO', 'PENDIENTE', 'EN_TRANSITO', 'PREPARACION_CARGA'].includes(estadoActualParaValidar) && (
+                                {puedeCancelar && (
                                     <>
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem
                                             onClick={() => setMostrarCancelarModal(true)}
-                                            className="text-red-600 focus:bg-red-50 focus:text-red-600 dark:text-red-400 dark:focus:bg-red-950/30 dark:focus:text-red-400"
+                                            className="text-rose-600 focus:bg-rose-50 focus:text-rose-600 dark:text-rose-400 dark:focus:bg-rose-950/30 dark:focus:text-rose-400"
                                         >
-                                            <XCircle className="mr-2 h-4 w-4" />
-                                            Cancelar Entrega
+                                            <XCircle className="mr-2 h-4 w-4" /> Cancelar entrega
                                         </DropdownMenuItem>
                                     </>
                                 )}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
-
-                    {/* Modal de selección de formato de impresión/descarga */}
-                    <OutputSelectionModal
-                        isOpen={isOutputModalOpen}
-                        onClose={() => setIsOutputModalOpen(false)}
-                        documentoId={entrega.id as number | string}
-                        tipoDocumento="entrega"
-                        documentoInfo={{
-                            numero: entrega.numero_entrega,
-                            fecha: entrega.fecha_asignacion,
-                        }}
-                    />
-
-                    {/* ✅ NUEVO: Modal mejorado para confirmar entrega de venta */}
-                    {confirmandoEntrega && (
-                        <EntregaActionsModal
-                            entrega={entrega}
-                            venta={confirmandoEntrega as any}
-                            confirmacionExistente={confirmacionExistente}
-                            isOpen={Boolean(confirmandoEntrega)}
-                            onClose={() => setConfirmandoEntrega(null)}
-                            actionType="confirmar-entrega"
-                            onSuccess={() => {
-                                setConfirmandoEntrega(null);
-                                // Recargar la página para reflejar cambios
-                                setTimeout(() => {
-                                    router.reload();
-                                }, 1000);
-                            }}
-                        />
-                    )}
-
-                    {/* ✅ NUEVO: Modal para corregir pagos */}
-                    {corrigiendo && (
-                        <CorregirPagoModal
-                            isOpen={Boolean(corrigiendo)}
-                            onClose={() => setCorrigiendo(null)}
-                            entregaId={entrega.id as number}
-                            ventaId={corrigiendo.ventaId}
-                            ventaNumero={corrigiendo.ventaNumero}
-                            ventaTotal={corrigiendo.ventaTotal}
-                            desgloseActual={corrigiendo.desglose}
-                            tiposPago={tiposPago}
-                        />
-                    )}
-
-                    {/* ✅ NUEVO: Modal de ubicaciones múltiples */}
-                    {entrega.ventas && (
-                        <UbicacionesMultiplesModal
-                            isOpen={mostrarUbicaciones}
-                            onClose={() => setMostrarUbicaciones(false)}
-                            ubicaciones={
-                                entrega.ventas.map((venta: any) => ({
-                                    id: venta.direccion_cliente?.id || venta.id,
-                                    venta_id: venta.id,
-                                    venta_numero: venta.numero,
-                                    cliente_nombre: venta.cliente?.nombre || 'Cliente desconocido',
-                                    cliente_telefono: venta.cliente?.telefono,
-                                    cliente_foto: venta.cliente?.foto_perfil ? `/storage/${venta.cliente.foto_perfil}` : undefined,
-                                    direccion: venta.direccion_cliente?.direccion || 'Sin dirección',
-                                    observaciones: venta.direccion_cliente?.observaciones,
-                                    latitud: venta.direccion_cliente?.latitud,
-                                    longitud: venta.direccion_cliente?.longitud,
-                                    estado: entrega.estado_entrega?.nombre,
-                                    tipo_entrega: venta.confirmacion_entrega?.tipo_entrega || 'COMPLETA',
-                                    confirmacion_entrega: venta.confirmacion_entrega ? {
-                                        tipo_confirmacion: venta.confirmacion_entrega.tipo_confirmacion,
-                                        total_dinero_recibido: venta.confirmacion_entrega.total_dinero_recibido,
-                                        monto_pendiente: venta.confirmacion_entrega.monto_pendiente,
-                                        confirmado_en: venta.confirmacion_entrega.confirmado_en,
-                                    } : undefined,
-                                })) || []
-                            }
-                            titulo={`Ubicaciones de Entrega ${entrega.numero_entrega || ''}`}
-                        />
-                    )}
-
-                    {/* ✅ NUEVO: Modal para cancelar entrega */}
-                    <CancelarEntregaModal
-                        isOpen={mostrarCancelarModal}
-                        onClose={() => setMostrarCancelarModal(false)}
-                        entrega={{
-                            id: entrega.id,
-                            numero_entrega: entrega.numero_entrega,
-                            estado: entrega.estado,
-                        }}
-                    />
                 </div>
 
-                {/* Información del Lote - Entregas con mismo chofer y vehículo */}
-                {entrega.chofer && entrega.vehiculo && (
-                    <div className="bg-gradient-to-br from-purple-50 to-purple-50/50 dark:from-purple-900/20 dark:to-purple-900/10 rounded-lg border border-purple-200 dark:border-purple-800 p-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-5">
-                            <div>
-                                <p className="text-xs sm:text-sm text-purple-700 dark:text-purple-300">Chofer Asignado</p>
-                                <p className="font-medium text-sm sm:text-base text-purple-900 dark:text-purple-100 truncate">{entrega.chofer.name}</p>
-                            </div>
-                            {/* ✅ NUEVO (2026-02-12): Mostrar entregador */}
-                            {entrega.entregador && (
-                                <div>
-                                    <p className="text-xs sm:text-sm text-purple-700 dark:text-purple-300">Entregador</p>
-                                    <p className="font-medium text-sm sm:text-base text-purple-900 dark:text-purple-100 truncate">{entrega.entregador.name}</p>
-                                </div>
+                {/* ── Datos de la entrega ── */}
+                <div className={`${CARD} shrink-0 overflow-hidden`}>
+                    <div className="grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-3 xl:grid-cols-6 dark:bg-slate-800">
+                        <Dato label="Chofer">{entrega.chofer?.name ?? <span className="font-normal text-slate-400">Sin asignar</span>}</Dato>
+                        <Dato label="Entregador">{entrega.entregador?.name ?? <span className="font-normal text-slate-400">—</span>}</Dato>
+                        <Dato label="Vehículo" sub={[entrega.vehiculo?.marca, entrega.vehiculo?.modelo].filter(Boolean).join(' ') || undefined}>
+                            {entrega.vehiculo?.placa ? (
+                                <span className="font-mono">{entrega.vehiculo.placa}</span>
+                            ) : (
+                                <span className="font-normal text-slate-400">Sin asignar</span>
                             )}
-                            <div>
-                                <p className="text-xs sm:text-sm text-purple-700 dark:text-purple-300">Vehículo</p>
-                                <p className="font-medium text-sm sm:text-base text-purple-900 dark:text-purple-100">
-                                    {entrega.vehiculo.placa}
-                                </p>
-                            </div>
-                            <div>
-                                <p className="text-xs sm:text-sm text-purple-700 dark:text-purple-300">Fecha Programada</p>
-                                <p className="font-medium text-sm sm:text-base text-purple-900 dark:text-purple-100">
-                                    {new Date(entrega.fecha_programada).toLocaleDateString('es-ES', {
-                                        weekday: 'short',
-                                        year: 'numeric',
-                                        month: 'short',
-                                        day: 'numeric',
-                                    })}
-                                </p>
-                            </div>
-                            <div>
-                                <p className="text-xs sm:text-sm text-purple-700 dark:text-purple-300">Peso Entrega</p>
-                                <p className="font-medium text-sm sm:text-base text-purple-900 dark:text-purple-100">
-                                    {entrega.peso_kg ? `${entrega.peso_kg} kg` : 'N/A'}
-                                </p>
-                            </div>
-                            <div>
-                                <p className="text-xs sm:text-sm text-purple-700 dark:text-purple-300">Mnt. Total (Sin Crédito)</p>
-                                <p className="font-medium text-sm sm:text-base text-green-700 dark:text-green-400">
-                                    Bs {(entrega.totales?.total_sin_credito ?? 0).toFixed(2)}
-                                </p>
-                            </div>
+                        </Dato>
+                        <Dato label="Fecha programada">
+                            {fechaProg
+                                ? fechaProg.toLocaleDateString('es-BO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+                                : '—'}
+                        </Dato>
+                        <Dato label="Ventas · Peso" sub={`${pesoEntrega.toLocaleString('es-BO', { maximumFractionDigits: 2 })} kg`}>
+                            {totales?.cantidad_ventas ?? ventas.length}
+                            {(totales?.cantidad_excluidas ?? 0) > 0 && (
+                                <span className="ml-1.5 text-[13px] font-normal text-slate-500">+{totales?.cantidad_excluidas} sin sumar</span>
+                            )}
+                        </Dato>
+                        <Dato label="Monto a cobrar" sub={totales ? `Total ventas ${bs(totales.subtotal ?? 0)}` : undefined}>
+                            <span className="tabular-nums">{bs(totales?.total_sin_credito ?? 0)}</span>
+                        </Dato>
+                    </div>
+                </div>
+
+                {/* ── Pestañas ── */}
+                {ventas.length > 0 && entrega.id ? (
+                    <div className="w-full">
+                        <div role="tablist" className="flex w-full gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === 'ventas'}
+                                className={tabClase(tab === 'ventas')}
+                                onClick={() => setTab('ventas')}
+                            >
+                                Ventas
+                                <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-[12px] text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                                    {totales?.cantidad_ventas ?? ventas.length}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === 'pagos'}
+                                className={tabClase(tab === 'pagos')}
+                                onClick={() => setTab('pagos')}
+                            >
+                                Resumen de pagos
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === 'reportes'}
+                                className={tabClase(tab === 'reportes')}
+                                onClick={() => setTab('reportes')}
+                            >
+                                Reportes del chofer
+                                {cantidadConfirmaciones > 0 && (
+                                    <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-[12px] text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                                        {cantidadConfirmaciones}
+                                    </span>
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === 'productos'}
+                                className={tabClase(tab === 'productos')}
+                                onClick={() => setTab('productos')}
+                            >
+                                Productos
+                            </button>
                         </div>
+
+                        {tab === 'ventas' && (
+                            <div className="mt-4 w-full">
+                                <VentasEntregaSection
+                                    entrega={entrega}
+                                    ventas={ventas}
+                                    totalVentas={ventas.length}
+                                    onConfirmarEntrega={(venta) => setConfirmandoEntrega(venta)}
+                                    onCorregirPago={(ventaId, ventaNumero, ventaTotal, desglose) =>
+                                        setCorrigiendo({ ventaId, ventaNumero, ventaTotal, desglose })
+                                    }
+                                />
+                            </div>
+                        )}
+
+                        {tab === 'pagos' && (
+                            <div className="mt-4 w-full">
+                                <ResumenPagosEntrega entregaId={entrega.id} />
+                            </div>
+                        )}
+
+                        {tab === 'reportes' && (
+                            <div className="mt-4 w-full">
+                                {cantidadConfirmaciones > 0 ? (
+                                    <ConfirmacionesEntregaSection confirmaciones={entrega.confirmacionesVentas!} ventasEnEntrega={ventas} />
+                                ) : (
+                                    <div className={`${CARD} px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400`}>
+                                        El chofer todavía no registró reportes de entrega.
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {tab === 'productos' && (
+                            <div className="mt-4 w-full">
+                                <ProductosAgrupados entregaId={entrega.id as number} mostrarDetalleVentas={true} />
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <div className={`${CARD} px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400`}>
+                        Esta entrega no tiene ventas asignadas.
                     </div>
                 )}
-
-                {/* ✅ NUEVO: Tabs para Ventas, Resumen de Pagos, Reportes y Productos */}
-                {entrega.ventas && entrega.ventas.length > 0 && entrega.id && (
-                    <Tabs defaultValue="ventas" className="w-full">
-                        <TabsList className="grid w-full grid-cols-4">
-                            <TabsTrigger value="ventas">
-                                📦 Ventas ({entrega.totales?.cantidad_ventas ?? 0})
-                            </TabsTrigger>
-                            <TabsTrigger value="pagos">
-                                💳 Resumen de Pagos
-                            </TabsTrigger>
-                            <TabsTrigger value="reportes">
-                                📋 Reportes del Chofer
-                            </TabsTrigger>
-                            <TabsTrigger value="productos">
-                                📦 Productos
-                            </TabsTrigger>
-                        </TabsList>
-
-                        {/* TAB 1: Ventas */}
-                        <TabsContent value="ventas" className="w-full mt-6">
-                            <VentasEntregaSection
-                                entrega={entrega}
-                                ventas={entrega.ventas}
-                                totalVentas={entrega.ventas.length}
-                                onConfirmarEntrega={(venta) => {
-                                    setConfirmandoEntrega(venta);
-                                }}
-                                onCorregirPago={(ventaId, ventaNumero, ventaTotal, desglose) => {
-                                    setCorrigiendo({ ventaId, ventaNumero, ventaTotal, desglose });
-                                }}
-                            />
-                        </TabsContent>
-
-                        {/* TAB 2: Resumen de Pagos */}
-                        <TabsContent value="pagos" className="w-full mt-6">
-                            <ResumenPagosEntrega entregaId={entrega.id} />
-                        </TabsContent>
-
-                        {/* TAB 3: Reportes del Chofer */}
-                        <TabsContent value="reportes" className="w-full mt-6">
-                            {entrega.confirmacionesVentas && entrega.confirmacionesVentas.length > 0 ? (
-                                <ConfirmacionesEntregaSection
-                                    confirmaciones={entrega.confirmacionesVentas}
-                                    ventasEnEntrega={entrega.ventas}
-                                />
-                            ) : (
-                                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                                    <p>No hay reportes de entrega disponibles</p>
-                                </div>
-                            )}
-                        </TabsContent>
-
-                        {/* TAB 4: Productos */}
-                        <TabsContent value="productos" className="w-full mt-6">
-                            <ProductosAgrupados
-                                entregaId={entrega.id as number}
-                                mostrarDetalleVentas={true}
-                            />
-                        </TabsContent>
-                    </Tabs>
-                )}
-
-                {/* Actions */}
-                <div className="flex gap-3 justify-end pt-4">
-                    <Button
-                        variant="outline"
-                        onClick={() => router.visit('/logistica/entregas')}
-                        className="dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                        Volver
-                    </Button>
-                </div>
             </div>
+
+            {/* ── Modales ── */}
+            <OutputSelectionModal
+                isOpen={isOutputModalOpen}
+                onClose={() => setIsOutputModalOpen(false)}
+                documentoId={entrega.id as number | string}
+                tipoDocumento="entrega"
+                documentoInfo={{
+                    numero: entrega.numero_entrega,
+                    fecha: entrega.fecha_asignacion,
+                }}
+            />
+
+            {confirmandoEntrega && (
+                <EntregaActionsModal
+                    entrega={{
+                        id: entrega.id,
+                        estado: entrega.estado,
+                        direccion: confirmandoEntrega.direccion_cliente?.direccion || confirmandoEntrega.direccion_entrega || '',
+                    }}
+                    venta={confirmandoEntrega as any}
+                    confirmacionExistente={confirmacionExistente}
+                    isOpen={Boolean(confirmandoEntrega)}
+                    onClose={() => setConfirmandoEntrega(null)}
+                    actionType="confirmar-entrega"
+                    onSuccess={() => {
+                        setConfirmandoEntrega(null);
+                        setTimeout(() => router.reload(), 1000);
+                    }}
+                />
+            )}
+
+            {corrigiendo && (
+                <CorregirPagoModal
+                    isOpen={Boolean(corrigiendo)}
+                    onClose={() => setCorrigiendo(null)}
+                    entregaId={entrega.id as number}
+                    ventaId={corrigiendo.ventaId}
+                    ventaNumero={corrigiendo.ventaNumero}
+                    ventaTotal={corrigiendo.ventaTotal}
+                    desgloseActual={corrigiendo.desglose}
+                    tiposPago={tiposPago}
+                />
+            )}
+
+            {ventas.length > 0 && (
+                <UbicacionesMultiplesModal
+                    isOpen={mostrarUbicaciones}
+                    onClose={() => setMostrarUbicaciones(false)}
+                    ubicaciones={ventas.map((venta: any) => ({
+                        id: venta.direccion_cliente?.id || venta.id,
+                        venta_id: venta.id,
+                        venta_numero: venta.numero,
+                        cliente_nombre: venta.cliente?.nombre || 'Cliente desconocido',
+                        cliente_telefono: venta.cliente?.telefono,
+                        cliente_foto: venta.cliente?.foto_perfil ? `/storage/${venta.cliente.foto_perfil}` : undefined,
+                        direccion: venta.direccion_cliente?.direccion || 'Sin dirección',
+                        observaciones: venta.direccion_cliente?.observaciones,
+                        latitud: venta.direccion_cliente?.latitud,
+                        longitud: venta.direccion_cliente?.longitud,
+                        estado: entrega.estado_entrega?.nombre,
+                        tipo_entrega: venta.confirmacion_entrega?.tipo_entrega || 'COMPLETA',
+                        confirmacion_entrega: venta.confirmacion_entrega
+                            ? {
+                                  tipo_confirmacion: venta.confirmacion_entrega.tipo_confirmacion,
+                                  total_dinero_recibido: venta.confirmacion_entrega.total_dinero_recibido,
+                                  monto_pendiente: venta.confirmacion_entrega.monto_pendiente,
+                                  confirmado_en: venta.confirmacion_entrega.confirmado_en,
+                              }
+                            : undefined,
+                    }))}
+                    titulo={`Ubicaciones de la entrega ${entrega.numero_entrega || ''}`}
+                />
+            )}
+
+            <CancelarEntregaModal
+                isOpen={mostrarCancelarModal}
+                onClose={() => setMostrarCancelarModal(false)}
+                entrega={{
+                    id: Number(entrega.id),
+                    numero_entrega: entrega.numero_entrega ?? '',
+                    estado: entrega.estado,
+                }}
+            />
         </AppLayout>
     );
 }

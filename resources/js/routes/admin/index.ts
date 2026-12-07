@@ -233,7 +233,7 @@ alertasStockCompleto.head = (options?: RouteQueryOptions): RouteDefinition<'head
     alertasStockCompleto.form = alertasStockCompletoForm
 /**
 * @see \App\Http\Controllers\CalendarioVencimientosController::calendarioVencimientos
- * @see app/Http/Controllers/CalendarioVencimientosController.php:28
+ * @see app/Http/Controllers/CalendarioVencimientosController.php:35
  * @route '/admin/calendario-vencimientos'
  */
 export const calendarioVencimientos = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -248,7 +248,7 @@ calendarioVencimientos.definition = {
 
 /**
 * @see \App\Http\Controllers\CalendarioVencimientosController::calendarioVencimientos
- * @see app/Http/Controllers/CalendarioVencimientosController.php:28
+ * @see app/Http/Controllers/CalendarioVencimientosController.php:35
  * @route '/admin/calendario-vencimientos'
  */
 calendarioVencimientos.url = (options?: RouteQueryOptions) => {
@@ -257,7 +257,7 @@ calendarioVencimientos.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\CalendarioVencimientosController::calendarioVencimientos
- * @see app/Http/Controllers/CalendarioVencimientosController.php:28
+ * @see app/Http/Controllers/CalendarioVencimientosController.php:35
  * @route '/admin/calendario-vencimientos'
  */
 calendarioVencimientos.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -266,7 +266,7 @@ calendarioVencimientos.get = (options?: RouteQueryOptions): RouteDefinition<'get
 })
 /**
 * @see \App\Http\Controllers\CalendarioVencimientosController::calendarioVencimientos
- * @see app/Http/Controllers/CalendarioVencimientosController.php:28
+ * @see app/Http/Controllers/CalendarioVencimientosController.php:35
  * @route '/admin/calendario-vencimientos'
  */
 calendarioVencimientos.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -276,7 +276,7 @@ calendarioVencimientos.head = (options?: RouteQueryOptions): RouteDefinition<'he
 
     /**
 * @see \App\Http\Controllers\CalendarioVencimientosController::calendarioVencimientos
- * @see app/Http/Controllers/CalendarioVencimientosController.php:28
+ * @see app/Http/Controllers/CalendarioVencimientosController.php:35
  * @route '/admin/calendario-vencimientos'
  */
     const calendarioVencimientosForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -286,7 +286,7 @@ calendarioVencimientos.head = (options?: RouteQueryOptions): RouteDefinition<'he
 
             /**
 * @see \App\Http\Controllers\CalendarioVencimientosController::calendarioVencimientos
- * @see app/Http/Controllers/CalendarioVencimientosController.php:28
+ * @see app/Http/Controllers/CalendarioVencimientosController.php:35
  * @route '/admin/calendario-vencimientos'
  */
         calendarioVencimientosForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -295,7 +295,7 @@ calendarioVencimientos.head = (options?: RouteQueryOptions): RouteDefinition<'he
         })
             /**
 * @see \App\Http\Controllers\CalendarioVencimientosController::calendarioVencimientos
- * @see app/Http/Controllers/CalendarioVencimientosController.php:28
+ * @see app/Http/Controllers/CalendarioVencimientosController.php:35
  * @route '/admin/calendario-vencimientos'
  */
         calendarioVencimientosForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

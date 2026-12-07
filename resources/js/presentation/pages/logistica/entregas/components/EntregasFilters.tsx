@@ -1,9 +1,5 @@
-import DynamicSearchSelect from '@/presentation/components/form-sections/DynamicSearchSelect';
-import { Badge } from '@/presentation/components/ui/badge';
-import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
-import { ChevronDown, Filter, Search, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CalendarClock, Search, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /**
  * Estado de filtros avanzados
@@ -14,13 +10,15 @@ export interface FiltrosEntregas {
     busqueda_ventas?: string;
     chofer_id?: string;
     vehiculo_id?: string;
-    entregador_id?: string; // ✅ NUEVO: Filtrar por entregador
+    entregador_id?: string;
     localidad_id?: string;
     estado_logistica_id?: string;
     fecha_desde?: string;
     fecha_hasta?: string;
-    tipo_fecha?: 'created_at' | 'fecha_programada'; // ✅ NUEVO
-    turno?: 'manana' | 'tarde' | ''; // ✅ NUEVO
+    tipo_fecha?: 'created_at' | 'fecha_programada';
+    turno?: 'manana' | 'tarde' | '';
+    /** '1' = pedir todas las fechas (sin el filtro por defecto de "creadas hoy") */
+    todas_fechas?: string;
 }
 
 interface Props {
@@ -31,531 +29,433 @@ interface Props {
     estadosAPI: Array<{ codigo: string; nombre: string }>;
     vehiculos: Array<{ id: number; placa: string; marca: string; modelo: string }>;
     choferes: Array<{ id: number; nombre: string }>;
-    entregadores?: Array<{ id: number; nombre: string }>; // ✅ NUEVO: Array de entregadores
+    entregadores?: Array<{ id: number; nombre: string }>;
     localidades: Array<{ id: number; nombre: string; codigo: string }>;
     estadosLogisticos: Array<{ id: number; codigo: string; nombre: string; color?: string; icono?: string }>;
     isLoading?: boolean;
+    /** El backend está aplicando su vista por defecto: entregas creadas hoy */
+    porDefectoCreadasHoy?: boolean;
+}
+
+// ─── Tokens de estilo ────────────────────────────────────────────────────────
+const LABEL = 'mb-1 block text-[13px] font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400';
+const INPUT =
+    'h-8 w-full min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-[14px]! text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-slate-800';
+const BTN_SEC =
+    'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[14px] font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+const BTN_PRI =
+    'inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-[14px] font-medium text-white transition-colors hover:bg-slate-700 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
+
+// Fechas en hora local (evita el corrimiento de toISOString, que usa UTC)
+const pad = (n: number) => String(n).padStart(2, '0');
+const ymd = (offset = 0) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const fmtDia = (v: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+    if (!m) return v;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const conAnio = d.getFullYear() !== new Date().getFullYear();
+    return d
+        .toLocaleDateString('es-BO', conAnio ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short' })
+        .replace('.', '');
+};
+
+function Chip({ activo, onClick, children, disabled }: { activo: boolean; onClick: () => void; children: ReactNode; disabled?: boolean }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            disabled={disabled}
+            aria-pressed={activo}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[14px] font-medium whitespace-nowrap transition-colors disabled:opacity-50 ${
+                activo
+                    ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+            }`}
+        >
+            {children}
+        </button>
+    );
+}
+
+function FiltroActivo({ children, onQuitar }: { children: ReactNode; onQuitar: () => void }) {
+    return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-0.5 pr-1 pl-2.5 text-[13px] font-medium text-slate-700 ring-1 ring-slate-200 ring-inset dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700">
+            {children}
+            <button
+                type="button"
+                onClick={onQuitar}
+                className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+                aria-label="Quitar filtro"
+            >
+                <X className="h-3 w-3" />
+            </button>
+        </span>
+    );
 }
 
 /**
- * Componente de filtros avanzados para entregas
- *
- * CARACTERÍSTICAS:
- * ✅ Filtros por: estado, chofer, vehículo, fecha, búsqueda
- * ✅ Indicador visual de filtros activos
- * ✅ Botón reset rápido
- * ✅ Búsqueda con debounce
- * ✅ Responsive y accesible
+ * Barra de filtros de entregas.
+ * - Búsquedas: se aplican con Enter o con "Buscar".
+ * - Atajos (fecha rápida, turno, todas las fechas) y quitar una etiqueta: se aplican al instante.
+ * - Panel de filtros: se aplica con "Aplicar filtros".
  */
 export function EntregasFilters({
     filtros,
     onFilterChange,
     onReset,
     onApply,
-    estadosAPI,
     vehiculos,
     choferes,
-    entregadores = [], // ✅ NUEVO: Entregadores
+    entregadores = [],
     localidades,
     estadosLogisticos,
     isLoading = false,
+    porDefectoCreadasHoy = false,
 }: Props) {
-    // 🔍 DEBUG: Revisar si localidades está llegando
-    console.log('🔍 EntregasFilters DEBUG:', {
-        localidadesCount: localidades?.length || 0,
-        localidades: localidades,
-        entregadoresCount: entregadores?.length || 0,
-        entregadores: entregadores,
-    });
-
-    // ✅ Estado para controlar visibilidad de filtros
-    const [filtrosVisibles, setFiltrosVisibles] = useState(false);
-
-    // ✅ NUEVO: Estados para búsquedas dinámicas (DynamicSearchSelect)
-    const [choferSearch, setChoferSearch] = useState('');
-    const [vehiculoSearch, setVehiculoSearch] = useState('');
-    const [entregadorSearch, setEntregadorSearch] = useState(''); // ✅ NUEVO: Búsqueda de entregador
-    const [localidadSearch, setLocalidadSearch] = useState('');
-    const [estadoLogisticoSearch, setEstadoLogisticoSearch] = useState('');
-
-    // ✅ NUEVO (2026-07-23): Estados locales para fechas (no actualizar URL hasta presionar Buscar)
+    const [panelAbierto, setPanelAbierto] = useState(false);
+    // Fechas del panel: se confirman al aplicar
     const [fechaDesdeLocal, setFechaDesdeLocal] = useState(filtros.fecha_desde || '');
     const [fechaHastaLocal, setFechaHastaLocal] = useState(filtros.fecha_hasta || '');
+    useEffect(() => setFechaDesdeLocal(filtros.fecha_desde || ''), [filtros.fecha_desde]);
+    useEffect(() => setFechaHastaLocal(filtros.fecha_hasta || ''), [filtros.fecha_hasta]);
 
-    const floatingInputClassName =
-        'peer w-full rounded-lg border bg-background px-3 pb-2 pt-5 text-sm outline-none transition-colors placeholder:text-transparent focus:border-primary';
-    const floatingLabelClassName =
-        'absolute left-3 top-0 z-10 -translate-y-1/2 bg-background px-1 origin-left text-xs font-medium text-muted-foreground transition-all peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-placeholder-shown:text-sm peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:bg-background peer-focus:px-1 peer-focus:text-xs peer-focus:text-primary';
-
-    // Calcular cuántos filtros están activos
-    const filtrosActivos = useMemo(() => {
-        return [
-            filtros.estado !== 'TODOS' && { label: 'Estado', value: filtros.estado },
-            filtros.busqueda_entrega && { label: 'Búsqueda Entrega', value: filtros.busqueda_entrega },
-            filtros.busqueda_ventas && { label: 'Búsqueda Ventas', value: filtros.busqueda_ventas },
-            filtros.chofer_id && {
-                label: 'Chofer',
-                value: choferes.find((c) => c.id.toString() === filtros.chofer_id)?.nombre || filtros.chofer_id,
-            },
-            filtros.vehiculo_id && {
-                label: 'Vehículo',
-                value: vehiculos.find((v) => v.id.toString() === filtros.vehiculo_id)?.placa || filtros.vehiculo_id,
-            },
-            filtros.localidad_id && {
-                label: 'Localidad',
-                value: localidades.find((l) => l.id.toString() === filtros.localidad_id)?.nombre || filtros.localidad_id,
-            },
-            filtros.estado_logistica_id && {
-                label: 'Estado Logístico',
-                value: estadosLogisticos.find((e) => e.id.toString() === filtros.estado_logistica_id)?.nombre || filtros.estado_logistica_id,
-            },
-            filtros.fecha_desde && { label: 'Desde', value: filtros.fecha_desde },
-            filtros.fecha_hasta && { label: 'Hasta', value: filtros.fecha_hasta },
-            filtros.tipo_fecha &&
-                filtros.tipo_fecha !== 'fecha_programada' && {
-                    label: 'Tipo Fecha',
-                    value: filtros.tipo_fecha === 'created_at' ? 'Creación' : 'Programada',
-                }, // ✅ NUEVO
-            filtros.turno && { label: 'Turno', value: filtros.turno === 'manana' ? 'Mañana' : 'Tarde' }, // ✅ NUEVO
-        ].filter(Boolean);
-    }, [filtros, choferes, vehiculos, localidades, estadosLogisticos]);
-
-    const handleRemoveFiltro = (key: keyof FiltrosEntregas) => {
-        onFilterChange(key, key === 'estado' ? 'TODOS' : '');
+    /** Cambia uno o varios filtros y aplica de inmediato */
+    const aplicarYa = (cambios: Partial<FiltrosEntregas>) => {
+        (Object.keys(cambios) as Array<keyof FiltrosEntregas>).forEach((k) => onFilterChange(k, String(cambios[k] ?? '')));
+        onApply?.({ ...filtros, ...cambios });
     };
 
-    // ✅ NUEVO: Filtrar items según búsqueda (para DynamicSearchSelect)
-    const choferesFiltered = useMemo(() => {
-        if (!choferSearch) return choferes;
-        const query = choferSearch.toLowerCase();
-        return choferes.filter((c) => c.nombre.toLowerCase().includes(query));
-    }, [choferes, choferSearch]);
+    const hoy = ymd(0);
+    const ayer = ymd(-1);
+    const manana = ymd(1);
+    // En la vista por defecto el backend filtra "creadas hoy": se refleja como Creación + Hoy
+    const tipoFecha: 'created_at' | 'fecha_programada' =
+        porDefectoCreadasHoy || filtros.tipo_fecha === 'created_at' ? 'created_at' : 'fecha_programada';
+    const diaActivo = (dia: string) => (porDefectoCreadasHoy ? dia === hoy : filtros.fecha_desde === dia && filtros.fecha_hasta === dia);
+    const ponerDia = (dia: string) => {
+        if (diaActivo(dia)) {
+            // Quitar el día: en la vista por defecto equivale a ver todas las fechas
+            aplicarYa(porDefectoCreadasHoy ? { todas_fechas: '1' } : { fecha_desde: '', fecha_hasta: '' });
+        } else {
+            aplicarYa({ fecha_desde: dia, fecha_hasta: dia, tipo_fecha: tipoFecha });
+        }
+    };
+    const cambiarTipoFecha = (valor: 'created_at' | 'fecha_programada') => {
+        if (valor === tipoFecha) return;
+        if (porDefectoCreadasHoy) {
+            // Desde la vista por defecto: el mismo día (hoy) con el otro tipo de fecha
+            aplicarYa({ tipo_fecha: valor, fecha_desde: hoy, fecha_hasta: hoy });
+        } else if (filtros.fecha_desde || filtros.fecha_hasta) {
+            aplicarYa({ tipo_fecha: valor });
+        } else {
+            onFilterChange('tipo_fecha', valor);
+        }
+    };
 
-    const vehiculosFiltered = useMemo(() => {
-        if (!vehiculoSearch) return vehiculos;
-        const query = vehiculoSearch.toLowerCase();
-        return vehiculos.filter(
-            (v) => v.placa.toLowerCase().includes(query) || v.marca.toLowerCase().includes(query) || v.modelo.toLowerCase().includes(query),
-        );
-    }, [vehiculos, vehiculoSearch]);
+    // Cantidad de filtros del panel (para el contador del botón)
+    const filtrosPanel = [
+        filtros.estado_logistica_id,
+        filtros.chofer_id,
+        filtros.vehiculo_id,
+        filtros.entregador_id,
+        filtros.localidad_id,
+        filtros.fecha_desde || filtros.fecha_hasta,
+    ].filter(Boolean).length;
 
-    const localidadesFiltered = useMemo(() => {
-        if (!localidadSearch) return localidades;
-        const query = localidadSearch.toLowerCase();
-        return localidades.filter((l) => l.nombre.toLowerCase().includes(query) || l.codigo.toLowerCase().includes(query));
-    }, [localidades, localidadSearch]);
+    const nombre = useMemo(
+        () => ({
+            estadoLog: estadosLogisticos.find((e) => e.id.toString() === filtros.estado_logistica_id)?.nombre,
+            chofer: choferes.find((c) => c.id.toString() === filtros.chofer_id)?.nombre,
+            vehiculo: vehiculos.find((v) => v.id.toString() === filtros.vehiculo_id)?.placa,
+            entregador: entregadores.find((e) => e.id.toString() === filtros.entregador_id)?.nombre,
+            localidad: localidades.find((l) => l.id.toString() === filtros.localidad_id)?.nombre,
+        }),
+        [filtros, estadosLogisticos, choferes, vehiculos, entregadores, localidades],
+    );
 
-    const estadosLogisticosFiltered = useMemo(() => {
-        if (!estadoLogisticoSearch) return estadosLogisticos;
-        const query = estadoLogisticoSearch.toLowerCase();
-        return estadosLogisticos.filter((e) => e.nombre.toLowerCase().includes(query) || e.codigo.toLowerCase().includes(query));
-    }, [estadosLogisticos, estadoLogisticoSearch]);
+    const rango = (desde?: string, hasta?: string) =>
+        desde && hasta && desde === hasta ? fmtDia(desde) : `${desde ? fmtDia(desde) : '…'} – ${hasta ? fmtDia(hasta) : '…'}`;
 
-    // ✅ NUEVO: Filtrar entregadores según búsqueda
-    const entregadoresFiltered = useMemo(() => {
-        if (!entregadorSearch) return entregadores;
-        const query = entregadorSearch.toLowerCase();
-        return entregadores.filter((e) => e.nombre.toLowerCase().includes(query));
-    }, [entregadores, entregadorSearch]);
+    const hayActivos =
+        (filtros.estado && filtros.estado !== 'TODOS') ||
+        !!filtros.busqueda_entrega ||
+        !!filtros.busqueda_ventas ||
+        filtrosPanel > 0 ||
+        !!filtros.turno ||
+        filtros.todas_fechas === '1' ||
+        (!porDefectoCreadasHoy && tipoFecha === 'created_at');
 
     return (
-        <div className="space-y-4">
-            {/* Búsqueda Separada: Entrega vs Ventas */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                {/* Búsqueda en ENTREGA (ID, placa, chofer) */}
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative flex-1">
-                        <Input
-                            type="text"
-                            placeholder="Entrega: ID, placa, chofer..."
-                            value={filtros.busqueda_entrega || ''}
-                            onChange={(e) => onFilterChange('busqueda_entrega', e.target.value)}
-                            className={`${floatingInputClassName} pl-3`}
-                            disabled={isLoading}
-                        />
-                        <label className={floatingLabelClassName}>Entrega: ID, placa, chofer</label>
-                        <Search className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    </div>
-
-                    {/* Búsqueda en VENTAS (ID venta, cliente, número venta) */}
-                    <div className="relative flex-1">
-                        <Input
-                            type="text"
-                            placeholder="Ventas: ID, cliente, número..."
-                            value={filtros.busqueda_ventas || ''}
-                            onChange={(e) => onFilterChange('busqueda_ventas', e.target.value)}
-                            className={`${floatingInputClassName} pl-3`}
-                            disabled={isLoading}
-                        />
-                        <label className={floatingLabelClassName}>Ventas: ID, cliente, número</label>
-                        <Search className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 py-2 text-muted-foreground" />
-                    </div>
-
-                    {/* ✅ ÚNICO BOTÓN: Aplicar todos los filtros */}
-                    {onApply && (
-                        <Button onClick={onApply} disabled={isLoading} className="bg-blue-600 p-2 text-white hover:bg-blue-700" size="sm">
-                            <Search className="mr-2 h-4 w-4" />
-                            Buscar
-                        </Button>
+        <div className="space-y-3">
+            {/* Búsquedas */}
+            <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    onApply?.();
+                }}
+            >
+                <div className="relative min-w-[200px] flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                        value={filtros.busqueda_entrega || ''}
+                        onChange={(e) => onFilterChange('busqueda_entrega', e.target.value)}
+                        placeholder="Entrega: N°, placa o chofer"
+                        className={`${INPUT} pl-8`}
+                        disabled={isLoading}
+                    />
+                </div>
+                <div className="relative min-w-[200px] flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                        value={filtros.busqueda_ventas || ''}
+                        onChange={(e) => onFilterChange('busqueda_ventas', e.target.value)}
+                        placeholder="Venta: N°, cliente, teléfono o NIT"
+                        className={`${INPUT} pl-8`}
+                        disabled={isLoading}
+                    />
+                </div>
+                <button type="submit" className={BTN_PRI} disabled={isLoading}>
+                    <Search className="h-3.5 w-3.5" />
+                    Buscar
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setPanelAbierto((v) => !v)}
+                    className={`${BTN_SEC} ${panelAbierto ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
+                    aria-expanded={panelAbierto}
+                >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    Filtros
+                    {filtrosPanel > 0 && (
+                        <span className="rounded-full bg-slate-900 px-1.5 text-[12px] font-semibold text-white tabular-nums dark:bg-slate-100 dark:text-slate-900">
+                            {filtrosPanel}
+                        </span>
                     )}
+                </button>
+            </form>
+
+            {/* Atajos */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="inline-flex rounded-md border border-slate-200 p-0.5 dark:border-slate-700" role="group" aria-label="Tipo de fecha">
+                    {(
+                        [
+                            ['fecha_programada', 'Programada'],
+                            ['created_at', 'Creación'],
+                        ] as const
+                    ).map(([valor, texto]) => (
+                        <button
+                            key={valor}
+                            type="button"
+                            onClick={() => cambiarTipoFecha(valor)}
+                            className={`h-7 rounded px-2.5 text-[14px] font-medium transition-colors ${
+                                tipoFecha === valor
+                                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                            }`}
+                        >
+                            {texto}
+                        </button>
+                    ))}
                 </div>
 
-                <button
-                    onClick={() => setFiltrosVisibles(!filtrosVisibles)}
-                    className="flex cursor-pointer items-center justify-between rounded-lg border bg-background px-2 transition-colors hover:bg-muted/50"
-                >
-                    <div className="flex flex-wrap items-center gap-1 p-2">
-                        <Filter className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">Filtros</span>
-                        {filtrosActivos.length > 0 && (
-                            <Badge variant="secondary" className="ml-2">
-                                {filtrosActivos.length} activo{filtrosActivos.length !== 1 ? 's' : ''}
-                            </Badge>
-                        )}
-                    </div>
-                    <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${filtrosVisibles ? 'rotate-180' : ''}`} />
-                </button>
+                <div className="flex items-center gap-1.5">
+                    <Chip activo={diaActivo(ayer)} onClick={() => ponerDia(ayer)} disabled={isLoading}>
+                        Ayer <span className="opacity-60">{fmtDia(ayer)}</span>
+                    </Chip>
+                    <Chip activo={diaActivo(hoy)} onClick={() => ponerDia(hoy)} disabled={isLoading}>
+                        Hoy <span className="opacity-60">{fmtDia(hoy)}</span>
+                    </Chip>
+                    <Chip activo={diaActivo(manana)} onClick={() => ponerDia(manana)} disabled={isLoading}>
+                        Mañana <span className="opacity-60">{fmtDia(manana)}</span>
+                    </Chip>
+                </div>
+
+                <span className="hidden h-5 w-px bg-slate-200 sm:block dark:bg-slate-700" />
+
+                <div className="flex items-center gap-1.5">
+                    <span className="text-[14px] text-slate-500 dark:text-slate-400">Turno</span>
+                    <Chip
+                        activo={filtros.turno === 'manana'}
+                        onClick={() => aplicarYa({ turno: filtros.turno === 'manana' ? '' : 'manana' })}
+                        disabled={isLoading}
+                    >
+                        Mañana <span className="opacity-60">08–12</span>
+                    </Chip>
+                    <Chip
+                        activo={filtros.turno === 'tarde'}
+                        onClick={() => aplicarYa({ turno: filtros.turno === 'tarde' ? '' : 'tarde' })}
+                        disabled={isLoading}
+                    >
+                        Tarde <span className="opacity-60">14–18</span>
+                    </Chip>
+                </div>
             </div>
 
-            {/* Grid de filtros - COLAPSABLE */}
-            {filtrosVisibles && (
-                <div className="space-y-2 duration-200 animate-in fade-in">
-                    {/* Grid de filtros principales */}
-                    <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/50 p-2 sm:grid-cols-2 lg:grid-cols-4">
-                        {/* Filtro por Estado Logístico - DynamicSearchSelect */}
-                        <DynamicSearchSelect
-                            label="Estado Logístico"
-                            placeholder="Buscar estado..."
-                            selectedItem={
-                                filtros.estado_logistica_id ? estadosLogisticos.find((e) => e.id.toString() === filtros.estado_logistica_id) : null
-                            }
-                            items={estadosLogisticosFiltered}
-                            isLoading={isLoading}
-                            searchValue={estadoLogisticoSearch}
-                            onSearch={setEstadoLogisticoSearch}
-                            onSelect={(estado) => {
-                                onFilterChange('estado_logistica_id', estado.id.toString());
-                                setEstadoLogisticoSearch('');
-                            }}
-                            onClear={() => {
-                                onFilterChange('estado_logistica_id', '');
-                                setEstadoLogisticoSearch('');
-                            }}
-                            renderItem={(estado) => (
-                                <div className="text-sm">
-                                    <div className="font-medium">
-                                        {estado.icono && `${estado.icono} `}
-                                        {estado.nombre}
-                                    </div>
-                                    <div className="text-xs text-muted-foreground">{estado.codigo}</div>
-                                </div>
-                            )}
-                            getItemId={(estado) => estado.id.toString()}
-                            getDisplayValue={(estado) => `${estado.icono ? `${estado.icono} ` : ''}${estado.nombre}`}
-                        />
-
-                        {/* Filtro por Chofer - DynamicSearchSelect */}
-                        <DynamicSearchSelect
-                            label="Chofer"
-                            placeholder="Buscar chofer..."
-                            selectedItem={filtros.chofer_id ? choferes.find((c) => c.id.toString() === filtros.chofer_id) : null}
-                            items={choferesFiltered}
-                            isLoading={isLoading}
-                            searchValue={choferSearch}
-                            onSearch={setChoferSearch}
-                            onSelect={(chofer) => {
-                                onFilterChange('chofer_id', chofer.id.toString());
-                                setChoferSearch('');
-                            }}
-                            onClear={() => {
-                                onFilterChange('chofer_id', '');
-                                setChoferSearch('');
-                            }}
-                            renderItem={(chofer) => (
-                                <div className="text-sm">
-                                    <div className="font-medium">{chofer.nombre}</div>
-                                </div>
-                            )}
-                            getItemId={(chofer) => chofer.id.toString()}
-                            getDisplayValue={(chofer) => chofer.nombre}
-                        />
-
-                        {/* Filtro por Vehículo - DynamicSearchSelect */}
-                        <DynamicSearchSelect
-                            label="Vehículo"
-                            placeholder="Buscar vehículo..."
-                            selectedItem={filtros.vehiculo_id ? vehiculos.find((v) => v.id.toString() === filtros.vehiculo_id) : null}
-                            items={vehiculosFiltered}
-                            isLoading={isLoading}
-                            searchValue={vehiculoSearch}
-                            onSearch={setVehiculoSearch}
-                            onSelect={(vehiculo) => {
-                                onFilterChange('vehiculo_id', vehiculo.id.toString());
-                                setVehiculoSearch('');
-                            }}
-                            onClear={() => {
-                                onFilterChange('vehiculo_id', '');
-                                setVehiculoSearch('');
-                            }}
-                            renderItem={(vehiculo) => (
-                                <div className="text-sm">
-                                    <div className="font-medium">{vehiculo.placa}</div>
-                                    <div className="text-xs text-muted-foreground">
-                                        {vehiculo.marca} {vehiculo.modelo}
-                                    </div>
-                                </div>
-                            )}
-                            getItemId={(vehiculo) => vehiculo.id.toString()}
-                            getDisplayValue={(vehiculo) => vehiculo.placa}
-                        />
-
-                        {/* ✅ NUEVO: Filtro por Entregador - DynamicSearchSelect */}
-                        <DynamicSearchSelect
-                            label="Entregador"
-                            placeholder="Buscar entregador..."
-                            selectedItem={filtros.entregador_id ? entregadores.find((e) => e.id.toString() === filtros.entregador_id) : null}
-                            items={entregadoresFiltered}
-                            isLoading={isLoading}
-                            searchValue={entregadorSearch}
-                            onSearch={setEntregadorSearch}
-                            onSelect={(entregador) => {
-                                onFilterChange('entregador_id', entregador.id.toString());
-                                setEntregadorSearch('');
-                            }}
-                            onClear={() => {
-                                onFilterChange('entregador_id', '');
-                                setEntregadorSearch('');
-                            }}
-                            renderItem={(entregador) => (
-                                <div className="text-sm">
-                                    <div className="font-medium">{entregador.nombre}</div>
-                                </div>
-                            )}
-                            getItemId={(entregador) => entregador.id.toString()}
-                            getDisplayValue={(entregador) => entregador.nombre}
-                        />
-
-                        {/* Filtro por Localidad - DynamicSearchSelect */}
-                        {/* <DynamicSearchSelect
-                            label="Localidad"
-                            placeholder="Buscar localidad..."
-                            selectedItem={
-                                filtros.localidad_id
-                                    ? localidades.find((l) => l.id.toString() === filtros.localidad_id)
-                                    : null
-                            }
-                            items={localidadesFiltered}
-                            isLoading={isLoading}
-                            searchValue={localidadSearch}
-                            onSearch={setLocalidadSearch}
-                            onSelect={(localidad) => {
-                                onFilterChange('localidad_id', localidad.id.toString());
-                                setLocalidadSearch('');
-                            }}
-                            onClear={() => {
-                                onFilterChange('localidad_id', '');
-                                setLocalidadSearch('');
-                            }}
-                            renderItem={(localidad) => (
-                                <div className="text-sm">
-                                    <div className="font-medium">{localidad.nombre}</div>
-                                    <div className="text-xs text-muted-foreground">{localidad.codigo}</div>
-                                </div>
-                            )}
-                            getItemId={(localidad) => localidad.id.toString()}
-                            getDisplayValue={(localidad) => localidad.nombre}
-                        /> */}
+            {/* Panel de filtros */}
+            {panelAbierto && (
+                <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-2 lg:grid-cols-6 dark:border-slate-800 dark:bg-slate-950/40">
+                    <div className="lg:col-span-2">
+                        <label className={LABEL}>Estado de la entrega</label>
+                        <select
+                            value={filtros.estado_logistica_id || ''}
+                            onChange={(e) => onFilterChange('estado_logistica_id', e.target.value)}
+                            className={INPUT}
+                        >
+                            <option value="">Todos</option>
+                            {estadosLogisticos.map((e) => (
+                                <option key={e.id} value={e.id.toString()}>
+                                    {e.nombre}
+                                </option>
+                            ))}
+                        </select>
                     </div>
-
-                    {/* Filtros de fechas */}
-                    <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border bg-muted/50 p-2 duration-200 animate-in fade-in">
-                        {/* ✅ NUEVO: Selector de tipo de fecha */}
-                        <div>
-                            <label className="block text-xs mb-2">Tipo de Fecha</label>
-                            <div className="flex gap-4">
-                                <label className="flex cursor-pointer items-center gap-2">
-                                    <input
-                                        type="radio"
-                                        name="tipo_fecha"
-                                        value="fecha_programada"
-                                        checked={filtros.tipo_fecha !== 'created_at'}
-                                        onChange={() => onFilterChange('tipo_fecha', 'fecha_programada')}
-                                        disabled={isLoading}
-                                        className="h-4 w-4"
-                                    />
-                                    <span className="text-xs">📅 Fecha Programada</span>
-                                </label>
-                                <label className="flex cursor-pointer items-center gap-2">
-                                    <input
-                                        type="radio"
-                                        name="tipo_fecha"
-                                        value="created_at"
-                                        checked={filtros.tipo_fecha === 'created_at'}
-                                        onChange={() => onFilterChange('tipo_fecha', 'created_at')}
-                                        disabled={isLoading}
-                                        className="h-4 w-4"
-                                    />
-                                    <span className="text-xs">📝 Creación</span>
-                                </label>
-                            </div>
+                    <div className="lg:col-span-2">
+                        <label className={LABEL}>Chofer</label>
+                        <select value={filtros.chofer_id || ''} onChange={(e) => onFilterChange('chofer_id', e.target.value)} className={INPUT}>
+                            <option value="">Todos</option>
+                            {choferes.map((c) => (
+                                <option key={c.id} value={c.id.toString()}>
+                                    {c.nombre}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="lg:col-span-2">
+                        <label className={LABEL}>Vehículo</label>
+                        <select value={filtros.vehiculo_id || ''} onChange={(e) => onFilterChange('vehiculo_id', e.target.value)} className={INPUT}>
+                            <option value="">Todos</option>
+                            {vehiculos.map((v) => (
+                                <option key={v.id} value={v.id.toString()}>
+                                    {v.placa} · {v.marca} {v.modelo}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="lg:col-span-2">
+                        <label className={LABEL}>Entregador</label>
+                        <select
+                            value={filtros.entregador_id || ''}
+                            onChange={(e) => onFilterChange('entregador_id', e.target.value)}
+                            className={INPUT}
+                        >
+                            <option value="">Todos</option>
+                            {entregadores.map((e) => (
+                                <option key={e.id} value={e.id.toString()}>
+                                    {e.nombre}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="lg:col-span-2">
+                        <label className={LABEL}>Localidad</label>
+                        <select
+                            value={filtros.localidad_id || ''}
+                            onChange={(e) => onFilterChange('localidad_id', e.target.value)}
+                            className={INPUT}
+                        >
+                            <option value="">Todas</option>
+                            {localidades.map((l) => (
+                                <option key={l.id} value={l.id.toString()}>
+                                    {l.nombre}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="lg:col-span-2">
+                        <label className={LABEL}>Fecha {tipoFecha === 'created_at' ? 'de creación' : 'programada'}</label>
+                        <div className="flex items-center gap-1">
+                            <input
+                                type="date"
+                                value={fechaDesdeLocal}
+                                onChange={(e) => setFechaDesdeLocal(e.target.value)}
+                                className={INPUT}
+                                aria-label="Desde"
+                            />
+                            <span className="text-slate-400">–</span>
+                            <input
+                                type="date"
+                                value={fechaHastaLocal}
+                                onChange={(e) => setFechaHastaLocal(e.target.value)}
+                                className={INPUT}
+                                aria-label="Hasta"
+                            />
                         </div>
-                        <div>
-                            {/* ✅ NUEVO: Botones rápidos de fecha (Ayer, Hoy, Mañana) */}
-                            <div className="mb-2 block w-full">
-                                <label className="block text-xs mb-2">Fechas Rápidas</label>
-                                <div className="flex gap-2 items-start">
-                                    <Button
-                                        size="sm"
-                                        variant={
-                                            fechaDesdeLocal === new Date(new Date().setDate(new Date().getDate() - 1)).toISOString().split('T')[0]
-                                                ? 'default'
-                                                : 'outline'
-                                        }
-                                        onClick={() => {
-                                            const ayer = new Date(new Date().setDate(new Date().getDate() - 1)).toISOString().split('T')[0];
-                                            setFechaDesdeLocal(ayer);
-                                            setFechaHastaLocal(ayer);
-                                        }}
-                                        disabled={isLoading}
-                                    >
-                                        ← Ayer
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        variant={fechaDesdeLocal === new Date().toISOString().split('T')[0] ? 'default' : 'outline'}
-                                        onClick={() => {
-                                            const hoy = new Date().toISOString().split('T')[0];
-                                            setFechaDesdeLocal(hoy);
-                                            setFechaHastaLocal(hoy);
-                                        }}
-                                        disabled={isLoading}
-                                    >
-                                        Hoy
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        variant={
-                                            fechaDesdeLocal === new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().split('T')[0]
-                                                ? 'default'
-                                                : 'outline'
-                                        }
-                                        onClick={() => {
-                                            const manana = new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().split('T')[0];
-                                            setFechaDesdeLocal(manana);
-                                            setFechaHastaLocal(manana);
-                                        }}
-                                        disabled={isLoading}
-                                    >
-                                        Mañana →
-                                    </Button>
-
-                                    {/* Filtro por Fecha Desde */}
-                                    <div className="relative">
-                                        <Input
-                                            type="date"
-                                            value={fechaDesdeLocal}
-                                            onChange={(e) => setFechaDesdeLocal(e.target.value)}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter') {
-                                                    onFilterChange('fecha_desde', fechaDesdeLocal);
-                                                    onFilterChange('fecha_hasta', fechaHastaLocal);
-                                                    onApply?.({ ...filtros, fecha_desde: fechaDesdeLocal, fecha_hasta: fechaHastaLocal });
-                                                }
-                                            }}
-                                            className={`${floatingInputClassName} [&::-webkit-calendar-picker-indicator]:opacity-0`}
-                                            disabled={isLoading}
-                                        />
-                                        <label className={floatingLabelClassName}>Desde</label>
-                                    </div>
-
-                                    {/* Filtro por Fecha Hasta */}
-                                    <div className="relative">
-                                        <Input
-                                            type="date"
-                                            value={fechaHastaLocal}
-                                            onChange={(e) => setFechaHastaLocal(e.target.value)}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter') {
-                                                    onFilterChange('fecha_desde', fechaDesdeLocal);
-                                                    onFilterChange('fecha_hasta', fechaHastaLocal);
-                                                    onApply?.({ ...filtros, fecha_desde: fechaDesdeLocal, fecha_hasta: fechaHastaLocal });
-                                                }
-                                            }}
-                                            className={`${floatingInputClassName} [&::-webkit-calendar-picker-indicator]:opacity-0`}
-                                            disabled={isLoading}
-                                        />
-                                        <label className={floatingLabelClassName}>Hasta</label>
-                                    </div>
-
-                                    {/* Botón Buscar para aplicar filtros de fecha */}
-                                    <Button
-                                        size="sm"
-                                        variant="default"
-                                        onClick={() => {
-                                            onFilterChange('fecha_desde', fechaDesdeLocal);
-                                            onFilterChange('fecha_hasta', fechaHastaLocal);
-                                            onApply?.({ ...filtros, fecha_desde: fechaDesdeLocal, fecha_hasta: fechaHastaLocal });
-                                        }}
-                                        disabled={isLoading}
-                                        className="whitespace-nowrap"
-                                    >
-                                        🔍 Buscar
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 sm:col-span-2 lg:col-span-6">
+                        <button type="button" onClick={onReset} className={BTN_SEC}>
+                            Limpiar todo
+                        </button>
+                        <button
+                            type="button"
+                            className={BTN_PRI}
+                            disabled={isLoading}
+                            onClick={() => aplicarYa({ fecha_desde: fechaDesdeLocal, fecha_hasta: fechaHastaLocal, tipo_fecha: tipoFecha })}
+                        >
+                            Aplicar filtros
+                        </button>
                     </div>
                 </div>
             )}
 
-            {/* Tags de filtros activos con opción de remover */}
-            {filtrosActivos.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                    {filtrosActivos.map((filtro) => (
-                        <Badge
-                            key={filtro.label}
-                            variant="secondary"
-                            className="cursor-pointer transition-colors hover:bg-secondary/80"
-                            onClick={() => {
-                                // Determinar la clave del filtro basado en el label
-                                const keyMap: Record<string, keyof FiltrosEntregas> = {
-                                    Estado: 'estado',
-                                    'Búsqueda Entrega': 'busqueda_entrega',
-                                    'Búsqueda Ventas': 'busqueda_ventas',
-                                    Chofer: 'chofer_id',
-                                    Vehículo: 'vehiculo_id',
-                                    Localidad: 'localidad_id',
-                                    'Estado Logístico': 'estado_logistica_id',
-                                    Desde: 'fecha_desde',
-                                    Hasta: 'fecha_hasta',
-                                    'Tipo Fecha': 'tipo_fecha', // ✅ NUEVO
-                                    Turno: 'turno', // ✅ NUEVO
-                                };
-                                handleRemoveFiltro(keyMap[filtro.label]);
-                            }}
-                        >
-                            {filtro.label}: <span className="ml-1 font-semibold">{filtro.value}</span>
-                            <X className="ml-2 h-3 w-3" />
-                        </Badge>
-                    ))}
-
-                    {/* Botón Limpiar (se muestra cuando hay filtros activos) */}
-                    {filtrosActivos.length > 0 && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={onReset}
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
-                        >
-                            <X className="mr-2 h-4 w-4" />
-                            Limpiar filtros ({filtrosActivos.length})
-                        </Button>
+            {/* Filtros activos (quitar uno recarga al instante) */}
+            {hayActivos && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[13px] text-slate-500 dark:text-slate-400">Filtrando por:</span>
+                    {(filtros.fecha_desde || filtros.fecha_hasta) && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ fecha_desde: '', fecha_hasta: '' })}>
+                            {tipoFecha === 'created_at' ? 'Creada' : 'Programada'}: {rango(filtros.fecha_desde, filtros.fecha_hasta)}
+                        </FiltroActivo>
                     )}
+                    {!filtros.fecha_desde && !filtros.fecha_hasta && filtros.todas_fechas === '1' && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ todas_fechas: '' })}>
+                            <CalendarClock className="h-3 w-3" />
+                            Todas las fechas
+                        </FiltroActivo>
+                    )}
+                    {!porDefectoCreadasHoy && tipoFecha === 'created_at' && !filtros.fecha_desde && !filtros.fecha_hasta && (
+                        <FiltroActivo onQuitar={() => onFilterChange('tipo_fecha', 'fecha_programada')}>Fechas por creación</FiltroActivo>
+                    )}
+                    {filtros.turno && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ turno: '' })}>Turno {filtros.turno === 'manana' ? 'mañana' : 'tarde'}</FiltroActivo>
+                    )}
+                    {filtros.busqueda_entrega && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ busqueda_entrega: '' })}>Entrega: “{filtros.busqueda_entrega}”</FiltroActivo>
+                    )}
+                    {filtros.busqueda_ventas && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ busqueda_ventas: '' })}>Venta: “{filtros.busqueda_ventas}”</FiltroActivo>
+                    )}
+                    {filtros.estado && filtros.estado !== 'TODOS' && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ estado: 'TODOS' })}>Estado: {filtros.estado.replace(/_/g, ' ').toLowerCase()}</FiltroActivo>
+                    )}
+                    {filtros.estado_logistica_id && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ estado_logistica_id: '' })}>
+                            Estado: {nombre.estadoLog ?? filtros.estado_logistica_id}
+                        </FiltroActivo>
+                    )}
+                    {filtros.chofer_id && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ chofer_id: '' })}>Chofer: {nombre.chofer ?? filtros.chofer_id}</FiltroActivo>
+                    )}
+                    {filtros.vehiculo_id && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ vehiculo_id: '' })}>Vehículo: {nombre.vehiculo ?? filtros.vehiculo_id}</FiltroActivo>
+                    )}
+                    {filtros.entregador_id && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ entregador_id: '' })}>
+                            Entregador: {nombre.entregador ?? filtros.entregador_id}
+                        </FiltroActivo>
+                    )}
+                    {filtros.localidad_id && (
+                        <FiltroActivo onQuitar={() => aplicarYa({ localidad_id: '' })}>Localidad: {nombre.localidad ?? filtros.localidad_id}</FiltroActivo>
+                    )}
+                    <button type="button" onClick={onReset} className="ml-1 text-[13px] font-medium text-rose-600 hover:underline dark:text-rose-400">
+                        Limpiar todo
+                    </button>
                 </div>
             )}
-
-            {/* Separador visual */}
-            {filtrosActivos.length > 0 && <div className="h-px bg-border" />}
         </div>
     );
 }

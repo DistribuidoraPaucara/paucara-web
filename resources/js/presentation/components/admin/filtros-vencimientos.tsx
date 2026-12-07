@@ -13,16 +13,24 @@ interface FiltrosVencimientosProps {
 }
 
 const tiposDisponibles = [
-    { value: 'prestamos', label: 'Préstamos', icon: '📦' },
-    { value: 'cuentas', label: 'Cuentas por cobrar', icon: '💰' },
+    { value: 'prestamos', label: 'Préstamos' },
+    { value: 'cuentas', label: 'Cuentas por cobrar' },
+    { value: 'lotes', label: 'Lotes' },
+    { value: 'proformas', label: 'Proformas' },
+    { value: 'entregas', label: 'Entregas' },
 ];
 
+/** Todos los tipos activos: valor por defecto del calendario. */
+export const TIPOS_VENCIMIENTO_POR_DEFECTO = tiposDisponibles.map((t) => t.value);
+
 const estadosDisponibles = [
-    { value: 'activo', label: 'Activo', icon: '✅' },
-    { value: 'devuelto', label: 'Devuelto', icon: '✔️' },
-    { value: 'vencido', label: 'Vencido', icon: '⚠️' },
-    { value: 'pendiente', label: 'Pendiente', icon: '📋' },
-    { value: 'pagado', label: 'Pagado', icon: '💳' },
+    { value: 'activo', label: 'Activo' },
+    { value: 'pendiente', label: 'Pendiente' },
+    { value: 'aprobada', label: 'Aprobada' },
+    { value: 'vencido', label: 'Vencido' },
+    { value: 'pagado', label: 'Pagado' },
+    { value: 'devuelto', label: 'Devuelto' },
+    { value: 'entregado', label: 'Entregado' },
 ];
 
 export default function FiltrosVencimientos({ filtros, onFiltrosChange }: FiltrosVencimientosProps) {
@@ -50,14 +58,14 @@ export default function FiltrosVencimientos({ filtros, onFiltrosChange }: Filtro
     const limpiarFiltros = () => {
         setBusqueda('');
         onFiltrosChange({
-            tipo: ['prestamos', 'cuentas'],
+            tipo: TIPOS_VENCIMIENTO_POR_DEFECTO,
             estado: [],
             busqueda: '',
         });
     };
 
     // Cuántos filtros se apartan del valor por defecto
-    const activos = (busqueda ? 1 : 0) + (filtros.tipo.length < 2 ? 1 : 0) + (filtros.estado.length > 0 ? 1 : 0);
+    const activos = (busqueda ? 1 : 0) + (filtros.tipo.length < tiposDisponibles.length ? 1 : 0) + (filtros.estado.length > 0 ? 1 : 0);
 
     const chipClase = (activo: boolean) =>
         `inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition ${
@@ -108,7 +116,6 @@ export default function FiltrosVencimientos({ filtros, onFiltrosChange }: Filtro
                             aria-pressed={filtros.tipo.includes(tipo.value)}
                             className={chipClase(filtros.tipo.includes(tipo.value))}
                         >
-                            <span>{tipo.icon}</span>
                             {tipo.label}
                         </button>
                     ))}
@@ -124,7 +131,6 @@ export default function FiltrosVencimientos({ filtros, onFiltrosChange }: Filtro
                             aria-pressed={filtros.estado.includes(estado.value)}
                             className={chipClase(filtros.estado.includes(estado.value))}
                         >
-                            <span>{estado.icon}</span>
                             {estado.label}
                         </button>
                     ))}

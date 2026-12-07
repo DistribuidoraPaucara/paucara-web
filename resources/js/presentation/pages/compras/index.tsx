@@ -1,120 +1,64 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { PageProps as InertiaPageProps } from '@inertiajs/core';
-import AppLayout from '@/layouts/app-layout';
 import { useAuth } from '@/application/hooks/use-auth';
-import FiltrosComprasComponent from '@/presentation/components/compras/filtros-compras';
+import AppLayout from '@/layouts/app-layout';
 import EstadisticasComprasComponent from '@/presentation/components/compras/estadisticas-compras';
+import FiltrosComprasComponent from '@/presentation/components/compras/filtros-compras';
 import TablaCompras from '@/presentation/components/compras/tabla-compras';
 import { ImprimirComprasButton } from '@/presentation/components/impresion/ImprimirComprasButton';
+import { PageProps as InertiaPageProps } from '@inertiajs/core';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 
-// Importar tipos del domain
-import type {
-  Compra,
-  FiltrosCompras,
-  EstadisticasCompras,
-  DatosParaFiltrosCompras
-} from '@/domain/entities/compras';
+import type { Compra, DatosParaFiltrosCompras, EstadisticasCompras, FiltrosCompras } from '@/domain/entities/compras';
 import type { Pagination } from '@/domain/entities/shared';
 
 interface PageProps extends InertiaPageProps {
-  compras: Pagination<Compra>;
-  filtros: FiltrosCompras;
-  estadisticas: EstadisticasCompras;
-  datosParaFiltros: DatosParaFiltrosCompras;
+    compras: Pagination<Compra>;
+    filtros: FiltrosCompras;
+    estadisticas: EstadisticasCompras;
+    datosParaFiltros: DatosParaFiltrosCompras;
 }
 
+const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+
 export default function ComprasIndex() {
-  const { props } = usePage<PageProps>();
-  const { can } = useAuth();
+    const { props } = usePage<PageProps>();
+    const { can } = useAuth();
 
-  const compras = props.compras;
-  const filtros = props.filtros || {};
-  const estadisticas = props.estadisticas;
-  const datosParaFiltros = props.datosParaFiltros;
-  // El orden y la paginación no cuentan como filtros
-  const hayFiltros = Object.entries(filtros).some(
-    ([clave, valor]) => !['sort_by', 'sort_dir', 'page', 'per_page'].includes(clave) && valor !== '' && valor != null
-  );
+    const compras = props.compras;
+    const filtros = props.filtros || {};
 
-  return (
-    <AppLayout breadcrumbs={[{ title: 'Compras', href: '/compras' }]}>
-      <Head title="Compras" />
+    return (
+        <AppLayout breadcrumbs={[{ title: 'Compras', href: '/compras' }]}>
+            <Head title="Compras" />
 
-      <div className="space-y-2 p-2">
-        {/* Header */}
-        <div className="flex items-center justify-between py-2">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Compras</h1>
-            <p className="text-gray-600 dark:text-gray-400">
-              {compras.total > 0
-                ? `${compras.from}-${compras.to} de ${compras.total} compras`
-                : 'No se encontraron compras'
-              }
-              {hayFiltros && <span className="ml-2 text-sm text-blue-600 dark:text-blue-400">· con filtros aplicados</span>}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {compras.data && compras.data.length > 0 && (
-              <ImprimirComprasButton
-                compras={compras.data}
-                filtros={filtros}
-              />
-            )}
-            {can('compras.create') && (
-              <Link
-                href="/compras/create"
-                className="inline-flex items-center px-4 py-2 bg-blue-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-blue-700 focus:bg-blue-700 active:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition ease-in-out duration-150"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Nueva compra
-              </Link>
-            )}
-          </div>
-        </div>
+            <div className="flex flex-col gap-4 p-4 md:p-6">
+                {/* Encabezado */}
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <p className={EYEBROW}>Abastecimiento</p>
+                        <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Compras</h1>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Registro de compras a proveedores, con su estado, forma de pago y factura.</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        {compras.data && compras.data.length > 0 && <ImprimirComprasButton compras={compras.data} filtros={filtros} className="h-8 px-2.5 text-xs" />}
+                        {can('compras.create') && (
+                            <Link
+                                href="/compras/create"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-sm font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                            >
+                                <Plus className="h-4 w-4" />
+                                Nueva compra
+                            </Link>
+                        )}
+                    </div>
+                </div>
 
-        {/* Estadísticas */}
-        {estadisticas && (
-          <EstadisticasComprasComponent estadisticas={estadisticas} />
-        )}
+                {props.estadisticas && <EstadisticasComprasComponent estadisticas={props.estadisticas} />}
 
-        {/* Filtros */}
-        <FiltrosComprasComponent
-          filtros={filtros}
-          datosParaFiltros={datosParaFiltros}
-        />
+                <FiltrosComprasComponent filtros={filtros} datosParaFiltros={props.datosParaFiltros} />
 
-        {/* Tabla de Compras */}
-        <TablaCompras
-          compras={compras.data}
-          sortBy={filtros.sort_by}
-          sortDir={filtros.sort_dir}
-        />
-
-        {/* Paginación */}
-        {compras.last_page > 1 && (
-          <div className="flex items-center justify-end">
-            <div className="flex space-x-1">
-              {compras.links?.map((link, index) => (
-                <Link
-                  key={index}
-                  href={link.url || '#'}
-                  className={`px-3 py-2 text-sm font-medium rounded-md ${link.active
-                    ? 'bg-blue-600 text-white'
-                    : link.url
-                      ? 'bg-white text-gray-700 hover:bg-gray-50 border border-gray-300 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
-                      : 'bg-gray-100 text-gray-400 cursor-not-allowed dark:bg-gray-800 dark:text-gray-600'
-                    }`}
-                  preserveState
-                  replace
-                >
-                  <span dangerouslySetInnerHTML={{ __html: link.label }} />
-                </Link>
-              ))}
+                <TablaCompras paginacion={compras} sortBy={filtros.sort_by} sortDir={filtros.sort_dir} />
             </div>
-          </div>
-        )}
-      </div>
-    </AppLayout>
-  );
+        </AppLayout>
+    );
 }

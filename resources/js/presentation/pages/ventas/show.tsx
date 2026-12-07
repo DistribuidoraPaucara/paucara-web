@@ -19,9 +19,29 @@ import { ConfirmacionesModal } from '@/presentation/components/ventas/Confirmaci
 import RegistrarConfirmacionModal from '@/presentation/components/ventas/RegistrarConfirmacionModal';
 import { UbicacionesMultiplesModal } from '@/presentation/pages/logistica/entregas/components/UbicacionesMultiplesModal';
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { AlertCircle, Edit, MapPin, Package, Printer, RotateCcw, User } from 'lucide-react';
-import { useState } from 'react';
+import { Head, router, usePage } from '@inertiajs/react';
+import {
+    ArrowUpRight,
+    ChevronDown,
+    ClipboardCheck,
+    Copy,
+    CreditCard,
+    Edit,
+    FileText,
+    Link2,
+    MapPin,
+    MessageCircle,
+    Package,
+    Printer,
+    Receipt,
+    RotateCcw,
+    StickyNote,
+    Store,
+    Truck,
+    User,
+    XCircle,
+} from 'lucide-react';
+import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 
 // Peso en kilogramos con hasta 3 decimales
@@ -99,10 +119,100 @@ export default function VentaShow() {
         }
     };
 
-    // Debug: Verificar datos que llegan
-    console.log('🚀 VentaShow - Props recibidos:', venta);
-    console.log('🔍 VentaShow - Venta cargada:', venta.numero);
-    console.log('📦 TODOS LOS DATOS DE LA VENTA:', JSON.stringify(venta, null, 2));
+    // ── Helpers de presentación ─────────────────────────────
+    const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+    const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+    const CARD_HEAD = 'flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800';
+    const BTN =
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    const moneda = venta.moneda?.codigo;
+    const bs = (v: number | string | null | undefined) => formatCurrencyWith2Decimals(Number(v || 0), moneda);
+
+    /** "2026-12-06" o ISO → Date local (evita el corrimiento de un día por UTC). */
+    const aFecha = (v?: string | null) => {
+        if (!v) return null;
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.slice(0, 10));
+        return v.length <= 10 && m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(v);
+    };
+    const fmtDia = (v?: string | null) => aFecha(v)?.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }) ?? '—';
+    const fmtHora = (v?: string | null) => (v ? new Date(v).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : '');
+    const fmtCant = (n: number | string) => {
+        const x = Number(n || 0);
+        return x % 1 === 0 ? String(x) : x.toFixed(2);
+    };
+
+    type ImagenProducto = { url: string; es_principal?: boolean };
+    type ProductoDetalle = {
+        id: number;
+        nombre: string;
+        sku?: string;
+        peso?: number | string;
+        es_combo?: boolean;
+        marca?: { nombre?: string };
+        unidad?: { nombre?: string };
+        imagenes?: ImagenProducto[];
+        combo_items?: Array<{
+            cantidad?: number;
+            precio_unitario?: number;
+            producto_id?: number;
+            producto?: { id: number; nombre: string; sku?: string; precio_venta?: number; imagenes?: ImagenProducto[] };
+        }>;
+    };
+    const productoDe = (d: (typeof venta.detalles)[number]) => d.producto as unknown as ProductoDetalle;
+    const imagenDe = (imgs?: ImagenProducto[]) => (imgs || []).find((i) => i.es_principal) || (imgs || [])[0];
+
+    const codigoEstado = (venta.estado_documento?.codigo || '').toUpperCase();
+    const esAnulada = codigoEstado === 'ANULADO';
+    const pesoTotal = venta.detalles.reduce((acc, d) => acc + Number(d.cantidad || 0) * Number(productoDe(d)?.peso || 0), 0);
+    const tonoEstado: Record<string, string> = {
+        APROBADO: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900',
+        PENDIENTE: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900',
+        ANULADO: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900',
+    };
+    const tonoNeutro = 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700';
+
+    const cxc = venta.cuenta_por_cobrar;
+    const estadoCxc = (cxc?.estado || '').toUpperCase();
+    const tonoCxc: Record<string, string> = {
+        PAGADO: tonoEstado.APROBADO,
+        PARCIAL: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-900',
+        PENDIENTE: tonoEstado.PENDIENTE,
+        VENCIDO: tonoEstado.ANULADO,
+        ANULADO: tonoNeutro,
+    };
+    const etiquetaCxc: Record<string, string> = { PAGADO: 'Pagado', PARCIAL: 'Pago parcial', PENDIENTE: 'Pendiente', VENCIDO: 'Vencido', ANULADO: 'Anulado' };
+
+    const parsearLista = <T,>(v: unknown): T[] => {
+        if (Array.isArray(v)) return v as T[];
+        if (typeof v === 'string' && v) {
+            try {
+                const p = JSON.parse(v);
+                return Array.isArray(p) ? (p as T[]) : [];
+            } catch {
+                return [];
+            }
+        }
+        return [];
+    };
+    const pagosEntrega = confirmacionEntrega ? parsearLista<{ tipo_pago_nombre?: string; monto?: number }>(confirmacionEntrega.desglose_pagos) : [];
+    const devueltos = confirmacionEntrega
+        ? parsearLista<{ producto_nombre?: string; cantidad?: number; subtotal?: number }>(confirmacionEntrega.productos_devueltos)
+        : [];
+    const fotosEntrega = confirmacionEntrega ? parsearLista<string>(confirmacionEntrega.fotos) : [];
+    const evidencias: Array<{ url: string; etiqueta: string }> = [
+        ...fotosEntrega.map((url, i) => ({ url, etiqueta: `Foto ${i + 1}` })),
+        ...(confirmacionEntrega?.firma_digital_url ? [{ url: confirmacionEntrega.firma_digital_url, etiqueta: 'Firma' }] : []),
+        ...(confirmacionEntrega?.foto_comprobante ? [{ url: confirmacionEntrega.foto_comprobante, etiqueta: 'Comprobante' }] : []),
+    ];
+    const tieneUbicacion = Boolean(venta.requiere_envio && venta.direccion_cliente);
+    const telefonoWa = venta.cliente?.telefono ? venta.cliente.telefono.replace(/\D/g, '') : '';
+
+    const Dato = ({ etiqueta, children, className = '' }: { etiqueta: string; children: React.ReactNode; className?: string }) => (
+        <div className={`bg-white p-3 dark:bg-slate-900 ${className}`}>
+            <div className={EYEBROW}>{etiqueta}</div>
+            <div className="mt-1 text-sm text-slate-900 dark:text-white">{children}</div>
+        </div>
+    );
 
     return (
         <AppLayout
@@ -113,1171 +223,638 @@ export default function VentaShow() {
         >
             <Head title={`Venta #${venta.id}`} />
 
-            <div className="flex items-center justify-between px-2 py-2">
-                <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
-                    <p>{venta.numero}</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">Folio: #{venta.id}</p>
-                </h1>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <button className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
-                            Acciones ⋮
-                        </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56">
-                        {/* Ver Ubicación */}
-                        {venta.requiere_envio && venta.direccion_cliente && (
-                            <>
-                                <DropdownMenuItem onClick={() => setShowMapaUbicacion(true)}>
-                                    <MapPin className="mr-2 h-4 w-4" />
-                                    Ver Ubicación
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                            </>
-                        )}
+            <div className="flex flex-col gap-4 p-4 md:p-6">
+                {/* Encabezado */}
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0">
+                        <div className={EYEBROW}>Venta</div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                            <h1 className="text-xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white">#{venta.id}</h1>
+                            {venta.numero && <span className="text-sm text-slate-500 tabular-nums dark:text-slate-400">{venta.numero}</span>}
+                            <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tonoEstado[codigoEstado] ?? tonoNeutro}`}>
+                                {venta.estado_documento?.nombre || 'Sin estado'}
+                            </span>
+                            {venta.requiere_envio ? (
+                                venta.estado_logistica ? (
+                                    <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: venta.estado_logistica.color || '#64748b' }} />
+                                        {venta.estado_logistica.nombre}
+                                    </span>
+                                ) : (
+                                    <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                                        <Truck className="h-3 w-3" /> Envío sin asignar
+                                    </span>
+                                )
+                            ) : (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    <Store className="h-3 w-3" /> Retiro en local
+                                </span>
+                            )}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            Registrada el {fmtDia(venta.created_at)} a las {fmtHora(venta.created_at)} por {venta.usuario?.name || '—'}
+                        </p>
+                    </div>
 
-                        {/* Registrar Confirmación */}
-                        {can('ventas.update') && esAprobada && (
-                            <DropdownMenuItem onClick={() => setShowRegistrarConfirmacionModal(true)}>
-                                <Package className="mr-2 h-4 w-4" />+ Registrar Confirmación
-                            </DropdownMenuItem>
-                        )}
-
-                        {/* Ver Confirmaciones */}
-                        {venta.confirmaciones && venta.confirmaciones.length > 0 && (
-                            <DropdownMenuItem onClick={() => setShowConfirmacionesModal(true)}>
-                                <Package className="mr-2 h-4 w-4" />
-                                Ver Confirmaciones
-                            </DropdownMenuItem>
-                        )}
-
-                        {/* Reporte de Entrega */}
-                        {venta.entregaConfirmacion && (
-                            <DropdownMenuItem
+                    <div className="flex flex-col items-end gap-2">
+                        <div className="text-right">
+                            <div className={EYEBROW}>Total</div>
+                            <div
+                                className={`text-2xl font-semibold tracking-tight tabular-nums ${
+                                    esAnulada ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-900 dark:text-white'
+                                }`}
+                            >
+                                {bs(venta.total)}
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {tieneUbicacion && (
+                                <button type="button" className={BTN} onClick={() => setShowMapaUbicacion(true)}>
+                                    <MapPin className="h-3.5 w-3.5" /> Ubicación
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className={BTN}
                                 onClick={() => {
-                                    setModoReporte('entrega');
+                                    setModoReporte('');
                                     setOutputModal(true);
                                 }}
                             >
-                                <Package className="mr-2 h-4 w-4" />
-                                Reporte Entrega
-                            </DropdownMenuItem>
-                        )}
+                                <Printer className="h-3.5 w-3.5" /> Imprimir
+                            </button>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <button type="button" className={BTN}>
+                                        Más <ChevronDown className="h-3.5 w-3.5" />
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-60">
+                                    {can('ventas.update') && esAprobada && (
+                                        <DropdownMenuItem onClick={() => setShowRegistrarConfirmacionModal(true)}>
+                                            <ClipboardCheck className="mr-2 h-4 w-4" /> Registrar confirmación
+                                        </DropdownMenuItem>
+                                    )}
+                                    {venta.confirmaciones && venta.confirmaciones.length > 0 && (
+                                        <DropdownMenuItem onClick={() => setShowConfirmacionesModal(true)}>
+                                            <Package className="mr-2 h-4 w-4" /> Ver confirmaciones ({venta.confirmaciones.length})
+                                        </DropdownMenuItem>
+                                    )}
+                                    {venta.entregaConfirmacion && (
+                                        <DropdownMenuItem
+                                            onClick={() => {
+                                                setModoReporte('entrega');
+                                                setOutputModal(true);
+                                            }}
+                                        >
+                                            <FileText className="mr-2 h-4 w-4" /> Reporte de entrega
+                                        </DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuItem onClick={() => setShowActualizarEstadoModal(true)}>
+                                        <Truck className="mr-2 h-4 w-4" /> Actualizar estado logístico
+                                    </DropdownMenuItem>
+                                    {can('ventas.create') && (
+                                        <DropdownMenuItem asChild>
+                                            <a target="_blank" rel="noopener noreferrer" href={`/ventas/${venta.id}/duplicar`} className="cursor-pointer">
+                                                <Copy className="mr-2 h-4 w-4" /> Duplicar venta
+                                            </a>
+                                        </DropdownMenuItem>
+                                    )}
+                                    {can('ventas.update') && !esAprobada && !esAnulada && (
+                                        <DropdownMenuItem asChild>
+                                            <a target="_blank" rel="noopener noreferrer" href={`/ventas/${venta.id}/edit`} className="cursor-pointer">
+                                                <Edit className="mr-2 h-4 w-4" /> Editar
+                                            </a>
+                                        </DropdownMenuItem>
+                                    )}
+                                    {esAprobada && (can('ventas.update') || (can('ventas.anular') && can('ventas.create'))) && <DropdownMenuSeparator />}
+                                    {can('ventas.anular') && can('ventas.create') && esAprobada && (
+                                        <DropdownMenuItem
+                                            onClick={() => setAnularModal({ isOpen: true, duplicarDespues: true })}
+                                            disabled={isAnulando || sinCajaAbierta}
+                                        >
+                                            <RotateCcw className="mr-2 h-4 w-4" />
+                                            <span className="flex flex-col">
+                                                Anular y duplicar
+                                                {sinCajaAbierta && <span className="text-[11px] text-slate-400">Requiere caja abierta</span>}
+                                            </span>
+                                        </DropdownMenuItem>
+                                    )}
+                                    {can('ventas.update') && esAprobada && (
+                                        <DropdownMenuItem
+                                            onClick={() => setAnularModal({ isOpen: true })}
+                                            disabled={isAnulando}
+                                            className="text-rose-600 focus:bg-rose-50 focus:text-rose-700 dark:text-rose-400 dark:focus:bg-rose-950/40"
+                                        >
+                                            <XCircle className="mr-2 h-4 w-4" />
+                                            {isAnulando ? 'Anulando…' : 'Anular venta'}
+                                        </DropdownMenuItem>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </div>
+                </div>
 
-                        {/* Imprimir */}
-                        <DropdownMenuItem
-                            onClick={() => {
-                                setModoReporte('');
-                                setOutputModal(true);
-                            }}
+                {esAnulada && (
+                    <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 dark:border-rose-900 dark:bg-rose-950/30">
+                        <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                        <div className="text-sm">
+                            <p className="font-medium text-rose-800 dark:text-rose-200">Esta venta fue anulada</p>
+                            <p className="text-xs text-rose-700/80 dark:text-rose-300/80">El total no se considera en los reportes de ventas.</p>
+                        </div>
+                    </div>
+                )}
+
+                {/* Datos generales */}
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-4 xl:grid-cols-6 dark:border-slate-800 dark:bg-slate-800">
+                    <div className="col-span-2 flex items-center gap-3 bg-white p-3 dark:bg-slate-900">
+                        <button
+                            type="button"
+                            onClick={() => venta.cliente?.foto_perfil && setShowImagenModal(true)}
+                            className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+                            aria-label="Ver foto del cliente"
                         >
-                            <Printer className="mr-2 h-4 w-4" />
-                            Imprimir
-                        </DropdownMenuItem>
-
-                        {/* Actualizar Estado Logístico */}
-                        <DropdownMenuItem onClick={() => setShowActualizarEstadoModal(true)}>
-                            <Edit className="mr-2 h-4 w-4" />
-                            Actualizar Estado Logístico
-                        </DropdownMenuItem>
-
-                        {can('ventas.update') && <DropdownMenuSeparator />}
-
-                        {/* Editar - Solo si NO está aprobada */}
-                        {can('ventas.update') && !esAprobada && (
-                            <DropdownMenuItem asChild>
-                                <Link href={`/ventas/${venta.id}/edit`}>
-                                    <Edit className="mr-2 h-4 w-4" />
-                                    Editar
-                                </Link>
-                            </DropdownMenuItem>
-                        )}
-
-                        {/* Anular - Solo si está aprobada */}
-                        {can('ventas.update') && esAprobada && (
-                            <DropdownMenuItem onClick={() => setAnularModal({ isOpen: true })} disabled={isAnulando}>
-                                <AlertCircle className="mr-2 h-4 w-4" />
-                                {isAnulando ? 'Anulando...' : 'Anular'}
-                            </DropdownMenuItem>
-                        )}
-
-                        {/* Anular y duplicar - Anula y abre la copia para rehacer la venta (requiere caja abierta) */}
-                        {can('ventas.anular') && can('ventas.create') && esAprobada && (
-                            <DropdownMenuItem
-                                onClick={() => setAnularModal({ isOpen: true, duplicarDespues: true })}
-                                disabled={isAnulando || sinCajaAbierta}
-                                title={sinCajaAbierta ? 'Abre la caja para anular y duplicar' : undefined}
-                            >
-                                <RotateCcw className="mr-2 h-4 w-4" />
-                                Anular y duplicar
-                            </DropdownMenuItem>
-                        )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 p-2">
-                {/* Información principal */}
-                <div className="space-y-2">
-                    {/* Información de la venta + Cliente */}
-                    <div>
-                        {/* Datos secundarios - Card unificado */}
-                        <div
-                            className="col-span-2 rounded-lg border p-2"
-                            style={{
-                                backgroundColor: venta.estado_logistica?.color ? `${venta.estado_logistica.color}26` : undefined,
-                                borderColor: venta.estado_logistica?.color ?? undefined,
-                            }}
-                        >
-                            <div className="grid grid-cols-1 gap-2 md:grid-cols-5 lg:grid-cols-6">
-                                <div>
-                                    <ClienteInfo
-                                        venta={venta}
-                                        imagenCargada={imagenCargada}
-                                        setImagenCargada={setImagenCargada}
-                                        setShowImagenModal={setShowImagenModal}
-                                        setShowMapaUbicacion={setShowMapaUbicacion}
-                                    />
-                                </div>
-                                <div className="col-span-4 lg:col-span-5">
-                                    <div className="grid grid-cols-3 items-start gap-3 sm:grid-cols-5 lg:grid-cols-5">
-                                        {/* Vendedor */}
-                                        <div className="flex items-center space-x-3">
-                                            <div className="flex-shrink-0">
-                                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-                                                    <span className="text-lg">👤</span>
-                                                </div>
-                                            </div>
-                                            <div className="flex-1">
-                                                <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Vendedor</p>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">{venta.usuario.name}</p>
-                                            </div>
-                                        </div>
-                                        {/* Preventista */}
-                                        {venta.preventista && (
-                                            <div className="flex items-center space-x-3">
-                                                <div className="flex-shrink-0">
-                                                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/30">
-                                                        <span className="text-lg">🧑‍💼</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex-1">
-                                                    <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Preventista</p>
-                                                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                                        {venta.preventista?.name || 'No asignado'}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        )}
-                                        {/* Creada */}
-                                        <div className="flex items-center space-x-3">
-                                            <div className="flex-shrink-0">
-                                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/30">
-                                                    <span className="text-lg">📅</span>
-                                                </div>
-                                            </div>
-                                            <div className="flex-1">
-                                                <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Creada</p>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                                    {new Date(venta.created_at).toLocaleDateString('es-ES')}
-                                                </p>
-                                            </div>
-                                        </div>
-                                        {/* Estado */}
-                                        <div className="flex items-center space-x-3">
-                                            <div className="flex-shrink-0">
-                                                <div
-                                                    className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                                                        esAprobada ? 'bg-green-100 dark:bg-green-900/30' : 'bg-orange-100 dark:bg-orange-900/30'
-                                                    }`}
-                                                >
-                                                    <span className="text-lg">{esAprobada ? '✅' : '🛑'}</span>
-                                                </div>
-                                            </div>
-                                            <div className="flex-1">
-                                                <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Estado</p>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">{venta.estado_documento.nombre}</p>
-                                            </div>
-                                        </div>
-                                        {/* Proforma */}
-                                        {venta.proforma && (
-                                            <div className="flex items-center space-x-3">
-                                                <div className="flex-shrink-0">
-                                                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30">
-                                                        <span className="text-lg">📋</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex-1">
-                                                    <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Proforma</p>
-                                                    <Link
-                                                        href={`/proformas/${venta.proforma.id}`}
-                                                        className="inline-flex items-center gap-1 text-sm font-semibold text-purple-700 transition-colors hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-100"
-                                                    >
-                                                        #{venta.proforma.id}
-                                                    </Link>
-                                                </div>
-                                            </div>
-                                        )}
-                                        {/* Entrega */}
-                                        {venta.entrega && (
-                                            <div className="flex items-center space-x-3">
-                                                <div className="flex-shrink-0">
-                                                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30">
-                                                        <span className="text-lg">📋</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex-1">
-                                                    <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Entrega</p>
-                                                    <Link
-                                                        href={`/logistica/entregas/${venta.entrega.id}`}
-                                                        className="inline-flex items-center gap-1 text-sm font-semibold text-purple-700 transition-colors hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-100"
-                                                    >
-                                                        #{venta.entrega.id}
-                                                    </Link>
-                                                </div>
-                                            </div>
-                                        )}
-                                        {/* Tipo Pago */}
-                                        <div className="flex items-center space-x-3">
-                                            <div className="flex-shrink-0">
-                                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/30">
-                                                    <span className="text-lg">💵</span>
-                                                </div>
-                                            </div>
-                                            <div className="flex-1">
-                                                <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Tipo Pago</p>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                                    {venta.tipo_pago?.nombre || 'No especificado'}
-                                                </p>
-                                            </div>
-                                        </div>
-                                        {/* Tipo de Entrega */}
-                                        <div className="flex items-center space-x-3">
-                                            <div className="flex-shrink-0">
-                                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/30">
-                                                    <span className="text-lg">🚚</span>
-                                                </div>
-                                            </div>
-                                            <div className="flex-1">
-                                                <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Tipo de Entrega</p>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                                    {venta.requiere_envio ? 'Envío a Domicilio' : 'Retiro en Local'}
-                                                </p>
-                                            </div>
-                                        </div>
-                                        {/* Estado Logístico */}
-                                        {venta.estado_logistica && (
-                                            <div className="flex items-center space-x-3">
-                                                <div className="flex-shrink-0">
-                                                    <div
-                                                        className="flex h-10 w-10 items-center justify-center rounded-full"
-                                                        style={{ backgroundColor: `${venta.estado_logistica.color}20` }}
-                                                    >
-                                                        <span className="text-lg">{venta.estado_logistica.icono}</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex-1">
-                                                    <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">
-                                                        Est. Logístico
-                                                    </p>
-                                                    <div className="mt-1 flex items-center gap-2">
-                                                        <div
-                                                            className="inline-block rounded-full border px-2 py-1 text-xs font-semibold"
-                                                            style={{
-                                                                backgroundColor: `${venta.estado_logistica.color}15`,
-                                                                color: venta.estado_logistica.color,
-                                                                borderColor: venta.estado_logistica.color,
-                                                            }}
-                                                        >
-                                                            {venta.estado_logistica.nombre}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
-                                        {/* ✅ NUEVO: Fecha Entrega Comprometida */}
-                                        {venta.fecha_entrega_comprometida && (
-                                            <div className="flex items-center space-x-3">
-                                                <div className="flex-shrink-0">
-                                                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/30">
-                                                        <span className="text-lg">📆</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex-1">
-                                                    <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">
-                                                        Fecha Entrega Comprometida
-                                                    </p>
-                                                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                                        {new Date(venta.fecha_entrega_comprometida).toLocaleDateString('es-ES')}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        )}
-                                        {/* ✅ NUEVO: Hora Entrega Comprometida */}
-                                        {venta.hora_entrega_comprometida && (
-                                            <div className="flex items-center space-x-3">
-                                                <div className="flex-shrink-0">
-                                                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/30">
-                                                        <span className="text-lg">🕐</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex-1">
-                                                    <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">
-                                                        Hora Entrega Comprometida
-                                                    </p>
-                                                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                                        {venta.hora_entrega_comprometida.substring(0, 5)}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
+                            {venta.cliente?.foto_perfil && imagenCargada ? (
+                                <img
+                                    src={`/storage/${venta.cliente.foto_perfil}`}
+                                    alt={venta.cliente.nombre}
+                                    className="h-full w-full object-cover"
+                                    onError={() => setImagenCargada(false)}
+                                />
+                            ) : (
+                                <User className="h-5 w-5 text-slate-400" />
+                            )}
+                        </button>
+                        <div className="min-w-0">
+                            <div className={EYEBROW}>Cliente</div>
+                            <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{venta.cliente?.nombre || 'Sin cliente'}</div>
+                            <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500 dark:text-slate-400">
+                                {venta.cliente?.nit && <span className="tabular-nums">NIT/CI {venta.cliente.nit}</span>}
+                                {telefonoWa && (
+                                    <a
+                                        href={`https://wa.me/${telefonoWa}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-emerald-700 hover:underline dark:text-emerald-400"
+                                    >
+                                        <MessageCircle className="h-3 w-3" />
+                                        {venta.cliente.telefono}
+                                    </a>
+                                )}
                             </div>
                         </div>
                     </div>
+                    <Dato etiqueta="Vendedor">{venta.usuario?.name || '—'}</Dato>
+                    <Dato etiqueta="Preventista">{venta.preventista?.name || <span className="text-slate-400">No asignado</span>}</Dato>
+                    <Dato etiqueta="Tipo de pago">{venta.tipo_pago?.nombre || <span className="text-slate-400">No especificado</span>}</Dato>
+                    <Dato etiqueta="Origen">
+                        <span className="flex flex-wrap gap-x-3">
+                            {venta.proforma ? (
+                                <a target="_blank" rel="noopener noreferrer" href={`/proformas/${venta.proforma.id}`} className="font-medium hover:underline">
+                                    Proforma #{venta.proforma.id}
+                                </a>
+                            ) : (
+                                <span className="text-slate-500 dark:text-slate-400">Venta directa</span>
+                            )}
+                        </span>
+                    </Dato>
+                    {venta.requiere_envio && (
+                        <>
+                            <Dato etiqueta="Entrega">
+                                {venta.entrega ? (
+                                    <a target="_blank" rel="noopener noreferrer" href={`/logistica/entregas/${venta.entrega.id}`} className="font-medium tabular-nums hover:underline">
+                                        #{venta.entrega.id}
+                                    </a>
+                                ) : (
+                                    <span className="text-amber-700 dark:text-amber-400">Sin asignar</span>
+                                )}
+                            </Dato>
+                            <Dato etiqueta="Compromiso de entrega">
+                                {venta.fecha_entrega_comprometida ? (
+                                    <span className="tabular-nums">
+                                        {fmtDia(venta.fecha_entrega_comprometida)}
+                                        {venta.hora_entrega_comprometida && (
+                                            <span className="text-slate-500 dark:text-slate-400"> · {venta.hora_entrega_comprometida.substring(0, 5)}</span>
+                                        )}
+                                    </span>
+                                ) : (
+                                    <span className="text-slate-400">Sin fecha</span>
+                                )}
+                            </Dato>
+                            <Dato etiqueta="Dirección" className="col-span-2">
+                                {venta.direccion_cliente ? (
+                                    <span className="flex items-start justify-between gap-2">
+                                        <span className="min-w-0">
+                                            <span className="block truncate">{venta.direccion_cliente.direccion || 'Sin dirección'}</span>
+                                            {venta.direccion_cliente.observaciones && (
+                                                <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{venta.direccion_cliente.observaciones}</span>
+                                            )}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowMapaUbicacion(true)}
+                                            className="shrink-0 text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
+                                        >
+                                            Ver mapa
+                                        </button>
+                                    </span>
+                                ) : (
+                                    <span className="text-slate-400">Sin dirección registrada</span>
+                                )}
+                            </Dato>
+                        </>
+                    )}
+                </div>
 
-                    {/* Productos + Resumen */}
-                    <div className="rounded-lg border border-gray-200 bg-white p-2 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                        <h2 className="mb-1 text-lg font-medium text-gray-900 dark:text-white">Productos ({venta.detalles.length})</h2>
-
-                        <div className="mb-1 overflow-x-auto">
-                            <table className="min-w-full divide-y divide-gray-200 dark:divide-zinc-700">
-                                <thead className="bg-gray-50 dark:bg-zinc-800">
-                                    <tr>
-                                        <th className="px-2 py-2 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Imagen
-                                        </th>
-                                        <th className="px-2 py-2 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            ID
-                                        </th>
-                                        <th className="px-2 py-2 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Producto
-                                        </th>
-                                        <th className="px-2 py-2 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Código
-                                        </th>
-                                        {/* <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                            Códigos Barra
-                                        </th> */}
-                                        <th className="px-2 py-2 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Marca
-                                        </th>
-                                        <th className="px-2 py-2 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Unidad
-                                        </th>
-                                        <th className="px-2 py-2 text-center text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Cantidad
-                                        </th>
-                                        <th className="px-2 py-2 text-center text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Precio unit.
-                                        </th>
-                                        <th className="px-2 py-2 text-center text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Subtotal
-                                        </th>
-                                        <th className="px-2 py-2 text-center text-xs font-bold tracking-wider text-teal-700 uppercase dark:text-teal-300">
-                                            Peso unit.
-                                        </th>
-                                        <th className="px-2 py-2 text-center text-xs font-bold tracking-wider text-teal-700 uppercase dark:text-teal-300">
-                                            Peso total
-                                        </th>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                    {/* Productos */}
+                    <section className={`${CARD} overflow-hidden lg:col-span-8`}>
+                        <div className={CARD_HEAD}>
+                            <Package className="h-4 w-4 text-slate-400" />
+                            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Productos</h2>
+                            <span className="rounded bg-slate-100 px-1.5 text-[11px] font-medium text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                                {venta.detalles.length}
+                            </span>
+                            <span className="ml-auto text-xs text-slate-500 tabular-nums dark:text-slate-400">Peso total {formatearPesoKg(pesoTotal)}</span>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-xs">
+                                <thead className="bg-slate-50 dark:bg-slate-950/50">
+                                    <tr className="text-[11px] tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                                        <th className="h-9 px-4 text-left font-medium">Producto</th>
+                                        <th className="h-9 px-3 text-left font-medium">Unidad</th>
+                                        <th className="h-9 px-3 text-right font-medium">Cant.</th>
+                                        <th className="h-9 px-3 text-right font-medium">P. unit.</th>
+                                        <th className="h-9 px-3 text-right font-medium">Peso</th>
+                                        <th className="h-9 px-4 text-right font-medium">Subtotal</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-gray-200 bg-white dark:divide-zinc-700 dark:bg-zinc-900">
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                     {venta.detalles.map((detalle) => {
-                                        const esCombo = (detalle.producto as any)?.es_combo === true;
-                                        const comboItems = (detalle.producto as any)?.combo_items || [];
-
-                                        const codigosBarraStr =
-                                            (detalle.producto as any).codigos_barra && (detalle.producto as any).codigos_barra.length > 0
-                                                ? (detalle.producto as any).codigos_barra
-                                                      .map((cb: any) => `${cb.codigo}${cb.es_principal ? ' ★' : ''}`)
-                                                      .join(', ')
-                                                : '-';
-
-                                        const imagenPrincipal =
-                                            ((detalle.producto as any)?.imagenes || []).find((img: any) => img.es_principal) ||
-                                            ((detalle.producto as any)?.imagenes || [])[0];
-
+                                        const producto = productoDe(detalle);
+                                        const esCombo = producto?.es_combo === true;
+                                        const comboItems = producto?.combo_items || [];
+                                        const imagen = imagenDe(producto?.imagenes);
+                                        const pesoLinea = Number(detalle.cantidad || 0) * Number(producto?.peso || 0);
                                         return (
-                                            <>
-                                                <tr key={detalle.id}>
-                                                    <td className="px-2 py-2 text-sm text-gray-900 dark:text-white">
-                                                        {imagenPrincipal ? (
-                                                            <div className="h-16 w-16 overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-800">
-                                                                <img
-                                                                    src={imagenPrincipal.url}
-                                                                    alt={detalle.producto.nombre}
-                                                                    className="h-full w-full cursor-pointer object-cover transition-opacity hover:opacity-80"
-                                                                    onClick={() => window.open(imagenPrincipal.url, '_blank')}
-                                                                />
-                                                            </div>
-                                                        ) : (
-                                                            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-gray-100 text-gray-400 dark:bg-zinc-800">
-                                                                <span>📦</span>
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-2 py-2 text-sm whitespace-nowrap text-gray-900 dark:text-white">
-                                                        #{detalle.producto.id}
-                                                    </td>
-                                                    <td className="px-2 py-2">
-                                                        <Link
-                                                            href={`/productos/${detalle.producto.id}/edit`}
-                                                            className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
-                                                        >
-                                                            {esCombo && <span className="mr-2">📦</span>}
-                                                            {detalle.producto.nombre}
-                                                        </Link>
-                                                    </td>
-                                                    <td className="px-2 py-2 text-sm text-gray-900 dark:text-white">
-                                                        {(detalle.producto as any).sku || '-'}
-                                                    </td>
-                                                    <td className="px-2 py-2 text-sm text-gray-900 dark:text-white">
-                                                        {(detalle.producto as any).marca?.nombre || '-'}
-                                                    </td>
-                                                    <td className="px-2 py-2 text-sm text-gray-900 uppercase dark:text-white">
-                                                        {(detalle.producto as any).unidad ? `${(detalle.producto as any).unidad.nombre}` : '-'}
-                                                    </td>
-                                                    <td className="px-2 py-2 text-center text-sm whitespace-nowrap text-gray-900 dark:text-white">
-                                                        {typeof detalle.cantidad === 'number'
-                                                            ? detalle.cantidad % 1 === 0
-                                                                ? detalle.cantidad
-                                                                : detalle.cantidad.toFixed(2)
-                                                            : detalle.cantidad}
-                                                    </td>
-                                                    <td className="px-2 py-2 text-center text-sm whitespace-nowrap text-gray-900 dark:text-white">
-                                                        {formatCurrencyWith2Decimals(detalle.precio_unitario, venta.moneda.codigo)}
-                                                    </td>
-                                                    <td className="px-2 py-2 text-center text-sm font-medium whitespace-nowrap text-gray-900 dark:text-white">
-                                                        {formatCurrencyWith2Decimals(detalle.subtotal, venta.moneda.codigo)}
-                                                    </td>
-                                                    <td className="px-2 py-2 text-center whitespace-nowrap">
-                                                        <span className="rounded-md bg-teal-50 px-2 py-0.5 font-mono font-semibold text-teal-700 dark:bg-teal-900/30 dark:text-teal-300">
-                                                            {formatearPesoKg(Number((detalle.producto as any)?.peso || 0))}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-2 py-2 text-center whitespace-nowrap">
-                                                        <span className="rounded-md bg-teal-100 px-2 py-0.5 font-mono font-bold text-teal-800 dark:bg-teal-800/40 dark:text-teal-200">
-                                                            {formatearPesoKg(
-                                                                Number(detalle.cantidad || 0) * Number((detalle.producto as any)?.peso || 0),
+                                            <React.Fragment key={detalle.id}>
+                                                <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                                    <td className="px-4 py-2">
+                                                        <div className="flex items-center gap-3">
+                                                            {imagen ? (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => window.open(imagen.url, '_blank')}
+                                                                    className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-slate-100 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+                                                                >
+                                                                    <img src={imagen.url} alt={producto.nombre} className="h-full w-full object-cover" />
+                                                                </button>
+                                                            ) : (
+                                                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 dark:bg-slate-800">
+                                                                    <Package className="h-4 w-4 text-slate-400" />
+                                                                </div>
                                                             )}
-                                                        </span>
+                                                            <div className="min-w-0">
+                                                                <a target="_blank" rel="noopener noreferrer"
+                                                                    href={`/productos/${producto.id}/edit`}
+                                                                    className="line-clamp-2 font-medium text-slate-900 hover:underline dark:text-white"
+                                                                >
+                                                                    {producto.nombre}
+                                                                </a>
+                                                                <div className="flex flex-wrap gap-x-2 text-[11px] text-slate-400 dark:text-slate-500">
+                                                                    <span className="tabular-nums">#{producto.id}</span>
+                                                                    {producto.sku && <span>{producto.sku}</span>}
+                                                                    {producto.marca?.nombre && <span>{producto.marca.nombre}</span>}
+                                                                    {esCombo && <span className="font-medium text-violet-600 dark:text-violet-400">Combo</span>}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{producto.unidad?.nombre || '—'}</td>
+                                                    <td className="px-3 py-2 text-right font-medium text-slate-900 tabular-nums dark:text-white">
+                                                        {fmtCant(detalle.cantidad)}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-300">
+                                                        {bs(detalle.precio_unitario)}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right whitespace-nowrap text-slate-500 tabular-nums dark:text-slate-400">
+                                                        {formatearPesoKg(pesoLinea)}
+                                                    </td>
+                                                    <td className="px-4 py-2 text-right font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-white">
+                                                        {bs(detalle.subtotal)}
                                                     </td>
                                                 </tr>
-
-                                                {/* ✅ NUEVO: Mostrar items del combo si existen */}
-                                                {esCombo && comboItems.length > 0 && (
-                                                    <>
-                                                        <tr className="bg-gray-50 dark:bg-zinc-800">
-                                                            <td colSpan={9} className="px-6 py-3">
-                                                                <div className="text-xs font-semibold tracking-wide text-gray-600 uppercase dark:text-gray-300">
-                                                                    Componentes del combo ({comboItems.length})
-                                                                </div>
-                                                            </td>
-                                                        </tr>
-                                                        {comboItems.map((item: any, idx: number) => {
-                                                            const cantidadTotal = (item.cantidad || 0) * (detalle.cantidad || 1);
-                                                            // ✅ Si precio_unitario es 0 o undefined, usar precio_venta del producto
-                                                            const precioUnitario =
-                                                                item.precio_unitario && item.precio_unitario > 0
-                                                                    ? item.precio_unitario
-                                                                    : item.producto?.precio_venta || 0;
-                                                            const subtotal = cantidadTotal * precioUnitario;
-                                                            const imagenCombo =
-                                                                (item.producto?.imagenes || []).find((img: any) => img.es_principal) ||
-                                                                (item.producto?.imagenes || [])[0];
-                                                            return (
-                                                                <tr key={`${detalle.id}-item-${idx}`} className="bg-gray-50 dark:bg-zinc-800">
-                                                                    <td className="px-6 py-3 text-sm text-gray-700 dark:text-gray-300">
-                                                                        {imagenCombo ? (
-                                                                            <div className="h-12 w-12 overflow-hidden rounded-lg bg-gray-200 dark:bg-zinc-700">
-                                                                                <img
-                                                                                    src={imagenCombo.url}
-                                                                                    alt={item.producto?.nombre}
-                                                                                    className="h-full w-full cursor-pointer object-cover transition-opacity hover:opacity-80"
-                                                                                    onClick={() => window.open(imagenCombo.url, '_blank')}
-                                                                                />
-                                                                            </div>
-                                                                        ) : (
-                                                                            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-gray-200 text-xs text-gray-400 dark:bg-zinc-700">
-                                                                                📦
-                                                                            </div>
-                                                                        )}
-                                                                    </td>
-                                                                    <td className="px-6 py-3 pl-12 text-sm text-gray-700 dark:text-gray-300">
-                                                                        {item.producto?.id}
-                                                                    </td>
-                                                                    <td className="px-6 py-3 pl-12 text-sm text-gray-700 dark:text-gray-300">
-                                                                        {item.producto ? (
-                                                                            <Link
-                                                                                href={`/productos/${item.producto.id}/edit`}
-                                                                                className="inline-flex items-center gap-1 font-medium text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
-                                                                            >
-                                                                                <span className="mr-2">└─</span>
-                                                                                {item.producto.nombre}
-                                                                            </Link>
-                                                                        ) : (
-                                                                            <>└─ Producto #{item.producto_id}</>
-                                                                        )}
-                                                                    </td>
-                                                                    <td className="px-6 py-3 text-sm text-gray-700 dark:text-gray-300">
-                                                                        {item.producto?.sku || '-'}
-                                                                    </td>
-                                                                    <td colSpan={2}></td>
-                                                                    <td className="px-6 py-3 text-sm text-gray-700 dark:text-gray-300">
-                                                                        {typeof cantidadTotal === 'number'
-                                                                            ? cantidadTotal % 1 === 0
-                                                                                ? cantidadTotal
-                                                                                : cantidadTotal.toFixed(2)
-                                                                            : cantidadTotal}
-                                                                    </td>
-                                                                    <td className="px-6 py-3 text-sm text-gray-700 dark:text-gray-300">
-                                                                        {formatCurrencyWith2Decimals(precioUnitario, venta.moneda.codigo)}
-                                                                    </td>
-                                                                    <td className="px-6 py-3 text-sm text-gray-700 dark:text-gray-300">
-                                                                        {formatCurrencyWith2Decimals(subtotal, venta.moneda.codigo)}
-                                                                    </td>
-                                                                </tr>
-                                                            );
-                                                        })}
-                                                    </>
-                                                )}
-                                            </>
+                                                {esCombo &&
+                                                    comboItems.map((item, idx) => {
+                                                        const cantidadTotal = (item.cantidad || 0) * Number(detalle.cantidad || 1);
+                                                        const precio = item.precio_unitario && item.precio_unitario > 0 ? item.precio_unitario : item.producto?.precio_venta || 0;
+                                                        return (
+                                                            <tr key={`${detalle.id}-item-${idx}`} className="bg-slate-50/60 text-slate-500 dark:bg-slate-950/30 dark:text-slate-400">
+                                                                <td className="py-1.5 pr-4 pl-16">
+                                                                    <span className="mr-1.5 text-slate-300 dark:text-slate-600">└</span>
+                                                                    {item.producto ? (
+                                                                        <a target="_blank" rel="noopener noreferrer" href={`/productos/${item.producto.id}/edit`} className="hover:underline">
+                                                                            {item.producto.nombre}
+                                                                        </a>
+                                                                    ) : (
+                                                                        `Producto #${item.producto_id}`
+                                                                    )}
+                                                                </td>
+                                                                <td className="px-3 py-1.5">{item.producto?.sku || ''}</td>
+                                                                <td className="px-3 py-1.5 text-right tabular-nums">{fmtCant(cantidadTotal)}</td>
+                                                                <td className="px-3 py-1.5 text-right tabular-nums">{bs(precio)}</td>
+                                                                <td />
+                                                                <td className="px-4 py-1.5 text-right tabular-nums">{bs(cantidadTotal * precio)}</td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                            </React.Fragment>
                                         );
                                     })}
                                 </tbody>
-                                <tfoot className="bg-gray-50 text-xs font-semibold text-gray-700 dark:bg-zinc-800 dark:text-gray-200">
-                                    <tr>
-                                        <td colSpan={10} className="px-2 py-2 text-right">
-                                            Peso total de la venta
-                                        </td>
-                                        <td className="px-2 py-2 text-center font-bold whitespace-nowrap text-teal-800 dark:text-teal-200">
-                                            {formatearPesoKg(
-                                                venta.detalles.reduce(
-                                                    (acc, d) => acc + Number(d.cantidad || 0) * Number((d.producto as any)?.peso || 0),
-                                                    0,
-                                                ),
-                                            )}
-                                        </td>
-                                    </tr>
-                                </tfoot>
                             </table>
                         </div>
+                    </section>
 
-                        {/* Resumen Financiero */}
-                        <div className="border-t border-gray-200 pt-6 dark:border-zinc-700">
-                            <div className="space-y-1">
-                                {/* Subtotal */}
-                                <div className="flex justify-between px-2">
-                                    <span className="text-sm text-gray-500 dark:text-gray-400">Subtotal</span>
-                                    <span className="text-gray-900 dark:text-white">
-                                        {formatCurrencyWith2Decimals(venta.subtotal, venta.moneda.codigo)}
-                                    </span>
+                    {/* Columna lateral */}
+                    <div className="flex flex-col gap-4 lg:col-span-4">
+                        <section className={CARD}>
+                            <div className={CARD_HEAD}>
+                                <Receipt className="h-4 w-4 text-slate-400" />
+                                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Resumen</h2>
+                            </div>
+                            <dl className="space-y-2 px-4 py-3 text-sm">
+                                <div className="flex justify-between">
+                                    <dt className="text-slate-500 dark:text-slate-400">Subtotal</dt>
+                                    <dd className="text-slate-900 tabular-nums dark:text-white">{bs(venta.subtotal)}</dd>
                                 </div>
-
-                                {/* Descuento */}
-                                {venta.descuento > 0 && (
-                                    <div className="flex justify-between px-2">
-                                        <span className="text-gray-500 dark:text-gray-400">Descuento</span>
-                                        <span className="text-red-600 dark:text-red-400">
-                                            -{formatCurrencyWith2Decimals(venta.descuento, venta.moneda.codigo)}
-                                        </span>
+                                {Number(venta.descuento) > 0 && (
+                                    <div className="flex justify-between">
+                                        <dt className="text-slate-500 dark:text-slate-400">Descuento</dt>
+                                        <dd className="text-rose-600 tabular-nums dark:text-rose-400">−{bs(venta.descuento)}</dd>
                                     </div>
                                 )}
-
-                                {/* Total */}
-                                <div className="mb-3 border-t border-gray-200 px-2 pt-3 dark:border-zinc-700">
-                                    <div className="flex justify-between">
-                                        <span className="text-lg font-bold text-gray-900 dark:text-white">Total</span>
-                                        <span className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                                            {formatCurrencyWith2Decimals(venta.total, venta.moneda.codigo)}
-                                        </span>
-                                    </div>
+                                <div className="flex items-baseline justify-between border-t border-slate-200 pt-2 dark:border-slate-800">
+                                    <dt className="font-medium text-slate-900 dark:text-white">Total</dt>
+                                    <dd className="text-lg font-semibold text-slate-900 tabular-nums dark:text-white">{bs(venta.total)}</dd>
                                 </div>
-
-                                {/* Detalles de Pagos - Tipo y Monto */}
-                                {venta.detalles_pago_venta && venta.detalles_pago_venta.length > 0 && (
-                                    <div className="space-y-2 border-t border-gray-200 py-3 dark:border-zinc-700">
-                                        <div className="text-xs font-semibold text-gray-600 uppercase dark:text-gray-400">Pagos:</div>
-                                        {venta.detalles_pago_venta.map((detalle) => (
-                                            <div key={detalle.id} className="flex justify-between text-sm">
-                                                <span className="text-gray-600 dark:text-gray-400">{detalle.tipo_pago?.nombre || '-'}</span>
-                                                <span className="font-semibold text-green-600 dark:text-green-400">
-                                                    {formatCurrencyWith2Decimals(detalle.monto, venta.moneda.codigo)}
-                                                </span>
-                                            </div>
+                            </dl>
+                            {((venta.detalles_pago_venta && venta.detalles_pago_venta.length > 0) || Number(venta.monto_pagado) > 0) && (
+                                <div className="border-t border-slate-200 px-4 py-3 dark:border-slate-800">
+                                    <div className={`${EYEBROW} mb-2`}>Pagos</div>
+                                    <ul className="space-y-1.5 text-sm">
+                                        {(venta.detalles_pago_venta || []).map((p) => (
+                                            <li key={p.id} className="flex justify-between">
+                                                <span className="text-slate-600 dark:text-slate-300">{p.tipo_pago?.nombre || '—'}</span>
+                                                <span className="font-medium text-slate-900 tabular-nums dark:text-white">{bs(p.monto)}</span>
+                                            </li>
                                         ))}
-                                    </div>
-                                )}
-
-                                {/* Monto Pagado */}
-                                {venta.monto_pagado !== null && venta.monto_pagado > 0 && (
-                                    <div className="flex justify-between rounded bg-green-50 p-2 dark:bg-green-900/20">
-                                        <span className="font-medium text-green-700 dark:text-green-400">Monto Pagado</span>
-                                        <span className="font-semibold text-green-600 dark:text-green-400">
-                                            +{formatCurrencyWith2Decimals(venta.monto_pagado, venta.moneda.codigo)}
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Observaciones */}
-                    {(venta.observaciones || venta.observaciones_logistica) && (
-                        <div className="space-y-4">
-                            {/* Observaciones generales */}
-                            {venta.observaciones && (
-                                <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
-                                    <div className="flex items-start gap-3">
-                                        <div className="mt-1 flex-shrink-0">
-                                            <span className="text-lg">📝</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="mb-1 text-sm font-semibold text-blue-900 uppercase dark:text-blue-200">Observaciones</h3>
-                                            <p className="text-sm break-words whitespace-pre-wrap text-blue-800 dark:text-blue-300">
-                                                {venta.observaciones}
-                                            </p>
-                                        </div>
-                                    </div>
+                                        {Number(venta.monto_pagado) > 0 && (
+                                            <li className="flex justify-between rounded-md bg-emerald-50 px-2 py-1 dark:bg-emerald-950/30">
+                                                <span className="text-emerald-700 dark:text-emerald-300">Monto pagado</span>
+                                                <span className="font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">{bs(venta.monto_pagado)}</span>
+                                            </li>
+                                        )}
+                                    </ul>
                                 </div>
                             )}
-                        </div>
-                    )}
+                        </section>
 
-                    {/* Cuenta por cobrar si existe */}
-                    {venta.cuenta_por_cobrar && (
-                        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                            <h3 className="mb-1 text-lg font-medium text-gray-900 dark:text-white">💳 Cuenta por Cobrar</h3>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-gray-500 dark:text-gray-400">Monto Original</span>
-                                    <span className="text-sm font-semibold text-gray-900 dark:text-white">
-                                        {formatCurrencyWith2Decimals(venta.cuenta_por_cobrar.monto_original, venta.moneda.codigo)}
-                                    </span>
-                                </div>
-
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-gray-500 dark:text-gray-400">Saldo Pendiente</span>
-                                    <span
-                                        className={`text-sm font-semibold ${
-                                            parseFloat(venta.cuenta_por_cobrar.saldo_pendiente) > 0
-                                                ? 'text-red-600 dark:text-red-400'
-                                                : 'text-green-600 dark:text-green-400'
-                                        }`}
+                        {cxc && (
+                            <section className={CARD}>
+                                <div className={CARD_HEAD}>
+                                    <CreditCard className="h-4 w-4 text-slate-400" />
+                                    <a
+                                        href={`/ventas/cuentas-por-cobrar/${cxc.id}/show`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-sm font-semibold text-slate-900 hover:underline dark:text-white"
+                                        title="Abrir cuenta por cobrar en una pestaña nueva"
                                     >
-                                        {formatCurrencyWith2Decimals(venta.cuenta_por_cobrar.saldo_pendiente, venta.moneda.codigo)}
+                                        Cuenta por cobrar <span className="font-normal text-slate-400 tabular-nums">#{cxc.id}</span>
+                                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+                                    </a>
+                                    <span className={`ml-auto inline-flex rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tonoCxc[estadoCxc] ?? tonoNeutro}`}>
+                                        {etiquetaCxc[estadoCxc] ?? cxc.estado}
                                     </span>
                                 </div>
-
-                                {venta.cuenta_por_cobrar.fecha_vencimiento && (
-                                    <div className="flex justify-between">
-                                        <span className="text-sm text-gray-500 dark:text-gray-400">Vencimiento</span>
-                                        <span
-                                            className={`text-sm ${
-                                                venta.cuenta_por_cobrar.dias_vencido > 0
-                                                    ? 'font-semibold text-red-600 dark:text-red-400'
-                                                    : 'text-gray-900 dark:text-white'
+                                <dl className="grid grid-cols-2 gap-px bg-slate-200 text-sm dark:bg-slate-800">
+                                    <div className="bg-white p-3 dark:bg-slate-900">
+                                        <dt className={EYEBROW}>Monto original</dt>
+                                        <dd className="mt-1 font-medium text-slate-900 tabular-nums dark:text-white">{bs(cxc.monto_original)}</dd>
+                                    </div>
+                                    <div className="bg-white p-3 dark:bg-slate-900">
+                                        <dt className={EYEBROW}>Saldo pendiente</dt>
+                                        <dd
+                                            className={`mt-1 font-semibold tabular-nums ${
+                                                parseFloat(cxc.saldo_pendiente) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
                                             }`}
                                         >
-                                            {new Date(venta.cuenta_por_cobrar.fecha_vencimiento).toLocaleDateString('es-ES')}
-                                        </span>
+                                            {bs(cxc.saldo_pendiente)}
+                                        </dd>
                                     </div>
-                                )}
-
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-gray-500 dark:text-gray-400">Estado</span>
-                                    <span
-                                        className={`rounded px-2 py-1 text-sm font-semibold ${
-                                            venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'PAGADO'
-                                                ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                                                : venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'PARCIAL'
-                                                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
-                                                  : venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'PENDIENTE' ||
-                                                      venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'PENDIENTE'
-                                                    ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
-                                                    : venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'VENCIDO'
-                                                      ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-                                                      : venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'ANULADO'
-                                                        ? 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
-                                                        : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-                                        }`}
+                                    {cxc.fecha_vencimiento && (
+                                        <div className="col-span-2 bg-white p-3 dark:bg-slate-900">
+                                            <dt className={EYEBROW}>Vencimiento</dt>
+                                            <dd className={`mt-1 tabular-nums ${cxc.dias_vencido > 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
+                                                {fmtDia(cxc.fecha_vencimiento)}
+                                                {cxc.dias_vencido > 0 && <span className="ml-1 text-xs">· {cxc.dias_vencido} días vencida</span>}
+                                            </dd>
+                                        </div>
+                                    )}
+                                </dl>
+                                <div className="border-t border-slate-200 px-4 py-2.5 dark:border-slate-800">
+                                    <a
+                                        href={`/ventas/cuentas-por-cobrar/${cxc.id}/show`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                                     >
-                                        {venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'PAGADO' && '✅ Pagado'}
-                                        {venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'PARCIAL' && '💙 Pago Parcial'}
-                                        {venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'PENDIENTE' && '⏳ Pendiente'}
-                                        {venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'VENCIDO' && '⚠️ Vencido'}
-                                        {venta.cuenta_por_cobrar.estado.toLocaleUpperCase() === 'ANULADO' && '❌ Anulado'}
-                                    </span>
+                                        Ver cuenta y pagos <ArrowUpRight className="h-3.5 w-3.5" />
+                                    </a>
                                 </div>
-                            </div>
-                            {venta.cuenta_por_cobrar.observaciones && (
-                                <div className="pt-1 dark:border-zinc-700">
-                                    <p className="mb-1 text-xs font-semibold text-gray-500 uppercase dark:text-gray-400">Observaciones</p>
-                                    <p className="text-sm whitespace-pre-wrap text-gray-700 dark:text-gray-300">
-                                        {venta.cuenta_por_cobrar.observaciones}
+                                {cxc.observaciones && (
+                                    <p className="border-t border-slate-200 px-4 py-3 text-xs whitespace-pre-wrap text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                                        {cxc.observaciones}
                                     </p>
+                                )}
+                            </section>
+                        )}
+
+                        {venta.observaciones && (
+                            <section className={CARD}>
+                                <div className={CARD_HEAD}>
+                                    <StickyNote className="h-4 w-4 text-slate-400" />
+                                    <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Observaciones</h2>
                                 </div>
-                            )}
+                                <p className="px-4 py-3 text-sm break-words whitespace-pre-wrap text-slate-700 dark:text-slate-300">{venta.observaciones}</p>
+                            </section>
+                        )}
+                    </div>
+                </div>
+
+                {/* Préstamos relacionados */}
+                {((venta.prestamos_cliente?.length ?? 0) > 0 || (venta.prestamos_evento?.length ?? 0) > 0) && (
+                    <section className={CARD}>
+                        <div className={CARD_HEAD}>
+                            <Link2 className="h-4 w-4 text-slate-400" />
+                            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Préstamos relacionados</h2>
                         </div>
-                    )}
-
-                    {/* ✅ NUEVO (2026-09-23): Sección de Préstamos Relacionados */}
-                    {(venta.prestamos_cliente?.length > 0 || venta.prestamos_evento?.length > 0) && (
-                        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                            <h2 className="mb-4 text-lg font-medium text-gray-900 dark:text-white">🔗 Préstamos Relacionados</h2>
-
-                            <div className="space-y-4">
-                                {/* Préstamos a Clientes */}
-                                {venta.prestamos_cliente && venta.prestamos_cliente.length > 0 && (
-                                    <div>
-                                        <h3 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">👥 Préstamos a Clientes</h3>
-                                        <div className="space-y-3">
-                                            {venta.prestamos_cliente.map((prestamo) => (
-                                                <a
-                                                    key={`pc-${prestamo.id}`}
-                                                    href={`/prestamos/clientes/${prestamo.id}`}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="to-blue-25 block rounded-lg border border-blue-200 bg-gradient-to-r from-blue-50 p-4 transition-all hover:border-blue-400 hover:shadow-md dark:border-blue-900/40 dark:from-blue-950/30 dark:to-blue-900/20 dark:hover:border-blue-800"
-                                                >
-                                                    <div className="mb-2 flex items-start justify-between">
-                                                        <div className="flex-1">
-                                                            <div className="flex items-center gap-2">
-                                                                <p className="font-semibold text-blue-900 dark:text-blue-100">
-                                                                    PRC #{prestamo.numero}
-                                                                </p>
-                                                                <span className="text-xs text-blue-600 dark:text-blue-300">(ID: {prestamo.id})</span>
-                                                                <span className="text-xs text-blue-500">↗</span>
-                                                            </div>
-                                                            <p className="mt-1 text-sm font-medium text-blue-800 dark:text-blue-200">
-                                                                {prestamo.cliente_nombre}
-                                                            </p>
-                                                        </div>
-                                                        <span
-                                                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                                                prestamo.estado === 'ACTIVO'
-                                                                    ? 'bg-blue-200 text-blue-900 dark:bg-blue-800 dark:text-blue-100'
-                                                                    : prestamo.estado === 'DEVUELTO'
-                                                                      ? 'bg-green-200 text-green-900 dark:bg-green-800 dark:text-green-100'
-                                                                      : prestamo.estado === 'VENCIDO'
-                                                                        ? 'bg-orange-200 text-orange-900 dark:bg-orange-800 dark:text-orange-100'
-                                                                        : 'bg-gray-200 text-gray-900 dark:bg-gray-700 dark:text-gray-100'
-                                                            }`}
-                                                        >
-                                                            {prestamo.estado}
-                                                        </span>
-                                                    </div>
-                                                    <div className="grid grid-cols-2 gap-3 text-xs">
-                                                        <div>
-                                                            <p className="text-blue-600 dark:text-blue-400">📅 Creación</p>
-                                                            <p className="font-medium text-blue-900 dark:text-blue-100">
-                                                                {new Date(prestamo.fecha_prestamo).toLocaleDateString('es-ES')}
-                                                            </p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-blue-600 dark:text-blue-400">⏰ Devolución Esperada</p>
-                                                            <p className="font-medium text-blue-900 dark:text-blue-100">
-                                                                {new Date(prestamo.fecha_esperada_devolucion).toLocaleDateString('es-ES')}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                    {prestamo.observaciones && (
-                                                        <div className="mt-2 border-t border-blue-200 pt-2 dark:border-blue-900/40">
-                                                            <p className="text-xs text-blue-600 dark:text-blue-400">📝 Observaciones:</p>
-                                                            <p className="text-xs text-blue-800 dark:text-blue-200">{prestamo.observaciones}</p>
-                                                        </div>
-                                                    )}
-                                                </a>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Préstamos a Eventos */}
-                                {venta.prestamos_evento && venta.prestamos_evento.length > 0 && (
-                                    <div>
-                                        <h3 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">🎉 Préstamos a Eventos</h3>
-                                        <div className="space-y-3">
-                                            {venta.prestamos_evento.map((prestamo) => (
-                                                <a
-                                                    key={`pe-${prestamo.id}`}
-                                                    href={`/prestamos/eventos/${prestamo.id}`}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="to-purple-25 block rounded-lg border border-purple-200 bg-gradient-to-r from-purple-50 p-4 transition-all hover:border-purple-400 hover:shadow-md dark:border-purple-900/40 dark:from-purple-950/30 dark:to-purple-900/20 dark:hover:border-purple-800"
-                                                >
-                                                    <div className="mb-2 flex items-start justify-between">
-                                                        <div className="flex-1">
-                                                            <div className="flex items-center gap-2">
-                                                                <p className="font-semibold text-purple-900 dark:text-purple-100">
-                                                                    PRE #{prestamo.numero}
-                                                                </p>
-                                                                <span className="text-xs text-purple-600 dark:text-purple-300">
-                                                                    (ID: {prestamo.id})
-                                                                </span>
-                                                                <span className="text-xs text-purple-500">↗</span>
-                                                            </div>
-                                                            <p className="mt-1 text-sm text-purple-700 dark:text-purple-300">
-                                                                Evento ID: {prestamo.evento_id}
-                                                            </p>
-                                                        </div>
-                                                        <span
-                                                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                                                prestamo.estado === 'ACTIVO'
-                                                                    ? 'bg-purple-200 text-purple-900 dark:bg-purple-800 dark:text-purple-100'
-                                                                    : prestamo.estado === 'DEVUELTO'
-                                                                      ? 'bg-green-200 text-green-900 dark:bg-green-800 dark:text-green-100'
-                                                                      : prestamo.estado === 'VENCIDO'
-                                                                        ? 'bg-orange-200 text-orange-900 dark:bg-orange-800 dark:text-orange-100'
-                                                                        : 'bg-gray-200 text-gray-900 dark:bg-gray-700 dark:text-gray-100'
-                                                            }`}
-                                                        >
-                                                            {prestamo.estado}
-                                                        </span>
-                                                    </div>
-                                                    <div className="grid grid-cols-2 gap-3 text-xs">
-                                                        <div>
-                                                            <p className="text-purple-600 dark:text-purple-400">📅 Creación</p>
-                                                            <p className="font-medium text-purple-900 dark:text-purple-100">
-                                                                {new Date(prestamo.fecha_prestamo).toLocaleDateString('es-ES')}
-                                                            </p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-purple-600 dark:text-purple-400">⏰ Devolución Esperada</p>
-                                                            <p className="font-medium text-purple-900 dark:text-purple-100">
-                                                                {new Date(prestamo.fecha_esperada_devolucion).toLocaleDateString('es-ES')}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                    {prestamo.observaciones && (
-                                                        <div className="mt-2 border-t border-purple-200 pt-2 dark:border-purple-900/40">
-                                                            <p className="text-xs text-purple-600 dark:text-purple-400">📝 Observaciones:</p>
-                                                            <p className="text-xs text-purple-800 dark:text-purple-200">{prestamo.observaciones}</p>
-                                                        </div>
-                                                    )}
-                                                </a>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* ✅ NUEVO: Sección de Confirmación de Entrega EXPANDIDA */}
-                    {confirmacionEntrega && (
-                        <div className="rounded-lg border border-gray-200 bg-white p-2 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                            <h2 className="mb-4 text-lg font-medium text-gray-900 dark:text-white">📦 Confirmación de Entrega</h2>
-                            <div className="mb-2 grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                <div className="flex items-center space-x-3">
-                                    <div className="flex-shrink-0">
-                                        <div
-                                            className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                                                venta.confirmaciones[venta.confirmaciones.length - 1].tipo_confirmacion === 'COMPLETA'
-                                                    ? 'bg-green-100 dark:bg-green-900/30'
-                                                    : 'bg-yellow-100 dark:bg-yellow-900/30'
+                        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {[
+                                ...(venta.prestamos_cliente || []).map((p) => ({
+                                    clave: `pc-${p.id}`,
+                                    href: `/prestamos/clientes/${p.id}`,
+                                    titulo: `PRC #${p.numero}`,
+                                    detalle: p.cliente_nombre,
+                                    tipo: 'Cliente',
+                                    ...p,
+                                })),
+                                ...(venta.prestamos_evento || []).map((p) => ({
+                                    clave: `pe-${p.id}`,
+                                    href: `/prestamos/eventos/${p.id}`,
+                                    titulo: `PRE #${p.numero}`,
+                                    detalle: `Evento #${p.evento_id}`,
+                                    tipo: 'Evento',
+                                    ...p,
+                                })),
+                            ].map((p) => (
+                                <li key={p.clave}>
+                                    <a
+                                        href={p.href}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-xs transition hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                                    >
+                                        <span className="w-14 text-[11px] text-slate-400 uppercase">{p.tipo}</span>
+                                        <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{p.titulo}</span>
+                                        <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">{p.detalle}</span>
+                                        <span className="text-slate-500 tabular-nums dark:text-slate-400">
+                                            {fmtDia(p.fecha_prestamo)} → {fmtDia(p.fecha_esperada_devolucion)}
+                                        </span>
+                                        <span
+                                            className={`inline-flex rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
+                                                p.estado === 'DEVUELTO' ? tonoEstado.APROBADO : p.estado === 'VENCIDO' ? tonoEstado.ANULADO : p.estado === 'ACTIVO' ? tonoCxc.PARCIAL : tonoNeutro
                                             }`}
                                         >
-                                            <span className="text-lg">
-                                                {venta.confirmaciones[venta.confirmaciones.length - 1].tipo_confirmacion === 'COMPLETA' ? '✅' : '📋'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div className="flex-1">
-                                        <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Tipo Confirmación</p>
-                                        <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                            {venta.confirmaciones[venta.confirmaciones.length - 1].tipo_confirmacion}
-                                        </p>
-                                    </div>
-                                </div>
-                                {confirmacionEntrega.confirmado_por && (
+                                            {p.estado}
+                                        </span>
+                                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+
+                {/* Confirmación de entrega */}
+                {confirmacionEntrega && (
+                    <section className={CARD}>
+                        <div className={`${CARD_HEAD} flex-wrap`}>
+                            <ClipboardCheck className="h-4 w-4 text-slate-400" />
+                            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Confirmación de entrega</h2>
+                            {confirmacionEntrega.tipo_confirmacion && (
+                                <span
+                                    className={`inline-flex rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
+                                        confirmacionEntrega.tipo_confirmacion === 'COMPLETA' ? tonoEstado.APROBADO : tonoEstado.PENDIENTE
+                                    }`}
+                                >
+                                    {String(confirmacionEntrega.tipo_confirmacion).replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}
+                                </span>
+                            )}
+                            <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">
+                                {confirmacionEntrega.confirmado_por?.name && <>Por {confirmacionEntrega.confirmado_por.name}</>}
+                                {confirmacionEntrega.confirmado_en && (
                                     <>
-                                        <div className="flex items-center space-x-3">
-                                            <div className="flex-shrink-0">
-                                                <div
-                                                    className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                                                        venta.confirmaciones[venta.confirmaciones.length - 1].tipo_confirmacion === 'COMPLETA'
-                                                            ? 'bg-green-100 dark:bg-green-900/30'
-                                                            : 'bg-yellow-100 dark:bg-yellow-900/30'
-                                                    }`}
-                                                >
-                                                    <span className="text-lg">🧑‍💼</span>
-                                                </div>
-                                            </div>
-                                            <div className="flex-1">
-                                                <p className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Confirmado por</p>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                                    {confirmacionEntrega.confirmado_por.name}
-                                                </p>
-                                            </div>
-                                        </div>
+                                        {' · '}
+                                        {fmtDia(confirmacionEntrega.confirmado_en)} {fmtHora(confirmacionEntrega.confirmado_en)}
                                     </>
                                 )}
-                                {confirmacionEntrega.confirmado_en && (
-                                    <div className="flex items-center space-x-3">
-                                        <div className="flex-shrink-0">
-                                            <div
-                                                className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                                                    venta.confirmaciones[venta.confirmaciones.length - 1].tipo_confirmacion === 'COMPLETA'
-                                                        ? 'bg-green-100 dark:bg-green-900/30'
-                                                        : 'bg-yellow-100 dark:bg-yellow-900/30'
-                                                }`}
-                                            >
-                                                <span className="text-lg">📆</span>
-                                            </div>
-                                        </div>
-                                        <div className="flex-1">
-                                            <p className="font-medium uppercase">Registrado</p>
-                                            <p className="text-gray-900 dark:text-gray-100">
-                                                {new Date(confirmacionEntrega.confirmado_en).toLocaleDateString('es-ES', {
-                                                    year: 'numeric',
-                                                    month: 'short',
-                                                    day: 'numeric',
-                                                    hour: '2-digit',
-                                                    minute: '2-digit',
-                                                })}
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="space-y-2">
-                                {/* Desglose de Pagos */}
-                                {(() => {
-                                    // ✅ Parsear desglose_pagos SOLO si realmente tiene datos
-                                    if (!confirmacionEntrega.desglose_pagos) {
-                                        return null;
-                                    }
-
-                                    let pagos: any[] = [];
-                                    if (typeof confirmacionEntrega.desglose_pagos === 'string') {
-                                        try {
-                                            pagos = JSON.parse(confirmacionEntrega.desglose_pagos);
-                                        } catch (e) {
-                                            return null;
-                                        }
-                                    } else if (Array.isArray(confirmacionEntrega.desglose_pagos)) {
-                                        pagos = confirmacionEntrega.desglose_pagos;
-                                    }
-
-                                    if (!Array.isArray(pagos) || pagos.length === 0) {
-                                        return null;
-                                    }
-
-                                    return (
-                                        <div className="rounded-lg border border-purple-200 bg-purple-50 p-4 dark:border-purple-800 dark:bg-purple-900/20">
-                                            <h3 className="mb-3 font-semibold text-purple-900 dark:text-purple-200">📊 Desglose de Pagos</h3>
-                                            <div className="mb-2 grid grid-cols-1 gap-2 md:grid-cols-2">
-                                                {pagos.map((pago: any, idx: number) => (
-                                                    <div
-                                                        key={idx}
-                                                        className="flex items-center justify-between rounded bg-white p-2 dark:bg-zinc-800"
-                                                    >
-                                                        <span className="text-sm text-purple-700 dark:text-purple-300">
-                                                            {pago.tipo_pago_nombre || 'Desconocido'}
-                                                        </span>
-                                                        <span className="font-bold text-purple-900 dark:text-purple-100">
-                                                            {formatCurrencyWith2Decimals(pago.monto || 0, venta.moneda.codigo)}
-                                                        </span>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                            {/* Monto recibido en la entrega */}
-                                            {ultimaConfirmacion.total_dinero_recibido && (
-                                                <div className="flex justify-between rounded bg-green-50 p-3 dark:bg-green-900/20">
-                                                    <span className="text-sm text-green-700 dark:text-green-400">Monto Recibido</span>
-                                                    <span className="font-semibold text-green-600 dark:text-green-400">
-                                                        +{formatCurrencyWith2Decimals(ultimaConfirmacion.total_dinero_recibido, venta.moneda.codigo)}
-                                                    </span>
-                                                </div>
-                                            )}
-
-                                            {/* Saldo pendiente en entrega */}
-                                            {ultimaConfirmacion.monto_pendiente && (
-                                                <div className="flex justify-between rounded bg-orange-50 p-3 dark:bg-orange-900/20">
-                                                    <span className="text-sm text-orange-700 dark:text-orange-400">Saldo Pendiente en Entrega</span>
-                                                    <span className="font-semibold text-orange-600 dark:text-orange-400">
-                                                        {formatCurrencyWith2Decimals(ultimaConfirmacion.monto_pendiente, venta.moneda.codigo)}
-                                                    </span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })()}
-
-                                {/* Devoluciones Parciales */}
-                                {(() => {
-                                    // ✅ Parsear productos_devueltos SOLO si realmente tiene datos
-                                    if (!confirmacionEntrega.productos_devueltos) {
-                                        return null;
-                                    }
-
-                                    let productos: any[] = [];
-                                    if (typeof confirmacionEntrega.productos_devueltos === 'string') {
-                                        try {
-                                            productos = JSON.parse(confirmacionEntrega.productos_devueltos);
-                                        } catch (e) {
-                                            return null;
-                                        }
-                                    } else if (Array.isArray(confirmacionEntrega.productos_devueltos)) {
-                                        productos = confirmacionEntrega.productos_devueltos;
-                                    }
-
-                                    if (!Array.isArray(productos) || productos.length === 0) {
-                                        return null;
-                                    }
-
-                                    return (
-                                        <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 dark:border-orange-800 dark:bg-orange-900/20">
-                                            <h3 className="mb-3 font-semibold text-orange-900 dark:text-orange-200">
-                                                🔄 Productos Devueltos ({productos.length})
-                                            </h3>
-                                            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
-                                                {productos.map((prod: any, idx: number) => (
-                                                    <div
-                                                        key={idx}
-                                                        className="flex items-center justify-between rounded bg-white p-3 dark:bg-zinc-800"
-                                                    >
-                                                        <div>
-                                                            <p className="text-sm font-medium text-orange-900 dark:text-orange-100">
-                                                                {prod.producto_nombre || 'Producto desconocido'}
-                                                            </p>
-                                                            <p className="text-xs text-orange-700 dark:text-orange-300">Cantidad: {prod.cantidad}</p>
-                                                        </div>
-                                                        <span className="font-bold text-orange-900 dark:text-orange-100">
-                                                            {formatCurrencyWith2Decimals(prod.subtotal || 0, venta.moneda.codigo)}
-                                                        </span>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    );
-                                })()}
-
-                                {/* Imágenes */}
-                                {(() => {
-                                    // ✅ Parsear fotos SOLO si realmente tiene datos
-                                    let fotos: string[] = [];
-                                    if (confirmacionEntrega.fotos) {
-                                        if (typeof confirmacionEntrega.fotos === 'string') {
-                                            try {
-                                                fotos = JSON.parse(confirmacionEntrega.fotos);
-                                            } catch (e) {
-                                                fotos = [];
-                                            }
-                                        } else if (Array.isArray(confirmacionEntrega.fotos)) {
-                                            fotos = confirmacionEntrega.fotos;
-                                        }
-                                    }
-
-                                    const tieneFirma = !!confirmacionEntrega.firma_digital_url;
-                                    const tieneComprobante = !!confirmacionEntrega.foto_comprobante;
-                                    const totalFotos = (Array.isArray(fotos) ? fotos.length : 0) + (tieneFirma ? 1 : 0) + (tieneComprobante ? 1 : 0);
-
-                                    if (totalFotos === 0) {
-                                        return null;
-                                    }
-
-                                    return (
-                                        <div className="rounded-lg border border-gray-200 p-4 dark:border-zinc-700">
-                                            <h3 className="mb-4 font-semibold text-gray-900 dark:text-gray-100">📸 Evidencia Fotográfica</h3>
-                                            <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-                                                {/* Fotos de entrega */}
-                                                {fotos.length > 0 &&
-                                                    fotos.map((foto: string, idx: number) => (
-                                                        <div
-                                                            key={`foto-${idx}`}
-                                                            className="relative overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-800"
-                                                        >
-                                                            <img
-                                                                src={foto}
-                                                                alt={`Foto entrega ${idx + 1}`}
-                                                                className="h-48 w-full cursor-pointer object-cover transition-transform hover:scale-105"
-                                                                onClick={() => window.open(foto, '_blank')}
-                                                            />
-                                                            <div className="absolute top-2 left-2 rounded bg-black/50 px-2 py-1 text-xs font-semibold text-white">
-                                                                📷 {idx + 1}
-                                                            </div>
-                                                        </div>
-                                                    ))}
-
-                                                {/* Firma digital */}
-                                                {tieneFirma && (
-                                                    <div className="relative overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-800">
-                                                        <img
-                                                            src={confirmacionEntrega.firma_digital_url}
-                                                            alt="Firma digital"
-                                                            className="h-48 w-full cursor-pointer object-cover transition-transform hover:scale-105"
-                                                            onClick={() => window.open(confirmacionEntrega.firma_digital_url, '_blank')}
-                                                        />
-                                                        <div className="absolute top-2 left-2 rounded bg-blue-600/80 px-2 py-1 text-xs font-semibold text-white">
-                                                            ✍️ Firma
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {/* Comprobante de pago */}
-                                                {tieneComprobante && (
-                                                    <div className="relative overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-800">
-                                                        <img
-                                                            src={confirmacionEntrega.foto_comprobante}
-                                                            alt="Comprobante de pago"
-                                                            className="h-48 w-full cursor-pointer object-cover transition-transform hover:scale-105"
-                                                            onClick={() => window.open(confirmacionEntrega.foto_comprobante, '_blank')}
-                                                        />
-                                                        <div className="absolute top-2 left-2 rounded bg-green-600/80 px-2 py-1 text-xs font-semibold text-white">
-                                                            🧾 Comprobante
-                                                        </div>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })()}
-
-                                {/* Observaciones */}
-                                {confirmacionEntrega.observaciones_logistica && (
-                                    <div className="p-2">
-                                        <h3 className="font-semibold text-gray-900 dark:text-gray-100">📝 Observaciones</h3>
-                                        <p className="text-sm whitespace-pre-wrap text-gray-700 dark:text-gray-300">
-                                            {confirmacionEntrega.observaciones_logistica}
-                                        </p>
-                                    </div>
-                                )}
-
-                                {/* Información de Confirmación */}
-                                {/* <div className="grid grid-cols-2 gap-4 rounded-lg border border-blue-200 bg-gray-50 p-4 text-xs text-gray-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-400">
-                                    {confirmacionEntrega.confirmado_por && (
-                                        <>
-                                            <div>
-                                                <p className="font-medium uppercase">Confirmado por</p>
-                                                <p className="text-gray-900 dark:text-gray-100">{confirmacionEntrega.confirmado_por.name}</p>
-                                            </div>
-                                        </>
-                                    )}
-                                    {confirmacionEntrega.confirmado_en && (
-                                        <div>
-                                            <p className="font-medium uppercase">Fecha</p>
-                                            <p className="text-gray-900 dark:text-gray-100">
-                                                {new Date(confirmacionEntrega.confirmado_en).toLocaleDateString('es-ES', {
-                                                    year: 'numeric',
-                                                    month: 'short',
-                                                    day: 'numeric',
-                                                    hour: '2-digit',
-                                                    minute: '2-digit',
-                                                })}
-                                            </p>
-                                        </div>
-                                    )}
-                                </div> */}
-                            </div>
+                            </span>
+                            {venta.confirmaciones && venta.confirmaciones.length > 1 && (
+                                <button type="button" className={BTN} onClick={() => setShowConfirmacionesModal(true)}>
+                                    Ver las {venta.confirmaciones.length}
+                                </button>
+                            )}
                         </div>
-                    )}
-                </div>
+
+                        <div className="grid gap-4 p-4 lg:grid-cols-2">
+                            {(pagosEntrega.length > 0 || confirmacionEntrega.total_dinero_recibido || confirmacionEntrega.monto_pendiente) && (
+                                <div>
+                                    <div className={`${EYEBROW} mb-2`}>Cobro en la entrega</div>
+                                    <ul className="space-y-1.5 text-sm">
+                                        {pagosEntrega.map((p, i) => (
+                                            <li key={i} className="flex justify-between">
+                                                <span className="text-slate-600 dark:text-slate-300">{p.tipo_pago_nombre || 'Desconocido'}</span>
+                                                <span className="font-medium text-slate-900 tabular-nums dark:text-white">{bs(p.monto)}</span>
+                                            </li>
+                                        ))}
+                                        {Number(confirmacionEntrega.total_dinero_recibido) > 0 && (
+                                            <li className="flex justify-between rounded-md bg-emerald-50 px-2 py-1 dark:bg-emerald-950/30">
+                                                <span className="text-emerald-700 dark:text-emerald-300">Recibido</span>
+                                                <span className="font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+                                                    {bs(confirmacionEntrega.total_dinero_recibido)}
+                                                </span>
+                                            </li>
+                                        )}
+                                        {Number(confirmacionEntrega.monto_pendiente) > 0 && (
+                                            <li className="flex justify-between rounded-md bg-amber-50 px-2 py-1 dark:bg-amber-950/30">
+                                                <span className="text-amber-700 dark:text-amber-300">Saldo pendiente</span>
+                                                <span className="font-semibold text-amber-700 tabular-nums dark:text-amber-300">
+                                                    {bs(confirmacionEntrega.monto_pendiente)}
+                                                </span>
+                                            </li>
+                                        )}
+                                    </ul>
+                                </div>
+                            )}
+
+                            {devueltos.length > 0 && (
+                                <div>
+                                    <div className={`${EYEBROW} mb-2`}>Productos devueltos ({devueltos.length})</div>
+                                    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs dark:divide-slate-800 dark:border-slate-800">
+                                        {devueltos.map((d, i) => (
+                                            <li key={i} className="flex items-center justify-between gap-2 px-3 py-2">
+                                                <span className="min-w-0 truncate text-slate-700 dark:text-slate-200">
+                                                    {d.producto_nombre || 'Producto desconocido'}
+                                                    <span className="ml-1 text-slate-400 tabular-nums">× {d.cantidad}</span>
+                                                </span>
+                                                <span className="font-medium text-slate-900 tabular-nums dark:text-white">{bs(d.subtotal)}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            {confirmacionEntrega.observaciones_logistica && (
+                                <div className="lg:col-span-2">
+                                    <div className={`${EYEBROW} mb-1`}>Observaciones de logística</div>
+                                    <p className="text-sm whitespace-pre-wrap text-slate-700 dark:text-slate-300">{confirmacionEntrega.observaciones_logistica}</p>
+                                </div>
+                            )}
+
+                            {evidencias.length > 0 && (
+                                <div className="lg:col-span-2">
+                                    <div className={`${EYEBROW} mb-2`}>Evidencia ({evidencias.length})</div>
+                                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+                                        {evidencias.map((e) => (
+                                            <button
+                                                key={e.url}
+                                                type="button"
+                                                onClick={() => window.open(e.url, '_blank')}
+                                                className="group relative aspect-square overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+                                            >
+                                                <img src={e.url} alt={e.etiqueta} className="h-full w-full object-cover transition group-hover:scale-105" />
+                                                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">{e.etiqueta}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                )}
             </div>
 
             {/* Modal de anulación */}
@@ -1413,57 +990,5 @@ export default function VentaShow() {
                 }}
             />
         </AppLayout>
-    );
-}
-
-/**
- * ✅ COMPONENTE: Información del Cliente
- * Muestra foto, nombre, NIT, teléfono y botón de ubicación
- */
-function ClienteInfo({ venta, imagenCargada, setImagenCargada, setShowImagenModal, setShowMapaUbicacion }: any) {
-    return (
-        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-zinc-700 dark:bg-zinc-800">
-            <div className="flex flex-wrap items-center justify-center gap-3 text-center">
-                {/* Foto de perfil */}
-                <div
-                    className="flex h-14 w-14 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-gray-200 bg-gray-100 transition-opacity hover:opacity-80 dark:border-zinc-700 dark:bg-zinc-700"
-                    onClick={() => venta.cliente.foto_perfil && setShowImagenModal(true)}
-                >
-                    {venta.cliente.foto_perfil && typeof venta.cliente.foto_perfil === 'string' && imagenCargada ? (
-                        <img
-                            src={`/storage/${venta.cliente.foto_perfil}`}
-                            alt={venta.cliente.nombre}
-                            className="h-full w-full object-cover"
-                            onError={() => setImagenCargada(false)}
-                        />
-                    ) : (
-                        <User className="h-7 w-7 text-gray-400 dark:text-gray-500" />
-                    )}
-                </div>
-
-                {/* Datos del cliente */}
-                <div className="text-center">
-                    <p className="text-sm font-bold text-gray-900 dark:text-white">{venta.cliente.nombre}</p>
-
-                    {venta.cliente.nit && <p className="text-xs text-gray-600 dark:text-gray-400">NIT: {venta.cliente.nit}</p>}
-
-                    {venta.cliente.telefono && (
-                        <div className="flex items-center justify-center gap-2">
-                            {/* <p className="text-xs text-gray-600 dark:text-gray-400">Tel: {venta.cliente.telefono}</p> */}
-                            <a
-                                href={`https://wa.me/${venta.cliente.telefono.replace(/\D/g, '')}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Abrir en WhatsApp"
-                                className="block text-center text-xs text-green-600 dark:text-green-400"
-                            >
-                                {/* <MessageCircle className="h-4 w-4" /> */}
-                                {venta.cliente.telefono}
-                            </a>
-                        </div>
-                    )}
-                </div>
-            </div>
-        </div>
     );
 }

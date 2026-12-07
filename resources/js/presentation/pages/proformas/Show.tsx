@@ -10,11 +10,30 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
-import MapViewWithFallback from '@/presentation/components/maps/MapViewWithFallback';
 import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
 import { Textarea } from '@/presentation/components/ui/textarea';
-import { AlertCircle, Check, ChevronUp, FileText, MapPin, MoreHorizontal, Package, Pencil, RefreshCw, Search, ShoppingCart, User, X } from 'lucide-react';
+import {
+    AlertCircle,
+    ArrowUpRight,
+    CalendarDays,
+    Check,
+    Copy,
+    MapPin,
+    MessageCircle,
+    MoreHorizontal,
+    Package,
+    Pencil,
+    Printer,
+    RefreshCw,
+    Save,
+    Search,
+    ShoppingCart,
+    User,
+    Wallet,
+    X,
+    XCircle,
+} from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -36,10 +55,9 @@ import { useProformaActions, type CoordinacionData } from '@/application/hooks/u
 
 // PRESENTATION LAYER: Componentes reutilizables
 import { LoadingOverlay } from '@/presentation/components/ui/LoadingOverlay';
-import { ProformaCard } from '@/presentation/components/ui/ProformaCard';
 import { ProformaConvertirModal } from '@/presentation/pages/logistica/components/modals/ProformaConvertirModal';
-import { UbicacionesMultiplesModal } from '@/presentation/pages/logistica/entregas/components/UbicacionesMultiplesModal';
 import { ApprovalPaymentForm } from './components/ApprovalPaymentForm';
+import { DireccionEntregaModal } from './components/DireccionEntregaModal';
 
 interface TipoPrecioOption {
     value: number;
@@ -406,11 +424,8 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
     const [showConvertirDialog, setShowConvertirDialog] = useState(false);
     const [motivoRechazo, setMotivoRechazo] = useState('');
     const [showCoordinacionForm, setShowCoordinacionForm] = useState(true);
-    const [showMapaEntrega, setShowMapaEntrega] = useState(false);
     // ✅ Estado para mostrar/ocultar card de dirección (inicia OCULTO)
-    const [showDireccionCard, setShowDireccionCard] = useState(false);
     const [showMapaResumen, setShowMapaResumen] = useState(false);
-    const [direccionMapaResumen, setDireccionMapaResumen] = useState<'solicitada' | 'confirmada' | null>(null);
     const [convertErrorState, setConvertErrorState] = useState<{ code?: string; message?: string; reservasExpiradas?: number } | null>(null);
     // ✅ NUEVO: Estado para error de caja no disponible
     const [showCajaErrorDialog, setShowCajaErrorDialog] = useState(false);
@@ -1579,612 +1594,435 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
         }
     };
 
+    /* ---------- Presentación ---------- */
+    const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+    const BTN =
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    const fmtBs = (v: number) => Number(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const tipoEntrega = (proforma as unknown as { tipo_entrega?: string }).tipo_entrega;
+    const nitCliente = (proforma.cliente as unknown as { nit?: string | null }).nit;
+    const POLITICAS_PAGO: Record<string, string> = {
+        CREDITO: 'Crédito',
+        ANTICIPADO_100: 'Anticipado 100%',
+        CONTRA_ENTREGA: 'Contra entrega',
+        MEDIO_MEDIO: '50% / 50%',
+    };
+    const vencimiento = (() => {
+        if (!proforma.fecha_vencimiento) return null;
+        const [anio, mes, dia] = proforma.fecha_vencimiento.split('T')[0].split('-').map(Number);
+        const hoy = new Date();
+        const inicioHoy = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+        const dias = Math.round((new Date(anio, mes - 1, dia).getTime() - inicioHoy.getTime()) / 86400000);
+        const cerrada = ['CONVERTIDA', 'RECHAZADA'].includes(proforma.estado);
+        return {
+            texto:
+                dias < 0
+                    ? `Vencida hace ${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'día' : 'días'}`
+                    : dias === 0
+                      ? 'Vence hoy'
+                      : `Vence en ${dias} ${dias === 1 ? 'día' : 'días'}`,
+            clase: cerrada
+                ? 'text-slate-500 dark:text-slate-400'
+                : dias < 0
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : dias <= 3
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-slate-900 dark:text-slate-100',
+            fecha: `${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${anio}`,
+        };
+    })();
+
     return (
         <AppLayout
             breadcrumbs={[
                 { title: 'Proformas', href: '/proformas' },
-                { title: `Proforma ${proforma.id}`, href: '#' },
+                { title: proforma.numero || `Proforma ${proforma.id}`, href: '#' },
             ]}
         >
-            <Head title={`Proforma #${proforma.id}`} />
+            <Head title={`Proforma ${proforma.numero || '#' + proforma.id}`} />
 
-            <div className="space-y-6 p-2">
-                {/* Banner de advertencia si hay error de reservas */}
-                {/* ✅ NUEVO: Banner de reservas expiradas al cargar */}
+            <div className="flex flex-col gap-4 p-4 md:p-6">
+                {/* ===== Avisos de reservas ===== */}
                 {reservasExpiradasAlCargar && (
-                    <div className="rounded-lg border-2 border-red-300 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
-                        <div className="flex items-start gap-3">
-                            <AlertCircle className="mt-0.5 h-6 w-6 flex-shrink-0 text-red-600" />
-                            <div className="flex-1">
-                                <h3 className="mb-2 text-lg font-bold text-red-900 dark:text-red-200">🚨 Las Reservas han Expirado</h3>
-                                <p className="mb-4 text-sm text-red-800 dark:text-red-300">
-                                    Las reservas de stock para esta proforma han expirado. Para poder procesar la venta, necesitas renovarlas primero.
-                                </p>
-                                <Button
-                                    onClick={() => {
-                                        renovarReservas(() => {
-                                            console.log('✅ Reservas renovadas desde el banner inicial');
-                                            setReservasExpiradasAlCargar(false);
-                                        });
-                                    }}
-                                    disabled={isRenovandoReservas}
-                                    className="flex items-center gap-2 bg-blue-600 text-white hover:bg-blue-700"
-                                >
-                                    {isRenovandoReservas ? (
-                                        <>
-                                            <RefreshCw className="h-4 w-4 animate-spin" />
-                                            Renovando Reservas...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <RefreshCw className="h-4 w-4" />
-                                            Renovar Reservas por 7 Días
-                                        </>
-                                    )}
-                                </Button>
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 dark:border-rose-900/60 dark:bg-rose-950/30">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                            <div>
+                                <p className="text-sm font-semibold text-rose-900 dark:text-rose-200">Las reservas de stock han expirado</p>
+                                <p className="text-xs text-rose-800/80 dark:text-rose-300/80">Para procesar la venta necesitas renovarlas primero.</p>
                             </div>
                         </div>
+                        <button
+                            type="button"
+                            onClick={() => renovarReservas(() => setReservasExpiradasAlCargar(false))}
+                            disabled={isRenovandoReservas}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                        >
+                            <RefreshCw className={`h-3.5 w-3.5 ${isRenovandoReservas ? 'animate-spin' : ''}`} />
+                            {isRenovandoReservas ? 'Renovando…' : 'Renovar por 7 días'}
+                        </button>
                     </div>
                 )}
 
                 {convertErrorState?.code === 'RESERVAS_EXPIRADAS' && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
-                        <div className="flex items-start gap-3">
-                            <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
-                            <div className="flex-1">
-                                <h3 className="mb-1 font-semibold text-amber-900 dark:text-amber-200">⚠️ Reservas Expiradas</h3>
-                                <p className="text-sm text-amber-800 dark:text-amber-300">
-                                    {convertErrorState.reservasExpiradas} reserva(s) de esta proforma han expirado. Para convertir a venta, necesitas
-                                    renovar las reservas primero.
-                                </p>
-                            </div>
-                        </div>
+                    <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/30">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <p className="text-xs text-amber-900 dark:text-amber-200">
+                            <span className="font-semibold">{convertErrorState.reservasExpiradas} reserva(s) expiradas.</span> Renuévalas para poder convertir
+                            esta proforma a venta.
+                        </p>
                     </div>
                 )}
 
-                {/* Header - Similar a ventas: 1/3 título + 2/3 datos */}
-                <div
-                    className="rounded-lg border p-2 shadow-sm"
-                    style={{
-                        backgroundColor: proforma.estado_logistica?.color ? `${proforma.estado_logistica.color}26` : undefined,
-                        borderColor: proforma.estado_logistica?.color ?? undefined,
-                    }}
-                >
-                    {/* Columnas 2-3: Datos secundarios (2/3) */}
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-5 lg:grid-cols-6">
-                        {/* ✅ NUEVO: Foto del Cliente */}
-                        {proforma.cliente.foto_perfil && (
-                            <Dialog open={showImagenModal} onOpenChange={setShowImagenModal}>
-                                <DialogContent className="h-screen w-screen max-w-full rounded-none p-0">
-                                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black">
-                                        {proforma.cliente.foto_perfil && (
-                                            <img
-                                                src={`/storage/${proforma.cliente.foto_perfil}`}
-                                                alt={proforma.cliente.nombre}
-                                                className="max-h-full max-w-full object-contain"
-                                            />
-                                        )}
-                                        <div className="absolute top-4 right-4 left-4 flex items-center justify-between">
-                                            <div className="rounded-lg bg-black/70 px-3 py-2 text-white">
-                                                <p className="font-semibold">{proforma.cliente.nombre}</p>
-                                                {proforma.cliente.telefono && <p className="text-xs opacity-90">{proforma.cliente.telefono}</p>}
-                                            </div>
-                                            <button
-                                                onClick={() => setShowImagenModal(false)}
-                                                className="rounded-full bg-black/70 p-2 text-white transition-colors hover:bg-black"
-                                                title="Cerrar"
-                                            >
-                                                ✕
-                                            </button>
-                                        </div>
+                {/* Foto del cliente a pantalla completa */}
+                {proforma.cliente.foto_perfil && (
+                    <Dialog open={showImagenModal} onOpenChange={setShowImagenModal}>
+                        <DialogContent className="h-screen w-screen max-w-full rounded-none p-0">
+                            <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black">
+                                <img
+                                    src={`/storage/${proforma.cliente.foto_perfil}`}
+                                    alt={proforma.cliente.nombre}
+                                    className="max-h-full max-w-full object-contain"
+                                />
+                                <div className="absolute left-4 right-4 top-4 flex items-center justify-between">
+                                    <div className="rounded-lg bg-black/70 px-3 py-2 text-white">
+                                        <p className="font-semibold">{proforma.cliente.nombre}</p>
+                                        {proforma.cliente.telefono && <p className="text-xs opacity-90">{proforma.cliente.telefono}</p>}
                                     </div>
-                                </DialogContent>
-                            </Dialog>
-                        )}
-
-                        {/* Foto y Datos Principales */}
-                        <div className="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-700/50 dark:bg-slate-950/40">
-                            <div className="flex flex-wrap items-center justify-center gap-3 text-center">
-                                {/* Foto de perfil */}
-                                <div
-                                    className="flex h-14 w-14 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-gray-200 bg-gray-100 transition-opacity hover:opacity-80 dark:border-zinc-700 dark:bg-zinc-700"
-                                    onClick={() => proforma.cliente.foto_perfil && setShowImagenModal(true)}
-                                >
-                                    {proforma.cliente.foto_perfil && typeof proforma.cliente.foto_perfil === 'string' && imagenCargada ? (
-                                        <img
-                                            src={`/storage/${proforma.cliente.foto_perfil}`}
-                                            alt={proforma.cliente.nombre}
-                                            className="h-full w-full object-cover"
-                                            onError={() => setImagenCargada(false)}
-                                        />
-                                    ) : (
-                                        <User className="h-7 w-7 text-gray-400 dark:text-gray-500" />
-                                    )}
-                                </div>
-
-                                {/* Datos básicos del cliente */}
-                                <div className="flex flex-col items-center gap-1">
-                                    <p className="text-sm font-bold text-foreground">{proforma.cliente.nombre}</p>
-
-                                    {proforma.cliente.telefono && (
-                                        <div className="flex items-center gap-2">
-                                            {/* <p className="text-xs text-gray-600 dark:text-gray-400">Tel: {proforma.cliente.telefono}</p> */}
-                                            <a
-                                                href={`https://wa.me/${proforma.cliente.telefono.replace(/\D/g, '')}`}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                title="Abrir en WhatsApp"
-                                                className="text-xs text-gray-600 dark:text-gray-400"
-                                            >
-                                                {/* <MessageCircle className="h-4 w-4" /> */}
-                                                {proforma.cliente.telefono}
-                                            </a>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="col-span-4 lg:col-span-5">
-                            <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-5">
-                                <div className="flex items-center">
-                                    <div className="flex-shrink-0">
-                                        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/30">
-                                            <span className="text-sm">📄</span>
-                                        </div>
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Folio</p>
-                                        <p className="truncate text-xs font-bold text-slate-900 dark:text-white">#{proforma.id}</p>
-                                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                                            <span
-                                                className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                                    proforma.politica_pago === 'CREDITO'
-                                                        ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200'
-                                                        : proforma.politica_pago === 'ANTICIPADO_100'
-                                                          ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200'
-                                                          : 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200'
-                                                }`}
-                                            >
-                                                {proforma.politica_pago === 'CREDITO'
-                                                    ? 'Crédito'
-                                                    : proforma.politica_pago === 'ANTICIPADO_100'
-                                                      ? 'Anticipado 100%'
-                                                      : proforma.politica_pago === 'CONTRA_ENTREGA'
-                                                        ? 'Contra entrega'
-                                                        : proforma.politica_pago}
-                                            </span>
-                                            <ProformaEstadoBadge estado={proforma.estado} className="text-[11px]" />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* SI TIENE VENTA_ID */}
-                                {proforma.venta && (
-                                    <div className="flex items-center">
-                                        <div className="flex-shrink-0">
-                                            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-                                                <span className="text-sm">✅</span>
-                                            </div>
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Venta</p>
-                                            <p className="truncate text-xs font-bold text-slate-900 dark:text-white">#{proforma.venta.id}</p>
-                                        </div>
-                                    </div>
-                                )}
-
-                                <div className="flex items-center">
-                                    <div className="flex-shrink-0">
-                                        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/30">
-                                            <span className="text-sm">📅</span>
-                                        </div>
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Creada por</p>
-                                        {/* Usuario Creador */}
-                                        {proforma.usuario_creador && (
-                                            <p className="truncate text-xs font-bold text-blue-900 dark:text-blue-100">
-                                                {proforma.usuario_creador.name}
-                                            </p>
-                                        )}
-                                        <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                                            {new Date(proforma.created_at).toLocaleDateString('es-ES')}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Fecha Entrega Solicitada */}
-                                {proforma.fecha_entrega_solicitada && (
-                                    <div className="flex items-center space-x-2 p-1">
-                                        <div className="flex-shrink-0">
-                                            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-yellow-100 dark:bg-yellow-900/30">
-                                                <span className="text-sm">📦</span>
-                                            </div>
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">
-                                                Entrega Sol.
-                                            </p>
-                                            <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                                                {proforma.fecha_entrega_solicitada.split('T')[0].split('-').reverse().join('-')}
-                                            </p>
-                                            <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                                                {proforma.hora_entrega_solicitada}
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Dirección Solicitada */}
-                                {proforma.direccion_solicitada && (
-                                    <div className="flex items-center space-x-2">
-                                        <div className="flex-shrink-0">
-                                            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/30">
-                                                <span className="text-sm">📍</span>
-                                            </div>
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">
-                                                Dirección Sol.
-                                            </p>
-                                            <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                                                {proforma.direccion_solicitada.observaciones}
-                                            </p>
-                                            {proforma.direccion_solicitada.localidad && (
-                                                <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                                                    🏙️ {proforma.direccion_solicitada.localidad.nombre}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Fecha Vencimiento */}
-                                {proforma.fecha_vencimiento && (
-                                    <div className="flex items-center space-x-2">
-                                        <div className="flex-shrink-0">
-                                            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-                                                <span className="text-sm">⏰</span>
-                                            </div>
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Vencimiento</p>
-                                            {(() => {
-                                                const [anio, mes, dia] = proforma.fecha_vencimiento.split('T')[0].split('-').map(Number);
-                                                const hoy = new Date();
-                                                const inicioHoy = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
-                                                const dias = Math.round((new Date(anio, mes - 1, dia).getTime() - inicioHoy.getTime()) / 86400000);
-                                                const texto =
-                                                    dias < 0
-                                                        ? `Vencida hace ${Math.abs(dias)} ${Math.abs(dias) === 1 ? 'día' : 'días'}`
-                                                        : dias === 0
-                                                          ? 'Vence hoy'
-                                                          : `Vence en ${dias} ${dias === 1 ? 'día' : 'días'}`;
-                                                const clase =
-                                                    dias < 0
-                                                        ? 'text-red-700 dark:text-red-300'
-                                                        : dias <= 3
-                                                          ? 'text-amber-700 dark:text-amber-300'
-                                                          : 'text-slate-900 dark:text-white';
-                                                return (
-                                                    <>
-                                                        <p className={`truncate text-xs font-bold ${clase}`}>{texto}</p>
-                                                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                                            {`${String(dia).padStart(2, '0')}-${String(mes).padStart(2, '0')}-${anio}`}
-                                                        </p>
-                                                    </>
-                                                );
-                                            })()}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Preventista Asignado */}
-                                {proforma.preventista ? (
-                                    <div className="flex items-center space-x-2 rounded-lg border border-amber-200 bg-amber-50 p-2 dark:border-amber-700/50 dark:bg-amber-900/20">
-                                        <div className="flex-shrink-0">
-                                            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-200 dark:bg-amber-800">
-                                                <span className="text-sm">💼</span>
-                                            </div>
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-xs font-semibold text-amber-600 uppercase dark:text-amber-400">Preventista</p>
-                                            <p className="truncate text-xs font-bold text-amber-900 dark:text-amber-100">
-                                                {proforma.preventista.nombre}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="flex items-center space-x-2 rounded-lg border border-gray-200 bg-gray-50 p-2 dark:border-gray-700/50 dark:bg-gray-800/20">
-                                        <div className="flex-shrink-0">
-                                            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-200 dark:bg-gray-800">
-                                                <span className="text-sm">-</span>
-                                            </div>
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-xs font-semibold text-gray-600 uppercase dark:text-gray-400">Preventista</p>
-                                            <p className="truncate text-xs font-bold text-gray-900 dark:text-gray-100">No asignado</p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Botones de acción: la principal visible; el resto en "Más acciones" */}
-                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                        {puedeAprobar && (
-                            <Button
-                                variant="default"
-                                onClick={() => setShowAprobarDialog(true)}
-                                disabled={haysCambiosSinGuardar}
-                                title={haysCambiosSinGuardar ? 'Debes guardar los cambios en detalles antes de aprobar' : 'Aprobar proforma'}
-                                className="bg-green-600 text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                <Check className="mr-2 h-4 w-4" />
-                                Aprobar
-                            </Button>
-                        )}
-
-                        {!puedeAprobar && puedeConvertir && (
-                            <Button onClick={() => setShowAprobarDialog(true)} className="bg-purple-600 text-white hover:bg-purple-700">
-                                <ShoppingCart className="mr-2 h-4 w-4" />
-                                Convertir a Venta
-                            </Button>
-                        )}
-
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline">
-                                    <MoreHorizontal className="mr-2 h-4 w-4" />
-                                    Más acciones
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56">
-                                <DropdownMenuItem onClick={() => setShowProformaOutputSelection(true)}>
-                                    <FileText className="mr-2 h-4 w-4" />
-                                    Imprimir
-                                </DropdownMenuItem>
-
-                                {proforma.estado === 'PENDIENTE' && (
-                                    <DropdownMenuItem onClick={() => (window.location.href = `/proformas/${proforma.id}/edit`)}>
-                                        <Pencil className="mr-2 h-4 w-4" />
-                                        Editar
-                                    </DropdownMenuItem>
-                                )}
-
-                                {proforma.direccion_solicitada?.latitud && proforma.direccion_solicitada?.longitud && (
-                                    <DropdownMenuItem
-                                        onClick={() => {
-                                            setDireccionMapaResumen('solicitada');
-                                            setShowMapaResumen(true);
-                                        }}
+                                    <button
+                                        onClick={() => setShowImagenModal(false)}
+                                        className="rounded-full bg-black/70 p-2 text-white transition-colors hover:bg-black"
+                                        title="Cerrar"
                                     >
-                                        <MapPin className="mr-2 h-4 w-4" />
-                                        Ver en mapa
-                                    </DropdownMenuItem>
-                                )}
+                                        <X className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        </DialogContent>
+                    </Dialog>
+                )}
 
-                                {puedeRechazar && (
-                                    <>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem onClick={() => setShowRechazarDialog(true)} className="text-red-600 focus:text-red-700">
-                                            <X className="mr-2 h-4 w-4" />
-                                            Rechazar
+                {/* ===== Encabezado ===== */}
+                <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-start justify-between gap-4 p-4">
+                        <div className="min-w-0">
+                            <p className={EYEBROW}>Proforma</p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                                <h1 className="font-mono text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                                    {proforma.numero || `#${proforma.id}`}
+                                </h1>
+                                <span className="text-xs text-slate-400 dark:text-slate-500">#{proforma.id}</span>
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                <ProformaEstadoBadge estado={proforma.estado} />
+                                {proforma.politica_pago && (
+                                    <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+                                        {POLITICAS_PAGO[proforma.politica_pago] ?? proforma.politica_pago}
+                                    </span>
+                                )}
+                                {tipoEntrega && (
+                                    <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+                                        {tipoEntrega === 'DELIVERY' ? 'Delivery' : tipoEntrega === 'PICKUP' ? 'Retiro en tienda' : tipoEntrega}
+                                    </span>
+                                )}
+                                {proforma.venta && (
+                                    <a
+                                        href={`/ventas/${proforma.venta.id}`}
+                                        className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-inset ring-sky-200 transition hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/30"
+                                    >
+                                        <ShoppingCart className="h-3 w-3" />
+                                        Venta #{proforma.venta.id}
+                                        <ArrowUpRight className="h-3 w-3" />
+                                    </a>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="mr-2 hidden text-right sm:block">
+                                <p className={EYEBROW}>Total</p>
+                                <p className="text-xl font-semibold tabular-nums tracking-tight text-slate-900 dark:text-slate-100">
+                                    <span className="mr-1 text-xs font-normal text-slate-400">Bs</span>
+                                    {fmtBs(totales.total)}
+                                </p>
+                            </div>
+
+                            <button type="button" onClick={() => setShowProformaOutputSelection(true)} className={BTN}>
+                                <Printer className="h-3.5 w-3.5" />
+                                Imprimir
+                            </button>
+
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <button type="button" className={BTN} aria-label="Más acciones">
+                                        <MoreHorizontal className="h-3.5 w-3.5" />
+                                        <span className="hidden sm:inline">Más</span>
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-52">
+                                    {proforma.estado === 'PENDIENTE' && (
+                                        <DropdownMenuItem onClick={() => (window.location.href = `/proformas/${proforma.id}/edit`)}>
+                                            <Pencil className="mr-2 h-4 w-4" />
+                                            Editar
                                         </DropdownMenuItem>
-                                    </>
-                                )}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                </div>
+                                    )}
+                                    <DropdownMenuItem onClick={() => (window.location.href = `/proformas/${proforma.id}/duplicar`)}>
+                                        <Copy className="mr-2 h-4 w-4" />
+                                        Duplicar
+                                    </DropdownMenuItem>
+                                    {(proforma.direccion_solicitada || proforma.direccion_confirmada) && (
+                                        <DropdownMenuItem onClick={() => setShowMapaResumen(true)}>
+                                            <MapPin className="mr-2 h-4 w-4" />
+                                            Ver en mapa
+                                        </DropdownMenuItem>
+                                    )}
+                                    {puedeRechazar && (
+                                        <>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem onClick={() => setShowRechazarDialog(true)} className="text-rose-600 focus:text-rose-700">
+                                                <X className="mr-2 h-4 w-4" />
+                                                Rechazar
+                                            </DropdownMenuItem>
+                                        </>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
 
-                {/* Información principal */}
-                <div className="space-y-[var(--space-lg)] lg:col-span-2">
-                    {(proforma as any).politica_pago === 'CREDITO' && <ResumenCreditoProforma proformaId={proforma.id} />}
-                    {/* Detalles de la proforma */}
-                    <div className="space-y-4 p-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                                <Package className="h-5 w-5" />
-                                Detalles de la Proforma ({proforma.items_count} {(proforma.items_count ?? 0) !== 1 ? 'productos' : 'producto'})
-                            </div>
-                            {/* Advertencia sobre cambios locales */}
-                            {haysCambiosSinGuardar && (
-                                <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-900/20">
-                                    <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-                                    <div className="text-amber-900 dark:text-amber-100">
-                                        <p className="font-small">⚠️ Cambios sin guardar</p>
-                                        <p className="text-xs">
-                                            Has realizado cambios en los detalles. Debes presionar <strong>"Guardar Cambios"</strong> antes de poder
-                                            aprobar la proforma.
-                                        </p>
-                                    </div>
-                                </div>
-                            )}
-                            {/* ✅ NUEVO: Botón para guardar cambios en detalles sin aprobar */}
-                            {puedeSerEditada(proforma.estado) && haysCambiosSinGuardar && (
-                                <Button
-                                    variant="outline"
-                                    onClick={() => actualizarDetallesProforma(true)}
-                                    className="border-blue-300 text-blue-600 hover:bg-blue-50 dark:border-blue-700 dark:text-blue-400 dark:hover:bg-blue-900/20"
-                                    title="Guardar los cambios realizados en los detalles sin aprobar la proforma"
+                            {puedeAprobar && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAprobarDialog(true)}
+                                    disabled={haysCambiosSinGuardar}
+                                    title={haysCambiosSinGuardar ? 'Debes guardar los cambios en detalles antes de aprobar' : 'Aprobar proforma'}
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                    <RefreshCw className="mr-2 h-4 w-4" />
-                                    Guardar Cambios
-                                </Button>
-                            )}
-                        </div>
-
-                        {/* ✅ FIX (2026-06-09): Envolver tabla en contenedor sin scroll (ProductosTable maneja el suyo) */}
-                        <div className="w-full">
-                            {/* ✅ FIX (2026-02-18): Pasar productos extraídos de editableDetalles + callback memoizado */}
-                            <ProductosTable
-                                productos={productosParaTabla}
-                                detalles={editableDetalles as DetalleProducto[]}
-                                onAddProduct={handleAgregarProducto}
-                                onUpdateDetail={handleUpdateDetalle}
-                                onRemoveDetail={handleRemoveDetalle}
-                                onTotalsChange={handleTotalsChange}
-                                onComboItemsChange={handleComboItemsChange}
-                                tipo="venta"
-                                almacen_id={almacenIdSeguro}
-                                isCalculatingPrices={isCalculandoRangos}
-                                readOnly={!puedeSerEditada(proforma.estado)}
-                                errors={undefined}
-                                carritoCalculado={carritoCalculado}
-                                onDetallesActualizados={handleDetallesActualizadosPorRangos}
-                                proformaConvertida={proforma.estado === 'CONVERTIDA'}
-                                resumirDatosProducto
-                                enlaceEditarProducto={can('productos.manage')}
-                                mostrarPesoEnvio={(proforma as any).tipo_entrega === 'DELIVERY'}
-                                ocultarRangos={(proforma.cliente as any)?.codigo_cliente === 'GENERAL'}
-                                enlaceReservas={can('inventario.reservas.index')}
-                            />
-                        </div>
-
-                        {/* Resumen de Totales en Tiempo Real */}
-                        <div className="space-y-3 border-t border-border/50 pt-6">
-                            {/* Indicador de cálculo en progreso */}
-                            {isCalculandoRangos && (
-                                <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2 dark:border-blue-800 dark:bg-blue-900/20">
-                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-                                    <p className="text-xs text-blue-700 dark:text-blue-200">Recalculando precios...</p>
-                                </div>
+                                    <Check className="h-3.5 w-3.5" />
+                                    Aprobar
+                                </button>
                             )}
 
-                            <div className="flex justify-end gap-12">
-                                {/* Subtotal */}
-                                <div className="space-y-2 text-right">
-                                    <p className="text-sm font-medium text-foreground">Subtotal:</p>
-                                    <p className="text-xl font-semibold text-muted-foreground">
-                                        Bs. {totales.subtotal.toLocaleString('es-ES', { minimumFractionDigits: 2 })}
-                                    </p>
-                                </div>
-
-                                {/* Total */}
-                                <div className="space-y-2 text-right">
-                                    <p className="text-sm font-medium text-foreground">Total:</p>
-                                    <p className="text-2xl font-bold text-[var(--brand-primary)]">
-                                        Bs. {totales.total.toLocaleString('es-ES', { minimumFractionDigits: 2 })}
-                                    </p>
-                                </div>
-                            </div>
+                            {!puedeAprobar && puedeConvertir && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAprobarDialog(true)}
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                                >
+                                    <ShoppingCart className="h-3.5 w-3.5" />
+                                    Convertir a venta
+                                </button>
+                            )}
                         </div>
                     </div>
 
-                    {/* Observaciones */}
-                    {proforma.observaciones && (
-                        <ProformaCard variant="default" title="Observaciones">
-                            <p className="leading-relaxed text-[var(--text-sm)] text-muted-foreground">{proforma.observaciones}</p>
-                        </ProformaCard>
-                    )}
-
-                    {/* ✅ Card de Dirección - Se oculta completamente cuando showDireccionCard es false */}
-                    {proforma.direccion_solicitada && showDireccionCard && (
-                        <ProformaCard
-                            variant="info"
-                            title="Dirección de Entrega"
-                            // ✅ Botón toggle en el header para mostrar/ocultar
-                            headerAction={
-                                <Button size="sm" variant="ghost" onClick={() => setShowDireccionCard(!showDireccionCard)} className="h-6 w-6 p-0">
-                                    <ChevronUp className="h-4 w-4" />
-                                </Button>
-                            }
-                        >
-                            <div className="space-y-[var(--space-sm)]">
-                                <div>
-                                    <div className="font-medium text-[var(--text-xs)] text-muted-foreground uppercase">Dirección Solicitada</div>
-                                    <div className="mt-2 text-[var(--text-sm)] text-muted-foreground">{proforma.direccion_solicitada.direccion}</div>
-                                </div>
-
-                                {proforma.direccion_solicitada.observaciones && (
-                                    <div>
-                                        <div className="font-medium text-[var(--text-xs)] text-muted-foreground uppercase">Observaciones</div>
-                                        <div className="mt-2 text-[var(--text-sm)] text-muted-foreground italic">
-                                            📝 {proforma.direccion_solicitada.observaciones}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {proforma.direccion_solicitada.latitud && proforma.direccion_solicitada.longitud ? (
-                                    <>
-                                        {/* Mostrar coordenadas */}
-                                        <div className="text-[var(--text-xs)] text-muted-foreground">
-                                            <span className="font-medium">Coordenadas:</span> {proforma.direccion_solicitada.latitud.toFixed(4)},{' '}
-                                            {proforma.direccion_solicitada.longitud.toFixed(4)}
-                                        </div>
-
-                                        {/* Botón para mostrar mapa - LAZY LOAD */}
-                                        <Button size="sm" variant="outline" onClick={() => setShowMapaEntrega(true)} className="mt-2 w-full text-sm">
-                                            <MapPin className="mr-1 h-4 w-4" />
-                                            Ver ubicación en mapa
-                                        </Button>
-
-                                        {/* Modal expandible con mapa - Optimizado para mobile */}
-                                        {showMapaEntrega && (
-                                            <div className="space-y-[var(--space-sm)] border-t pt-[var(--space-sm)] duration-200 animate-in fade-in">
-                                                <div className="mb-2 font-medium text-[var(--text-xs)] text-muted-foreground">
-                                                    📍 Ubicación en el mapa:
-                                                </div>
-
-                                                {/* Contenedor responsive del mapa */}
-                                                <div className="overflow-hidden rounded-lg border border-border/50">
-                                                    <MapViewWithFallback
-                                                        latitude={proforma.direccion_solicitada.latitud}
-                                                        longitude={proforma.direccion_solicitada.longitud}
-                                                        height="280px"
-                                                        zoom={16}
-                                                        markerTitle="Ubicación de entrega solicitada"
-                                                    />
-                                                </div>
-
-                                                {/* Botón para cerrar - Mobile optimizado */}
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    onClick={() => setShowMapaEntrega(false)}
-                                                    className="w-full text-xs hover:bg-muted"
-                                                >
-                                                    ✕ Cerrar mapa
-                                                </Button>
-                                            </div>
-                                        )}
-                                    </>
+                    {/* Metadatos (bento 1px) */}
+                    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-b-xl border-t border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 sm:grid-cols-2 lg:grid-cols-5">
+                        {/* Cliente */}
+                        <div className="flex items-center gap-3 bg-white p-3 dark:bg-slate-900 lg:col-span-2">
+                            <button
+                                type="button"
+                                onClick={() => proforma.cliente.foto_perfil && setShowImagenModal(true)}
+                                className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200 transition hover:opacity-80 dark:bg-slate-800 dark:ring-slate-700"
+                                title={proforma.cliente.foto_perfil ? 'Ver foto' : undefined}
+                            >
+                                {proforma.cliente.foto_perfil && typeof proforma.cliente.foto_perfil === 'string' && imagenCargada ? (
+                                    <img
+                                        src={`/storage/${proforma.cliente.foto_perfil}`}
+                                        alt={proforma.cliente.nombre}
+                                        className="h-full w-full object-cover"
+                                        onError={() => setImagenCargada(false)}
+                                    />
                                 ) : (
-                                    <div className="text-[var(--text-xs)] text-amber-600 dark:text-amber-400">
-                                        No hay coordenadas disponibles para esta dirección
-                                    </div>
+                                    <User className="h-4 w-4 text-slate-400" />
                                 )}
+                            </button>
+                            <div className="min-w-0">
+                                <p className={EYEBROW}>Cliente</p>
+                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{proforma.cliente.nombre}</p>
+                                <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-slate-500 dark:text-slate-400">
+                                    {nitCliente && <span>NIT {nitCliente}</span>}
+                                    {proforma.cliente.telefono && (
+                                        <a
+                                            href={`https://wa.me/${proforma.cliente.telefono.replace(/\D/g, '')}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            title="Abrir en WhatsApp"
+                                            className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
+                                        >
+                                            <MessageCircle className="h-3 w-3" />
+                                            {proforma.cliente.telefono}
+                                        </a>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
 
-                                {proforma.fecha_entrega_solicitada && (
-                                    <div className="border-t pt-[var(--space-sm)]">
-                                        <div className="mb-1 font-medium text-[var(--text-xs)] text-muted-foreground uppercase">Fecha Solicitada</div>
-                                        <div className="font-medium text-[var(--text-sm)]">
-                                            {proforma.fecha_entrega_solicitada.split('T')[0].split('-').reverse().join('-')}
-                                        </div>
-                                    </div>
-                                )}
-                                {proforma.hora_entrega_solicitada && (
-                                    <div>
-                                        <div className="mb-1 font-medium text-[var(--text-xs)] text-muted-foreground uppercase">Hora de referencia</div>
-                                        <div className="font-medium text-[var(--text-sm)]">{proforma.hora_entrega_solicitada.substring(0, 5)}</div>
-                                    </div>
+                        {/* Creada por */}
+                        <div className="bg-white p-3 dark:bg-slate-900">
+                            <p className={EYEBROW}>Creada</p>
+                            <p className="truncate text-xs font-medium text-slate-900 dark:text-slate-100">{proforma.usuario_creador?.name ?? '—'}</p>
+                            <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                                {new Date(proforma.created_at).toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            </p>
+                        </div>
+
+                        {/* Preventista */}
+                        <div className="bg-white p-3 dark:bg-slate-900">
+                            <p className={EYEBROW}>Preventista</p>
+                            <p className={`truncate text-xs font-medium ${proforma.preventista ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400'}`}>
+                                {proforma.preventista?.nombre ?? 'No asignado'}
+                            </p>
+                        </div>
+
+                        {/* Vencimiento */}
+                        <div className="bg-white p-3 dark:bg-slate-900">
+                            <p className={EYEBROW}>Vencimiento</p>
+                            {vencimiento ? (
+                                <>
+                                    <p className={`text-xs font-semibold ${vencimiento.clase}`}>{vencimiento.texto}</p>
+                                    <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{vencimiento.fecha}</p>
+                                </>
+                            ) : (
+                                <p className="text-xs text-slate-400">—</p>
+                            )}
+                        </div>
+
+                        {/* Entrega solicitada */}
+                        {(proforma.fecha_entrega_solicitada || proforma.direccion_solicitada) && (
+                            <div className="bg-white p-3 dark:bg-slate-900 sm:col-span-2 lg:col-span-5">
+                                <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                                    <p className={EYEBROW}>Entrega solicitada</p>
+                                    {proforma.fecha_entrega_solicitada && (
+                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-slate-900 dark:text-slate-100">
+                                            <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
+                                            {proforma.fecha_entrega_solicitada.split('T')[0].split('-').reverse().join('/')}
+                                            {proforma.hora_entrega_solicitada && (
+                                                <span className="text-slate-500 dark:text-slate-400">· {proforma.hora_entrega_solicitada.substring(0, 5)}</span>
+                                            )}
+                                        </span>
+                                    )}
+                                    {proforma.direccion_solicitada && (
+                                        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+                                            <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                            <span className="truncate">
+                                                {proforma.direccion_solicitada.direccion || proforma.direccion_solicitada.observaciones}
+                                                {proforma.direccion_solicitada.localidad && (
+                                                    <span className="text-slate-500 dark:text-slate-400"> · {proforma.direccion_solicitada.localidad.nombre}</span>
+                                                )}
+                                            </span>
+                                        </span>
+                                    )}
+                                    {(proforma.direccion_solicitada || proforma.direccion_confirmada) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowMapaResumen(true)}
+                                            className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                                        >
+                                            <MapPin className="h-3.5 w-3.5" />
+                                            Ver ubicación
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </section>
+
+                {(proforma as any).politica_pago === 'CREDITO' && <ResumenCreditoProforma proformaId={proforma.id} />}
+
+                {/* ===== Productos ===== */}
+                <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                        <div className="flex items-center gap-2">
+                            <Package className="h-4 w-4 text-slate-400" />
+                            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Productos</h2>
+                            <span className="rounded bg-slate-100 px-1.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                {proforma.items_count ?? editableDetalles.length}
+                            </span>
+                        </div>
+
+                        {haysCambiosSinGuardar && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30">
+                                    <AlertCircle className="h-3.5 w-3.5" />
+                                    Cambios sin guardar · guarda antes de aprobar
+                                </span>
+                                {puedeSerEditada(proforma.estado) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => actualizarDetallesProforma(true)}
+                                        title="Guardar los cambios realizados en los detalles sin aprobar la proforma"
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                                    >
+                                        <Save className="h-3.5 w-3.5" />
+                                        Guardar cambios
+                                    </button>
                                 )}
                             </div>
-                        </ProformaCard>
-                    )}
-                </div>
+                        )}
+                    </div>
+
+                    <div className="w-full p-2">
+                        <ProductosTable
+                            productos={productosParaTabla}
+                            detalles={editableDetalles as DetalleProducto[]}
+                            onAddProduct={handleAgregarProducto}
+                            onUpdateDetail={handleUpdateDetalle}
+                            onRemoveDetail={handleRemoveDetalle}
+                            onTotalsChange={handleTotalsChange}
+                            onComboItemsChange={handleComboItemsChange}
+                            tipo="venta"
+                            almacen_id={almacenIdSeguro}
+                            isCalculatingPrices={isCalculandoRangos}
+                            readOnly={!puedeSerEditada(proforma.estado)}
+                            errors={undefined}
+                            carritoCalculado={carritoCalculado}
+                            onDetallesActualizados={handleDetallesActualizadosPorRangos}
+                            proformaConvertida={proforma.estado === 'CONVERTIDA'}
+                            resumirDatosProducto
+                            enlaceEditarProducto={can('productos.manage')}
+                            mostrarPesoEnvio={(proforma as any).tipo_entrega === 'DELIVERY'}
+                            ocultarRangos={(proforma.cliente as any)?.codigo_cliente === 'GENERAL'}
+                            enlaceReservas={can('inventario.reservas.index')}
+                        />
+                    </div>
+
+                    {/* Totales */}
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-b-xl border-t border-slate-200 bg-slate-50/60 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/30">
+                        <div className="min-h-[20px]">
+                            {isCalculandoRangos && (
+                                <span className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                                    Recalculando precios…
+                                </span>
+                            )}
+                        </div>
+                        <dl className="flex items-end gap-8 tabular-nums">
+                            <div className="text-right">
+                                <dt className={EYEBROW}>Subtotal</dt>
+                                <dd className="text-sm font-medium text-slate-600 dark:text-slate-300">Bs {fmtBs(totales.subtotal)}</dd>
+                            </div>
+                            <div className="text-right">
+                                <dt className={EYEBROW}>Total</dt>
+                                <dd className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Bs {fmtBs(totales.total)}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </section>
+
+                {/* ===== Observaciones ===== */}
+                {proforma.observaciones && (
+                    <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                        <p className={EYEBROW}>Observaciones</p>
+                        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">{proforma.observaciones}</p>
+                    </section>
+                )}
             </div>
 
             {/* Diálogo de aprobación con verificación de pago */}
             <Dialog open={showAprobarDialog} onOpenChange={setShowAprobarDialog}>
-                <DialogContent className="max-h-[90vh] overflow-y-auto" style={{ maxWidth: '85vw', maxHeight: '95vh' }}>
-                    <DialogHeader>
-                        <DialogTitle>Aprobar Proforma con Verificación de Pago</DialogTitle>
-                        <DialogDescription>Complete los datos de coordinación de entrega y verifique el pago</DialogDescription>
-                    </DialogHeader>
+                <DialogContent className="w-[95vw] max-w-4xl gap-0 overflow-hidden rounded-xl border-slate-200 p-0 sm:max-w-4xl dark:border-slate-800 dark:bg-slate-950">
+                    <DialogTitle className="sr-only">Aprobar proforma {proforma.numero}</DialogTitle>
+                    <DialogDescription className="sr-only">Coordinación de entrega y verificación de pago</DialogDescription>
 
                     <ApprovalPaymentForm
                         proforma={proforma}
@@ -2203,35 +2041,81 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                             });
                         }}
                         isRenovando={isRenovandoReservas}
+                        cargandoExterno={verificandoReservas}
                     />
                 </DialogContent>
             </Dialog>
 
             {/* Diálogo para rechazar con motivo */}
-            <Dialog open={showRechazarDialog} onOpenChange={setShowRechazarDialog}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Rechazar Proforma</DialogTitle>
-                        <DialogDescription>Por favor, indica el motivo del rechazo de la proforma {proforma.numero}</DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 py-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="motivo">Motivo del rechazo *</Label>
+            <Dialog
+                open={showRechazarDialog}
+                onOpenChange={(v) => {
+                    setShowRechazarDialog(v);
+                    if (!v) setMotivoRechazo('');
+                }}
+            >
+                <DialogContent className="w-[95vw] max-w-lg gap-0 overflow-hidden rounded-xl border-slate-200 p-0 sm:max-w-lg dark:border-slate-800 dark:bg-slate-950">
+                    <div className="flex items-start gap-3 border-b border-slate-200 px-5 py-4 pr-12 dark:border-slate-800">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
+                            <XCircle className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                            <p className={EYEBROW}>Rechazar proforma</p>
+                            <DialogTitle className="font-mono text-base font-semibold text-slate-900 dark:text-slate-100">
+                                {proforma.numero || `#${proforma.id}`}
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                                {proforma.cliente?.nombre} · Bs {fmtBs(totales.total)} · Se liberarán las reservas de stock.
+                            </DialogDescription>
+                        </div>
+                    </div>
+
+                    <div className="space-y-3 px-5 py-4">
+                        <div>
+                            <p className={EYEBROW}>Motivos frecuentes</p>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                                {['El cliente desistió', 'Error en precios', 'Sin stock suficiente', 'Proforma duplicada', 'Datos del cliente incorrectos'].map((m) => (
+                                    <button
+                                        key={m}
+                                        type="button"
+                                        disabled={isSubmitting}
+                                        onClick={() => setMotivoRechazo(m)}
+                                        className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                                            motivoRechazo === m
+                                                ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                                        }`}
+                                    >
+                                        {m}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div>
+                            <div className="mb-1 flex items-center justify-between">
+                                <Label htmlFor="motivo" className="text-xs text-slate-600 dark:text-slate-300">
+                                    Motivo del rechazo *
+                                </Label>
+                                <span className="text-[10px] tabular-nums text-slate-400">{motivoRechazo.length}/500</span>
+                            </div>
                             <Textarea
                                 id="motivo"
-                                placeholder="Escribe el motivo del rechazo (mínimo 10 caracteres)..."
+                                placeholder="Describe por qué se rechaza la proforma…"
                                 value={motivoRechazo}
                                 onChange={(e) => setMotivoRechazo(e.target.value)}
                                 disabled={isSubmitting}
                                 rows={4}
-                                className="resize-none"
+                                maxLength={500}
+                                className="resize-none border-slate-200 text-sm focus-visible:ring-slate-900 dark:border-slate-700 dark:bg-slate-900"
                             />
-                            <p className="text-xs text-muted-foreground">{motivoRechazo.length}/500 caracteres</p>
                         </div>
                     </div>
-                    <DialogFooter>
+
+                    <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/70 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/40">
                         <Button
                             variant="outline"
+                            size="sm"
                             onClick={() => {
                                 setShowRechazarDialog(false);
                                 setMotivoRechazo('');
@@ -2240,51 +2124,65 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                         >
                             Cancelar
                         </Button>
-                        <Button variant="destructive" onClick={handleRechazar} disabled={isSubmitting || !motivoRechazo.trim()}>
-                            {isSubmitting ? 'Rechazando...' : 'Rechazar'}
+                        <Button
+                            size="sm"
+                            onClick={handleRechazar}
+                            disabled={isSubmitting || !motivoRechazo.trim()}
+                            className="min-w-[120px] bg-rose-600 text-white hover:bg-rose-700"
+                        >
+                            {isSubmitting ? 'Rechazando…' : 'Rechazar proforma'}
                         </Button>
-                    </DialogFooter>
+                    </div>
                 </DialogContent>
             </Dialog>
 
-            {/* ✅ NUEVO: Diálogo para error de caja no disponible */}
+            {/* Diálogo: no hay caja abierta para convertir */}
             <Dialog open={showCajaErrorDialog} onOpenChange={setShowCajaErrorDialog}>
-                <DialogContent className="max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            <AlertCircle className="h-5 w-5 text-red-600" />
-                            Caja No Disponible
-                        </DialogTitle>
-                        <DialogDescription>No puedes convertir la proforma a venta sin una caja abierta</DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 py-4">
-                        <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-950">
-                            <p className="text-sm text-red-800 dark:text-red-200">
-                                {cajaErrorMessage || 'Por favor, abre una caja antes de convertir esta proforma a venta.'}
-                            </p>
-                        </div>
-                        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950">
-                            <p className="mb-2 text-sm font-medium text-blue-900 dark:text-blue-100">¿Qué necesitas hacer?</p>
-                            <ul className="list-inside list-disc space-y-1 text-sm text-blue-800 dark:text-blue-200">
-                                <li>Abre una nueva caja en el módulo de Cajas</li>
-                                <li>O utiliza una caja consolidada del día anterior</li>
-                            </ul>
+                <DialogContent className="w-[95vw] max-w-md gap-0 overflow-hidden rounded-xl border-slate-200 p-0 sm:max-w-md dark:border-slate-800 dark:bg-slate-950">
+                    <div className="flex items-start gap-3 border-b border-slate-200 px-5 py-4 pr-12 dark:border-slate-800">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400">
+                            <Wallet className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                            <p className={EYEBROW}>Convertir a venta</p>
+                            <DialogTitle className="text-base font-semibold text-slate-900 dark:text-slate-100">No hay una caja abierta</DialogTitle>
+                            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                                {cajaErrorMessage || 'Abre una caja antes de convertir esta proforma a venta.'}
+                            </DialogDescription>
                         </div>
                     </div>
-                    <DialogFooter className="flex gap-2">
-                        <Button variant="outline" onClick={() => setShowCajaErrorDialog(false)}>
+
+                    <div className="px-5 py-4">
+                        <p className={EYEBROW}>Qué puedes hacer</p>
+                        <ol className="mt-2 space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                            <li className="flex gap-2">
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    1
+                                </span>
+                                Abre una nueva caja en el módulo de Cajas.
+                            </li>
+                            <li className="flex gap-2">
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    2
+                                </span>
+                                O usa una caja consolidada del día anterior.
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/70 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/40">
+                        <Button variant="outline" size="sm" onClick={() => setShowCajaErrorDialog(false)}>
                             Cerrar
                         </Button>
                         <Button
-                            onClick={() => {
-                                // Navegar a la página de cajas
-                                window.location.href = '/cajas';
-                            }}
-                            className="bg-blue-600 text-white hover:bg-blue-700"
+                            size="sm"
+                            onClick={() => (window.location.href = '/cajas')}
+                            className="bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
                         >
+                            <Wallet className="mr-1.5 h-3.5 w-3.5" />
                             Ir a Cajas
                         </Button>
-                    </DialogFooter>
+                    </div>
                 </DialogContent>
             </Dialog>
 
@@ -2381,192 +2279,8 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                 }}
             />
 
-            {/* ✅ NUEVO: Modal de Ubicación de Entrega con Mapa Mejorado */}
-            <UbicacionesMultiplesModal
-                isOpen={showMapaResumen}
-                onClose={() => setShowMapaResumen(false)}
-                ubicaciones={
-                    proforma.direccion_solicitada?.latitud && proforma.direccion_solicitada?.longitud
-                        ? [
-                              {
-                                  id: proforma.direccion_solicitada.id,
-                                  venta_id: proforma.id,
-                                  venta_numero: proforma.numero,
-                                  cliente_nombre: proforma.cliente?.nombre || 'Cliente desconocido',
-                                  cliente_telefono: proforma.cliente?.telefono,
-                                  cliente_foto: proforma.cliente?.foto_perfil ? `/storage/${proforma.cliente.foto_perfil}` : undefined,
-                                  direccion: proforma.direccion_confirmada?.direccion || proforma.direccion_solicitada?.direccion || 'Sin dirección',
-                                  observaciones: proforma.direccion_confirmada?.observaciones || proforma.direccion_solicitada?.observaciones,
-                                  latitud:
-                                      direccionMapaResumen === 'solicitada'
-                                          ? proforma.direccion_solicitada.latitud
-                                          : proforma.direccion_confirmada?.latitud || proforma.direccion_solicitada.latitud,
-                                  longitud:
-                                      direccionMapaResumen === 'solicitada'
-                                          ? proforma.direccion_solicitada.longitud
-                                          : proforma.direccion_confirmada?.longitud || proforma.direccion_solicitada.longitud,
-                                  estado: proforma.estado,
-                              },
-                          ]
-                        : []
-                }
-                titulo={`Ubicación de Entrega - Proforma ${proforma.numero}`}
-            />
-
-            {/* ✅ VIEJO: Modal para ver mapa de dirección en resumen (OCULTO - REEMPLAZADO POR UBICACIONESMULTIPLESMODAL) */}
-            <Dialog open={false} onOpenChange={() => {}}>
-                <DialogContent className="max-h-[80vh] max-w-2xl overflow-y-auto" style={{ display: 'none' }}>
-                    {/* Indicador si direcciones son iguales en modal */}
-                    {proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion && (
-                        <div className="-mx-6 -mt-2 rounded-lg border border-amber-300 bg-amber-100 p-2 px-6 dark:border-amber-800 dark:bg-amber-900/30">
-                            <p className="text-sm text-amber-800 dark:text-amber-200">
-                                ⚠️ <strong>Nota:</strong> La dirección confirmada es igual a la solicitada
-                            </p>
-                        </div>
-                    )}
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            <MapPin
-                                className={`h-5 w-5 ${
-                                    proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion
-                                        ? 'text-amber-600'
-                                        : 'text-blue-600'
-                                }`}
-                            />
-                            <span
-                                className={
-                                    proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion
-                                        ? 'text-amber-700 dark:text-amber-300'
-                                        : ''
-                                }
-                            >
-                                {direccionMapaResumen === 'solicitada' ? 'Dirección Solicitada' : 'Dirección Confirmada'} - Mapa
-                            </span>
-                        </DialogTitle>
-                        <DialogDescription>
-                            {direccionMapaResumen === 'solicitada'
-                                ? proforma.direccion_solicitada?.direccion
-                                : proforma.direccion_confirmada?.direccion}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <div className="space-y-4">
-                        {/* Datos de dirección */}
-                        <div
-                            className={`rounded-lg border p-4 ${
-                                proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion
-                                    ? 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20'
-                                    : 'border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20'
-                            }`}
-                        >
-                            <div className="space-y-2">
-                                <div>
-                                    <p
-                                        className={`mb-1 text-xs font-medium uppercase ${
-                                            proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion
-                                                ? 'text-amber-600 dark:text-amber-300'
-                                                : 'text-muted-foreground'
-                                        }`}
-                                    >
-                                        Dirección
-                                    </p>
-                                    <p
-                                        className={`text-sm font-medium ${
-                                            proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion
-                                                ? 'text-amber-800 dark:text-amber-200'
-                                                : 'text-foreground'
-                                        }`}
-                                    >
-                                        {direccionMapaResumen === 'solicitada'
-                                            ? proforma.direccion_solicitada?.direccion
-                                            : proforma.direccion_confirmada?.direccion}
-                                    </p>
-                                </div>
-
-                                {(direccionMapaResumen === 'solicitada'
-                                    ? proforma.direccion_solicitada?.observaciones
-                                    : proforma.direccion_confirmada?.observaciones) && (
-                                    <div>
-                                        <p
-                                            className={`mb-1 text-xs font-medium uppercase ${
-                                                proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion
-                                                    ? 'text-amber-600 dark:text-amber-300'
-                                                    : 'text-muted-foreground'
-                                            }`}
-                                        >
-                                            Observaciones
-                                        </p>
-                                        <p
-                                            className={`text-sm italic ${
-                                                proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion
-                                                    ? 'text-amber-800 dark:text-amber-200'
-                                                    : 'text-foreground'
-                                            }`}
-                                        >
-                                            📝{' '}
-                                            {direccionMapaResumen === 'solicitada'
-                                                ? proforma.direccion_solicitada?.observaciones
-                                                : proforma.direccion_confirmada?.observaciones}
-                                        </p>
-                                    </div>
-                                )}
-
-                                {(direccionMapaResumen === 'solicitada'
-                                    ? proforma.direccion_solicitada?.latitud && proforma.direccion_solicitada?.longitud
-                                    : proforma.direccion_confirmada?.latitud && proforma.direccion_confirmada?.longitud) && (
-                                    <div>
-                                        <p
-                                            className={`mb-1 text-xs font-medium uppercase ${
-                                                proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion
-                                                    ? 'text-amber-600 dark:text-amber-300'
-                                                    : 'text-muted-foreground'
-                                            }`}
-                                        >
-                                            Coordenadas
-                                        </p>
-                                        <p
-                                            className={`font-mono text-sm ${
-                                                proforma.direccion_confirmada?.direccion === proforma.direccion_solicitada?.direccion
-                                                    ? 'text-amber-700 dark:text-amber-300'
-                                                    : 'text-foreground'
-                                            }`}
-                                        >
-                                            {direccionMapaResumen === 'solicitada'
-                                                ? `${proforma.direccion_solicitada?.latitud?.toFixed(6)}, ${proforma.direccion_solicitada?.longitud?.toFixed(6)}`
-                                                : `${proforma.direccion_confirmada?.latitud?.toFixed(6)}, ${proforma.direccion_confirmada?.longitud?.toFixed(6)}`}
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Mapa */}
-                        {(direccionMapaResumen === 'solicitada'
-                            ? proforma.direccion_solicitada?.latitud && proforma.direccion_solicitada?.longitud
-                            : proforma.direccion_confirmada?.latitud && proforma.direccion_confirmada?.longitud) && (
-                            <div className="h-96 overflow-hidden rounded-lg border border-border/50">
-                                <MapViewWithFallback
-                                    latitude={
-                                        direccionMapaResumen === 'solicitada'
-                                            ? proforma.direccion_solicitada!.latitud
-                                            : proforma.direccion_confirmada!.latitud
-                                    }
-                                    longitude={
-                                        direccionMapaResumen === 'solicitada'
-                                            ? proforma.direccion_solicitada!.longitud
-                                            : proforma.direccion_confirmada!.longitud
-                                    }
-                                    height="100%"
-                                    zoom={16}
-                                    markerTitle={
-                                        direccionMapaResumen === 'solicitada' ? 'Dirección de entrega solicitada' : 'Dirección de entrega confirmada'
-                                    }
-                                />
-                            </div>
-                        )}
-                    </div>
-                </DialogContent>
-            </Dialog>
+            {/* Modal de ubicación de entrega (90% de la pantalla) */}
+            <DireccionEntregaModal open={showMapaResumen} onClose={() => setShowMapaResumen(false)} proforma={proforma} />
         </AppLayout>
     );
 }

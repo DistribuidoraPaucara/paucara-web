@@ -7,7 +7,7 @@ import { OutputSelectionModal } from '@/presentation/components/impresion/Output
 import { UbicacionesMultiplesModal } from '@/presentation/pages/logistica/entregas/components/UbicacionesMultiplesModal'; // ✅ NUEVO (2026-08-26): Modal de mapa
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { MapPin } from 'lucide-react';
+import { AlertCircle, Check, Eraser, Loader2, MapPin, Package, Store, Truck, User, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Importar componentes y hooks adicionales
 import { useClienteSearch } from '@/infrastructure/hooks/use-api-search';
@@ -146,7 +146,10 @@ export default function VentaForm() {
         Array<{
             id: number;
             direccion: string;
-            localidad?: string;
+            localidad?: string | { nombre?: string };
+            observaciones?: string;
+            latitud?: number;
+            longitud?: number;
             es_principal?: boolean;
             activa?: boolean;
         }>
@@ -1625,7 +1628,33 @@ export default function VentaForm() {
     const selectedMoneda = monedasSeguro.find((m) => m.id === data.moneda_id);
     const selectedEstado = estadosSeguro.find((e) => e.id === data.estado_documento_id);
 
-    // Mostrar alert si no hay caja abierta
+    // ── Helpers de presentación ─────────────────────────────
+    const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+    const LABEL = 'mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300';
+    const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+    const CARD_HEAD = 'flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800';
+    const INPUT_NUM =
+        'h-9 w-full [appearance:textfield] rounded-md border border-slate-200 bg-white px-2.5 text-right text-sm text-slate-900 tabular-nums outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-500 dark:focus:ring-slate-800 [&::-webkit-inner-spin-button]:[appearance:none] [&::-webkit-outer-spin-button]:[appearance:none]';
+    const BTN =
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    const fmt = (v: number) => formatCurrencyMinimalDecimals(Number(v || 0));
+
+    const tipoPagoSeleccionado = tipos_pago?.find((t: TipoPago) => t.id === data.tipo_pago_id);
+    const isCreditoPayment = tipoPagoSeleccionado?.codigo === 'CREDITO';
+    const stockBloquea = !stockValido && !isCreditoPayment;
+    const buttonDisabled = isSubmitting || detallesWithProducts.length === 0 || stockBloquea;
+    const montoPagadoTotal = es_farmacia ? Number(montoEfectivo || 0) + Number(montoTransferencia || 0) : Number(data.monto_pagado_inicial || 0);
+    const cambio = montoPagadoTotal - Number(data.total || 0);
+    const faltante = !data.cliente_id
+        ? 'Selecciona un cliente'
+        : detallesWithProducts.length === 0
+          ? 'Agrega al menos un producto'
+          : stockBloquea
+            ? 'Hay productos sin stock suficiente'
+            : null;
+    const tituloPagina = isEditing ? 'Editar venta' : 'Nueva venta';
+
+    // Mostrar aviso si no hay caja abierta
     if (!cargandoCaja && !cajaInfo?.tiene_caja_abierta) {
         return (
             <AppLayout
@@ -1635,19 +1664,27 @@ export default function VentaForm() {
                 ]}
             >
                 <Head title="Nueva venta" />
-                <div className="space-y-4 p-6">
-                    <div className="rounded-lg border border-red-500 bg-red-50 p-4 dark:bg-red-900/20">
-                        <h3 className="text-lg font-semibold text-red-700 dark:text-red-400">🚫 Caja Cerrada</h3>
-                        <p className="mt-2 text-red-600 dark:text-red-300">
-                            No puedes crear una venta sin una caja abierta. Por favor, abre una caja primero desde el módulo de Cajas.
+                <div className="flex min-h-[60vh] items-center justify-center p-6">
+                    <div className={`${CARD} w-full max-w-md p-6 text-center`}>
+                        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-rose-50 dark:bg-rose-950/40">
+                            <Wallet className="h-5 w-5 text-rose-600 dark:text-rose-400" />
+                        </div>
+                        <h1 className="mt-3 text-base font-semibold text-slate-900 dark:text-white">La caja está cerrada</h1>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                            Para registrar una venta necesitas una caja abierta. Ábrela desde el módulo de Cajas y vuelve aquí.
                         </p>
+                        <div className="mt-5 flex justify-center gap-2">
+                            <Link href="/ventas" className={BTN}>
+                                Volver a ventas
+                            </Link>
+                            <Link
+                                href="/cajas"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                            >
+                                <Wallet className="h-3.5 w-3.5" /> Ir a Cajas
+                            </Link>
+                        </div>
                     </div>
-                    <Link
-                        href="/cajas"
-                        className="inline-block rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800"
-                    >
-                        Ir a Cajas
-                    </Link>
                 </div>
             </AppLayout>
         );
@@ -1657,47 +1694,26 @@ export default function VentaForm() {
         <AppLayout
             breadcrumbs={[
                 { title: 'Ventas', href: '/ventas' },
-                { title: isEditing ? 'Editar venta' : 'Nueva venta', href: '#' },
+                { title: tituloPagina, href: '#' },
             ]}
         >
-            <Head title={isEditing ? 'Editar venta' : 'Nueva venta'} />
+            <Head title={tituloPagina} />
 
-            <form onSubmit={handleSubmit} className="space-y-2 px-2 py-2">
-                {/* Indicador de verificación de caja */}
-                {cargandoCaja && (
-                    <div className="rounded-lg border border-blue-300 bg-blue-50 p-4 dark:bg-blue-900/20">
-                        <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300">
-                            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-blue-400 border-t-transparent"></span>
-                            Verificando estado de caja...
-                        </div>
+            <form onSubmit={handleSubmit} className="flex min-h-full flex-col gap-4 p-4 md:p-6">
+                {/* Campos ocultos: se completan automáticamente */}
+                <input type="hidden" value={data.numero} onChange={(e) => setData('numero', e.target.value)} />
+                <input type="hidden" value={data.moneda_id} onChange={(e) => setData('moneda_id', Number(e.target.value))} />
+
+                {shouldShowBanner && <AlertSinCaja onAbrir={() => router.visit('/cajas')} onVerCajas={() => router.visit('/cajas')} />}
+
+                {/* Cliente y pago */}
+                <section className={`${CARD} relative z-20`}>
+                    <div className={CARD_HEAD}>
+                        <User className="h-4 w-4 text-slate-400" />
+                        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Cliente y pago</h2>
                     </div>
-                )}
-
-                {/* Banner de advertencia - caja sin abrir */}
-                {shouldShowBanner && (
-                    <div className="mb-4">
-                        <AlertSinCaja onAbrir={() => router.visit('/cajas')} onVerCajas={() => router.visit('/cajas')} />
-                    </div>
-                )}
-
-                {/* Información básica */}
-                <div className="rounded-lg border border-gray-200 bg-white p-2 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                    <div className="grid grid-cols-1 items-center justify-between gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {/* Campo número oculto - se genera automáticamente */}
-                        <input type="hidden" value={data.numero} onChange={(e) => setData('numero', e.target.value)} />
-                        <div
-                            title={
-                                selectedCliente
-                                    ? [
-                                          selectedCliente.telefono ? `Tel: ${selectedCliente.telefono}` : '',
-                                          selectedCliente.nit ? `NIT: ${selectedCliente.nit}` : '',
-                                          selectedCliente.email ? `Email: ${selectedCliente.email}` : '',
-                                      ]
-                                          .filter(Boolean)
-                                          .join(' • ') || undefined
-                                    : undefined
-                            }
-                        >
+                    <div className="grid grid-cols-1 items-center gap-4 p-4 md:grid-cols-12">
+                        <div className="md:col-span-6">
                             <InputSearch
                                 id="cliente_search"
                                 label="Cliente"
@@ -1709,9 +1725,9 @@ export default function VentaForm() {
                                     setClienteValue(value);
                                     if (option) {
                                         setClienteDisplay(option.label);
-                                        // ✅ NUEVO (2026-08-26): Guardar datos completos del cliente incluyendo direcciones
+                                        // Guardar datos completos del cliente incluyendo direcciones
                                         setClienteRaw(option as any);
-                                        // ✅ CRÍTICO (2026-08-28): Actualizar clienteSeleccionado para que se use en isClienteGeneral
+                                        // Actualizar clienteSeleccionado para que se use en isClienteGeneral
                                         setClienteSeleccionado(option as Cliente);
                                         aplicarTipoPrecioDeCliente(option as Cliente);
                                     } else {
@@ -1738,14 +1754,11 @@ export default function VentaForm() {
                                 openOnFocus={true}
                                 className="w-full"
                             />
-                            {errors.cliente_id && <p className="mt-1 text-sm text-red-600">{errors.cliente_id}</p>}
                         </div>
-                        {/* Campo moneda oculto - se establece automáticamente a BOB */}
-                        <input type="hidden" value={data.moneda_id} onChange={(e) => setData('moneda_id', Number(e.target.value))} />
 
-                        <div>
+                        <div className="md:col-span-3">
                             <SearchSelect
-                                label="Tipo de Pago"
+                                label="Tipo de pago"
                                 placeholder="Seleccionar tipo de pago"
                                 value={data.tipo_pago_id || ''}
                                 options={tiposPagoOptions}
@@ -1757,266 +1770,244 @@ export default function VentaForm() {
                             />
                         </div>
 
-                        {/* ✅ REFACTORIZADO (2026-07-03): Toggle Switch elegante en lugar de dos botones */}
                         {logistica_envios && (
-                            <div className="flex items-center gap-3">
-                                {/* Toggle Switch */}
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const nuevoValor = !data.requiere_envio;
-                                        console.log('🚚 [VentaForm] Requiere envío:', nuevoValor);
-                                        setData('requiere_envio', nuevoValor);
-                                        if (!nuevoValor) {
-                                            setData('direccion_cliente_id', null);
-                                        }
-                                    }}
-                                    className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-200 ${
-                                        data.requiere_envio ? 'bg-green-500 dark:bg-green-600' : 'bg-gray-300 dark:bg-gray-600'
-                                    }`}
-                                >
-                                    <span
-                                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 ${
-                                            data.requiere_envio ? 'translate-x-6' : 'translate-x-1'
-                                        }`}
-                                    />
-                                </button>
-                                {/* Etiqueta descriptiva */}
-                                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    {data.requiere_envio ? '✅ Sí, requiere envío' : '❌ No requiere envío'}
-                                </span>
+                            <div className="md:col-span-3">
+                                <div className="flex h-10 items-center gap-0.5 rounded-md bg-slate-100 p-0.5 dark:bg-slate-950" role="radiogroup" aria-label="Tipo de entrega">
+                                    {[
+                                        { valor: false, etiqueta: 'Retiro en local', Icono: Store },
+                                        { valor: true, etiqueta: 'Envío', Icono: Truck },
+                                    ].map(({ valor, etiqueta, Icono }) => {
+                                        const activo = Boolean(data.requiere_envio) === valor;
+                                        return (
+                                            <button
+                                                key={etiqueta}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={activo}
+                                                onClick={() => {
+                                                    setData('requiere_envio', valor);
+                                                    if (!valor) setData('direccion_cliente_id', null);
+                                                }}
+                                                className={`inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded text-xs font-medium transition ${
+                                                    activo
+                                                        ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-700'
+                                                        : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                                                }`}
+                                            >
+                                                <Icono className="h-3.5 w-3.5" />
+                                                {etiqueta}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         )}
                     </div>
+                </section>
 
-                    {/* Sección de Envío - Solo visible si logistica_envios = true Y requiere_envio = true */}
-                    {logistica_envios && data.requiere_envio && (
-                        <div className="mt-2 border-t border-gray-200 pt-2 dark:border-zinc-700">
-                            <h3 className="text-md font-medium text-gray-900 dark:text-white">🚚 Detalles de Envío</h3>
+                {/* Entrega */}
+                {logistica_envios && data.requiere_envio && (
+                    <section className={`${CARD} relative z-10`}>
+                        <div className={CARD_HEAD}>
+                            <Truck className="h-4 w-4 text-slate-400" />
+                            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Entrega</h2>
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
+                            <div>
+                                <label className={LABEL} htmlFor="preventista_id">
+                                    Preventista <span className="font-normal text-slate-400">(opcional)</span>
+                                </label>
+                                {cargandoPrevenstitas ? (
+                                    <div className="flex h-9 items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Cargando preventistas…
+                                    </div>
+                                ) : preventistas.length > 0 ? (
+                                    <select
+                                        id="preventista_id"
+                                        value={data.preventista_id || ''}
+                                        onChange={(e) => setData('preventista_id', e.target.value ? Number(e.target.value) : null)}
+                                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-slate-800"
+                                    >
+                                        <option value="">Sin preventista</option>
+                                        {preventistas.map((prev) => (
+                                            <option key={prev.id} value={prev.id}>
+                                                {prev.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                ) : (
+                                    <p className="flex h-9 items-center text-xs text-amber-700 dark:text-amber-400">No hay preventistas disponibles</p>
+                                )}
+                            </div>
 
-                            {/* Campos de envío */}
-                            <div className="items-start">
-                                <div className="items-start">
-                                    {/* ✅ NUEVO: Campo de Logística de Envíos - mostrar solo si logistica_envios (prop global) = true */}
-                                    {(() => {
-                                        const mostrar = logistica_envios;
-                                        return (
-                                            mostrar && (
-                                                <div>
-                                                    <div className="grid grid-cols-3 items-start gap-3 space-y-2 p-2">
-                                                        {/* ✅ NUEVO: Selector de Preventista */}
-                                                        <div className="dark:border-green-800">
-                                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                                👤 Preventista (Opcional)
-                                                            </label>
-                                                            {cargandoPrevenstitas ? (
-                                                                <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
-                                                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-green-600 border-t-transparent"></div>
-                                                                    <span className="text-sm">Cargando preventistas...</span>
-                                                                </div>
-                                                            ) : preventistas.length > 0 ? (
-                                                                <select
-                                                                    value={data.preventista_id || ''}
-                                                                    onChange={(e) =>
-                                                                        setData('preventista_id', e.target.value ? Number(e.target.value) : null)
-                                                                    }
-                                                                    className="w-full rounded-md border border-gray-300 px-2 py-2 shadow-sm focus:border-green-500 focus:ring-green-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white"
-                                                                >
-                                                                    <option value="">-- Selecciona un preventista --</option>
-                                                                    {preventistas.map((prev) => (
-                                                                        <option key={prev.id} value={prev.id}>
-                                                                            {prev.name}
-                                                                        </option>
-                                                                    ))}
-                                                                </select>
-                                                            ) : (
-                                                                <p className="text-sm text-amber-600 dark:text-amber-400">
-                                                                    ⚠️ No hay preventistas disponibles
-                                                                </p>
+                            <div>
+                                <span className={LABEL}>
+                                    Asignar a entrega <span className="font-normal text-slate-400">(opcional)</span>
+                                </span>
+                                <EntregaSearchSelector value={data.entrega_id} onValueChange={(value) => setData('entrega_id', value ? Number(value) : null)} />
+                            </div>
+
+                            <div>
+                                <span className={LABEL}>Dirección de entrega</span>
+                                {!clienteSeleccionado ? (
+                                    <p className="flex h-9 items-center text-xs text-slate-400">Selecciona primero un cliente</p>
+                                ) : cargandoDirecciones ? (
+                                    <div className="flex h-9 items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Cargando direcciones…
+                                    </div>
+                                ) : direccionesDisponibles.length > 0 ? (
+                                    <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1" role="radiogroup" aria-label="Dirección de entrega">
+                                        {direccionesDisponibles.map((dir) => {
+                                            const seleccionada = data.direccion_cliente_id === dir.id;
+                                            const localidad = typeof dir.localidad === 'string' ? dir.localidad : dir.localidad?.nombre;
+                                            return (
+                                                <div key={dir.id} className="flex items-stretch gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        role="radio"
+                                                        aria-checked={seleccionada}
+                                                        onClick={() => setData('direccion_cliente_id', dir.id)}
+                                                        className={`flex min-w-0 flex-1 items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
+                                                            seleccionada
+                                                                ? 'border-slate-900 bg-slate-50 dark:border-slate-200 dark:bg-slate-800'
+                                                                : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
+                                                        }`}
+                                                    >
+                                                        <span
+                                                            className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                                                                seleccionada ? 'border-slate-900 dark:border-white' : 'border-slate-300 dark:border-slate-600'
+                                                            }`}
+                                                        >
+                                                            {seleccionada && <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" />}
+                                                        </span>
+                                                        <span className="min-w-0">
+                                                            <span className="flex items-center gap-1.5">
+                                                                <span className="truncate text-xs font-medium text-slate-900 dark:text-white">
+                                                                    {dir.observaciones || dir.direccion}
+                                                                </span>
+                                                                {dir.es_principal && (
+                                                                    <span className="shrink-0 rounded bg-emerald-50 px-1 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                                        Principal
+                                                                    </span>
+                                                                )}
+                                                            </span>
+                                                            {(localidad || (dir.observaciones && dir.direccion)) && (
+                                                                <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                                                    {[dir.observaciones ? dir.direccion : null, localidad].filter(Boolean).join(' · ')}
+                                                                </span>
                                                             )}
-                                                        </div>
-
-                                                        {/* ✅ NUEVO: Selector de Entrega con Búsqueda */}
-                                                        <div className="dark:border-green-800">
-                                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                                🚚 Asignar a Entrega (Opcional)
-                                                            </label>
-                                                            <EntregaSearchSelector
-                                                                value={data.entrega_id}
-                                                                onValueChange={(value) => setData('entrega_id', value ? Number(value) : null)}
-                                                            />
-                                                        </div>
-
-                                                        {/* ✅ NUEVO: Card de información del cliente */}
-                                                        {clienteSeleccionado && (
-                                                            <div>
-                                                                {/* Selector de direcciones */}
-                                                                <div className="dark:border-amber-800">
-                                                                    <div className="flex items-center justify-between">
-                                                                        <label className="block text-sm font-semibold text-gray-900 dark:text-white">
-                                                                            📍 Direcciones Disponibles
-                                                                        </label>
-                                                                    </div>
-                                                                    {cargandoDirecciones ? (
-                                                                        <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
-                                                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-amber-600 border-t-transparent"></div>
-                                                                            <span className="text-sm">Cargando direcciones...</span>
-                                                                        </div>
-                                                                    ) : direccionesDisponibles.length > 0 ? (
-                                                                        <div className="space-y-2">
-                                                                            {direccionesDisponibles.map((dir) => (
-                                                                                <div key={dir.id} className="flex items-stretch gap-2">
-                                                                                    <button
-                                                                                        type="button"
-                                                                                        onClick={() => setData('direccion_cliente_id', dir.id)}
-                                                                                        className={`min-w-0 flex-1 rounded-lg border-2 p-1 text-left transition-all ${
-                                                                                            data.direccion_cliente_id === dir.id
-                                                                                                ? 'border-blue-500 bg-blue-50 shadow-md dark:border-blue-500 dark:bg-blue-900/30'
-                                                                                                : 'border-gray-300 bg-white hover:border-blue-400 dark:border-gray-600 dark:bg-zinc-800 dark:hover:border-blue-500'
-                                                                                        }`}
-                                                                                    >
-                                                                                        {/* Observaciones como dato principal */}
-                                                                                        {dir.observaciones ? (
-                                                                                            <>
-                                                                                                <div className="flex items-center justify-between">
-                                                                                                    <p className="text-sm font-semibold text-gray-900 uppercase dark:text-white">
-                                                                                                        🏷️ {dir.observaciones}
-                                                                                                    </p>
-                                                                                                    {dir.es_principal && (
-                                                                                                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-800 dark:text-green-100">
-                                                                                                            Principal
-                                                                                                        </span>
-                                                                                                    )}
-                                                                                                </div>
-                                                                                                {dir.localidad && (
-                                                                                                    <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-500">
-                                                                                                        🏘️{' '}
-                                                                                                        {typeof dir.localidad === 'string'
-                                                                                                            ? dir.localidad
-                                                                                                            : dir.localidad?.nombre}
-                                                                                                    </p>
-                                                                                                )}
-                                                                                            </>
-                                                                                        ) : (
-                                                                                            <>
-                                                                                                <div className="flex items-center justify-between">
-                                                                                                    <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                                                                                                        📮 {dir.direccion}
-                                                                                                    </p>
-                                                                                                    {dir.es_principal && (
-                                                                                                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-800 dark:text-green-100">
-                                                                                                            Principal
-                                                                                                        </span>
-                                                                                                    )}
-                                                                                                    {data.direccion_cliente_id === dir.id && (
-                                                                                                        <div className="mt-2 flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400">
-                                                                                                            ✅ Seleccionada
-                                                                                                        </div>
-                                                                                                    )}
-                                                                                                </div>
-                                                                                                {dir.localidad && (
-                                                                                                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
-                                                                                                        🏘️{' '}
-                                                                                                        {typeof dir.localidad === 'string'
-                                                                                                            ? dir.localidad
-                                                                                                            : dir.localidad?.nombre}
-                                                                                                    </p>
-                                                                                                )}
-                                                                                            </>
-                                                                                        )}
-                                                                                    </button>
-                                                                                    {data.direccion_cliente_id === dir.id && (
-                                                                                        <button
-                                                                                            type="button"
-                                                                                            onClick={() => setShowMapaUbicacion(true)}
-                                                                                            title="Ver ubicación del cliente en el mapa"
-                                                                                            className="inline-flex shrink-0 items-center gap-1.5 self-center rounded-md bg-blue-100 px-2 py-1 text-xs font-medium whitespace-nowrap text-blue-800 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-200"
-                                                                                        >
-                                                                                            <MapPin className="h-3.5 w-3.5" />
-                                                                                        </button>
-                                                                                    )}
-                                                                                </div>
-                                                                            ))}
-                                                                        </div>
-                                                                    ) : (
-                                                                        <p className="rounded bg-amber-100 p-2 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
-                                                                            ⚠️ El cliente no tiene direcciones registradas. Completa la dirección
-                                                                            manualmente a continuación.
-                                                                        </p>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                    </div>
+                                                        </span>
+                                                    </button>
+                                                    {seleccionada && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowMapaUbicacion(true)}
+                                                            title="Ver ubicación en el mapa"
+                                                            aria-label="Ver ubicación en el mapa"
+                                                            className="inline-flex w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                                                        >
+                                                            <MapPin className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    )}
                                                 </div>
-                                            )
-                                        );
-                                    })()}
-                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <p className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                                        El cliente no tiene direcciones registradas.
+                                    </p>
+                                )}
                             </div>
                         </div>
-                    )}
-                    <ProductosTable
-                        productos={productosSeguro}
-                        detalles={detallesWithProducts}
-                        onAddProduct={addProductToDetail}
-                        onUpdateDetail={updateDetail}
-                        onUpdateDetailMultiple={updateDetailMultiple} // ✅ NUEVO (2026-07-03): Actualizar múltiples campos de una sola vez
-                        onRemoveDetail={removeDetail}
-                        onTotalsChange={calculateTotals}
-                        tipo="venta"
-                        errors={errors}
-                        showLoteFields={false}
-                        almacen_id={almacen_id_empresa} // ✅ MODIFICADO: Pasar almacén de la empresa
-                        cliente_id={clienteSeleccionado?.id || null} // ✅ NUEVO: Pasar cliente para filtrar tipos_precio
-                        isClienteGeneral={clienteSeleccionado?.codigo_cliente === 'GENERAL'} // ✅ NUEVO: Indicar si es cliente GENERAL para seleccionar tipo de precio
-                        manuallySelectedTipoPrecio={manuallySelectedTipoPrecio} // ✅ NUEVO: Pasar estado de selecciones manuales
-                        isCalculatingPrices={precioRango.loading} // ✅ NUEVO: Mostrar indicador de carga
-                        onUpdateDetailUnidadConPrecio={updateDetailUnidadConPrecio} // ✅ NUEVO: Actualizar unidad y precio juntos
-                        onManualTipoPrecioChange={handleManualTipoPrecioChange} // ✅ MEMOIZADO
-                        onComboItemsChange={handleComboItemsChange} // ✅ MEMOIZADO
-                        carritoCalculado={precioRango.carritoCalculado} // ✅ NUEVO (2026-02-17): Pasar datos de rangos al componente
-                        onDetallesActualizados={handleDetallesActualizados} // ✅ MEMOIZADO
-                        es_farmacia={es_farmacia} // ✅ NUEVO: Indicador para mostrar/ocultar campos de medicamentos
-                        resumirDatosProducto // Marca, categoría y unidad en tooltip del nombre
-                        enlaceEditarProducto={can('productos.manage')} // Nombre y SKU abren el producto en otra pestaña
-                        mostrarPesoEnvio={Boolean(data.requiere_envio)} // Peso unitario y total cuando requiere envío
-                    />
-                </div>
-                {/* Totales */}
-                {detallesWithProducts.length > 0 && (
-                    <div className="rounded-lg border border-gray-200 bg-white p-2 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                        <div className={`grid grid-cols-1 items-end gap-4 ${es_farmacia ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-                            {/* Descuento general */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Descuento general</label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    value={data.descuento === 0 && data.descuento.toString() === '0' ? '' : data.descuento}
-                                    onChange={(e) => {
-                                        const valor = e.target.value;
-                                        const descuento = valor === '' ? 0 : parseFloat(valor);
-                                        if (!isNaN(descuento) && descuento >= 0) {
-                                            setData('descuento', descuento);
-                                            setData('total', data.subtotal - descuento);
-                                        }
-                                    }}
-                                    className="w-full rounded-md border border-gray-300 p-1 text-right shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white"
-                                    placeholder="0.00"
-                                />
-                            </div>
+                    </section>
+                )}
 
-                            {/* ✅ FARMACIA: Desglose de Pagos (Efectivo + Transferencia) */}
-                            {es_farmacia ? (
-                                <>
-                                    {/* Desglose de Pagos: Efectivo */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Efectivo</label>
-                                        <div className="flex items-center gap-1">
-                                            <span className="text-sm text-gray-600 dark:text-gray-400">Bs.</span>
+                {/* Productos */}
+                <section className={CARD}>
+                    <div className={CARD_HEAD}>
+                        <Package className="h-4 w-4 text-slate-400" />
+                        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Productos</h2>
+                        <span className="rounded bg-slate-100 px-1.5 text-[11px] font-medium text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                            {detallesWithProducts.length}
+                        </span>
+                        {precioRango.loading && (
+                            <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Recalculando precios…
+                            </span>
+                        )}
+                    </div>
+                    <div className="p-2">
+                        <ProductosTable
+                            productos={productosSeguro}
+                            detalles={detallesWithProducts}
+                            onAddProduct={addProductToDetail}
+                            onUpdateDetail={updateDetail}
+                            onUpdateDetailMultiple={updateDetailMultiple}
+                            onRemoveDetail={removeDetail}
+                            onTotalsChange={calculateTotals}
+                            tipo="venta"
+                            errors={errors}
+                            showLoteFields={false}
+                            almacen_id={almacen_id_empresa}
+                            cliente_id={clienteSeleccionado?.id || null}
+                            isClienteGeneral={clienteSeleccionado?.codigo_cliente === 'GENERAL'}
+                            manuallySelectedTipoPrecio={manuallySelectedTipoPrecio}
+                            isCalculatingPrices={precioRango.loading}
+                            onUpdateDetailUnidadConPrecio={updateDetailUnidadConPrecio}
+                            onManualTipoPrecioChange={handleManualTipoPrecioChange}
+                            onComboItemsChange={handleComboItemsChange}
+                            carritoCalculado={precioRango.carritoCalculado}
+                            onDetallesActualizados={handleDetallesActualizados}
+                            es_farmacia={es_farmacia}
+                            resumirDatosProducto
+                            enlaceEditarProducto={can('productos.manage')}
+                            mostrarPesoEnvio={Boolean(data.requiere_envio)}
+                        />
+                    </div>
+                </section>
+
+                {/* Cobro */}
+                {detallesWithProducts.length > 0 && (
+                    <section className={CARD}>
+                        <div className={CARD_HEAD}>
+                            <Wallet className="h-4 w-4 text-slate-400" />
+                            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Cobro</h2>
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-12">
+                            <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7 ${es_farmacia ? 'xl:grid-cols-3' : ''}`}>
+                                <div>
+                                    <label className={LABEL} htmlFor="descuento_general">
+                                        Descuento general (Bs)
+                                    </label>
+                                    <input
+                                        id="descuento_general"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        value={data.descuento === 0 && data.descuento.toString() === '0' ? '' : data.descuento}
+                                        onChange={(e) => {
+                                            const valor = e.target.value;
+                                            const descuento = valor === '' ? 0 : parseFloat(valor);
+                                            if (!isNaN(descuento) && descuento >= 0) {
+                                                setData('descuento', descuento);
+                                                setData('total', data.subtotal - descuento);
+                                            }
+                                        }}
+                                        onWheel={(e) => e.currentTarget.blur()}
+                                        className={INPUT_NUM}
+                                        placeholder="0.00"
+                                    />
+                                </div>
+
+                                {es_farmacia ? (
+                                    <>
+                                        <div>
+                                            <label className={LABEL} htmlFor="monto_efectivo">
+                                                Efectivo (Bs)
+                                            </label>
                                             <input
+                                                id="monto_efectivo"
                                                 type="number"
                                                 step="0.01"
                                                 min="0"
@@ -2025,20 +2016,18 @@ export default function VentaForm() {
                                                     const valor = e.target.value;
                                                     setMontoEfectivo(valor === '' ? '' : parseFloat(valor) || 0);
                                                 }}
-                                                onWheel={(e) => e.preventDefault()}
+                                                onWheel={(e) => e.currentTarget.blur()}
                                                 disabled={isSubmitting}
-                                                className="flex-1 [appearance:textfield] rounded-md border border-gray-300 p-1 text-right shadow-sm focus:border-blue-500 focus:ring-blue-500 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white [&::-webkit-inner-spin-button]:[appearance:none] [&::-webkit-outer-spin-button]:[appearance:none]"
+                                                className={INPUT_NUM}
                                                 placeholder="0.00"
                                             />
                                         </div>
-                                    </div>
-
-                                    {/* Desglose de Pagos: Transferencia/QR */}
-                                    <div>
-                                        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Transferencia/QR</label>
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-sm text-gray-600 dark:text-gray-400">Bs.</span>
+                                        <div>
+                                            <label className={LABEL} htmlFor="monto_transferencia">
+                                                Transferencia / QR (Bs)
+                                            </label>
                                             <input
+                                                id="monto_transferencia"
                                                 type="number"
                                                 step="0.01"
                                                 min="0"
@@ -2047,29 +2036,24 @@ export default function VentaForm() {
                                                     const valor = e.target.value;
                                                     setMontoTransferencia(valor === '' ? '' : parseFloat(valor) || 0);
                                                 }}
-                                                onWheel={(e) => e.preventDefault()}
+                                                onWheel={(e) => e.currentTarget.blur()}
                                                 disabled={isSubmitting}
-                                                className="flex-1 [appearance:textfield] rounded-md border border-gray-300 p-1 text-right shadow-sm focus:border-blue-500 focus:ring-blue-500 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white [&::-webkit-inner-spin-button]:[appearance:none] [&::-webkit-outer-spin-button]:[appearance:none]"
+                                                className={INPUT_NUM}
                                                 placeholder="0.00"
                                             />
                                         </div>
-                                    </div>
-                                </>
-                            ) : (
-                                /* ✅ NO FARMACIA: Input único de Monto Pagado */
-                                <div>
-                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Monto Pagado</label>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-sm text-gray-600 dark:text-gray-400">Bs.</span>
+                                    </>
+                                ) : (
+                                    <div>
+                                        <label className={LABEL} htmlFor="monto_pagado">
+                                            Monto recibido (Bs)
+                                        </label>
                                         <input
+                                            id="monto_pagado"
                                             type="number"
                                             step="0.01"
                                             min="0"
-                                            value={
-                                                data.monto_pagado_inicial === 0 && data.monto_pagado_inicial.toString() === '0'
-                                                    ? ''
-                                                    : data.monto_pagado_inicial
-                                            }
+                                            value={data.monto_pagado_inicial === 0 && data.monto_pagado_inicial.toString() === '0' ? '' : data.monto_pagado_inicial}
                                             onChange={(e) => {
                                                 const valor = e.target.value;
                                                 const montoPagado = valor === '' ? 0 : parseFloat(valor);
@@ -2077,124 +2061,140 @@ export default function VentaForm() {
                                                     setData('monto_pagado_inicial', montoPagado);
                                                 }
                                             }}
-                                            onWheel={(e) => e.preventDefault()}
-                                            disabled={false}
-                                            className="flex-1 [appearance:textfield] rounded-md border border-gray-300 p-1 text-right shadow-sm focus:border-blue-500 focus:ring-blue-500 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white [&::-webkit-inner-spin-button]:[appearance:none] [&::-webkit-outer-spin-button]:[appearance:none]"
+                                            onWheel={(e) => e.currentTarget.blur()}
+                                            className={INPUT_NUM}
                                             placeholder="0.00"
                                         />
+                                        {Number(data.total) > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setData('monto_pagado_inicial', Number(data.total))}
+                                                className="mt-1 text-[11px] font-medium text-slate-500 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
+                                            >
+                                                Pago exacto ({fmt(data.total)})
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            <dl className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-sm lg:col-span-5 dark:bg-slate-950/50">
+                                <div className="flex justify-between">
+                                    <dt className="text-slate-500 dark:text-slate-400">Subtotal</dt>
+                                    <dd className="text-slate-900 tabular-nums dark:text-white">{fmt(data.subtotal)}</dd>
+                                </div>
+                                {data.descuento > 0 && (
+                                    <div className="flex justify-between">
+                                        <dt className="text-slate-500 dark:text-slate-400">Descuento</dt>
+                                        <dd className="text-rose-600 tabular-nums dark:text-rose-400">−{fmt(data.descuento)}</dd>
+                                    </div>
+                                )}
+                                <div className="flex items-baseline justify-between border-t border-slate-200 pt-1.5 dark:border-slate-800">
+                                    <dt className="font-medium text-slate-900 dark:text-white">Total</dt>
+                                    <dd className="text-lg font-semibold text-slate-900 tabular-nums dark:text-white">{fmt(data.total)}</dd>
+                                </div>
+                                {montoPagadoTotal > 0 && (
+                                    <>
+                                        <div className="flex justify-between">
+                                            <dt className="text-slate-500 dark:text-slate-400">Recibido</dt>
+                                            <dd className="text-slate-900 tabular-nums dark:text-white">{fmt(montoPagadoTotal)}</dd>
+                                        </div>
+                                        <div className={`flex justify-between font-medium ${cambio < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                            <dt>{cambio < 0 ? 'Falta' : 'Cambio'}</dt>
+                                            <dd className="tabular-nums">{fmt(Math.abs(cambio))}</dd>
+                                        </div>
+                                    </>
+                                )}
+                            </dl>
+                        </div>
+                    </section>
+                )}
+
+                {/* Barra de acciones fija */}
+                <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-auto border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:-mb-6 md:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                        <div className="flex items-center gap-6 text-xs">
+                            <div>
+                                <div className={EYEBROW}>Productos</div>
+                                <div className="text-sm font-semibold text-slate-900 tabular-nums dark:text-white">{detallesWithProducts.length}</div>
+                            </div>
+                            {data.descuento > 0 && (
+                                <div className="hidden sm:block">
+                                    <div className={EYEBROW}>Descuento</div>
+                                    <div className="text-sm font-medium text-rose-600 tabular-nums dark:text-rose-400">−{fmt(data.descuento)}</div>
+                                </div>
+                            )}
+                            <div>
+                                <div className={EYEBROW}>Total</div>
+                                <div className="text-lg leading-tight font-semibold text-slate-900 tabular-nums dark:text-white">{fmt(data.total)}</div>
+                            </div>
+                            {montoPagadoTotal > 0 && (
+                                <div className="hidden sm:block">
+                                    <div className={EYEBROW}>{cambio < 0 ? 'Falta' : 'Cambio'}</div>
+                                    <div
+                                        className={`text-sm font-semibold tabular-nums ${cambio < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}
+                                    >
+                                        {fmt(Math.abs(cambio))}
                                     </div>
                                 </div>
                             )}
                         </div>
 
-                        {/* ✅ NUEVO: Resumen completo de la transacción */}
-                        <div className="mt-2">
-                            {data.descuento > 0 && (
-                                <>
-                                    <div className="mt-6 space-y-2 border-t border-gray-200 pt-4 dark:border-zinc-700">
-                                        <div className="flex items-center justify-between text-sm">
-                                            <span className="text-gray-700 dark:text-gray-300">Subtotal:</span>
-                                            <span className="text-right font-medium text-gray-900 dark:text-white">
-                                                {formatCurrencyMinimalDecimals(data.subtotal)}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between text-sm">
-                                            <span className="text-gray-700 dark:text-gray-300">Descuento:</span>
-                                            <span className="text-right font-medium text-red-600 dark:text-red-400">
-                                                -{formatCurrencyMinimalDecimals(data.descuento)}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </>
+                        <div className="ml-auto flex items-center gap-2">
+                            {faltante && (
+                                <span
+                                    className={`hidden items-center gap-1.5 text-xs md:inline-flex ${
+                                        stockBloquea && detallesWithProducts.length > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'
+                                    }`}
+                                >
+                                    <AlertCircle className="h-3.5 w-3.5" />
+                                    {faltante}
+                                </span>
                             )}
-
-                            <div className="flex items-center justify-between border-t border-gray-200 pt-2 text-lg font-bold dark:border-zinc-700">
-                                <span className="text-gray-900 dark:text-white">Total:</span>
-                                <span className="text-right text-gray-900 dark:text-white">{formatCurrencyMinimalDecimals(data.total)}</span>
-                            </div>
-
-                            {data.monto_pagado_inicial > 0 && (
-                                <>
-                                    <div className="flex items-center justify-between border-t border-gray-200 pt-2 text-sm dark:border-zinc-700">
-                                        <span className="text-gray-700 dark:text-gray-300">Monto Pagado:</span>
-                                        <span className="text-right font-medium text-gray-900 dark:text-white">
-                                            {formatCurrencyMinimalDecimals(data.monto_pagado_inicial)}
-                                        </span>
-                                    </div>
-
-                                    <div
-                                        className={`flex items-center justify-between text-sm font-medium ${
-                                            data.monto_pagado_inicial - data.total < 0
-                                                ? 'text-red-600 dark:text-red-400'
-                                                : 'text-green-600 dark:text-green-400'
-                                        }`}
-                                    >
-                                        <span>Cambio:</span>
-                                        <span className="text-right">
-                                            {formatCurrencyMinimalDecimals(Math.max(0, data.monto_pagado_inicial - data.total))}
-                                        </span>
-                                    </div>
-                                </>
+                            {cargandoCaja && (
+                                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Verificando caja…
+                                </span>
                             )}
-                        </div>
-                    </div>
-                )}
-
-                {/* Acciones */}
-                <div className="flex justify-end space-x-3">
-                    <Link
-                        href="/ventas"
-                        className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-zinc-700"
-                    >
-                        Cancelar
-                    </Link>
-
-                    {/* ✅ NUEVO: Botón para limpiar borrador manualmente */}
-                    <button
-                        type="button"
-                        onClick={limpiarBorrador}
-                        className="inline-flex items-center rounded-md border border-gray-300 bg-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-300 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 dark:focus:ring-offset-gray-900"
-                        title="Limpiar el borrador de venta guardado en localStorage"
-                    >
-                        🗑️ Limpiar borrador
-                    </button>
-
-                    {/* ✅ NUEVO: Botón para refrescar datos desde el servidor */}
-                    {/* <button
-                        type="button"
-                        onClick={refrescarDatos}
-                        className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-blue-100 border border-blue-300 rounded-md hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-600 dark:hover:bg-blue-900/50 dark:focus:ring-offset-gray-900 transition-colors"
-                        title="Refrescar datos desde el servidor (si cambió es_farmacia en Empresa)"
-                    >
-                        🔄 Refrescar datos
-                    </button> */}
-
-                    {/* ✅ NUEVO: Permitir CREDITO incluso con stock insuficiente */}
-                    {(() => {
-                        const tipoPagoSeleccionado = tipos_pago?.find((t: any) => t.id === data.tipo_pago_id);
-                        const isCreditoPayment = tipoPagoSeleccionado?.codigo === 'CREDITO';
-                        const buttonDisabled = isSubmitting || detallesWithProducts.length === 0 || (!isCreditoPayment && !stockValido);
-
-                        return (
+                            <button
+                                type="button"
+                                onClick={limpiarBorrador}
+                                title="Descartar el borrador guardado en este navegador"
+                                className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                            >
+                                <Eraser className="h-4 w-4" />
+                                <span className="hidden sm:inline">Limpiar borrador</span>
+                            </button>
+                            <Link
+                                href="/ventas"
+                                className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                            >
+                                Cancelar
+                            </Link>
                             <button
                                 type="submit"
                                 disabled={buttonDisabled}
-                                className={`inline-flex items-center rounded-md border border-transparent px-4 py-2 text-sm font-medium text-white transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-gray-900 ${
-                                    !stockValido && !isCreditoPayment
-                                        ? 'bg-red-600 hover:bg-red-700 focus:ring-red-500'
-                                        : 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-500'
+                                className={`inline-flex h-9 items-center gap-1.5 rounded-md px-4 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                    stockBloquea
+                                        ? 'bg-rose-600 hover:bg-rose-700'
+                                        : 'bg-slate-900 hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'
                                 }`}
                             >
-                                {isSubmitting
-                                    ? 'Guardando...'
-                                    : !stockValido && !isCreditoPayment
-                                      ? 'Stock insuficiente'
-                                      : isEditing
-                                        ? 'Actualizar venta'
-                                        : 'Crear venta'}
+                                {isSubmitting ? (
+                                    <>
+                                        <Loader2 className="h-4 w-4 animate-spin" /> Guardando…
+                                    </>
+                                ) : stockBloquea ? (
+                                    'Stock insuficiente'
+                                ) : (
+                                    <>
+                                        <Check className="h-4 w-4" />
+                                        {isEditing ? 'Actualizar venta' : 'Crear venta'}
+                                    </>
+                                )}
                             </button>
-                        );
-                    })()}
+                        </div>
+                    </div>
                 </div>
             </form>
 

@@ -1,4 +1,4 @@
-import { AlertTriangle, Package, Warehouse, ChevronDown } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Loader2, Package } from 'lucide-react';
 import { useState } from 'react';
 
 interface AlertasStockProps {
@@ -12,7 +12,7 @@ interface AlertasStockProps {
             almacen: string;
             cantidad_actual: number;
             stock_minimo: number;
-            cantidad_almacenes: number;
+            cantidad_almacenes?: number;
             detalles_almacenes?: Array<{
                 almacen: string;
                 cantidad: number;
@@ -23,6 +23,9 @@ interface AlertasStockProps {
     className?: string;
 }
 
+const CONTENEDOR = 'overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+
 const formatearCantidad = (cantidad: number | string): string => {
     const num = typeof cantidad === 'string' ? parseFloat(cantidad) : cantidad;
     return Number.isInteger(num) ? num.toString() : num.toFixed(2).replace(/\.?0+$/, '');
@@ -31,8 +34,10 @@ const formatearCantidad = (cantidad: number | string): string => {
 export function AlertasStock({ alertas, loading = false, className = '' }: AlertasStockProps) {
     const [mostrarDetalles, setMostrarDetalles] = useState(false);
     const [mostrarTodos, setMostrarTodos] = useState(false);
-    const [productosCompletos, setProductosCompletos] = useState<any[]>([]);
+    const [productosCompletos, setProductosCompletos] = useState<AlertasStockProps['alertas']['productos_afectados']>([]);
     const [cargandoCompleto, setCargandoCompleto] = useState(false);
+
+    const totalAlertas = alertas.stock_bajo + alertas.stock_critico;
 
     const cargarProductosCompletos = async () => {
         if (productosCompletos.length > 0) {
@@ -46,9 +51,8 @@ export function AlertasStock({ alertas, loading = false, className = '' }: Alert
             const data = await response.json();
             setProductosCompletos(data.productos_afectados || []);
             setMostrarTodos(true);
-            console.log('✅ Alertas Stock Completo Cargadas:', data);
         } catch (error) {
-            console.error('❌ Error cargando alertas completas:', error);
+            console.error('Error cargando alertas completas:', error);
         } finally {
             setCargandoCompleto(false);
         }
@@ -56,140 +60,155 @@ export function AlertasStock({ alertas, loading = false, className = '' }: Alert
 
     if (loading) {
         return (
-            <div className={`rounded-lg border border-sidebar-border/70 bg-sidebar p-6 dark:border-sidebar-border ${className}`}>
-                <h3 className="mb-4 text-lg font-semibold text-neutral-900 dark:text-neutral-100">Alertas de Stock</h3>
-                <div className="animate-pulse space-y-4">
+            <div className={`${CONTENEDOR} p-4 ${className}`}>
+                <p className={EYEBROW}>Alertas de stock</p>
+                <div className="mt-3 animate-pulse space-y-2">
                     {[1, 2, 3].map((i) => (
-                        <div key={`alert-skeleton-${i}`} className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded bg-neutral-300 dark:bg-neutral-700"></div>
-                            <div className="flex-1">
-                                <div className="h-4 w-32 rounded bg-neutral-300 dark:bg-neutral-700"></div>
-                                <div className="mt-1 h-3 w-24 rounded bg-neutral-300 dark:bg-neutral-700"></div>
-                            </div>
-                        </div>
+                        <div key={`alert-skeleton-${i}`} className="h-6 rounded bg-slate-100 dark:bg-slate-800" />
                     ))}
                 </div>
             </div>
         );
     }
 
+    const productos = mostrarTodos ? productosCompletos : alertas.productos_afectados;
+    const abierto = mostrarDetalles || mostrarTodos;
+
     return (
-        <div className={`rounded-lg border border-sidebar-border/70 bg-sidebar p-6 dark:border-sidebar-border ${className}`}>
-            <div className="flex items-center justify-between">
+        <div className={`${CONTENEDOR} ${className}`}>
+            {/* Encabezado */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
                 <button
+                    type="button"
                     onClick={() => setMostrarDetalles(!mostrarDetalles)}
-                    className="flex-1 flex items-center justify-between hover:opacity-80 transition-opacity"
+                    aria-expanded={abierto}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
-                    <h3 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Alertas de Stock</h3>
-                    <div className="flex items-center gap-3">
-                        <div className="flex gap-2">
-                            {alertas.stock_critico > 0 && (
-                                <span className="flex items-center gap-1 rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
-                                    <AlertTriangle className="h-3 w-3" />
-                                    {alertas.stock_critico} crítico
-                                </span>
-                            )}
-                            {alertas.stock_bajo > 0 && (
-                                <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                                    <Package className="h-3 w-3" />
-                                    {alertas.stock_bajo} bajo
-                                </span>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
+                        <Package className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                        <p className={EYEBROW}>Alertas de stock</p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            {totalAlertas === 0 ? (
+                                <span className="text-xs text-slate-500 dark:text-slate-400">Todo el stock está en niveles adecuados</span>
+                            ) : (
+                                <>
+                                    {alertas.stock_critico > 0 && (
+                                        <span className="inline-flex items-center gap-1 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">
+                                            <AlertTriangle className="h-3 w-3" />
+                                            {alertas.stock_critico} crítico
+                                        </span>
+                                    )}
+                                    {alertas.stock_bajo > 0 && (
+                                        <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                                            {alertas.stock_bajo} bajo
+                                        </span>
+                                    )}
+                                </>
                             )}
                         </div>
-                        <ChevronDown className={`h-5 w-5 text-neutral-500 dark:text-neutral-400 transition-transform ${mostrarDetalles ? 'rotate-180' : ''}`} />
                     </div>
+                    <ChevronDown className={`ml-auto h-4 w-4 shrink-0 text-slate-400 transition-transform ${abierto ? 'rotate-180' : ''}`} />
                 </button>
 
-                <button
-                    onClick={cargarProductosCompletos}
-                    disabled={cargandoCompleto}
-                    className="ml-2 px-3 py-1 rounded text-xs font-medium bg-neutral-200 text-neutral-800 hover:bg-neutral-300 dark:bg-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-600 disabled:opacity-50 transition-colors"
-                    title={mostrarTodos ? 'Mostrar solo top 5' : 'Ver todos los productos con stock bajo'}
-                >
-                    {cargandoCompleto ? '⏳ Cargando...' : mostrarTodos ? 'Top 5' : `Ver todos (${alertas.stock_bajo + alertas.stock_critico})`}
-                </button>
+                {totalAlertas > 0 && (
+                    <button
+                        type="button"
+                        onClick={cargarProductosCompletos}
+                        disabled={cargandoCompleto}
+                        title={mostrarTodos ? 'Mostrar solo top 5' : 'Ver todos los productos con stock bajo'}
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                        {cargandoCompleto && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        {cargandoCompleto ? 'Cargando…' : mostrarTodos ? 'Top 5' : `Ver todos (${totalAlertas})`}
+                    </button>
+                )}
             </div>
 
-            {(mostrarDetalles || mostrarTodos) && (
-                <div className="mt-4">
-                    {(mostrarTodos ? productosCompletos : alertas.productos_afectados) && (mostrarTodos ? productosCompletos : alertas.productos_afectados).length > 0 ? (
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            {(mostrarTodos ? productosCompletos : alertas.productos_afectados).map((producto) => {
-                                const esCritico = producto.cantidad_actual <= producto.stock_minimo * 0.5;
+            {/* Detalle */}
+            {abierto && (
+                <div className="border-t border-slate-200 dark:border-slate-800">
+                    {productos && productos.length > 0 ? (
+                        <div className="max-h-[360px] overflow-auto">
+                            <table className="w-full text-xs tabular-nums">
+                                <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                                    <tr>
+                                        <th className="px-4 py-2 text-left font-medium">Producto</th>
+                                        <th className="px-4 py-2 text-left font-medium">Almacén</th>
+                                        <th className="px-4 py-2 text-right font-medium">Stock</th>
+                                        <th className="px-4 py-2 text-right font-medium">Mínimo</th>
+                                        <th className="w-32 px-4 py-2 text-left font-medium">Cobertura</th>
+                                        <th className="px-4 py-2 text-right font-medium">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    {productos.map((p) => {
+                                        const esCritico = p.cantidad_actual <= p.stock_minimo * 0.5;
+                                        const cobertura = p.stock_minimo > 0 ? Math.min(100, (p.cantidad_actual / p.stock_minimo) * 100) : 0;
+                                        const variosAlmacenes = (p.cantidad_almacenes ?? 0) > 1;
 
-                                return (
-                                    <div
-                                        key={`${producto.producto}-${producto.almacen}`}
-                                        className={`flex flex-col gap-2 rounded-lg border p-3 ${
-                                            esCritico
-                                                ? 'border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/20'
-                                                : 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20'
-                                        }`}
-                                    >
-                                        <div className="flex items-start gap-2">
-                                            <div className={`rounded p-1.5 ${esCritico ? 'bg-red-100 dark:bg-red-900/40' : 'bg-amber-100 dark:bg-amber-900/40'}`}>
-                                                {esCritico ? (
-                                                    <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400" />
-                                                ) : (
-                                                    <Package className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                                                )}
-                                            </div>
-                                            <div className="flex-1">
-                                                <div className="flex items-center gap-2">
-                                                    <p className="font-medium text-neutral-900 dark:text-neutral-100">{producto.producto}</p>
-                                                    {producto.sku && (
-                                                        <span className="text-xs px-2 py-0.5 rounded bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-300">
-                                                            {producto.sku}
-                                                        </span>
+                                        return (
+                                            <tr key={`${p.producto}-${p.almacen}`} className="align-top hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                                <td className="px-4 py-2">
+                                                    <p className="font-medium text-slate-900 dark:text-slate-100">{p.producto}</p>
+                                                    {(p.sku || p.id) && (
+                                                        <p className="text-[10px] text-slate-400 dark:text-slate-500">
+                                                            {p.sku && <span className="font-mono">{p.sku}</span>}
+                                                            {p.sku && p.id && ' · '}
+                                                            {p.id && `ID ${p.id}`}
+                                                        </p>
                                                     )}
-                                                </div>
-                                                <div className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400 mt-1">
-                                                    {producto.id && <span>ID: {producto.id}</span>}
-                                                    <Warehouse className="h-3 w-3" />
-                                                    <p>
-                                                        {producto.cantidad_almacenes && producto.cantidad_almacenes > 1
-                                                            ? `${producto.cantidad_almacenes} almacenes`
-                                                            : producto.almacen}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="border-t border-current border-opacity-10 pt-2">
-                                            <div className="flex items-center justify-between mb-2">
-                                                <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                                                    Stock Total: <span className="font-medium text-neutral-900 dark:text-neutral-100">{formatearCantidad(producto.cantidad_actual)}</span> {producto.stock_minimo > 0 ? `/ ${producto.stock_minimo}` : '(sin mínimo)'}
-                                                </p>
-                                                <span
-                                                    className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
-                                                        esCritico ? 'bg-red-200 text-red-700 dark:bg-red-900/40 dark:text-red-400' : 'bg-amber-200 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400'
-                                                    }`}
-                                                >
-                                                    {esCritico ? 'Crítico' : 'Bajo'}
-                                                </span>
-                                            </div>
-
-                                            {producto.detalles_almacenes && producto.detalles_almacenes.length > 1 && (
-                                                <div className="text-xs space-y-1 mt-2">
-                                                    <p className="font-medium text-neutral-700 dark:text-neutral-300">Desglose por almacén:</p>
-                                                    {producto.detalles_almacenes?.map((detalle) => (
-                                                        <div key={detalle.almacen} className="flex justify-between text-neutral-600 dark:text-neutral-400">
-                                                            <span>{detalle.almacen}:</span>
-                                                            <span className="font-medium">{formatearCantidad(detalle.cantidad)} u.</span>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                                                </td>
+                                                <td className="px-4 py-2 text-slate-600 dark:text-slate-400">
+                                                    {variosAlmacenes ? `${p.cantidad_almacenes} almacenes` : p.almacen}
+                                                    {p.detalles_almacenes && p.detalles_almacenes.length > 1 && (
+                                                        <ul className="mt-1 space-y-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                                            {p.detalles_almacenes.map((d) => (
+                                                                <li key={d.almacen} className="flex justify-between gap-3">
+                                                                    <span className="truncate">{d.almacen}</span>
+                                                                    <span className="font-medium">{formatearCantidad(d.cantidad)}</span>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-2 text-right font-semibold text-slate-900 dark:text-slate-100">
+                                                    {formatearCantidad(p.cantidad_actual)}
+                                                </td>
+                                                <td className="px-4 py-2 text-right text-slate-500 dark:text-slate-400">
+                                                    {p.stock_minimo > 0 ? formatearCantidad(p.stock_minimo) : '—'}
+                                                </td>
+                                                <td className="px-4 py-2">
+                                                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                                        <div
+                                                            className={`h-full rounded-full ${esCritico ? 'bg-rose-500' : 'bg-amber-500'}`}
+                                                            style={{ width: `${cobertura}%` }}
+                                                        />
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-2 text-right">
+                                                    <span
+                                                        className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                                            esCritico
+                                                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+                                                                : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                                                        }`}
+                                                    >
+                                                        {esCritico ? 'Crítico' : 'Bajo'}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
                         </div>
                     ) : (
-                        <div className="flex flex-col items-center gap-2 py-8 text-center">
-                            <Package className="h-12 w-12 text-neutral-400 dark:text-neutral-500" />
-                            <p className="text-neutral-600 dark:text-neutral-400">No hay alertas de stock</p>
-                            <p className="text-sm text-neutral-500 dark:text-neutral-400">Todos los productos tienen stock adecuado</p>
+                        <div className="flex flex-col items-center gap-1 py-8 text-center">
+                            <Package className="h-8 w-8 text-slate-300 dark:text-slate-600" />
+                            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">No hay alertas de stock</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Todos los productos tienen stock adecuado</p>
                         </div>
                     )}
                 </div>

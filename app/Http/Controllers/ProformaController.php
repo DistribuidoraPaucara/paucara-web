@@ -68,14 +68,19 @@ class ProformaController extends Controller
                 $query->whereDate('created_at', today());
             }
 
-            // Búsqueda general (ID, número, cliente)
+            // Búsqueda general (ID, número, cliente: nombre, razón social, NIT, teléfono, código)
+            // Sin distinguir mayúsculas: se compara todo en minúsculas.
             if ($request->filled('search')) {
-                $search = $request->search;
+                $search = '%' . mb_strtolower(trim($request->search)) . '%';
                 $query->where(function ($q) use ($search) {
-                    $q->where('id', 'like', "%{$search}%")
-                      ->orWhere('numero', 'like', "%{$search}%")
-                      ->orWhereHas('cliente', function ($q) use ($search) {
-                          $q->whereRaw('LOWER(nombre) like ?', ["%{$search}%"]);
+                    $q->whereRaw('CAST(id AS TEXT) like ?', [$search])
+                      ->orWhereRaw('LOWER(numero) like ?', [$search])
+                      ->orWhereHas('cliente', function ($c) use ($search) {
+                          $c->whereRaw('LOWER(nombre) like ?', [$search])
+                            ->orWhereRaw('LOWER(razon_social) like ?', [$search])
+                            ->orWhereRaw('LOWER(nit) like ?', [$search])
+                            ->orWhereRaw('LOWER(telefono) like ?', [$search])
+                            ->orWhereRaw('LOWER(codigo_cliente) like ?', [$search]);
                       });
                 });
             }

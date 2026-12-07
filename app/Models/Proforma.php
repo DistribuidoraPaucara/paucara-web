@@ -267,6 +267,16 @@ class Proforma extends Model
         return $this->estado === self::PENDIENTE;
     }
 
+    /**
+     * Anular = rechazar una proforma que todavía no se convirtió en venta.
+     * Se permite en BORRADOR, PENDIENTE, APROBADA y VENCIDA.
+     */
+    public function puedeAnularse(): bool
+    {
+        return in_array($this->estado, ['BORRADOR', self::PENDIENTE, self::APROBADA, self::VENCIDA], true)
+            && ! $this->venta()->exists();
+    }
+
     public function puedeConvertirseAVenta(): bool
     {
         return $this->estado === self::APROBADA && ! $this->venta;
@@ -402,7 +412,7 @@ class Proforma extends Model
     // Rechazar proforma
     public function rechazar(User $usuario, string $motivo): bool
     {
-        if (! $this->puedeRechazarse()) {
+        if (! $this->puedeAnularse()) {
             return false;
         }
 

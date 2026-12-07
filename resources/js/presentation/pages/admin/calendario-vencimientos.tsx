@@ -3,13 +3,13 @@ import AppLayout from '@/layouts/app-layout';
 import { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Filter } from 'lucide-react';
 import CalendarioVencimientosGrid from '@/presentation/components/admin/calendario-vencimientos-grid';
-import FiltrosVencimientos from '@/presentation/components/admin/filtros-vencimientos';
+import FiltrosVencimientos, { TIPOS_VENCIMIENTO_POR_DEFECTO } from '@/presentation/components/admin/filtros-vencimientos';
 import { format, addMonths, subMonths, parse } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 interface Vencimiento {
     id: number;
-    tipo: 'prestamo_cliente' | 'prestamo_evento' | 'prestamo_proveedor' | 'cuenta_por_cobrar';
+    tipo: 'prestamo_cliente' | 'prestamo_evento' | 'prestamo_proveedor' | 'cuenta_por_cobrar' | 'lote_producto' | 'proforma' | 'entrega';
     categoria: string;
     fecha: string;
     nombre: string;
@@ -29,8 +29,8 @@ export default function CalendarioVencimientos({ mesActual }: CalendarioVencimie
     const [mes, setMes] = useState<string>(mesActual);
     const [vencimientos, setVencimientos] = useState<Vencimiento[]>([]);
     const [loading, setLoading] = useState(false);
-    const [filtros, setFiltros] = useState({
-        tipo: ['prestamos', 'cuentas'],
+    const [filtros, setFiltros] = useState<{ tipo: string[]; estado: string[]; busqueda: string }>({
+        tipo: TIPOS_VENCIMIENTO_POR_DEFECTO,
         estado: [],
         busqueda: '',
     });

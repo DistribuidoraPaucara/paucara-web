@@ -616,6 +616,41 @@ class VentaService
     }
 
     /**
+     * Búsqueda libre del listado de ventas (input principal del Index y app móvil).
+     * - Número puro: folio exacto, número exacto, o NIT/teléfono/código exacto del cliente.
+     * - Texto: número de venta parcial o nombre/razón social/NIT/teléfono/código del cliente (sin mayúsculas).
+     */
+    public static function aplicarBusqueda($query, string $search)
+    {
+        $search = trim($search);
+        if ($search === '') {
+            return $query;
+        }
+
+        return $query->where(function ($subQuery) use ($search) {
+            if (ctype_digit($search)) {
+                $subQuery->where('id', '=', (int) $search)
+                    ->orWhere('numero', '=', $search)
+                    ->orWhereHas('cliente', fn($qCli) =>
+                        $qCli->where('nit', $search)
+                            ->orWhere('telefono', $search)
+                            ->orWhere('codigo_cliente', $search)
+                    );
+            } else {
+                $like = '%' . mb_strtolower($search) . '%';
+                $subQuery->whereRaw('LOWER(numero) like ?', [$like])
+                    ->orWhereHas('cliente', fn($qCli) =>
+                        $qCli->whereRaw('LOWER(nombre) like ?', [$like])
+                            ->orWhereRaw('LOWER(razon_social) like ?', [$like])
+                            ->orWhereRaw('LOWER(nit) like ?', [$like])
+                            ->orWhereRaw('LOWER(telefono) like ?', [$like])
+                            ->orWhereRaw('LOWER(codigo_cliente) like ?', [$like])
+                    );
+            }
+        });
+    }
+
+    /**
      * Listar ventas con paginación
      *
      * @param int $perPage
@@ -636,6 +671,8 @@ class VentaService
                 $filtros['busqueda_cliente'] ?? null,
                 $filtros['usuario_id'] ?? null,
                 $filtros['tipo_pago_id'] ?? null,
+                $filtros['excluir_tipo_pago_id'] ?? null,
+                $filtros['todas_fechas'] ?? null, // Pedido explícito de todas las fechas: paginar con total, sin tope de 200
                 $filtros['preventista_id'] ?? null,
                 $filtros['fecha_desde'] ?? null,
                 $filtros['fecha_hasta'] ?? null,
@@ -697,6 +734,10 @@ class VentaService
                 ->when($filtros['tipo_pago_id'] ?? null, fn($q, $tipoPagoId) =>
                     $q->where('tipo_pago_id', $tipoPagoId)  // ✅ NUEVO: Filtro por tipo de pago
                 )
+                ->when($filtros['excluir_tipo_pago_id'] ?? null, fn($q, $excluir) =>
+                    // Todos los tipos de pago menos uno (p. ej. sin CRÉDITO); conserva ventas sin tipo de pago
+                    $q->where(fn($qq) => $qq->whereNull('tipo_pago_id')->orWhere('tipo_pago_id', '!=', (int) $excluir))
+                )
                 ->when($filtros['preventista_id'] ?? null, fn($q, $preventistaId) =>
                     $q->where('preventista_id', $preventistaId)  // ✅ NUEVO (2026-03-01): Filtro por preventista
                 )
@@ -709,21 +750,7 @@ class VentaService
                 ->when($filtros['numero'] ?? null, fn($q, $numero) =>
                     $q->where('numero', 'like', '%' . $numero . '%')
                 )
-                ->when($filtros['search'] ?? null, fn($q, $search) =>
-                    $q->where(function ($subQuery) use ($search) {
-                        // Si el término es un número, buscar por ID exacto primero
-                        if (is_numeric($search)) {
-                            $subQuery->where('id', '=', (int)$search)
-                                ->orWhere('numero', '=', $search); // Búsqueda exacta por número
-                        } else {
-                            // Para términos no numéricos, buscar al inicio del número (más exacto que parcial)
-                            $subQuery->whereRaw('LOWER(numero) like ?', [strtolower($search) . '%'])
-                                ->orWhereHas('cliente', fn($qCli) =>
-                                    $qCli->whereRaw('LOWER(nombre) like ?', ['%' . strtolower($search) . '%'])
-                                );
-                        }
-                    })
-                )
+                ->when($filtros['search'] ?? null, fn($q, $search) => self::aplicarBusqueda($q, (string) $search))
                 ->when($filtros['monto_min'] ?? null, fn($q, $monto) =>
                     $q->where('total', '>=', $monto)
                 )

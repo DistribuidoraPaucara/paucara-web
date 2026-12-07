@@ -171,6 +171,7 @@ class LogisticaController extends Controller
         $tieneBusquedaOFilros = request()->filled('search')
             || $estadoExplicito
             || request()->hasAny([
+                'todas_fechas',
                 'localidad_id',
                 'tipo_entrega',
                 'politica_pago',
