@@ -91,7 +91,7 @@ RUN mkdir -p /out/seed /out/writable/bootstrap /out/writable/public/bootstrap \
 # =====================================================================
 # Etapa 3: compilar el frontend (node y node_modules solo existen aquí)
 # =====================================================================
-FROM node:24-alpine3.25@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS assets
+FROM node:26-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
