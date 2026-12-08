@@ -1,4 +1,5 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../wayfinder'
+import choferEntregas from './chofer-entregas'
 /**
 * @see \App\Http\Controllers\ReporteCargoListController::index
  * @see app/Http/Controllers/ReporteCargoListController.php:31

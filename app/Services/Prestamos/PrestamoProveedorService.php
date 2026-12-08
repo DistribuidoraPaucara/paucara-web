@@ -508,16 +508,21 @@ class PrestamoProveedorService
                     $cantidadDevuelta = $detalleData['cantidad_devuelta'] ?? 0;
                     $cantidadDañadaTotal = $detalleData['cantidad_dañada_total'] ?? 0;
 
-                    // ✅ SIMPLIFICADO: cantidad_devuelta es el TOTAL, cantidad_dañada_total es información dentro de ese total
-                    // Calcular cuánto ya ha sido devuelto previamente
-                    $cantidadYaDevuelta = $detalle->devolucionDetalles()
-                        ->sum('cantidad_devuelta');
+                    // Misma regla que préstamos de cliente/evento y que anularDevolucion():
+                    // cantidad_devuelta = unidades en BUEN ESTADO; cantidad_dañada_total va aparte.
+                    // Total que sale hacia el proveedor = buen estado + dañadas.
+                    $totalDevolucion = $cantidadDevuelta + $cantidadDañadaTotal;
+
+                    // Lo ya devuelto antes (sin contar devoluciones anuladas)
+                    $cantidadYaDevuelta = (int) $detalle->devolucionDetalles()
+                        ->whereHas('devolucion', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))
+                        ->sum(DB::raw('cantidad_devuelta + cantidad_dañada_total'));
 
                     $cantidadRestante = $detalle->cantidad_prestada - $cantidadYaDevuelta;
 
                     // Validar que no devuelve más de lo que queda
-                    if ($cantidadDevuelta > $cantidadRestante) {
-                        throw new \Exception("Cantidad a devolver ({$cantidadDevuelta}) excede cantidad restante ({$cantidadRestante})");
+                    if ($totalDevolucion > $cantidadRestante) {
+                        throw new \Exception("Cantidad a devolver ({$totalDevolucion}) excede cantidad restante ({$cantidadRestante})");
                     }
 
                     // Crear detalle de devolución
@@ -549,9 +554,9 @@ class PrestamoProveedorService
 
                         // Procesar devolución en stock
                         if ($stockAntes) {
-                            // ✅ Separar buenas de dañadas: solo las buenas van a sin_liquido
-                            $cantidadBuenas = $cantidadDevuelta - $cantidadDañadaTotal;
-                            $totalDevuelto = $cantidadDevuelta;
+                            // Solo las buenas vuelven a sin_liquido; la deuda con el proveedor baja por el total
+                            $cantidadBuenas = $cantidadDevuelta;
+                            $totalDevuelto = $totalDevolucion;
                             $stockAntes->update([
                                 'cantidad_disponible' => $stockAntes->cantidad_disponible, // ✅ No cambia
                                 'cantidad_sin_liquido' => $stockAntes->cantidad_sin_liquido + $cantidadBuenas,  // ✅ Solo buenas llegan vacías
@@ -566,13 +571,13 @@ class PrestamoProveedorService
                             'almacenes_prestables_id' => $almacenId,
                             'usuario_id' => Auth::id(),
                             'tipo' => 'SALIDA',
-                            'cantidad' => -$cantidadDevuelta,
+                            'cantidad' => -$totalDevolucion,
                             'cantidad_dañada_registrada' => $cantidadDañadaTotal,
                             'cantidad_dañada_total' => $cantidadDañadaTotal,
                             'disponible_anterior' => $disponibleAntes,
                             'disponible_posterior' => $disponibleAntes,
                             'cantidad_sin_liquido_anterior' => $sinLiquidoAntes,
-                            'cantidad_sin_liquido_posterior' => $sinLiquidoAntes + $cantidadBuenas,  // ✅ Solo buenas
+                            'cantidad_sin_liquido_posterior' => $sinLiquidoAntes + $cantidadDevuelta,  // Solo buenas
                             'prestamo_cliente_anterior' => $prestamoClienteAntes,
                             'prestamo_cliente_posterior' => $stockAntes->cantidad_cliente_deudor,
                             'prestamo_evento_anterior' => $prestamoEventoAntes,
@@ -591,8 +596,8 @@ class PrestamoProveedorService
                             'referencia_tipo' => 'DEVOLUCION_PROVEEDOR',
                             'referencia_id' => $devolucion->id,
                             'observaciones' => trim(
-                                'Devueltas: ' . $cantidadDevuelta .
-                                ($cantidadDañadaTotal > 0 ? ' | Información daño: ' . $cantidadDañadaTotal : '') .
+                                'Devueltas: ' . $totalDevolucion .
+                                ($cantidadDañadaTotal > 0 ? ' | Buenas: ' . $cantidadDevuelta . ' | Dañadas: ' . $cantidadDañadaTotal : '') .
                                 (!empty($datos['observaciones']) ? ' | ' . $datos['observaciones'] : '')
                             ),
                         ]);
@@ -615,7 +620,8 @@ class PrestamoProveedorService
                     // Calcular TOTAL DEVUELTO para actualizar estado
                     // IMPORTANTE: Incluir TANTO cantidad_devuelta como cantidad_dañada_total
                     $totalDevueltoAhora = $detalle->devolucionDetalles()
-                        ->sum(\DB::raw('cantidad_devuelta + cantidad_dañada_total'));
+                        ->whereHas('devolucion', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))
+                        ->sum(DB::raw('cantidad_devuelta + cantidad_dañada_total'));
 
                     // Actualizar estado del detalle
                     if ($totalDevueltoAhora >= $detalle->cantidad_prestada) {
@@ -898,6 +904,7 @@ class PrestamoProveedorService
 
                     $cantidadDevuelta = $detalleDevolucion->cantidad_devuelta;
                     $cantidadDañada = $detalleDevolucion->cantidad_dañada_total;
+                    $cantidadBuenas = $cantidadDevuelta; // cantidad_devuelta ya son solo las buenas
 
                     // Obtener stock actual
                     $stock = PrestableStock::where('prestable_id', $detallePrestamoProveedor->prestable_id)

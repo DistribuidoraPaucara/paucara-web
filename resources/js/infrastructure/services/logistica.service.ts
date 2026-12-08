@@ -800,6 +800,19 @@ export class LogisticaService implements BaseService<Entrega, AsignarEntregaData
             motivo_no_pago?: string;       // Razón si NO pagó
             // ✅ FASE 2: Foto de comprobante
             foto_comprobante?: string;     // Base64 foto del dinero o comprobante
+            // Tipo de confirmación (el backend no acepta 'CON_NOVEDAD': COMPLETA o la novedad concreta)
+            tipo_confirmacion?: 'COMPLETA' | 'RECHAZADO' | 'CLIENTE_CERRADO' | 'DEVOLUCION_PARCIAL' | 'NO_CONTACTADO';
+            tipo_novedad?: 'DEVOLUCION_PARCIAL' | 'RECHAZADO' | 'NO_CONTACTADO' | 'CLIENTE_CERRADO';
+            observaciones_logistica?: string;
+            es_credito?: boolean;
+            pagos?: Array<{ tipo_pago_id: Id; monto: number; referencia?: string }>;
+            productos_rechazados?: Array<{
+                producto_id: number;
+                producto_nombre: string;
+                cantidad: number;
+                precio_unitario: number;
+                subtotal: number;
+            }>;
         }
     ): Promise<ActionResponse<any>> {
         try {

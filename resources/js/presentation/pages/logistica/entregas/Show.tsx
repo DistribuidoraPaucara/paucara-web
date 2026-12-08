@@ -199,6 +199,8 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
     };
 
     const ventas = entrega.ventas ?? [];
+    // En el mapa solo las ventas vigentes: las anuladas/canceladas no se entregan (mismo criterio que la tabla)
+    const ventasMapa = ventas.filter((v: any) => v.es_vigente !== false);
     const totales = entrega.totales;
     const pesoEntrega = Number(entrega.peso_kg ?? 0) || ventas.reduce((s, v) => s + (Number(v.peso_estimado) || 0), 0);
     const fechaProg = fechaDia(entrega.fecha_programada);
@@ -242,7 +244,7 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        {ventas.length > 0 && (
+                        {ventasMapa.length > 0 && (
                             <button type="button" className={BTN_SEC} onClick={() => setMostrarUbicaciones(true)}>
                                 <MapPin className="h-4 w-4" /> Mapa
                             </button>
@@ -451,11 +453,11 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                 />
             )}
 
-            {ventas.length > 0 && (
+            {ventasMapa.length > 0 && (
                 <UbicacionesMultiplesModal
                     isOpen={mostrarUbicaciones}
                     onClose={() => setMostrarUbicaciones(false)}
-                    ubicaciones={ventas.map((venta: any) => ({
+                    ubicaciones={ventasMapa.map((venta: any) => ({
                         id: venta.direccion_cliente?.id || venta.id,
                         venta_id: venta.id,
                         venta_numero: venta.numero,

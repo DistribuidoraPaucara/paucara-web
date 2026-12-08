@@ -1,104 +1,70 @@
-import React, { useEffect, useState } from 'react';
-import AppLayout from '@/layouts/app-layout';
-import { AlertCircle } from 'lucide-react';
 import type { PrestamoCliente } from '@/domain/entities/prestamos';
 import prestamoProveedorService from '@/infrastructure/services/prestamo-proveedor.service';
+import AppLayout from '@/layouts/app-layout';
 import { RegistrarDevolucionGenerico } from '@/presentation/components/prestamos/RegistrarDevolucionGenerico';
+import { Head } from '@inertiajs/react';
+import { AlertCircle, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 interface Props {
     prestamoId: number;
 }
 
+/** Devolver al proveedor lo recibido en préstamo. */
 export default function RegistrarDevolucionProveedor({ prestamoId }: Props) {
     const [prestamo, setPrestamo] = useState<PrestamoCliente | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
     useEffect(() => {
-        cargarPrestamo();
+        let vigente = true;
+        setLoading(true);
+        setError('');
+        prestamoProveedorService
+            .getById(prestamoId)
+            // El formulario genérico tipa el préstamo como PrestamoCliente; los campos que usa son comunes
+            .then((data) => vigente && setPrestamo(data as unknown as PrestamoCliente))
+            .catch((err: unknown) => vigente && setError(err instanceof Error ? err.message : 'Error cargando el préstamo'))
+            .finally(() => vigente && setLoading(false));
+        return () => {
+            vigente = false;
+        };
     }, [prestamoId]);
 
-    const cargarPrestamo = async () => {
-        setLoading(true);
-        try {
-            const data = await prestamoProveedorService.getById(prestamoId);
-
-            console.log('%c📥 DATOS DEL BACKEND - PROVEEDOR', 'color: #0066cc; font-weight: bold; font-size: 14px');
-            console.log('%c=== CABECERA ===', 'color: #00aa00; font-weight: bold');
-            console.log({
-                id: data.id,
-                proveedor_id: data.proveedor_id,
-                proveedor: data.proveedor,
-                fecha_prestamo: data.fecha_prestamo,
-                estado: data.estado,
-            });
-
-            console.log('%c=== DETALLES ===', 'color: #00aa00; font-weight: bold');
-            console.log(`Total detalles: ${data.detalles?.length || 0}`);
-            if (data.detalles && data.detalles.length > 0) {
-                data.detalles.forEach((d: any, idx: number) => {
-                    console.log(`%c📦 Detalle ${idx + 1}:`, 'color: #ff6600; font-weight: bold', {
-                        id: d.id,
-                        prestable_id: d.prestable_id,
-                        prestable_nombre: d.prestable?.nombre,
-                        cantidad_prestada: d.cantidad_prestada,
-                        almacenes: d.almacenes?.map((a: any) => ({
-                            almacen_id: a.almacenes_prestables_id,
-                            almacen_nombre: a.almacen?.nombre,
-                            cantidad: a.cantidad,
-                        })),
-                        devolucionDetalles: d.devolucionDetalles?.map((dev: any) => ({
-                            id: dev.id,
-                            cantidad_devuelta: dev.cantidad_devuelta,
-                            cantidad_dañada_total: dev.cantidad_dañada_total,
-                        })),
-                    });
-                });
-            }
-
-            console.log('%c📄 OBJETO COMPLETO:', 'color: #ff6600; font-weight: bold');
-            console.log(data);
-
-            setPrestamo(data);
-        } catch (err: any) {
-            const msg = err.message || 'Error cargando préstamo';
-            setError(msg);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const registrarDevolucion = async (id: number, payload: any) => {
-        return prestamoProveedorService.registrarDevolucion(id, {
+    // El backend de proveedor descuenta del almacén de cabecera: solo recibe estos campos.
+    // cantidad_devuelta = buen estado; cantidad_dañada_total va aparte.
+    const registrarDevolucion = (id: number, payload: any) =>
+        prestamoProveedorService.registrarDevolucion(id, {
             fecha_devolucion: payload.fecha_devolucion,
             monto_cobrado_daño_total: payload.monto_cobrado_daño_total,
             observaciones: payload.observaciones,
             detalles: payload.detalles.map((d: any) => ({
-                prestamo_proveedor_detalle_id: d.prestamo_proveedor_detalle_id,  // ✅ CORREGIDO: usar correcto
+                prestamo_proveedor_detalle_id: d.prestamo_proveedor_detalle_id,
                 cantidad_devuelta: d.cantidad_devuelta,
                 cantidad_dañada_total: d.cantidad_dañada_total,
-                monto_cobrado_daño: d.monto_cobrado_daño,
             })),
         });
-    };
 
     if (loading) {
         return (
             <AppLayout>
-                <div className="p-6 text-center">
-                    <p className="text-gray-600 dark:text-gray-400">Cargando información...</p>
+                <Head title="Registrar devolución - Proveedor" />
+                <div className="flex flex-1 items-center justify-center gap-2 bg-slate-50/60 p-10 text-sm text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Cargando préstamo…
                 </div>
             </AppLayout>
         );
     }
 
-    if (!prestamo && error) {
+    if (!prestamo) {
         return (
             <AppLayout>
-                <div className="p-6">
-                    <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 px-4 py-3 rounded-lg flex items-center gap-3">
-                        <AlertCircle className="w-5 h-5" />
-                        <span>{error}</span>
+                <Head title="Registrar devolución - Proveedor" />
+                <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
+                    <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{error || 'No se pudo cargar el préstamo.'}</span>
                     </div>
                 </div>
             </AppLayout>
@@ -111,7 +77,7 @@ export default function RegistrarDevolucionProveedor({ prestamoId }: Props) {
             tipoDevolucion="proveedor"
             prestamoId={prestamoId}
             rutaRetorno="/prestamos/proveedores"
-            titulo="Registrar Devolución - Proveedor"
+            titulo="Registrar devolución - Proveedor"
             registrarDevolucionFn={registrarDevolucion}
         />
     );

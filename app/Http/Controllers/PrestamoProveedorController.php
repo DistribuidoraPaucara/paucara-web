@@ -224,7 +224,7 @@ class PrestamoProveedorController extends Controller
                 ], 403);
             }
 
-            // ✅ SIMPLIFICADO: cantidad_devuelta es el TOTAL, cantidad_dañada_total es solo información
+            // cantidad_devuelta = unidades en buen estado; cantidad_dañada_total va aparte (igual que cliente/evento)
             $validated = $request->validate([
                 'fecha_devolucion' => 'required|date',
                 'monto_cobrado_daño_total' => 'nullable|numeric|min:0',

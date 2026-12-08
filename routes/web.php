@@ -1090,6 +1090,8 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
             // ✅ NUEVO (2026-06-14): Reporte de entregas por chofer
             Route::get('chofer-entregas', [\App\Http\Controllers\EntregaController::class, 'reporteChoferEntregas'])
                 ->name('chofer-entregas');
+            Route::get('chofer-entregas/imprimir', [\App\Http\Controllers\EntregaReporteController::class, 'imprimirChoferEntregas'])
+                ->name('chofer-entregas.imprimir');
         });
     });
 

@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\EntregaReporteController::choferEntregas
- * @see app/Http/Controllers/EntregaReporteController.php:23
+ * @see app/Http/Controllers/EntregaReporteController.php:24
  * @route '/api/choferes/{chofer}/entregas-reporte'
  */
 export const choferEntregas = (args: { chofer: string | number } | [chofer: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ choferEntregas.definition = {
 
 /**
 * @see \App\Http\Controllers\EntregaReporteController::choferEntregas
- * @see app/Http/Controllers/EntregaReporteController.php:23
+ * @see app/Http/Controllers/EntregaReporteController.php:24
  * @route '/api/choferes/{chofer}/entregas-reporte'
  */
 choferEntregas.url = (args: { chofer: string | number } | [chofer: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -44,7 +44,7 @@ choferEntregas.url = (args: { chofer: string | number } | [chofer: string | numb
 
 /**
 * @see \App\Http\Controllers\EntregaReporteController::choferEntregas
- * @see app/Http/Controllers/EntregaReporteController.php:23
+ * @see app/Http/Controllers/EntregaReporteController.php:24
  * @route '/api/choferes/{chofer}/entregas-reporte'
  */
 choferEntregas.get = (args: { chofer: string | number } | [chofer: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -53,7 +53,7 @@ choferEntregas.get = (args: { chofer: string | number } | [chofer: string | numb
 })
 /**
 * @see \App\Http\Controllers\EntregaReporteController::choferEntregas
- * @see app/Http/Controllers/EntregaReporteController.php:23
+ * @see app/Http/Controllers/EntregaReporteController.php:24
  * @route '/api/choferes/{chofer}/entregas-reporte'
  */
 choferEntregas.head = (args: { chofer: string | number } | [chofer: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -63,7 +63,7 @@ choferEntregas.head = (args: { chofer: string | number } | [chofer: string | num
 
     /**
 * @see \App\Http\Controllers\EntregaReporteController::choferEntregas
- * @see app/Http/Controllers/EntregaReporteController.php:23
+ * @see app/Http/Controllers/EntregaReporteController.php:24
  * @route '/api/choferes/{chofer}/entregas-reporte'
  */
     const choferEntregasForm = (args: { chofer: string | number } | [chofer: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -73,7 +73,7 @@ choferEntregas.head = (args: { chofer: string | number } | [chofer: string | num
 
             /**
 * @see \App\Http\Controllers\EntregaReporteController::choferEntregas
- * @see app/Http/Controllers/EntregaReporteController.php:23
+ * @see app/Http/Controllers/EntregaReporteController.php:24
  * @route '/api/choferes/{chofer}/entregas-reporte'
  */
         choferEntregasForm.get = (args: { chofer: string | number } | [chofer: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -82,7 +82,7 @@ choferEntregas.head = (args: { chofer: string | number } | [chofer: string | num
         })
             /**
 * @see \App\Http\Controllers\EntregaReporteController::choferEntregas
- * @see app/Http/Controllers/EntregaReporteController.php:23
+ * @see app/Http/Controllers/EntregaReporteController.php:24
  * @route '/api/choferes/{chofer}/entregas-reporte'
  */
         choferEntregasForm.head = (args: { chofer: string | number } | [chofer: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -96,6 +96,84 @@ choferEntregas.head = (args: { chofer: string | number } | [chofer: string | num
         })
     
     choferEntregas.form = choferEntregasForm
-const EntregaReporteController = { choferEntregas }
+/**
+* @see \App\Http\Controllers\EntregaReporteController::imprimirChoferEntregas
+ * @see app/Http/Controllers/EntregaReporteController.php:64
+ * @route '/logistica/reportes/chofer-entregas/imprimir'
+ */
+export const imprimirChoferEntregas = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: imprimirChoferEntregas.url(options),
+    method: 'get',
+})
+
+imprimirChoferEntregas.definition = {
+    methods: ["get","head"],
+    url: '/logistica/reportes/chofer-entregas/imprimir',
+} satisfies RouteDefinition<["get","head"]>
+
+/**
+* @see \App\Http\Controllers\EntregaReporteController::imprimirChoferEntregas
+ * @see app/Http/Controllers/EntregaReporteController.php:64
+ * @route '/logistica/reportes/chofer-entregas/imprimir'
+ */
+imprimirChoferEntregas.url = (options?: RouteQueryOptions) => {
+    return imprimirChoferEntregas.definition.url + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\EntregaReporteController::imprimirChoferEntregas
+ * @see app/Http/Controllers/EntregaReporteController.php:64
+ * @route '/logistica/reportes/chofer-entregas/imprimir'
+ */
+imprimirChoferEntregas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: imprimirChoferEntregas.url(options),
+    method: 'get',
+})
+/**
+* @see \App\Http\Controllers\EntregaReporteController::imprimirChoferEntregas
+ * @see app/Http/Controllers/EntregaReporteController.php:64
+ * @route '/logistica/reportes/chofer-entregas/imprimir'
+ */
+imprimirChoferEntregas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
+    url: imprimirChoferEntregas.url(options),
+    method: 'head',
+})
+
+    /**
+* @see \App\Http\Controllers\EntregaReporteController::imprimirChoferEntregas
+ * @see app/Http/Controllers/EntregaReporteController.php:64
+ * @route '/logistica/reportes/chofer-entregas/imprimir'
+ */
+    const imprimirChoferEntregasForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+        action: imprimirChoferEntregas.url(options),
+        method: 'get',
+    })
+
+            /**
+* @see \App\Http\Controllers\EntregaReporteController::imprimirChoferEntregas
+ * @see app/Http/Controllers/EntregaReporteController.php:64
+ * @route '/logistica/reportes/chofer-entregas/imprimir'
+ */
+        imprimirChoferEntregasForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: imprimirChoferEntregas.url(options),
+            method: 'get',
+        })
+            /**
+* @see \App\Http\Controllers\EntregaReporteController::imprimirChoferEntregas
+ * @see app/Http/Controllers/EntregaReporteController.php:64
+ * @route '/logistica/reportes/chofer-entregas/imprimir'
+ */
+        imprimirChoferEntregasForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: imprimirChoferEntregas.url({
+                        [options?.mergeQuery ? 'mergeQuery' : 'query']: {
+                            _method: 'HEAD',
+                            ...(options?.query ?? options?.mergeQuery ?? {}),
+                        }
+                    }),
+            method: 'get',
+        })
+    
+    imprimirChoferEntregas.form = imprimirChoferEntregasForm
+const EntregaReporteController = { choferEntregas, imprimirChoferEntregas }
 
 export default EntregaReporteController
