@@ -1,14 +1,12 @@
 import type { PrestamoCliente } from '@/domain/entities/prestamos';
 import AppLayout from '@/layouts/app-layout';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
-import ModalAlmacenesDetalle from '@/presentation/components/modales/ModalAlmacenesDetalle';
-import { Button } from '@/presentation/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/presentation/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
 import ToastContainer from '@/presentation/components/ui/toast-container';
 import { useToast } from '@/presentation/hooks/useToast';
-import { Head } from '@inertiajs/react';
-import { AlertCircle } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { Head, Link } from '@inertiajs/react';
+import { AlertCircle, ArrowLeft, CheckCircle2, ChevronRight, Link2, Loader2, RotateCcw, Warehouse } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 
 export type TipoDevolucion = 'cliente' | 'evento' | 'proveedor';
 export type TipoDocumentoImpresion = 'devoluciones-cliente' | 'devoluciones-evento' | 'devoluciones-proveedor';
@@ -19,546 +17,365 @@ interface RegistrarDevolucionGenericoProps {
     prestamoId: number;
     rutaRetorno?: string;
     titulo?: string;
-    registrarDevolucionFn: (prestamoId: number, payload: any) => Promise<any>; // ✅ OBLIGATORIO
+    registrarDevolucionFn: (prestamoId: number, payload: any) => Promise<any>;
 }
 
-interface DevolucionData {
-    fecha_devolucion: string;
-    monto_cobrado_daño_total: number;
-    observaciones: string;
-    detalles: Array<{
-        [key: string]: any; // ✅ Permite propiedades dinámicas (prestamo_cliente_detalle_id, prestamo_evento_detalle_id, etc)
-        cantidad_devuelta?: number;
-        cantidad_dañada_total?: number;
-        cantidad_devuelta_original?: number;
-        devolucion_almacenes?: Array<{
-            almacenes_prestables_id: number;
-            cantidad_devuelta?: number;
-            cantidad_dañada_total?: number;
-        }>;
-    }>;
-}
-
-// ✅ NUEVO: Interfaz para rastrear devoluciones por almacén
+/** Reparto de una línea por almacén. cantidad_devuelta = unidades en buen estado (las dañadas van aparte). */
 interface DevolucionAlmacen {
     almacenes_prestables_id: number;
     cantidad_devuelta: number;
     cantidad_dañada_total: number;
 }
 
-// ✅ NUEVO: Helper para obtener el nombre dinámico de la propiedad según tipo de devolución
-function getDetalleIdKey(tipoDevolucion: TipoDevolucion): string {
-    switch (tipoDevolucion) {
-        case 'cliente':
-            return 'prestamo_cliente_detalle_id';
-        case 'evento':
-            return 'prestamo_evento_detalle_id';
-        case 'proveedor':
-            return 'prestamo_proveedor_detalle_id';
-        default:
-            return 'prestamo_cliente_detalle_id';
-    }
+/** Lo que el usuario ingresa por línea: total que vuelve y cuántas de esas llegan dañadas. */
+interface Linea {
+    total: number;
+    danadas: number;
 }
 
-// ✅ NUEVO: Helper para obtener el nombre de relación de devoluciones según tipo
-function getDevolucionRelationKey(tipoDevolucion: TipoDevolucion): string {
-    switch (tipoDevolucion) {
-        case 'cliente':
-            return 'devolucion_detalles'; // snake_case
-        case 'evento':
-            return 'devolucion_detalles'; // snake_case
-        case 'proveedor':
-            return 'devolucion_detalles'; // snake_case (Laravel serializa a snake_case)
-        default:
-            return 'devolucion_detalles';
-    }
+interface FilaReparto {
+    almacenes_prestables_id: number;
+    nombre: string;
+    prestado: number;
+    bueno: number;
+    danadas: number;
 }
 
-// ✅ NUEVO: Helper para obtener nombre y label dinámicos según tipo de préstamo
-function getContratanteInfo(prestamo: any, tipoDevolucion: TipoDevolucion): { nombre: string; label: string } {
-    switch (tipoDevolucion) {
-        case 'cliente':
-            return {
-                nombre: prestamo.cliente?.nombre || prestamo.cliente?.razon_social || '—',
-                label: 'Cliente',
-            };
-        case 'evento':
-            return {
-                nombre: prestamo.nombre_evento || '—',
-                label: 'Evento',
-            };
-        case 'proveedor':
-            return {
-                nombre: prestamo.proveedor?.nombre || prestamo.proveedor?.razon_social || '—',
-                label: 'Proveedor',
-            };
-        default:
-            return {
-                nombre: prestamo.cliente?.nombre || '—',
-                label: 'Cliente',
-            };
+/* ─── Estilos ─── */
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const LABEL = 'mb-1 block text-[13px] font-medium text-slate-600 dark:text-slate-300';
+const INPUT =
+    'h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:[color-scheme:dark] dark:focus:ring-slate-800 dark:disabled:bg-slate-900';
+const NUM_INPUT = `${INPUT.replace('w-full ', '')} w-24 px-2 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`;
+const BTN_SEC =
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+const BTN_PRI =
+    'inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
+const BTN_MINI =
+    'inline-flex h-7 items-center gap-1 rounded-md border whitespace-nowrap border-slate-200 px-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800';
+const TH = 'px-3 py-2 text-left text-[12px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
+const TD = 'px-3 py-2.5 align-top';
+
+const PILL = {
+    emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20',
+    rose: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/20',
+    slate: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-400/20',
+};
+const Pill = ({ tone, children }: { tone: keyof typeof PILL; children: React.ReactNode }) => (
+    <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[tone]}`}>
+        {children}
+    </span>
+);
+
+const n = (v: number) => Number(v || 0).toLocaleString('es-BO');
+const bs = (v: number) => `Bs ${Number(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const entero = (v: string) => {
+    const x = parseInt(v, 10);
+    return Number.isFinite(x) && x > 0 ? x : 0;
+};
+const hoyLocal = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+function getDetalleIdKey(tipo: TipoDevolucion): string {
+    if (tipo === 'evento') return 'prestamo_evento_detalle_id';
+    if (tipo === 'proveedor') return 'prestamo_proveedor_detalle_id';
+    return 'prestamo_cliente_detalle_id';
+}
+
+function getContratanteInfo(prestamo: any, tipo: TipoDevolucion): { nombre: string; label: string } {
+    if (tipo === 'evento') return { nombre: prestamo.nombre_evento || '—', label: 'Evento' };
+    if (tipo === 'proveedor') return { nombre: prestamo.proveedor?.nombre || prestamo.proveedor?.razon_social || '—', label: 'Proveedor' };
+    return { nombre: prestamo.cliente?.nombre || prestamo.cliente?.razon_social || '—', label: 'Cliente' };
+}
+
+const ETIQUETA_LISTA: Record<TipoDevolucion, string> = {
+    cliente: 'Préstamos de clientes',
+    evento: 'Préstamos de eventos',
+    proveedor: 'Préstamos de proveedores',
+};
+
+const esAnulada = (estado: unknown) => String(estado || '').toUpperCase() === 'ANULADA';
+
+/**
+ * Unidades ya devueltas por detalle (buen estado + dañadas), sin contar devoluciones anuladas.
+ * Prefiere prestamo.devoluciones[].detalles[]; si no viene, usa detalle.devolucion_detalles.
+ */
+function calcularYaDevuelto(prestamo: any, detalleIdKey: string): Map<number, number> {
+    const mapa = new Map<number, number>();
+    const sumar = (id: number, det: any) =>
+        mapa.set(id, (mapa.get(id) || 0) + Number(det?.cantidad_devuelta || 0) + Number(det?.cantidad_dañada_total || 0));
+
+    const devs = prestamo?.devoluciones;
+    if (Array.isArray(devs) && devs.length > 0 && devs.every((d: any) => Array.isArray(d?.detalles))) {
+        for (const dev of devs) {
+            if (esAnulada(dev?.estado)) continue;
+            for (const det of dev.detalles) {
+                const id = Number(det?.[detalleIdKey] ?? 0);
+                if (id) sumar(id, det);
+            }
+        }
+        return mapa;
     }
+
+    for (const detalle of prestamo?.detalles || []) {
+        const lista = detalle.devolucion_detalles ?? detalle.devolucionDetalles ?? [];
+        for (const dd of lista) {
+            const padre = dd.devolucion ?? dd.devolucion_cliente ?? dd.devolucion_evento ?? dd.devolucion_proveedor;
+            if (esAnulada(padre?.estado) || esAnulada(dd.estado)) continue;
+            sumar(detalle.id, dd);
+        }
+    }
+    return mapa;
+}
+
+function obtenerMontoDanioTotal(detalle: any): number {
+    const precios = Array.isArray(detalle?.prestable?.precios) ? detalle.prestable.precios : [];
+    const precioDanio = precios.find((p: any) => {
+        const t = String(p?.tipo_precio || '')
+            .toUpperCase()
+            .replace(/\s+/g, '_');
+        return t === 'DAÑO_TOTAL' || (t.includes('DAÑO') && t.includes('TOTAL'));
+    });
+    if (precioDanio?.valor != null) return Number(precioDanio.valor) || 0;
+
+    const condiciones = detalle?.prestable?.condiciones;
+    if (!condiciones) return 0;
+    if (Array.isArray(condiciones)) {
+        const activa = condiciones.find((c: any) => Boolean(c?.activo)) || condiciones[0];
+        return Number(activa?.monto_daño_total || 0);
+    }
+    return Number(condiciones?.monto_daño_total || 0);
+}
+
+/**
+ * Reparte el total FIFO entre los almacenes del detalle (hasta lo prestado en cada uno) y
+ * asigna las dañadas empezando por el último almacén. cantidad_devuelta queda en buen estado.
+ */
+function distribuirFifo(almacenes: any[], bueno: number, danadas: number): DevolucionAlmacen[] {
+    if (!almacenes?.length) return [];
+    const out: DevolucionAlmacen[] = [];
+    let resto = bueno + danadas;
+    for (const a of almacenes) {
+        if (resto <= 0) break;
+        const c = Math.min(resto, Number(a.cantidad || 0));
+        if (c <= 0) continue;
+        out.push({ almacenes_prestables_id: a.almacenes_prestables_id, cantidad_devuelta: c, cantidad_dañada_total: 0 });
+        resto -= c;
+    }
+    if (out.length === 0) {
+        out.push({ almacenes_prestables_id: almacenes[0].almacenes_prestables_id, cantidad_devuelta: resto, cantidad_dañada_total: 0 });
+    } else if (resto > 0) {
+        out[out.length - 1].cantidad_devuelta += resto;
+    }
+    let d = danadas;
+    for (let i = out.length - 1; i >= 0 && d > 0; i--) {
+        const m = Math.min(d, out[i].cantidad_devuelta);
+        out[i].cantidad_devuelta -= m;
+        out[i].cantidad_dañada_total += m;
+        d -= m;
+    }
+    return out;
 }
 
 export function RegistrarDevolucionGenerico({
-    prestamo: initialPrestamo,
+    prestamo,
     tipoDevolucion,
     prestamoId,
     rutaRetorno = '/prestamos/clientes',
-    titulo = 'Registrar Devolución',
+    titulo = 'Registrar devolución',
     registrarDevolucionFn,
 }: RegistrarDevolucionGenericoProps) {
     const { toasts, removeToast, error: toastError, success: toastSuccess } = useToast();
-
-    // ✅ NUEVO: Obtener nombres dinámicos de propiedades
     const detalleIdKey = getDetalleIdKey(tipoDevolucion);
-    const devolucionRelationKey = getDevolucionRelationKey(tipoDevolucion);
+    // En proveedor el backend descuenta todo del almacén de cabecera: no hay reparto por almacén
+    const esProveedor = tipoDevolucion === 'proveedor';
+    const p = prestamo as any;
 
-    const [prestamo, setPrestamo] = useState<PrestamoCliente | null>(initialPrestamo);
+    const [fecha, setFecha] = useState(hoyLocal());
+    const [observaciones, setObservaciones] = useState('');
+    const [lineas, setLineas] = useState<Record<number, Linea>>({});
+    const [reparto, setReparto] = useState<Record<number, DevolucionAlmacen[]>>({});
+    const [montoManual, setMontoManual] = useState<number | null>(null);
     const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState('');
     const [devolucionCreada, setDevolucionCreada] = useState<any>(null);
     const [modalImpresionOpen, setModalImpresionOpen] = useState(false);
 
-    // ✅ NUEVO: Estados para modal de almacenes en devoluciones
-    const [mostrarModalAlmacenes, setMostrarModalAlmacenes] = useState(false);
-    const [mostrarModalDanados, setMostrarModalDanados] = useState(false);
-    const [detalleEnEdicion, setDetalleEnEdicion] = useState<any>(null);
-    const [indexDetalleEnEdicion, setIndexDetalleEnEdicion] = useState<number | null>(null);
-    const [devolucionesAlmacenes, setDevolucionesAlmacenes] = useState<Map<number, DevolucionAlmacen[]>>(new Map());
-    const [devolucionesDanados, setDevolucionesDanados] = useState<
-        Map<number, Array<{ almacenes_prestables_id: number; cantidad_dañada_total: number }>>
-    >(new Map());
+    // Diálogo de reparto por almacén
+    const [repartoDetalle, setRepartoDetalle] = useState<any>(null);
+    const [filasReparto, setFilasReparto] = useState<FilaReparto[]>([]);
 
-    const [devolucionData, setDevolucionData] = useState<DevolucionData>({
-        fecha_devolucion: new Date().toISOString().split('T')[0],
-        monto_cobrado_daño_total: 0,
-        observaciones: '',
-        detalles: [],
-    });
+    const detalles: any[] = useMemo(() => p?.detalles || [], [p]);
+    const yaDevuelto = useMemo(() => calcularYaDevuelto(p, detalleIdKey), [p, detalleIdKey]);
 
-    // ✅ Nuevo: Rastrear si el usuario ha editado manualmente el monto
-    const [montoEditadoManualmente, setMontoEditadoManualmente] = useState(false);
+    const pendienteDe = (det: any) => Math.max(0, Number(det.cantidad_prestada || 0) - (yaDevuelto.get(det.id) || 0));
+    const embaseDe = (det: any) =>
+        det?.prestable?.tipo === 'CANASTILLA' ? detalles.find((d) => d.prestable?.prestable_relacionado_id === det.prestable_id) : undefined;
+    const canastillaDe = (det: any) => detalles.find((c) => embaseDe(c)?.id === det.id);
+    const lineaDe = (id: number): Linea => lineas[id] ?? { total: 0, danadas: 0 };
 
-    useEffect(() => {
-        if (prestamo?.detalles) {
-            // ✅ MODIFICADO: NO auto-llenar almacenes
-            // El usuario debe seleccionar explícitamente los almacenes en el modal
-            // Si no selecciona, enviaremos devolucion_almacenes: [] (vacío)
-
-            setDevolucionData((prev) => ({
-                ...prev,
-                detalles: prestamo.detalles.map((d: any) => ({
-                    [detalleIdKey]: d.id, // ✅ DINÁMICO según tipo de devolución
-                    cantidad_devuelta: 0,
-                    cantidad_dañada_total: 0,
-                    cantidad_devuelta_original: 0,
-                })),
-            }));
+    /** Aplica total/dañadas a una línea (acotado al pendiente) y sincroniza el embase si es canastilla. */
+    const aplicar = (prev: Record<number, Linea>, det: any, total: number, danadas: number) => {
+        const next = { ...prev };
+        const t = Math.min(Math.max(0, total), pendienteDe(det));
+        const d = Math.min(Math.max(0, danadas), t);
+        next[det.id] = { total: t, danadas: d };
+        const emb = embaseDe(det);
+        const cap = Number(det.prestable?.capacidad || 0);
+        let embaseExacto = false;
+        if (emb && cap > 0) {
+            const et = Math.min(t * cap, pendienteDe(emb));
+            next[emb.id] = { total: et, danadas: Math.min(d * cap, et) };
+            embaseExacto = et === t * cap;
         }
-    }, [prestamo]);
-
-    // ✅ NUEVO: Funciones para manejar almacenes de devolución
-    const handleEditarAlmacenesDev = (detalleIndex: number, detallePrestamo: any) => {
-        // ✅ NUEVO: Solo abrir modal si hay MÚLTIPLES almacenes
-        const cantidadAlmacenes = detallePrestamo.almacenes?.length || 0;
-        if (cantidadAlmacenes <= 1) {
-            console.log('ℹ️ Solo hay 1 almacén, no es necesario abrir modal');
-            return;
-        }
-
-        setIndexDetalleEnEdicion(detalleIndex);
-        setDetalleEnEdicion(detallePrestamo);
-
-        // Cargar almacenes existentes de devolución si existen
-        const almacenesExistentes = devolucionesAlmacenes.get(detallePrestamo.id) || [];
-
-        // ✅ NUEVO: Calcular cantidad PENDIENTE (no total)
-        // ✅ Backend envía devolucionDetalles (camelCase) en la relación
-        // ✅ Filtrar SOLO devoluciones ACTIVAS (excluir anuladas) - case insensitive
-        // ✅ El estado está en dev.devolucion.estado (relación padre)
-        const devolucionesActivas = detallePrestamo.devolucionDetalles?.filter((dev: any) => dev.devolucion?.estado?.toUpperCase() !== 'ANULADA') || [];
-        const cantidadYaDevuelta =
-            devolucionesActivas.reduce(
-                (sum: number, dev: any) => sum + (dev.cantidad_devuelta || 0) + (dev.cantidad_dañada_total || 0),
-                0,
-            ) || 0;
-        const cantidadPendiente = (detallePrestamo.cantidad_prestada || 0) - cantidadYaDevuelta;
-
-        console.log('🔓 Modal de Devolución Abierto (MÚLTIPLES ALMACENES):', {
-            detalleId: detallePrestamo.id,
-            cantidad_almacenes: cantidadAlmacenes,
-            cantidad_total: detallePrestamo.cantidad_prestada,
-            cantidad_ya_devuelta: cantidadYaDevuelta,
-            cantidad_pendiente: cantidadPendiente,
-            almacenesExistentes,
-            almacenesDisponibles: detallePrestamo.almacenes || [],
-        });
-
-        setMostrarModalAlmacenes(true);
+        return { next, emb, cap, embaseExacto };
     };
 
-    // ✅ NUEVO: Handler para editar dañados por almacén
-    const handleEditarDanados = (detalleIndex: number, detallePrestamo: any) => {
-        const cantidadAlmacenes = detallePrestamo.almacenes?.length || 0;
-        if (cantidadAlmacenes <= 1) {
-            console.log('ℹ️ Solo hay 1 almacén para dañados');
-            return;
+    const setLinea = (det: any, total: number, danadas: number) => {
+        const { next, emb } = aplicar(lineas, det, total, danadas);
+        setLineas(next);
+        // Un reparto manual deja de cuadrar si cambian las cantidades: vuelve al reparto automático
+        if (reparto[det.id] || (emb && reparto[emb.id])) {
+            setReparto((r) => {
+                const c = { ...r };
+                delete c[det.id];
+                if (emb) delete c[emb.id];
+                return c;
+            });
         }
-
-        setIndexDetalleEnEdicion(detalleIndex);
-        setDetalleEnEdicion(detallePrestamo);
-        setMostrarModalDanados(true);
     };
 
-    const handleGuardarDanados = (dañadosPorAlmacen: Array<{ almacenes_prestables_id: number; cantidad_dañada_total: number }>) => {
-        if (indexDetalleEnEdicion !== null && detalleEnEdicion) {
-            const detalleId = detalleEnEdicion.id;
-            const nuevosMapa = new Map(devolucionesDanados);
+    const devolverTodo = () => {
+        let next = { ...lineas };
+        for (const det of detalles) {
+            if (canastillaDe(det)) continue; // lo sincroniza su canastilla
+            next = aplicar(next, det, pendienteDe(det), lineaDe(det.id).danadas).next;
+        }
+        setLineas(next);
+        setReparto({});
+    };
 
-            // ✅ Filtrar valores undefined del array disperso
-            const dañadosLimpios = dañadosPorAlmacen.filter((d) => d !== undefined && d !== null);
+    const limpiar = () => {
+        setLineas({});
+        setReparto({});
+        setMontoManual(null);
+    };
 
-            // Guardar dañados para este detalle
-            nuevosMapa.set(detalleId, dañadosLimpios);
-            setDevolucionesDanados(nuevosMapa);
-
-            // Actualizar cantidad en devolucionData
-            const dañadaTotal = dañadosLimpios.reduce((sum, a) => sum + (a?.cantidad_dañada_total || 0), 0);
-
-            // ✅ NUEVO: Ajustar almacenes de devolución restando los dañados
-            const almacenesActuales = devolucionesAlmacenes.get(detalleId) || [];
-            const almacenesAjustados = almacenesActuales.map((alm) => {
-                const dañoAlmacen = dañadosLimpios.find((d) => d.almacenes_prestables_id === alm.almacenes_prestables_id);
-                const cantidadDañada = dañoAlmacen?.cantidad_dañada_total || 0;
-                const cantidadDevueltaAjustada = Math.max(0, alm.cantidad_devuelta - cantidadDañada);
-
+    /* ─── Reparto por almacén ─── */
+    const abrirReparto = (det: any) => {
+        const actual = reparto[det.id];
+        const l = lineaDe(det.id);
+        const auto = actual ?? (l.total > 0 ? distribuirFifo(det.almacenes, l.total - l.danadas, l.danadas) : []);
+        setFilasReparto(
+            (det.almacenes || []).map((a: any) => {
+                const x = auto.find((r) => Number(r.almacenes_prestables_id) === Number(a.almacenes_prestables_id));
                 return {
-                    ...alm,
-                    cantidad_devuelta: cantidadDevueltaAjustada,
+                    almacenes_prestables_id: a.almacenes_prestables_id,
+                    nombre: a.almacen?.nombre || `Almacén #${a.almacenes_prestables_id}`,
+                    prestado: Number(a.cantidad || 0),
+                    bueno: x?.cantidad_devuelta || 0,
+                    danadas: x?.cantidad_dañada_total || 0,
                 };
-            });
-
-            // Actualizar almacenes ajustados
-            const mapAlmacenesActualizado = new Map(devolucionesAlmacenes);
-            mapAlmacenesActualizado.set(detalleId, almacenesAjustados);
-            setDevolucionesAlmacenes(mapAlmacenesActualizado);
-
-            // Actualizar devolucionData con cantidades ajustadas
-            const cantidadDevueltaAjustadaTotal = almacenesAjustados.reduce((sum, a) => sum + a.cantidad_devuelta, 0);
-
-            setDevolucionData((prev) => ({
-                ...prev,
-                detalles: prev.detalles.map((d) =>
-                    d[detalleIdKey] === detalleId
-                        ? {
-                              ...d,
-                              cantidad_devuelta: cantidadDevueltaAjustadaTotal,
-                              cantidad_dañada_total: dañadaTotal,
-                              devolucion_almacenes: almacenesAjustados,
-                          }
-                        : d,
-                ),
-            }));
-
-            console.log('✅ Dañados por almacén guardados (con ajuste automático):', {
-                detalleId,
-                dañados: dañadosLimpios,
-                almacenesAjustados,
-                cantidadDevueltaAjustada: cantidadDevueltaAjustadaTotal,
-            });
-
-            setMostrarModalDanados(false);
-            setDetalleEnEdicion(null);
-            setIndexDetalleEnEdicion(null);
-        }
+            }),
+        );
+        setRepartoDetalle(det);
     };
 
-    const handleGuardarAlmacenesDev = (almacenesSeleccionados: DevolucionAlmacen[]) => {
-        if (indexDetalleEnEdicion !== null && detalleEnEdicion) {
-            const detalleId = detalleEnEdicion.id;
-            const nuevosMapa = new Map(devolucionesAlmacenes);
+    const repartoTotal = filasReparto.reduce((s, f) => s + f.bueno + f.danadas, 0);
+    const repartoDanadas = filasReparto.reduce((s, f) => s + f.danadas, 0);
+    const repartoPendiente = repartoDetalle ? pendienteDe(repartoDetalle) : 0;
+    const repartoExcedeAlmacen = filasReparto.some((f) => f.bueno + f.danadas > f.prestado);
+    const repartoValido = repartoTotal > 0 && repartoTotal <= repartoPendiente && !repartoExcedeAlmacen;
 
-            // Guardar almacenes para este detalle
-            nuevosMapa.set(detalleId, almacenesSeleccionados);
-            setDevolucionesAlmacenes(nuevosMapa);
-
-            // Actualizar cantidad en devolucionData
-            const cantidadTotal = almacenesSeleccionados.reduce((sum, a) => sum + a.cantidad_devuelta, 0);
-            const dañadaTotal = almacenesSeleccionados.reduce((sum, a) => sum + a.cantidad_dañada_total, 0);
-
-            // ✅ NUEVO: Si es CANASTILLA, actualizar EMBASE relacionado automáticamente
-            let detallesActualizados = devolucionData.detalles.map((d) => d);
-
-            // Actualizar la canastilla por ID, no por índice
-            detallesActualizados = detallesActualizados.map((d) =>
-                d[detalleIdKey] === detalleId
-                    ? {
-                          ...d,
-                          cantidad_devuelta: cantidadTotal,
-                          cantidad_dañada_total: dañadaTotal,
-                          devolucion_almacenes: almacenesSeleccionados,
-                      }
-                    : d,
-            );
-
-            if (detalleEnEdicion.prestable?.tipo === 'CANASTILLA') {
-                const capacidadCanastilla = detalleEnEdicion.prestable?.capacidad || 0;
-                const embaseRelacionado = prestamo?.detalles?.find(
-                    (d: any) => d.prestable?.prestable_relacionado_id === detalleEnEdicion.prestable_id,
-                );
-
-                if (embaseRelacionado) {
-                    const cantidadEmbasesDevuelta = cantidadTotal * capacidadCanastilla;
-                    const dañaEmbasesTotal = dañadaTotal * capacidadCanastilla;
-
-                    // Crear almacenes de devolución para embases (mismos almacenes que canastilla)
-                    const almacenesEmbase: DevolucionAlmacen[] = almacenesSeleccionados.map((a) => ({
-                        almacenes_prestables_id: a.almacenes_prestables_id,
-                        cantidad_devuelta: Math.round((a.cantidad_devuelta / (cantidadTotal || 1)) * cantidadEmbasesDevuelta) || 0,
-                        cantidad_dañada_total: Math.round((a.cantidad_dañada_total / (dañadaTotal || 1)) * dañaEmbasesTotal) || 0,
+    const guardarReparto = () => {
+        const det = repartoDetalle;
+        if (!det || !repartoValido) return;
+        const filas = filasReparto
+            .filter((f) => f.bueno + f.danadas > 0)
+            .map((f) => ({ almacenes_prestables_id: f.almacenes_prestables_id, cantidad_devuelta: f.bueno, cantidad_dañada_total: f.danadas }));
+        const { next, emb, cap, embaseExacto } = aplicar(lineas, det, repartoTotal, repartoDanadas);
+        setLineas(next);
+        setReparto((r) => {
+            const c = { ...r, [det.id]: filas };
+            if (emb) {
+                if (embaseExacto)
+                    c[emb.id] = filas.map((f) => ({
+                        almacenes_prestables_id: f.almacenes_prestables_id,
+                        cantidad_devuelta: f.cantidad_devuelta * cap,
+                        cantidad_dañada_total: f.cantidad_dañada_total * cap,
                     }));
-
-                    // Guardar almacenes para embase también
-                    nuevosMapa.set(embaseRelacionado.id, almacenesEmbase);
-                    setDevolucionesAlmacenes(nuevosMapa);
-
-                    // Actualizar embase en devolucionData por ID
-                    detallesActualizados = detallesActualizados.map((d) =>
-                        d[detalleIdKey] === embaseRelacionado.id
-                            ? {
-                                  ...d,
-                                  cantidad_devuelta: cantidadEmbasesDevuelta,
-                                  cantidad_dañada_total: dañaEmbasesTotal,
-                                  devolucion_almacenes: almacenesEmbase,
-                              }
-                            : d,
-                    );
-
-                    console.log('✅ Canastilla + Embases actualizados:', {
-                        canastilla_id: detalleId,
-                        canastilla: detalleEnEdicion.prestable?.nombre,
-                        cantidad_canastilla: cantidadTotal,
-                        embase_id: embaseRelacionado.id,
-                        embases: embaseRelacionado.prestable?.nombre,
-                        cantidad_embases: cantidadEmbasesDevuelta,
-                        almacenes: almacenesSeleccionados,
-                    });
-                }
+                else delete c[emb.id];
             }
-
-            setDevolucionData((prev) => ({
-                ...prev,
-                detalles: detallesActualizados,
-            }));
-
-            console.log('✅ Almacenes de devolución guardados:', {
-                detalleId,
-                almacenes: almacenesSeleccionados,
-            });
-
-            setMostrarModalAlmacenes(false);
-            setDetalleEnEdicion(null);
-            setIndexDetalleEnEdicion(null);
-        }
-    };
-
-    const obtenerMontoDanioTotal = (detalle: any): number => {
-        const precios = Array.isArray(detalle?.prestable?.precios) ? detalle.prestable.precios : [];
-        const precioDanio = precios.find((p: any) => {
-            const tipoPrecio = String(p?.tipo_precio || '')
-                .toUpperCase()
-                .replace(/\s+/g, '_');
-            return tipoPrecio === 'DAÑO_TOTAL' || (tipoPrecio.includes('DAÑO') && tipoPrecio.includes('TOTAL'));
+            return c;
         });
-        if (precioDanio?.valor != null) {
-            return Number(precioDanio.valor) || 0;
-        }
-
-        const condiciones = detalle?.prestable?.condiciones;
-        if (!condiciones) return 0;
-
-        if (Array.isArray(condiciones)) {
-            const condicionActiva = condiciones.find((c: any) => Boolean(c?.activo)) || condiciones?.[0];
-            return Number(condicionActiva?.monto_daño_total || 0);
-        }
-
-        return Number(condiciones?.monto_daño_total || 0);
+        setRepartoDetalle(null);
     };
 
-    // Calcular monto total de daños cuando cambian los detalles (SOLO si no fue editado manualmente)
-    useEffect(() => {
-        if (!prestamo || montoEditadoManualmente) return;
-
-        const montoTotalDanios = devolucionData.detalles.reduce((sum, det) => {
-            const detallePrestamo = prestamo.detalles?.find((d: any) => d.id === det[detalleIdKey]);
-            const montoDanioUnitario = obtenerMontoDanioTotal(detallePrestamo);
-            return sum + Number(det.cantidad_dañada_total || 0) * montoDanioUnitario;
-        }, 0);
-
-        if (Number(devolucionData.monto_cobrado_daño_total) !== Number(montoTotalDanios)) {
-            setDevolucionData((prev) => ({
-                ...prev,
-                monto_cobrado_daño_total: Number(montoTotalDanios.toFixed(2)),
-            }));
+    /* ─── Totales ─── */
+    const montoAuto = useMemo(
+        () => Number(detalles.reduce((s, det) => s + lineaDe(det.id).danadas * obtenerMontoDanioTotal(det), 0).toFixed(2)),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [lineas, detalles],
+    );
+    const monto = montoManual ?? montoAuto;
+    const garantia = Number(p?.monto_garantia || 0);
+    const totales = useMemo(() => {
+        let unidades = 0;
+        let danadas = 0;
+        let prestado = 0;
+        let pendienteAntes = 0;
+        for (const det of detalles) {
+            const l = lineaDe(det.id);
+            unidades += l.total;
+            danadas += l.danadas;
+            prestado += Number(det.cantidad_prestada || 0);
+            pendienteAntes += pendienteDe(det);
         }
-    }, [devolucionData.detalles, prestamo, montoEditadoManualmente]);
+        return { unidades, danadas, bueno: unidades - danadas, prestado, pendienteAntes, pendienteDespues: pendienteAntes - unidades };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lineas, detalles, yaDevuelto]);
 
-    // ✅ NUEVO: Helper para distribuir cantidad secuencialmente entre almacenes (FIFO)
-    const distribuirSecuencialmente = (almacenesDelDetalle: any[], cantidadDevuelta: number, cantidadDanada: number): DevolucionAlmacen[] => {
-        if (!almacenesDelDetalle || almacenesDelDetalle.length === 0) {
-            return [];
-        }
-
-        const devolucionAlmacenes: DevolucionAlmacen[] = [];
-        let cantidadRestante = cantidadDevuelta;
-
-        // Distribuir cantidad a devolver SECUENCIALMENTE entre almacenes (FIFO)
-        for (const almacen of almacenesDelDetalle) {
-            if (cantidadRestante <= 0) break;
-
-            const cantidadPrestada = almacen.cantidad as number;
-            const cantidadDeEsteAlmacen = Math.min(cantidadRestante, cantidadPrestada);
-
-            devolucionAlmacenes.push({
-                almacenes_prestables_id: almacen.almacenes_prestables_id,
-                cantidad_devuelta: cantidadDeEsteAlmacen,
-                cantidad_dañada_total: 0, // Se asignará al último almacén
-            });
-
-            cantidadRestante -= cantidadDeEsteAlmacen;
-        }
-
-        // ✅ Asignar dañadas al ÚLTIMO almacén que recibió devoluciones
-        if (cantidadDanada > 0 && devolucionAlmacenes.length > 0) {
-            devolucionAlmacenes[devolucionAlmacenes.length - 1].cantidad_dañada_total = cantidadDanada;
-        }
-
-        return devolucionAlmacenes;
-    };
-
+    /* ─── Envío ─── */
     const handleRegistrarDevolucion = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!prestamo || devolucionData.detalles.length === 0) return;
+        if (!prestamo || totales.unidades === 0 || submitting) return;
 
         setSubmitting(true);
         try {
             const payload = {
-                fecha_devolucion: devolucionData.fecha_devolucion,
-                monto_cobrado_daño_total: devolucionData.monto_cobrado_daño_total,
-                observaciones: devolucionData.observaciones,
-                almacenes_prestables_id: prestamo?.almacenes_prestables_id,
-                detalles: devolucionData.detalles.map((d) => {
-                    const detallePrestamo = prestamo.detalles?.find((det: any) => det.id === d[detalleIdKey]);
-                    const montoDanioUnitario = obtenerMontoDanioTotal(detallePrestamo);
-                    const cantidadDanada = Number(d.cantidad_dañada_total || 0);
-                    const cantidadDevuelta = Number(d.cantidad_devuelta || 0);
-                    const montoDano = cantidadDanada * montoDanioUnitario;
-
-                    // Validación: cantidad_devuelta es lo en BUEN ESTADO (no incluye dañadas)
-                    // Si usuario ingresa cantidad_devuelta sin separar, esto lo marca como error
-                    const cantidadTotal = cantidadDevuelta + cantidadDanada;
-
-                    console.log(`📋 Detalle ${d[detalleIdKey]}:`, {
-                        cantidad_devuelta_buen_estado: cantidadDevuelta,
-                        cantidad_dañada_total: cantidadDanada,
-                        total: cantidadTotal,
-                        detallePrestamo_almacenes: detallePrestamo?.almacenes,
-                    });
-
-                    // ✅ MODIFICADO: Si el usuario seleccionó almacenes manualmente, usar esos
-                    let almacenesDev = devolucionesAlmacenes.get(d[detalleIdKey]);
-                    const dañadosDev = devolucionesDanados.get(d[detalleIdKey]);
-
-                    // Si el usuario NO seleccionó almacenes manualmente pero HAY múltiples almacenes en el detalle
-                    // Hacer distribución secuencial automática (FIFO)
-                    if (!almacenesDev && detallePrestamo?.almacenes && detallePrestamo.almacenes.length > 0) {
-                        if (cantidadDevuelta > 0 || cantidadDanada > 0) {
-                            almacenesDev = distribuirSecuencialmente(detallePrestamo.almacenes, cantidadDevuelta, cantidadDanada);
-
-                            console.log(`✅ [FIFO Automático] Detalle ${d[detalleIdKey]}:`, {
-                                almacenes_distribuidos: almacenesDev,
-                                cantidad_devuelta: cantidadDevuelta,
-                                cantidad_dañada: cantidadDanada,
-                            });
-                        }
-                    }
-
-                    // Si hay dañados por almacén, combinar con almacenes de devolución
-                    if (dañadosDev && dañadosDev.length > 0 && almacenesDev) {
-                        almacenesDev = almacenesDev.map((alm) => {
-                            const dañoAlmacen = dañadosDev.find((d) => d.almacenes_prestables_id === alm.almacenes_prestables_id);
-                            return {
-                                ...alm,
-                                cantidad_dañada_total: dañoAlmacen?.cantidad_dañada_total || 0,
-                            };
-                        });
-                    } else if (dañadosDev && dañadosDev.length > 0) {
-                        // ✅ Si solo hay dañados sin almacenes especificados
-                        // Distribuir cantidad_devuelta entre los almacenes con dañados
-                        almacenesDev = dañadosDev.map((dañoAlm) => ({
-                            almacenes_prestables_id: dañoAlm.almacenes_prestables_id,
-                            cantidad_devuelta: cantidadDevuelta > 0 ? Math.round(cantidadDevuelta / dañadosDev.length) : 0,
-                            cantidad_dañada_total: dañoAlm.cantidad_dañada_total,
-                        }));
-                    }
-
+                fecha_devolucion: fecha,
+                monto_cobrado_daño_total: monto,
+                observaciones,
+                almacenes_prestables_id: p.almacenes_prestables_id,
+                detalles: detalles.map((det) => {
+                    const l = lineaDe(det.id);
+                    const bueno = l.total - l.danadas;
+                    let almacenesDev = reparto[det.id];
+                    if (!almacenesDev && l.total > 0 && det.almacenes?.length) almacenesDev = distribuirFifo(det.almacenes, bueno, l.danadas);
                     return {
-                        [detalleIdKey]: d[detalleIdKey], // ✅ DINÁMICO
-                        cantidad_devuelta: cantidadDevuelta,
+                        [detalleIdKey]: det.id,
+                        cantidad_devuelta: bueno,
                         cantidad_dañada_parcial: 0,
-                        cantidad_dañada_total: cantidadDanada,
-                        monto_cobrado_daño: montoDano,
+                        cantidad_dañada_total: l.danadas,
+                        monto_cobrado_daño: l.danadas * obtenerMontoDanioTotal(det),
                         devolucion_almacenes: almacenesDev || [],
                     };
                 }),
             };
 
-            console.log('%c📤 DEVOLUCIÓN - ENVIANDO AL BACKEND', 'color: #0066cc; font-weight: bold; font-size: 14px');
-            console.log('%c=== CABECERA ===', 'color: #00aa00; font-weight: bold');
-            console.log({
-                fecha_devolucion: payload.fecha_devolucion,
-                almacenes_prestables_id: payload.almacenes_prestables_id,
-                monto_cobrado_daño_total: payload.monto_cobrado_daño_total,
-                observaciones: payload.observaciones,
-            });
-            console.log('%c=== DETALLES ===', 'color: #00aa00; font-weight: bold');
-            payload.detalles.forEach((det, idx) => {
-                console.log(`%c  Detalle ${idx + 1}:`, 'color: #ff6600; font-weight: bold', {
-                    [detalleIdKey]: det[detalleIdKey], // ✅ DINÁMICO
-                    cantidad_devuelta: det.cantidad_devuelta,
-                    cantidad_dañada_total: det.cantidad_dañada_total, // ✅ Mostrar nombre correcto
-                    almacenes_devolución: det.devolucion_almacenes || [],
-                });
-            });
-            console.log('%c📤 PAYLOAD COMPLETO', 'color: #aa00aa; font-weight: bold');
-            console.log(payload);
-
-            const respuesta = await registrarDevolucionFn(prestamo.id, payload);
-            toastSuccess('✅ Devolución registrada exitosamente');
-
-            // Guardar la devolución creada y abrir modal de impresión
+            const respuesta = await registrarDevolucionFn(p.id, payload);
+            toastSuccess('Devolución registrada');
             setDevolucionCreada(respuesta);
             setModalImpresionOpen(true);
         } catch (error: any) {
-            console.error('%c❌ ERROR EN DEVOLUCIÓN', 'color: #cc0000; font-weight: bold; font-size: 12px');
-            console.log('Error completo:', error);
-            console.log('Response data:', error?.response?.data);
-
-            // Si hay errores de validación, mostrarlos explícitamente
             const errores = error?.response?.data?.errores;
-            if (errores && Array.isArray(errores) && errores.length > 0) {
-                const mensajeDetallado = errores.map((e: string, idx: number) => `${idx + 1}. ${e}`).join('\n');
-                toastError(`❌ Validación fallida:\n${mensajeDetallado}`);
+            if (Array.isArray(errores) && errores.length > 0) {
+                toastError(`Validación fallida:\n${errores.map((m: string, i: number) => `${i + 1}. ${m}`).join('\n')}`);
             } else {
-                // ✅ MEJORADO: Intentar extraer el mensaje de error de múltiples ubicaciones
-                const mensajeError =
-                    error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Error al registrar devolución';
-
-                console.log('%c📋 MENSAJE DE ERROR A MOSTRAR', 'color: #ff6600; font-weight: bold');
-                console.log(mensajeError);
-
-                toastError(`❌ ${mensajeError}`);
+                toastError(error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Error al registrar la devolución');
             }
         } finally {
             setSubmitting(false);
@@ -568,695 +385,442 @@ export function RegistrarDevolucionGenerico({
     if (!prestamo) {
         return (
             <AppLayout>
-                <div className="p-6">
-                    <div className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
-                        <AlertCircle className="h-5 w-5" />
-                        <span>{error || 'No se pudo cargar el préstamo'}</span>
+                <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
+                    <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        No se pudo cargar el préstamo.
                     </div>
                 </div>
             </AppLayout>
         );
     }
 
-    const detalles = prestamo.detalles || [];
+    const contratante = getContratanteInfo(p, tipoDevolucion);
+    const rutaPrestamo = `${rutaRetorno}/${p.id ?? prestamoId}`;
     const tipoDocumentoImpresion: TipoDocumentoImpresion =
         tipoDevolucion === 'cliente' ? 'devoluciones-cliente' : tipoDevolucion === 'evento' ? 'devoluciones-evento' : 'devoluciones-proveedor';
+    const hayPendiente = totales.pendienteAntes > 0;
+    // Datos propios de cada tipo de préstamo para confirmar que es el correcto
+    const datosExtra = (
+        tipoDevolucion === 'evento'
+            ? [
+                  ['Encargado', p.encargado_evento],
+                  ['Chofer', p.chofer?.name ?? p.chofer?.nombre],
+                  ['Vehículo', p.vehiculo_asignado],
+              ]
+            : tipoDevolucion === 'proveedor'
+              ? [['NIT', p.proveedor?.nit]]
+              : [['Venta', p.venta_id ? `#${p.venta_id}` : null]]
+    ).filter((x): x is [string, string] => Boolean(x[1]));
+    const exceso = Math.max(0, monto - garantia);
 
     return (
         <AppLayout>
             <Head title={titulo} />
 
-            <div className="space-y-6 p-6">
+            <form onSubmit={handleRegistrarDevolucion} className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
                 {/* Encabezado */}
-                <div className="flex items-center gap-4">
-                    {/* <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => window.history.back()}
-                    >
-                        <ArrowLeft className="w-4 h-4" />
-                    </Button> */}
-                    <div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{titulo}</h1>
-                        <p className="mt-1 text-gray-600 dark:text-gray-400">{getContratanteInfo(prestamo, tipoDevolucion).nombre}</p>
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div className="min-w-0">
+                        <nav className="mb-1 flex items-center gap-1 text-[13px] text-slate-500 dark:text-slate-400">
+                            <Link href={rutaRetorno} className="hover:text-slate-900 dark:hover:text-slate-100">
+                                {ETIQUETA_LISTA[tipoDevolucion]}
+                            </Link>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                            <Link href={rutaPrestamo} className="hover:text-slate-900 dark:hover:text-slate-100">
+                                Préstamo #{p.id}
+                            </Link>
+                        </nav>
+                        <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">Registrar devolución</h1>
+                        <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">
+                            {contratante.label}: <span className="font-medium text-slate-700 dark:text-slate-200">{contratante.nombre}</span>
+                        </p>
+                    </div>
+                    <div className="flex gap-2">
+                        <Link href={rutaPrestamo} className={BTN_SEC}>
+                            <ArrowLeft className="h-4 w-4" />
+                            Volver
+                        </Link>
+                        <button type="button" onClick={limpiar} className={BTN_SEC} disabled={totales.unidades === 0 && montoManual === null}>
+                            <RotateCcw className="h-4 w-4" />
+                            Limpiar
+                        </button>
+                        <button type="button" onClick={devolverTodo} className={BTN_SEC} disabled={!hayPendiente}>
+                            <CheckCircle2 className="h-4 w-4" />
+                            Devolver todo
+                        </button>
                     </div>
                 </div>
 
-                {error && (
-                    <div className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
-                        <AlertCircle className="h-5 w-5" />
-                        <span>{error}</span>
-                    </div>
-                )}
+                <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+                    {/* Artículos */}
+                    <section className={`${CARD} overflow-hidden`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                            <div>
+                                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Artículos a devolver</h2>
+                                <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                                    Ingresa cuántas unidades vuelven y, de ellas, cuántas llegan dañadas.
+                                </p>
+                            </div>
+                            {!hayPendiente && <Pill tone="emerald">Todo devuelto</Pill>}
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/60">
+                                    <tr>
+                                        <th className={TH}>Artículo</th>
+                                        <th className={`${TH} text-right`}>{esProveedor ? 'Recibido' : 'Prestado'}</th>
+                                        <th className={`${TH} text-right`}>Devuelto</th>
+                                        <th className={`${TH} text-right`}>Pendiente</th>
+                                        <th className={`${TH} text-right`}>Vuelven</th>
+                                        <th className={`${TH} text-right`}>Dañadas</th>
+                                        <th className={`${TH} text-right`}>Buen estado</th>
+                                        <th className={`${TH} text-right`}>{esProveedor ? 'Cargo daño' : 'Cobro daño'}</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    {detalles.map((det) => {
+                                        const pend = pendienteDe(det);
+                                        const ya = yaDevuelto.get(det.id) || 0;
+                                        const l = lineaDe(det.id);
+                                        const unit = obtenerMontoDanioTotal(det);
+                                        const canastilla = canastillaDe(det);
+                                        const multiAlmacen = !esProveedor && (det.almacenes?.length || 0) > 1;
+                                        const manual = Boolean(reparto[det.id]);
+                                        return (
+                                            <tr key={det.id} className={pend === 0 ? 'bg-slate-50/60 dark:bg-slate-900/40' : undefined}>
+                                                <td className={TD}>
+                                                    <div className="font-medium text-slate-900 dark:text-slate-100">{det.prestable?.nombre || '—'}</div>
+                                                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-slate-500 dark:text-slate-400">
+                                                        <span>{det.prestable?.tipo || '—'}</span>
+                                                        {Number(det.prestable?.capacidad || 0) > 1 && <span>· {n(det.prestable.capacidad)} u/canastilla</span>}
+                                                        {(det.almacenes || []).map((a: any) => (
+                                                            <span
+                                                                key={a.almacenes_prestables_id}
+                                                                className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                                            >
+                                                                <Warehouse className="h-3 w-3" />
+                                                                {a.almacen?.nombre || `#${a.almacenes_prestables_id}`} · {n(a.cantidad)}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                    {canastilla && (
+                                                        <div className="mt-1 inline-flex items-center gap-1 text-[12px] text-sky-700 dark:text-sky-300">
+                                                            <Link2 className="h-3 w-3" />
+                                                            Se calcula desde {canastilla.prestable?.nombre}
+                                                        </div>
+                                                    )}
+                                                    {pend > 0 && (
+                                                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                className={BTN_MINI}
+                                                                onClick={() => setLinea(det, pend, l.danadas)}
+                                                                disabled={l.total === pend}
+                                                            >
+                                                                Todo ({n(pend)})
+                                                            </button>
+                                                            {multiAlmacen && (
+                                                                <button type="button" className={BTN_MINI} onClick={() => abrirReparto(det)}>
+                                                                    <Warehouse className="h-3 w-3" />
+                                                                    {manual ? 'Reparto manual' : 'Por almacén'}
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td className={`${TD} text-right tabular-nums text-slate-700 dark:text-slate-300`}>{n(det.cantidad_prestada)}</td>
+                                                <td className={`${TD} text-right tabular-nums text-slate-500 dark:text-slate-400`}>{n(ya)}</td>
+                                                <td className={`${TD} text-right tabular-nums`}>
+                                                    {pend === 0 ? (
+                                                        <Pill tone="emerald">Completo</Pill>
+                                                    ) : (
+                                                        <span className="font-semibold text-amber-700 dark:text-amber-300">{n(pend)}</span>
+                                                    )}
+                                                </td>
+                                                <td className={`${TD} text-right`}>
+                                                    <input
+                                                        type="number"
+                                                        inputMode="numeric"
+                                                        min={0}
+                                                        max={pend}
+                                                        placeholder="0"
+                                                        disabled={pend === 0}
+                                                        value={l.total || ''}
+                                                        onChange={(e) => setLinea(det, entero(e.target.value), l.danadas)}
+                                                        className={`${NUM_INPUT} ml-auto`}
+                                                        aria-label={`Unidades que vuelven de ${det.prestable?.nombre}`}
+                                                    />
+                                                </td>
+                                                <td className={`${TD} text-right`}>
+                                                    <input
+                                                        type="number"
+                                                        inputMode="numeric"
+                                                        min={0}
+                                                        max={l.total}
+                                                        placeholder="0"
+                                                        disabled={pend === 0 || l.total === 0}
+                                                        value={l.danadas || ''}
+                                                        onChange={(e) => setLinea(det, l.total, entero(e.target.value))}
+                                                        className={`${NUM_INPUT} ml-auto ${l.danadas > 0 ? 'border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-300' : ''}`}
+                                                        aria-label={`Unidades dañadas de ${det.prestable?.nombre}`}
+                                                    />
+                                                </td>
+                                                <td className={`${TD} text-right tabular-nums text-slate-700 dark:text-slate-300`}>
+                                                    {l.total > 0 ? n(l.total - l.danadas) : '—'}
+                                                </td>
+                                                <td className={`${TD} text-right tabular-nums`}>
+                                                    <div className={l.danadas > 0 ? 'font-medium text-rose-700 dark:text-rose-300' : 'text-slate-400'}>
+                                                        {l.danadas > 0 ? bs(l.danadas * unit) : '—'}
+                                                    </div>
+                                                    <div className="text-[11px] text-slate-400">{bs(unit)} c/u</div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                                <tfoot className="border-t border-slate-200 bg-slate-50 text-sm font-medium dark:border-slate-800 dark:bg-slate-900/60">
+                                    <tr>
+                                        <td className="px-3 py-2 text-slate-600 dark:text-slate-300">Total</td>
+                                        <td className="px-3 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300">{n(totales.prestado)}</td>
+                                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{n(totales.prestado - totales.pendienteAntes)}</td>
+                                        <td className="px-3 py-2 text-right tabular-nums text-amber-700 dark:text-amber-300">{n(totales.pendienteAntes)}</td>
+                                        <td className="px-3 py-2 text-right tabular-nums text-slate-900 dark:text-slate-100">{n(totales.unidades)}</td>
+                                        <td className="px-3 py-2 text-right tabular-nums text-rose-700 dark:text-rose-300">{n(totales.danadas)}</td>
+                                        <td className="px-3 py-2 text-right tabular-nums text-slate-900 dark:text-slate-100">{n(totales.bueno)}</td>
+                                        <td className="px-3 py-2 text-right tabular-nums text-rose-700 dark:text-rose-300">{bs(montoAuto)}</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </section>
 
-                {/* Información del Préstamo */}
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                    <Card className="p-1">
-                        <CardHeader>
-                            <CardTitle className="text-xs">Número de Préstamo</CardTitle>
-                            <p className="text-sm font-semibold text-gray-900 dark:text-white">#{prestamo.id}</p>
-                        </CardHeader>
-                    </Card>
-                    <Card className="p-1">
-                        <CardHeader>
-                            <CardTitle className="text-xs">{getContratanteInfo(prestamo, tipoDevolucion).label}</CardTitle>
-                            <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
-                                {getContratanteInfo(prestamo, tipoDevolucion).nombre}
-                            </p>
-                        </CardHeader>
-                    </Card>
-                    <Card className="p-1">
-                        <CardHeader>
-                            <CardTitle className="text-xs">Garantía</CardTitle>
-                            <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                                Bs {Number(prestamo.monto_garantia || 0).toFixed(2)}
-                            </p>
-                        </CardHeader>
-                    </Card>
-                    <Card className="p-1">
-                        <CardHeader>
-                            <CardTitle className="text-xs">🏭 Almacén</CardTitle>
-                            <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
-                                {prestamo.almacen?.nombre || 'Sin almacén'}
-                            </p>
-                        </CardHeader>
-                    </Card>
-                </div>
-
-                {/* Formulario de Devoluciones */}
-                <form onSubmit={handleRegistrarDevolucion} className="space-y-6">
-                    {/* Campos de Devolución */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Información de Devolución</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-1">
-                            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                                {/* Fecha Devolución */}
+                    {/* Panel lateral */}
+                    <aside className="flex flex-col gap-4 lg:sticky lg:top-4">
+                        <section className={`${CARD} p-4`}>
+                            <div className={EYEBROW}>Devolución</div>
+                            <div className="mt-3 space-y-3">
                                 <div>
-                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Fecha Devolución *</label>
-                                    <input
-                                        type="date"
-                                        required
-                                        value={devolucionData.fecha_devolucion}
-                                        onChange={(e) =>
-                                            setDevolucionData({
-                                                ...devolucionData,
-                                                fecha_devolucion: e.target.value,
-                                            })
-                                        }
-                                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                                    <label className={LABEL} htmlFor="dev-fecha">
+                                        Fecha
+                                    </label>
+                                    <input id="dev-fecha" type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} className={INPUT} />
+                                </div>
+                                <div>
+                                    <label className={LABEL} htmlFor="dev-obs">
+                                        Observaciones
+                                    </label>
+                                    <textarea
+                                        id="dev-obs"
+                                        rows={3}
+                                        value={observaciones}
+                                        onChange={(e) => setObservaciones(e.target.value)}
+                                        placeholder="Estado de los artículos, quién entregó…"
+                                        className={`${INPUT} h-auto py-2`}
                                     />
                                 </div>
-                                {/* Monto a Pagar */}
-                                <div>
-                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        💰 Monto Total a Pagar por Daños{' '}
-                                        {montoEditadoManualmente && <span className="text-xs text-orange-600">✏️ Editado</span>}
+                            </div>
+                        </section>
+
+                        <section className={`${CARD} p-4`}>
+                            <div className={EYEBROW}>Resumen</div>
+                            <dl className="mt-3 space-y-2 text-sm">
+                                <div className="flex justify-between">
+                                    <dt className="text-slate-500 dark:text-slate-400">Unidades que vuelven</dt>
+                                    <dd className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{n(totales.unidades)}</dd>
+                                </div>
+                                <div className="flex justify-between">
+                                    <dt className="text-slate-500 dark:text-slate-400">En buen estado</dt>
+                                    <dd className="tabular-nums text-slate-700 dark:text-slate-300">{n(totales.bueno)}</dd>
+                                </div>
+                                <div className="flex justify-between">
+                                    <dt className="text-slate-500 dark:text-slate-400">Dañadas</dt>
+                                    <dd className={`tabular-nums ${totales.danadas > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-700 dark:text-slate-300'}`}>
+                                        {n(totales.danadas)}
+                                    </dd>
+                                </div>
+                                <div className="flex justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
+                                    <dt className="text-slate-500 dark:text-slate-400">Quedará pendiente</dt>
+                                    <dd className="tabular-nums">
+                                        {totales.unidades > 0 && totales.pendienteDespues === 0 ? (
+                                            <Pill tone="emerald">Préstamo completo</Pill>
+                                        ) : (
+                                            <span className="text-amber-700 dark:text-amber-300">{n(totales.pendienteDespues)}</span>
+                                        )}
+                                    </dd>
+                                </div>
+                            </dl>
+
+                            <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+                                <div className="flex items-center justify-between">
+                                    <label className={`${LABEL} mb-0`} htmlFor="dev-monto">
+                                        {esProveedor ? 'Cargo del proveedor por daños' : 'Cobro por daños'}
                                     </label>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        value={devolucionData.monto_cobrado_daño_total}
-                                        onChange={(e) => {
-                                            const nuevoMonto = e.target.value === '' ? 0 : Number(e.target.value);
-                                            setDevolucionData((prev) => ({
-                                                ...prev,
-                                                monto_cobrado_daño_total: nuevoMonto,
-                                            }));
-                                            setMontoEditadoManualmente(true);
-                                        }}
-                                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-lg font-semibold text-gray-900 focus:ring-2 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                    {montoEditadoManualmente && (
+                                    {montoManual !== null ? (
                                         <button
                                             type="button"
-                                            onClick={() => {
-                                                setMontoEditadoManualmente(false);
-                                                const montoTotalDanios = devolucionData.detalles.reduce((sum, det) => {
-                                                    const detallePrestamo = prestamo?.detalles?.find((d: any) => d.id === det[detalleIdKey]);
-                                                    const montoDanioUnitario = obtenerMontoDanioTotal(detallePrestamo);
-                                                    return sum + Number(det.cantidad_dañada_total || 0) * montoDanioUnitario;
-                                                }, 0);
-                                                setDevolucionData((prev) => ({
-                                                    ...prev,
-                                                    monto_cobrado_daño_total: Number(montoTotalDanios.toFixed(2)),
-                                                }));
-                                            }}
-                                            className="mt-1 text-xs text-blue-600 hover:underline dark:text-blue-400"
+                                            onClick={() => setMontoManual(null)}
+                                            className="text-[12px] font-medium text-sky-700 hover:underline dark:text-sky-300"
                                         >
-                                            🔄 Recalcular automáticamente
+                                            Recalcular ({bs(montoAuto)})
                                         </button>
+                                    ) : (
+                                        <span className="text-[12px] text-slate-400">Automático</span>
                                     )}
                                 </div>
-
-                                {/* Observaciones */}
-                                <div>
-                                    <label className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">Observaciones</label>
-                                    <textarea
-                                        value={devolucionData.observaciones}
-                                        onChange={(e) =>
-                                            setDevolucionData({
-                                                ...devolucionData,
-                                                observaciones: e.target.value,
-                                            })
-                                        }
-                                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                                <div className="relative mt-1">
+                                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">Bs</span>
+                                    <input
+                                        id="dev-monto"
+                                        type="number"
+                                        min={0}
+                                        step="0.01"
+                                        value={monto}
+                                        onChange={(e) => setMontoManual(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                                        className={`${INPUT} pl-9 text-right font-semibold tabular-nums`}
                                     />
                                 </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Tabla de Devoluciones */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Detalles de Devolución</CardTitle>
-                            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                                💡 <strong>Instrucciones:</strong> Ingresa cuántas unidades devuelves en BUEN ESTADO en "Devolviendo" y cuántas están
-                                DAÑADAS en "Dañado". El total no puede exceder lo que falta devolver.
-                            </p>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600">
-                                {/* Resumen de Garantía vs Daño */}
-                                {detalles.length > 0 && (
-                                    <div className="bg-slate-50 p-2 dark:bg-slate-900/20">
-                                        <h4 className="mb-2 font-bold text-slate-900 dark:text-white">📊 Resumen Financiero</h4>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            {/* <div className="p-3 rounded bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-                                            <p className="text-xs font-medium text-blue-600 dark:text-blue-400 uppercase">Garantía Original</p>
-                                            <p className="text-2xl font-bold text-blue-900 dark:text-blue-200 mt-1">
-                                                Bs {Number(prestamo?.monto_garantia || 0).toFixed(2)}
-                                            </p>
-                                        </div> */}
-
-                                            <div className="rounded border border-red-200 bg-red-50 p-2 dark:border-red-800 dark:bg-red-900/20">
-                                                <p className="text-xs font-medium text-red-600 uppercase dark:text-red-400">Total Daño a Cobrar</p>
-                                                <p className="mt-1 text-2xl font-bold text-red-900 dark:text-red-200">
-                                                    Bs {Number(devolucionData.monto_cobrado_daño_total || 0).toFixed(2)}
-                                                </p>
-                                            </div>
-
-                                            <div
-                                                className={`rounded border p-2 ${
-                                                    Number(devolucionData.monto_cobrado_daño_total || 0) > Number(prestamo?.monto_garantia || 0)
-                                                        ? 'border-orange-200 bg-orange-50 dark:border-orange-800 dark:bg-orange-900/20'
-                                                        : 'border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-900/20'
-                                                }`}
-                                            >
-                                                <p
-                                                    className={`text-xs font-medium uppercase ${
-                                                        Number(devolucionData.monto_cobrado_daño_total || 0) > Number(prestamo?.monto_garantia || 0)
-                                                            ? 'text-orange-600 dark:text-orange-400'
-                                                            : 'text-green-600 dark:text-green-400'
-                                                    }`}
-                                                >
-                                                    {Number(devolucionData.monto_cobrado_daño_total || 0) > Number(prestamo?.monto_garantia || 0)
-                                                        ? 'Exceso a Cobrar'
-                                                        : 'Garantía Suficiente'}
-                                                </p>
-                                                <p
-                                                    className={`mt-1 text-2xl font-bold ${
-                                                        Number(devolucionData.monto_cobrado_daño_total || 0) > Number(prestamo?.monto_garantia || 0)
-                                                            ? 'text-orange-900 dark:text-orange-200'
-                                                            : 'text-green-900 dark:text-green-200'
-                                                    }`}
-                                                >
-                                                    Bs{' '}
-                                                    {Math.max(
-                                                        0,
-                                                        Number(devolucionData.monto_cobrado_daño_total || 0) - Number(prestamo?.monto_garantia || 0),
-                                                    ).toFixed(2)}
-                                                </p>
-                                            </div>
-                                        </div>
+                                <div className="mt-3 space-y-1.5 text-sm">
+                                    <div className="flex justify-between">
+                                        <span className="text-slate-500 dark:text-slate-400">{esProveedor ? 'Garantía entregada' : 'Garantía del préstamo'}</span>
+                                        <span className="tabular-nums text-slate-700 dark:text-slate-300">{bs(garantia)}</span>
                                     </div>
-                                )}
-                                <table className="w-full text-sm">
-                                    <thead>
-                                        <tr className="border-b border-gray-300 bg-gray-100 dark:border-gray-600 dark:bg-gray-800">
-                                            <th className="px-3 py-2 text-left font-semibold text-gray-900 dark:text-white">📦 Prestable</th>
-                                            <th className="px-3 py-2 text-center font-semibold text-gray-900 dark:text-white">📏 Capacidad</th>
-                                            <th className="px-3 py-2 text-center font-semibold text-gray-900 dark:text-white">📤 Prestado</th>
-                                            <th className="px-3 py-2 text-center font-semibold text-gray-900 dark:text-white">✅ Ya Devuelto</th>
-                                            <th className="px-3 py-2 text-center font-semibold text-gray-900 dark:text-white">⏳ Falta Devolver</th>
-                                            <th className="px-3 py-2 text-center font-semibold text-gray-900 dark:text-white">
-                                                ✏️ Devolviendo (Buen Estado)
-                                            </th>
-                                            <th className="px-3 py-2 text-center font-semibold text-gray-900 dark:text-white">🚫 Dañado (Total)</th>
-                                            <th className="px-3 py-2 text-center font-semibold text-gray-900 dark:text-white">💸 Daño unit.</th>
-                                            <th className="px-3 py-2 text-center font-semibold text-gray-900 dark:text-white">💳 Total a Cobrar</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {detalles.map((detalle: any) => {
-                                            const detalleAct = devolucionData.detalles.find((d) => d[detalleIdKey] === detalle.id);
-
-                                            const condiciones = detalle?.prestable?.condiciones;
-                                            const montoDanioUnitario = obtenerMontoDanioTotal(detalle);
-
-                                            const montoDanioFila = Number(detalleAct?.cantidad_dañada_total || 0) * montoDanioUnitario;
-
-                                            return (
-                                                <tr
-                                                    key={detalle.id}
-                                                    className="border-b border-gray-200 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/50"
-                                                >
-                                                    <td className="px-3 py-2 font-medium text-gray-900 dark:text-white">
-                                                        {detalle.prestable?.nombre}
-                                                    </td>
-                                                    <td className="px-2 py-2 text-center text-gray-700 dark:text-gray-300">
-                                                        <p>{detalle.prestable?.capacidad || '1'}</p>
-                                                        <span className="inline-block rounded bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                                                            {detalle.prestable?.tipo || '—'}
-                                                        </span>
-                                                    </td>
-                                                    {/* ✅ NUEVO: Mostrar cantidad prestada + almacenes pequeños */}
-                                                    <td className="px-3 py-2 text-center text-gray-700 dark:text-gray-300">
-                                                        {/* <p className="font-semibold mb-2">{detalle.cantidad_prestada}</p> */}
-                                                        {detalle.almacenes && detalle.almacenes.length > 0 ? (
-                                                            <div className="space-y-1">
-                                                                {detalle.almacenes.map((a: any, idx: number) => (
-                                                                    <div
-                                                                        key={idx}
-                                                                        className="rounded bg-blue-50 px-2 py-1 text-xs dark:bg-blue-900/20"
-                                                                    >
-                                                                        {a.almacen?.nombre || `Almacén #${a.almacenes_prestables_id}`}
-                                                                        <span className="text-gray-600 dark:text-gray-400"> ({a.cantidad})</span>
-                                                                    </div>
-                                                                ))}
-                                                            </div>
-                                                        ) : (
-                                                            <span className="text-gray-500">—</span>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-3 py-2 text-center">
-                                                        <span className="inline-block rounded bg-green-100 px-2 py-1 font-semibold text-green-800 dark:bg-green-900 dark:text-green-200">
-                                                            {detalle[devolucionRelationKey]
-                                                                ?.filter((dev: any) => dev.devolucion?.estado?.toUpperCase() !== 'ANULADA')
-                                                                .reduce(
-                                                                    (sum: number, dev: any) =>
-                                                                        sum + (dev.cantidad_devuelta || 0) + (dev.cantidad_dañada_total || 0),
-                                                                    0,
-                                                                ) || 0}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-3 py-2 text-center">
-                                                        <span className="inline-block rounded bg-orange-100 px-2 py-1 font-semibold text-orange-800 dark:bg-orange-900 dark:text-orange-200">
-                                                            {Math.max(
-                                                                0,
-                                                                (detalle.cantidad_prestada || 0) -
-                                                                    (detalle[devolucionRelationKey]
-                                                                        ?.filter((dev: any) => dev.devolucion?.estado?.toUpperCase() !== 'ANULADA')
-                                                                        .reduce(
-                                                                            (sum: number, dev: any) =>
-                                                                                sum + (dev.cantidad_devuelta || 0) + (dev.cantidad_dañada_total || 0),
-                                                                            0,
-                                                                        ) || 0),
-                                                            )}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-3 py-2 text-center">
-                                                        <div className="flex flex-col gap-2">
-                                                            <input
-                                                                type="number"
-                                                                min="0"
-                                                                value={detalleAct?.cantidad_devuelta || ''}
-                                                                placeholder="0"
-                                                                onChange={(e) => {
-                                                                    const cantidad = e.target.value === '' ? 0 : Number(e.target.value);
-                                                                    const cantidadDaniadaActual = detalleAct?.cantidad_dañada_total || 0;
-                                                                    const faltaDevolver =
-                                                                        (detalle.cantidad_prestada || 0) -
-                                                                        (detalle[devolucionRelationKey]
-                                                                            ?.filter((dev: any) => dev.devolucion?.estado?.toUpperCase() !== 'ANULADA')
-                                                                            .reduce(
-                                                                                (sum: number, dev: any) =>
-                                                                                    sum + (dev.cantidad_devuelta || 0) + (dev.cantidad_dañada_total || 0),
-                                                                                0,
-                                                                            ) || 0);
-
-                                                                    // Si el total excede lo disponible, no permitir
-                                                                    const totalAhora = cantidad + cantidadDaniadaActual;
-                                                                    let cantidadValidada = cantidad;
-                                                                    if (totalAhora > faltaDevolver) {
-                                                                        cantidadValidada = Math.max(0, faltaDevolver - cantidadDaniadaActual);
-                                                                    }
-
-                                                                    console.log(`📝 [Devolviendo] Detalle ${detalle.id}:`, {
-                                                                        cantidad_ingresada: cantidad,
-                                                                        cantidad_validada: cantidadValidada,
-                                                                        cantidad_dañada_actual: cantidadDaniadaActual,
-                                                                        total_ahora: totalAhora,
-                                                                        falta_devolver: faltaDevolver,
-                                                                    });
-
-                                                                    let detallesActualizados = devolucionData.detalles.map((d) =>
-                                                                        d[detalleIdKey] === detalle.id
-                                                                            ? {
-                                                                                  ...d,
-                                                                                  cantidad_devuelta: cantidadValidada,
-                                                                                  cantidad_devuelta_original: cantidadValidada,
-                                                                              }
-                                                                            : d,
-                                                                    );
-
-                                                                    // Si es CANASTILLA, actualizar el embase relacionado automáticamente
-                                                                    if (detalle.prestable?.tipo === 'CANASTILLA') {
-                                                                        const capacidadCanastilla = detalle.prestable?.capacidad || 0;
-                                                                        const detalleEmbase = prestamo?.detalles?.find(
-                                                                            (d: any) =>
-                                                                                d.prestable?.prestable_relacionado_id === detalle.prestable_id,
-                                                                        );
-
-                                                                        if (detalleEmbase) {
-                                                                            const cantidadEmbases = cantidadValidada * capacidadCanastilla;
-                                                                            detallesActualizados = detallesActualizados.map((d) =>
-                                                                                d[detalleIdKey] === detalleEmbase.id
-                                                                                    ? {
-                                                                                          ...d,
-                                                                                          cantidad_devuelta: cantidadEmbases,
-                                                                                          cantidad_devuelta_original: cantidadEmbases,
-                                                                                      }
-                                                                                    : d,
-                                                                            );
-                                                                        }
-                                                                    }
-
-                                                                    setDevolucionData({
-                                                                        ...devolucionData,
-                                                                        detalles: detallesActualizados,
-                                                                    });
-                                                                }}
-                                                                className="w-full rounded border border-blue-400 bg-white px-2 py-1 text-center font-bold text-gray-900 focus:ring-2 focus:ring-blue-500 dark:border-blue-600 dark:bg-gray-800 dark:text-white"
-                                                            />
-                                                            {detalle.almacenes && detalle.almacenes.length > 1 ? (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        handleEditarAlmacenesDev(
-                                                                            devolucionData.detalles.indexOf(detalleAct!),
-                                                                            detalle,
-                                                                        )
-                                                                    }
-                                                                    className="rounded bg-blue-100 px-3 py-1 text-sm font-medium text-blue-700 transition hover:bg-blue-200 dark:bg-blue-900 dark:text-blue-300 dark:hover:bg-blue-800"
-                                                                >
-                                                                    🏭 Distribuir
-                                                                </button>
-                                                            ) : null}
-                                                        </div>
-                                                    </td>
-                                                    {/* ✅ NUEVO: Input de dañados + botón para distribuir si hay múltiples almacenes */}
-                                                    <td className="px-3 py-2 text-center">
-                                                        <div className="flex flex-col gap-2">
-                                                            <input
-                                                                type="number"
-                                                                min="0"
-                                                                placeholder="0"
-                                                                value={detalleAct?.cantidad_dañada_total || ''}
-                                                                onChange={(e) => {
-                                                                    const cantidadDanada = e.target.value === '' ? 0 : Number(e.target.value);
-                                                                    const cantidadDevueltaOriginal = detalleAct?.cantidad_devuelta_original || 0;
-
-                                                                    // Restar daño del ORIGINAL: si ingresaste 2400 total y 400 están dañados, quedan 2000 en buen estado
-                                                                    const cantidadDevueltaAjustada = Math.max(
-                                                                        0,
-                                                                        cantidadDevueltaOriginal - cantidadDanada,
-                                                                    );
-
-                                                                    console.log(`🚫 [Dañado] Detalle ${detalle.id}:`, {
-                                                                        dañado_ingresado: cantidadDanada,
-                                                                        devolviendo_original: cantidadDevueltaOriginal,
-                                                                        devolviendo_ajustado: cantidadDevueltaAjustada,
-                                                                        total: cantidadDevueltaAjustada + cantidadDanada,
-                                                                    });
-
-                                                                    let detallesActualizados = devolucionData.detalles.map((d) =>
-                                                                        d[detalleIdKey] === detalle.id
-                                                                            ? {
-                                                                                  ...d,
-                                                                                  cantidad_dañada_total: cantidadDanada,
-                                                                                  cantidad_devuelta: cantidadDevueltaAjustada,
-                                                                              }
-                                                                            : d,
-                                                                    );
-
-                                                                    // Si es CANASTILLA, actualizar el embase relacionado automáticamente
-                                                                    if (detalle.prestable?.tipo === 'CANASTILLA') {
-                                                                        const capacidadCanastilla = detalle.prestable?.capacidad || 0;
-                                                                        const detalleEmbase = prestamo?.detalles?.find(
-                                                                            (d: any) =>
-                                                                                d.prestable?.prestable_relacionado_id === detalle.prestable_id,
-                                                                        );
-
-                                                                        if (detalleEmbase) {
-                                                                            const embasesDanados = cantidadDanada * capacidadCanastilla;
-                                                                            const embasesDevueltos = cantidadDevueltaAjustada * capacidadCanastilla;
-                                                                            detallesActualizados = detallesActualizados.map((d) =>
-                                                                                d[detalleIdKey] === detalleEmbase.id
-                                                                                    ? {
-                                                                                          ...d,
-                                                                                          cantidad_dañada_total: embasesDanados,
-                                                                                          cantidad_devuelta: embasesDevueltos,
-                                                                                      }
-                                                                                    : d,
-                                                                            );
-                                                                        }
-                                                                    }
-
-                                                                    setDevolucionData({
-                                                                        ...devolucionData,
-                                                                        detalles: detallesActualizados,
-                                                                    });
-                                                                }}
-                                                                className="w-full rounded border border-red-400 bg-white px-2 py-1 text-center text-gray-900 focus:ring-2 focus:ring-red-500 dark:border-red-600 dark:bg-gray-800 dark:text-white"
-                                                            />
-                                                            {detalle.almacenes && detalle.almacenes.length > 1 ? (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        handleEditarDanados(devolucionData.detalles.indexOf(detalleAct!), detalle)
-                                                                    }
-                                                                    className="rounded bg-red-100 px-3 py-1 text-sm font-medium text-red-700 transition hover:bg-red-200 dark:bg-red-900 dark:text-red-300 dark:hover:bg-red-800"
-                                                                >
-                                                                    🚫 Distribuir
-                                                                </button>
-                                                            ) : null}
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-3 py-2 text-center font-semibold text-blue-700 dark:text-blue-300">
-                                                        Bs {montoDanioUnitario.toFixed(2)}
-                                                    </td>
-                                                    <td className="px-3 py-2 text-center font-bold">
-                                                        <div
-                                                            className={
-                                                                montoDanioFila > (prestamo.monto_garantia || 0)
-                                                                    ? 'text-red-700 dark:text-red-300'
-                                                                    : 'text-green-700 dark:text-green-300'
-                                                            }
-                                                        >
-                                                            Bs {montoDanioFila.toFixed(2)}
-                                                            {montoDanioFila > (prestamo.monto_garantia || 0) && (
-                                                                <div className="text-xs text-red-600">
-                                                                    +Bs {(montoDanioFila - (prestamo.monto_garantia || 0)).toFixed(2)}
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Botones */}
-                    <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={() => window.history.back()} disabled={submitting}>
-                            Cancelar
-                        </Button>
-                        <Button type="submit" disabled={submitting} className="bg-green-600 text-white hover:bg-green-700">
-                            {submitting ? 'Registrando...' : 'Registrar Devolución'}
-                        </Button>
-                    </div>
-                </form>
-
-                <ToastContainer toasts={toasts} removeToast={removeToast} />
-
-                {/* Modal de Impresión */}
-                <OutputSelectionModal
-                    isOpen={modalImpresionOpen}
-                    onClose={() => {
-                        setModalImpresionOpen(false);
-                        setTimeout(() => {
-                            window.location.href = rutaRetorno;
-                        }, 500);
-                    }}
-                    documentoId={prestamo?.id || 0}
-                    tipoDocumento={tipoDocumentoImpresion}
-                    documentoInfo={{
-                        numero: `Devolución #${devolucionCreada?.id}`,
-                        fecha: devolucionCreada?.fecha_devolucion,
-                        monto: devolucionCreada?.monto_cobrado_daño_total,
-                    }}
-                />
-
-                {/* ✅ NUEVO: Modal para especificar almacenes de devolución */}
-                {mostrarModalAlmacenes &&
-                    detalleEnEdicion &&
-                    (() => {
-                        // ✅ Calcular cantidad PENDIENTE (para devoluciones parciales)
-                        // ✅ Filtrar SOLO devoluciones ACTIVAS (excluir anuladas) - case insensitive
-                        // ✅ El estado está en dev.devolucion.estado (relación padre)
-                        const devolucionesActivasModal = detalleEnEdicion.devolucionDetalles?.filter((dev: any) => dev.devolucion?.estado?.toUpperCase() !== 'ANULADA') || [];
-                        const cantidadYaDevuelta =
-                            devolucionesActivasModal.reduce(
-                                (sum: number, dev: any) => sum + (dev.cantidad_devuelta || 0) + (dev.cantidad_dañada_total || 0),
-                                0,
-                            ) || 0;
-                        const cantidadPendiente = Math.max(0, (detalleEnEdicion.cantidad_prestada || 0) - cantidadYaDevuelta);
-
-                        // ✅ NUEVO: Si es canastilla, obtener embase relacionado
-                        const esCanastilla = detalleEnEdicion.prestable?.tipo === 'CANASTILLA';
-                        let embaseRelacionado = null;
-                        if (esCanastilla) {
-                            embaseRelacionado = prestamo?.detalles?.find(
-                                (d: any) => d.prestable?.prestable_relacionado_id === detalleEnEdicion.prestable_id,
-                            );
-                        }
-
-                        return (
-                            <ModalAlmacenesDetalle
-                                isOpen={mostrarModalAlmacenes}
-                                onClose={() => {
-                                    setMostrarModalAlmacenes(false);
-                                    setDetalleEnEdicion(null);
-                                    setIndexDetalleEnEdicion(null);
-                                }}
-                                onSave={(almacenesSeleccionados) => {
-                                    // ✅ Convertir de AlmacenItem a DevolucionAlmacen
-                                    const devolucionAlmacenes: DevolucionAlmacen[] = almacenesSeleccionados.map((a) => ({
-                                        almacenes_prestables_id: a.almacenes_prestables_id,
-                                        cantidad_devuelta: a.cantidad,
-                                        cantidad_dañada_total: 0, // Por ahora, 0 dañados en cada almacén
-                                    }));
-                                    handleGuardarAlmacenesDev(devolucionAlmacenes);
-                                }}
-                                prestableNombre={detalleEnEdicion.prestable?.nombre || 'Prestable'}
-                                cantidadTotal={cantidadPendiente}
-                                almacenes={
-                                    detalleEnEdicion.almacenes?.map((a: any) => ({
-                                        id: a.almacenes_prestables_id,
-                                        nombre: a.almacen?.nombre || `Almacén #${a.almacenes_prestables_id}`,
-                                    })) || []
-                                }
-                                stockDisponible={
-                                    detalleEnEdicion.almacenes?.map((a: any) => ({
-                                        almacenes_prestables_id: a.almacenes_prestables_id,
-                                        cantidad_disponible: a.cantidad || 0,
-                                    })) || []
-                                }
-                                almacenesActuales={
-                                    devolucionesAlmacenes.get(detalleEnEdicion.id)?.map((a) => ({
-                                        almacenes_prestables_id: a.almacenes_prestables_id,
-                                        cantidad: a.cantidad_devuelta,
-                                    })) || []
-                                }
-                                esCanastilla={esCanastilla}
-                                capacidadCanastilla={detalleEnEdicion.prestable?.capacidad || 0}
-                                embaseNombre={embaseRelacionado?.prestable?.nombre || ''}
-                                embaseStockDisponible={
-                                    embaseRelacionado?.almacenes?.map((a: any) => ({
-                                        almacenes_prestables_id: a.almacenes_prestables_id,
-                                        cantidad_disponible: a.cantidad || 0,
-                                    })) || []
-                                }
-                            />
-                        );
-                    })()}
-
-                {/* ✅ NUEVO: Modal para especificar dañados por almacén */}
-                {mostrarModalDanados &&
-                    detalleEnEdicion &&
-                    (() => {
-                        const dañadosActuales = devolucionesDanados.get(detalleEnEdicion.id) || [];
-                        const dañadosTotal = detalleEnEdicion.almacenes?.reduce((sum: number) => sum, 0) || 0;
-
-                        return (
-                            <div className="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
-                                <div className="mx-4 max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-white shadow-xl dark:bg-gray-900">
-                                    <div className="space-y-4 p-6">
-                                        <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                                            🚫 Distribuir Dañados - {detalleEnEdicion.prestable?.nombre}
-                                        </h2>
-
-                                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                                            Total de dañados: <strong>{detalleEnEdicion.almacenes?.reduce((sum: number) => sum, 0) || 0}</strong>
-                                        </p>
-
-                                        <div className="space-y-3">
-                                            {detalleEnEdicion.almacenes?.map((almacen: any, idx: number) => {
-                                                const dañoActual = dañadosActuales[idx]?.cantidad_dañada_total || 0;
-                                                return (
-                                                    <div key={idx} className="rounded-lg border border-gray-300 p-3 dark:border-gray-600">
-                                                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                            {almacen.almacen?.nombre || `Almacén #${almacen.almacenes_prestables_id}`}
-                                                        </label>
-                                                        <input
-                                                            type="number"
-                                                            min="0"
-                                                            max={almacen.cantidad}
-                                                            value={dañoActual}
-                                                            onChange={(e) => {
-                                                                const nuevasCantidades = [...dañadosActuales];
-                                                                nuevasCantidades[idx] = {
-                                                                    almacenes_prestables_id: almacen.almacenes_prestables_id,
-                                                                    cantidad_dañada_total: Number(e.target.value) || 0,
-                                                                };
-                                                                setDevolucionesDanados(
-                                                                    new Map(devolucionesDanados).set(detalleEnEdicion.id, nuevasCantidades),
-                                                                );
-                                                            }}
-                                                            className="mt-1 w-full rounded border border-red-400 bg-white px-2 py-1 text-center font-bold text-gray-900 focus:ring-2 focus:ring-red-500 dark:border-red-600 dark:bg-gray-800 dark:text-white"
-                                                        />
-                                                        <p className="mt-1 text-xs text-gray-500">Disponibles: {almacen.cantidad}</p>
-                                                    </div>
-                                                );
-                                            })}
+                                    {monto > 0 && (
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-slate-500 dark:text-slate-400">{exceso > 0 ? 'Excede la garantía' : 'Cubierto por garantía'}</span>
+                                            <Pill tone={exceso > 0 ? 'rose' : 'emerald'}>{exceso > 0 ? bs(exceso) : 'Sí'}</Pill>
                                         </div>
-
-                                        <div className="flex justify-end gap-2 border-t border-gray-300 pt-4 dark:border-gray-600">
-                                            <button
-                                                onClick={() => {
-                                                    setMostrarModalDanados(false);
-                                                    setDetalleEnEdicion(null);
-                                                    setIndexDetalleEnEdicion(null);
-                                                }}
-                                                className="rounded bg-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-300 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-                                            >
-                                                Cancelar
-                                            </button>
-                                            <button
-                                                onClick={() => {
-                                                    const dañados = devolucionesDanados.get(detalleEnEdicion.id) || [];
-                                                    handleGuardarDanados(dañados);
-                                                }}
-                                                className="rounded bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700"
-                                            >
-                                                Guardar
-                                            </button>
-                                        </div>
-                                    </div>
+                                    )}
                                 </div>
                             </div>
-                        );
-                    })()}
-            </div>
+
+                            <dl className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-[13px] dark:border-slate-800">
+                                <div className="flex justify-between gap-2">
+                                    <dt className="text-slate-500 dark:text-slate-400">Préstamo</dt>
+                                    <dd className="text-slate-700 dark:text-slate-300">#{p.id}</dd>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                    <dt className="text-slate-500 dark:text-slate-400">Almacén</dt>
+                                    <dd className="truncate text-slate-700 dark:text-slate-300">{p.almacen?.nombre || '—'}</dd>
+                                </div>
+                                {datosExtra.map(([k, v]) => (
+                                    <div key={k} className="flex justify-between gap-2">
+                                        <dt className="shrink-0 text-slate-500 dark:text-slate-400">{k}</dt>
+                                        <dd className="truncate text-right text-slate-700 dark:text-slate-300">{v}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </section>
+
+                        <div className="flex flex-col gap-2">
+                            <button type="submit" className={`${BTN_PRI} w-full`} disabled={submitting || totales.unidades === 0}>
+                                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                                {submitting ? 'Registrando…' : 'Registrar devolución'}
+                            </button>
+                            {totales.unidades === 0 && hayPendiente && (
+                                <p className="text-center text-[12px] text-slate-500 dark:text-slate-400">Ingresa al menos una unidad para registrar.</p>
+                            )}
+                            <Link href={rutaPrestamo} className={`${BTN_SEC} w-full justify-center`}>
+                                Cancelar
+                            </Link>
+                        </div>
+                    </aside>
+                </div>
+            </form>
+
+            {/* Reparto por almacén */}
+            <Dialog open={Boolean(repartoDetalle)} onOpenChange={(o) => !o && setRepartoDetalle(null)}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>Repartir por almacén</DialogTitle>
+                        <DialogDescription>
+                            {repartoDetalle?.prestable?.nombre} · pendiente {n(repartoPendiente)}
+                            {embaseDe(repartoDetalle) ? ` · los ${embaseDe(repartoDetalle)?.prestable?.nombre} se reparten igual` : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
+                        <table className="w-full text-sm">
+                            <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/60">
+                                <tr>
+                                    <th className={TH}>Almacén</th>
+                                    <th className={`${TH} text-right`}>Prestado</th>
+                                    <th className={`${TH} text-right`}>Buen estado</th>
+                                    <th className={`${TH} text-right`}>Dañadas</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {filasReparto.map((f, i) => {
+                                    const excede = f.bueno + f.danadas > f.prestado;
+                                    const cambiar = (c: Partial<FilaReparto>) => setFilasReparto((prev) => prev.map((x, j) => (j === i ? { ...x, ...c } : x)));
+                                    return (
+                                        <tr key={f.almacenes_prestables_id}>
+                                            <td className="px-3 py-2 text-slate-800 dark:text-slate-200">
+                                                {f.nombre}
+                                                {excede && <div className="text-[12px] text-rose-600 dark:text-rose-400">Supera lo prestado aquí</div>}
+                                            </td>
+                                            <td className="px-3 py-2 text-right tabular-nums text-slate-500">{n(f.prestado)}</td>
+                                            <td className="px-3 py-2 text-right">
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    placeholder="0"
+                                                    value={f.bueno || ''}
+                                                    onChange={(e) => cambiar({ bueno: entero(e.target.value) })}
+                                                    className={`${NUM_INPUT} ml-auto`}
+                                                />
+                                            </td>
+                                            <td className="px-3 py-2 text-right">
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    placeholder="0"
+                                                    value={f.danadas || ''}
+                                                    onChange={(e) => cambiar({ danadas: entero(e.target.value) })}
+                                                    className={`${NUM_INPUT} ml-auto`}
+                                                />
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                        <span className="text-slate-500 dark:text-slate-400">
+                            Total <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">{n(repartoTotal)}</span> / {n(repartoPendiente)}
+                            {repartoDanadas > 0 && <span className="text-rose-700 dark:text-rose-300"> · {n(repartoDanadas)} dañadas</span>}
+                        </span>
+                        {repartoTotal > repartoPendiente && <Pill tone="rose">Excede lo pendiente</Pill>}
+                    </div>
+                    <div className="flex justify-end gap-2">
+                        <button type="button" className={BTN_SEC} onClick={() => setRepartoDetalle(null)}>
+                            Cancelar
+                        </button>
+                        <button type="button" className={BTN_PRI} onClick={guardarReparto} disabled={!repartoValido}>
+                            Aplicar reparto
+                        </button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <ToastContainer toasts={toasts} onClose={removeToast} />
+
+            <OutputSelectionModal
+                isOpen={modalImpresionOpen}
+                onClose={() => {
+                    setModalImpresionOpen(false);
+                    setTimeout(() => {
+                        window.location.href = rutaRetorno;
+                    }, 500);
+                }}
+                documentoId={p?.id || 0}
+                tipoDocumento={tipoDocumentoImpresion}
+                documentoInfo={{
+                    numero: `Devolución #${devolucionCreada?.id}`,
+                    fecha: devolucionCreada?.fecha_devolucion,
+                    monto: devolucionCreada?.monto_cobrado_daño_total,
+                }}
+            />
         </AppLayout>
     );
 }

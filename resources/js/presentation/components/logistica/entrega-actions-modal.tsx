@@ -27,7 +27,24 @@ interface Venta {
         nombre: string;
     };
     estado_logistico_id?: number;
+    detalles?: VentaDetalleItem[];
 }
+
+interface VentaDetalleItem {
+    id: number;
+    // Laravel serializa los decimales como string
+    cantidad: number | string;
+    precio_unitario: number | string;
+    producto?: {
+        id: number;
+        nombre?: string;
+    };
+}
+
+/** Valores de novedad que acepta el backend como tipo_confirmacion */
+type TipoNovedad = 'DEVOLUCION_PARCIAL' | 'RECHAZADO' | 'NO_CONTACTADO' | 'CLIENTE_CERRADO';
+
+type MotivoRechazo = 'TIENDA_CERRADA' | 'CLIENTE_AUSENTE' | 'CLIENTE_RECHAZA' | 'DIRECCION_INCORRECTA' | 'CLIENTE_NO_IDENTIFICADO' | 'OTRO';
 
 interface DesglosePago {
     tipo_pago_id: number;
@@ -38,7 +55,7 @@ interface DesglosePago {
 
 interface EntregaActionsModalProps {
     /** Solo se usan id, estado y dirección de la entrega */
-    entrega: Pick<Entrega, 'id' | 'estado' | 'direccion'> | null;
+    entrega: (Pick<Entrega, 'id' | 'estado'> & { direccion?: string }) | null;
     venta?: Venta | null; // ✅ Venta específica a confirmar (opcional)
     confirmacionExistente?: any; // ✅ Datos de una confirmación existente para editar (opcional)
     isOpen: boolean;
@@ -92,8 +109,11 @@ export function EntregaActionsModal({
     useEffect(() => {
         if (isOpen && confirmacionExistente) {
             // Cargar datos de la confirmación existente
-            setTipoConfirmacion(confirmacionExistente.tipo_confirmacion || null);
-            setTipoNovedad(confirmacionExistente.tipo_novedad || null);
+            // El backend guarda en tipo_confirmacion el valor específico (COMPLETA, DEVOLUCION_PARCIAL, RECHAZADO…);
+            // el modal lo separa en Completa / Con novedad + subtipo
+            const tc: string | null = confirmacionExistente.tipo_confirmacion || null;
+            setTipoConfirmacion(tc === 'COMPLETA' ? 'COMPLETA' : (tc || confirmacionExistente.tipo_novedad) ? 'CON_NOVEDAD' : null);
+            setTipoNovedad(confirmacionExistente.tipo_novedad || (tc && tc !== 'COMPLETA' && tc !== 'CON_NOVEDAD' ? tc : null));
             setTiendaAbierta(confirmacionExistente.tienda_abierta ?? null);
             setClientePresente(confirmacionExistente.cliente_presente ?? null);
             setMotivoRechazo(confirmacionExistente.motivo_rechazo || null);
@@ -370,17 +390,19 @@ export function EntregaActionsModal({
                         };
                     }) || [];
 
+                // El backend no acepta 'CON_NOVEDAD': espera COMPLETA o el tipo de novedad concreto
+                const novedad = (tipoNovedad || undefined) as TipoNovedad | undefined;
+                const productos = productosDevueltosArray.length > 0 ? productosDevueltosArray : undefined;
                 const datos = {
-                    tipo_confirmacion: tipoConfirmacion,
-                    tipo_novedad: tipoNovedad || undefined,
+                    tipo_confirmacion: tipoConfirmacion === 'COMPLETA' ? ('COMPLETA' as const) : novedad,
+                    tipo_novedad: novedad,
                     pagos: desglose.length > 0 ? desglose : undefined,
                     tienda_abierta: tiendaAbierta !== null ? tiendaAbierta : undefined,
                     cliente_presente: clientePresente !== null ? clientePresente : undefined,
-                    motivo_rechazo: motivoRechazo || undefined,
+                    motivo_rechazo: (motivoRechazo || undefined) as MotivoRechazo | undefined,
                     observaciones_logistica: observaciones || undefined,
                     fotos: fotos.length > 0 ? fotos : undefined,
                     foto_comprobante: fotoComprobante || undefined,
-                    productos_devueltos: productosDevueltosArray.length > 0 ? productosDevueltosArray : undefined,
                 };
 
                 // ✅ DEBUG: Mostrar datos en consola
@@ -406,7 +428,8 @@ export function EntregaActionsModal({
                             'X-CSRF-TOKEN': csrfToken,
                             'Accept': 'application/json',
                         },
-                        body: JSON.stringify(datos)
+                        // El endpoint de edición recibe los productos como productos_devueltos
+                        body: JSON.stringify({ ...datos, productos_devueltos: productos }),
                     });
 
                     const responseData = await response.json();
@@ -424,7 +447,8 @@ export function EntregaActionsModal({
                     toast.success(`Venta #${venta.numero} actualizada correctamente`);
                 } else {
                     console.log('📤 CREANDO NUEVA CONFIRMACIÓN (POST)');
-                    await logisticaService.confirmarVentaEnEntrega(entrega.id, venta.id, datos);
+                    // El endpoint de creación recibe los productos como productos_rechazados
+                    await logisticaService.confirmarVentaEnEntrega(entrega.id, venta.id, { ...datos, productos_rechazados: productos });
                     console.log('✅ CONFIRMACIÓN CREADA EXITOSAMENTE');
                     toast.success(`Venta #${venta.numero} entregada correctamente`);
                 }
@@ -678,7 +702,7 @@ export function EntregaActionsModal({
                                                         <div>
                                                             <p className="text-sm font-medium text-gray-900 dark:text-slate-50">{detalle.producto?.nombre || 'Producto sin nombre'}</p>
                                                             <p className="text-xs text-gray-500 dark:text-slate-400">
-                                                                Cantidad original: {parseFloat(detalle.cantidad).toFixed(2)}x | Precio: Bs. {precioUnitario.toFixed(2)}
+                                                                Cantidad original: {Number(detalle.cantidad).toFixed(2)}x | Precio: Bs. {precioUnitario.toFixed(2)}
                                                             </p>
                                                         </div>
                                                     </div>
@@ -692,7 +716,7 @@ export function EntregaActionsModal({
                                                             onChange={(e) => {
                                                                 const valor = parseFloat(e.target.value) || 0;
                                                                 const nuevos = { ...productosDevueltos };
-                                                                if (valor > 0 && valor <= detalle.cantidad) {
+                                                                if (valor > 0 && valor <= Number(detalle.cantidad)) {
                                                                     nuevos[detalle.id] = valor;
                                                                 } else {
                                                                     delete nuevos[detalle.id];

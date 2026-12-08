@@ -79,7 +79,11 @@ export default function PrestablesSelectionTable({
         return () => document.removeEventListener('mousedown', fuera);
     }, []);
 
-    const disponibles = useMemo(() => prestables.filter((p) => p.activo && getStockDisponibleTotal(p) > 0), [prestables, getStockDisponibleTotal]);
+    // En préstamos de proveedor se recibe mercadería: no hace falta tener stock previo
+    const disponibles = useMemo(
+        () => prestables.filter((p) => p.activo && (esPrestamoProveedor || getStockDisponibleTotal(p) > 0)),
+        [prestables, getStockDisponibleTotal, esPrestamoProveedor],
+    );
 
     const resultados = useMemo(() => {
         const q = busqueda.trim().toLowerCase();
@@ -251,7 +255,11 @@ export default function PrestablesSelectionTable({
                     <div className="absolute top-full right-0 left-0 z-30 mt-1 max-h-72 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
                         {resultados.length === 0 ? (
                             <p className="px-3 py-2.5 text-[13px] text-slate-500 dark:text-slate-400">
-                                {busqueda ? `Sin prestables con stock para “${busqueda}”` : 'No hay prestables con stock disponible'}
+                                {busqueda
+                                    ? `Sin prestables${esPrestamoProveedor ? '' : ' con stock'} para “${busqueda}”`
+                                    : esPrestamoProveedor
+                                      ? 'No hay prestables activos'
+                                      : 'No hay prestables con stock disponible'}
                             </p>
                         ) : (
                             resultados.map((p, i) => {

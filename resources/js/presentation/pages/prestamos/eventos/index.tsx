@@ -1,756 +1,773 @@
 import type { PrestamoEvento } from '@/domain/entities/prestamos';
 import { prestamoEventoService } from '@/infrastructure/services/prestamo-evento.service';
 import AppLayout from '@/layouts/app-layout';
-import DynamicSearchSelect from '@/presentation/components/form-sections/DynamicSearchSelect';
-import CalendarioVencimientos from '@/presentation/components/prestamos/CalendarioVencimientos';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
-import { Button } from '@/presentation/components/ui/button';
-import { Card } from '@/presentation/components/ui/card';
+import CalendarioVencimientos from '@/presentation/components/prestamos/CalendarioVencimientos';
 import ToastContainer from '@/presentation/components/ui/toast-container';
 import { useToast } from '@/presentation/hooks/useToast';
-import { Head } from '@inertiajs/react';
-import { Eye, MoreVertical, Plus, Printer, RotateCcw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Head, Link } from '@inertiajs/react';
+import {
+    AlertTriangle,
+    CalendarDays,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    Eye,
+    Loader2,
+    Plus,
+    Printer,
+    RotateCcw,
+    Search,
+    SlidersHorizontal,
+    Table2,
+    X,
+} from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 interface Props {
     choferes?: Array<{ id: number; name: string; nombre?: string }>;
     vehiculos?: Array<{ id: number; placa: string; marca: string; modelo: string; anho: number }>;
 }
 
-export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }: Props) {
-    const { toasts, removeToast, error: toastError, success: toastSuccess, warning: toastWarning } = useToast();
+/* ── Estilos compartidos ─────────────────────────────────────────────── */
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const LABEL = 'mb-1 block text-[13px] font-medium text-slate-600 dark:text-slate-300';
+const INPUT =
+    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark] dark:focus:ring-slate-700';
+const BTN_SEC =
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+const BTN_SEC_ON =
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-slate-100 px-3 text-[13px] font-medium text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
+const BTN_PRI =
+    'inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white';
+const TH = 'px-3 py-2 text-left text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const TD = 'px-3 py-2.5 align-middle';
+const ICON_BTN = 'inline-flex h-7 w-7 items-center justify-center rounded-md transition';
+const POR_PAGINA = 15;
 
-    const [prestamos, setPrestamos] = useState<PrestamoEvento[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [filtroEstado, setFiltroEstado] = useState<string>('');
-    const [filtroId, setFiltroId] = useState<string>('');
-    const [mostrarFiltros, setMostrarFiltros] = useState(false);
-    const [vistaActual, setVistaActual] = useState<'calendario' | 'tabla'>('calendario');
+const PILL: Record<string, string> = {
+    emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30',
+    sky: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/30',
+    rose: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30',
+    slate: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600/40',
+};
 
-    // Filtros con DynamicSearchSelect
-    const [nombreEventoSearch, setNombreEventoSearch] = useState<string>('');
-    const [encargadoSearch, setEncargadoSearch] = useState<string>('');
-    const [encargadoSeleccionado, setEncargadoSeleccionado] = useState<any>(null);
+const ESTADOS: Record<string, { tono: string; label: string }> = {
+    ACTIVO: { tono: 'sky', label: 'Activo' },
+    PARCIALMENTE_DEVUELTO: { tono: 'amber', label: 'Parcial' },
+    COMPLETAMENTE_DEVUELTO: { tono: 'emerald', label: 'Devuelto' },
+    CANCELADO: { tono: 'slate', label: 'Cancelado' },
+};
 
-    const [choferesList, setChoferesList] = useState<any[]>([]);
-    const [chofersSearch, setChofersSearch] = useState<string>('');
-    const [chofersResults, setChofersResults] = useState<any[]>([]);
-    const [chofersLoading, setChofersLoading] = useState(false);
-    const [chofersSeleccionado, setChofersSeleccionado] = useState<any>(null);
+const FILTROS_ESTADO: Array<[string, string]> = [
+    ['', 'Todos'],
+    ['ACTIVO', 'Activos'],
+    ['PARCIALMENTE_DEVUELTO', 'Parciales'],
+    ['COMPLETAMENTE_DEVUELTO', 'Devueltos'],
+    ['CANCELADO', 'Cancelados'],
+];
 
-    const [vehiculosList, setVehiculosList] = useState<any[]>([]);
-    const [vehiculosSearch, setVehiculosSearch] = useState<string>('');
-    const [vehiculosResults, setVehiculosResults] = useState<any[]>([]);
-    const [vehiculoSeleccionado, setVehiculoSeleccionado] = useState<any>(null);
+function Pill({ tono, children }: { tono: string; children: ReactNode }) {
+    return (
+        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[tono] ?? PILL.slate}`}>
+            {children}
+        </span>
+    );
+}
 
-    const [filtroFechaDesde, setFiltroFechaDesde] = useState<string>('');
-    const [filtroFechaHasta, setFiltroFechaHasta] = useState<string>('');
+function Estado({ estado }: { estado: string }) {
+    const e = ESTADOS[estado] ?? { tono: 'slate', label: estado ? estado.replace(/_/g, ' ').toLowerCase() : '—' };
+    return <Pill tono={e.tono}>{e.label}</Pill>;
+}
 
-    // Paginación
-    const [paginaActual, setPaginaActual] = useState(1);
-    const [paginacion, setPaginacion] = useState({
-        current_page: 1,
-        last_page: 1,
-        per_page: 15,
-        total: 0,
-        from: 1,
-        to: 0,
+/* ── Fechas: los campos de solo fecha se leen en hora local ──────────── */
+const ymdDe = (valor?: string | null) => (valor ? valor.slice(0, 10) : '');
+
+function fechaLocal(valor?: string | null): Date | null {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor || '');
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
+function fmtFecha(valor?: string | null): string {
+    const d = fechaLocal(valor);
+    return d ? d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+}
+
+function diasHasta(valor?: string | null): number | null {
+    const d = fechaLocal(valor);
+    if (!d) return null;
+    const h = new Date();
+    return Math.round((d.getTime() - new Date(h.getFullYear(), h.getMonth(), h.getDate()).getTime()) / 86_400_000);
+}
+
+const bs = (n: number) => `Bs ${n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const abierto = (estado: string) => estado === 'ACTIVO' || estado === 'PARCIALMENTE_DEVUELTO';
+
+/* ── Cálculo de devoluciones: devuelto = buen estado (cantidad_devuelta) + dañadas, igual que el backend ── */
+interface LineaResumen {
+    id: number;
+    nombre: string;
+    tipo: string;
+    prestado: number;
+    devuelto: number;
+    pendiente: number;
+    estado: string;
+}
+
+interface ResumenPrestamo {
+    lineas: LineaResumen[];
+    canastillas: { prestado: number; pendiente: number };
+    embases: { prestado: number; pendiente: number };
+    dias: number | null;
+    vencido: boolean;
+}
+
+function resumirPrestamo(p: PrestamoEvento): ResumenPrestamo {
+    const devueltoPorDetalle = new Map<number, number>();
+    (((p as any).devoluciones ?? []) as any[])
+        .filter((dev) => String(dev?.estado || '').toUpperCase() !== 'ANULADA')
+        .forEach((dev) =>
+            (dev.detalles ?? []).forEach((d: any) => {
+                const id = Number(d.prestamo_evento_detalle_id ?? d.prestamo_evento_detalle?.id ?? d.prestamoEventoDetalle?.id);
+                if (id) devueltoPorDetalle.set(id, (devueltoPorDetalle.get(id) ?? 0) + Number(d.cantidad_devuelta || 0) + Number(d.cantidad_dañada_total || 0));
+            }),
+        );
+
+    const cancelado = p.estado === 'CANCELADO';
+    const r: ResumenPrestamo = { lineas: [], canastillas: { prestado: 0, pendiente: 0 }, embases: { prestado: 0, pendiente: 0 }, dias: null, vencido: false };
+
+    ((p.detalles ?? []) as any[]).forEach((d) => {
+        const prestado = Number(d.cantidad_prestada || 0);
+        const devuelto = devueltoPorDetalle.get(Number(d.id)) ?? 0;
+        const pendiente = cancelado ? 0 : Math.max(0, prestado - devuelto);
+        const tipo = String(d.prestable?.tipo || '');
+        r.lineas.push({ id: Number(d.id), nombre: d.prestable?.nombre || 'N/D', tipo, prestado, devuelto, pendiente, estado: d.estado });
+        if (tipo === 'CANASTILLA') {
+            r.canastillas.prestado += prestado;
+            r.canastillas.pendiente += pendiente;
+        } else if (tipo === 'EMBASES') {
+            r.embases.prestado += prestado;
+            r.embases.pendiente += pendiente;
+        }
     });
 
-    // Modal de impresión
-    const [showOutputModal, setShowOutputModal] = useState(false);
-    const [prestamoParaImprimir, setPrestamoParaImprimir] = useState<PrestamoEvento | null>(null);
+    r.dias = diasHasta(p.fecha_esperada_devolucion);
+    r.vencido = abierto(p.estado) && r.dias != null && r.dias < 0;
+    return r;
+}
 
-    // Dropdown abierto
-    const [openDropdown, setOpenDropdown] = useState<number | null>(null);
+function Cantidades({ prestado, pendiente, cerrado }: { prestado: number; pendiente: number; cerrado: boolean }) {
+    if (prestado === 0) return <span className="text-slate-300 dark:text-slate-600">—</span>;
+    return (
+        <span className="tabular-nums">
+            <span className={`font-medium ${pendiente > 0 && !cerrado ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}`}>{pendiente}</span>
+            <span className="text-slate-400"> / {prestado}</span>
+        </span>
+    );
+}
 
-    // Cargar datos iniciales
+/** Texto que espera a que el usuario deje de escribir */
+function useDebounced(valor: string, ms = 400) {
+    const [v, setV] = useState(valor);
     useEffect(() => {
-        cargarDatosIniciales();
-    }, []);
+        const t = setTimeout(() => setV(valor.trim()), ms);
+        return () => clearTimeout(t);
+    }, [valor, ms]);
+    return v;
+}
 
-    // Cerrar dropdown cuando se hace click fuera
+export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }: Props) {
+    const { toasts, removeToast, error: toastError } = useToast();
+
+    const [prestamos, setPrestamos] = useState<PrestamoEvento[]>([]);
+    const [base, setBase] = useState<PrestamoEvento[]>([]); // cartera sin filtros, para indicadores y calendario
+    const [loading, setLoading] = useState(true);
+    const [vista, setVista] = useState<'calendario' | 'tabla'>('calendario');
+    const [expandidos, setExpandidos] = useState<Set<number>>(new Set());
+    const [prestamoImprimir, setPrestamoImprimir] = useState<PrestamoEvento | null>(null);
+
+    // Filtros (todos se aplican en el servidor)
+    const [filtroEstado, setFiltroEstado] = useState('');
+    const [busqueda, setBusqueda] = useState('');
+    const [encargado, setEncargado] = useState('');
+    const [filtroId, setFiltroId] = useState('');
+    const [choferNombre, setChoferNombre] = useState('');
+    const [vehiculoPlaca, setVehiculoPlaca] = useState('');
+    const [fechaDesde, setFechaDesde] = useState('');
+    const [fechaHasta, setFechaHasta] = useState('');
+    const [mostrarFiltros, setMostrarFiltros] = useState(false);
+
+    const busquedaD = useDebounced(busqueda);
+    const encargadoD = useDebounced(encargado);
+    const filtroIdD = useDebounced(filtroId);
+
+    const [pagina, setPagina] = useState(1);
+    const [paginacion, setPaginacion] = useState({ current_page: 1, last_page: 1, per_page: POR_PAGINA, total: 0, from: 0, to: 0 });
+
+    // Cualquier cambio de filtro vuelve a la primera página
     useEffect(() => {
-        const handleClickOutside = (e: MouseEvent) => {
-            const target = e.target as HTMLElement;
-            if (!target.closest('[data-dropdown-trigger]') && !target.closest('[data-dropdown-menu]')) {
-                setOpenDropdown(null);
-            }
-        };
+        setPagina(1);
+    }, [filtroEstado, busquedaD, encargadoD, filtroIdD, choferNombre, vehiculoPlaca, fechaDesde, fechaHasta]);
 
-        if (openDropdown !== null) {
-            document.addEventListener('click', handleClickOutside);
-            return () => document.removeEventListener('click', handleClickOutside);
-        }
-    }, [openDropdown]);
-
-    // Buscar cuando cambian los filtros
-    useEffect(() => {
-        cargarPrestamos();
-    }, [
-        filtroEstado,
-        filtroId,
-        nombreEventoSearch,
-        encargadoSeleccionado,
-        chofersSeleccionado,
-        vehiculoSeleccionado,
-        filtroFechaDesde,
-        filtroFechaHasta,
-        paginaActual,
-    ]);
-
-    const cargarDatosIniciales = () => {
-        // Usar los datos pasados como props (precargados desde el controlador)
-        setChoferesList(choferes);
-        setChofersResults(choferes);
-        setVehiculosList(vehiculos);
-        setVehiculosResults(vehiculos);
-    };
-
-    const handleSearchChoferes = (query: string) => {
-        setChofersSearch(query);
-        if (query.trim().length === 0) {
-            setChofersResults(choferesList);
-        } else {
-            const filtered = choferesList.filter((chofer) => chofer.name?.toLowerCase().includes(query.toLowerCase()));
-            setChofersResults(filtered);
-        }
-    };
-
-    const handleSearchVehiculos = (query: string) => {
-        setVehiculosSearch(query);
-        if (query.trim().length === 0) {
-            setVehiculosResults(vehiculosList);
-        } else {
-            const filtered = vehiculosList.filter(
-                (vehiculo) =>
-                    vehiculo.placa?.toLowerCase().includes(query.toLowerCase()) ||
-                    vehiculo.marca?.toLowerCase().includes(query.toLowerCase()) ||
-                    vehiculo.modelo?.toLowerCase().includes(query.toLowerCase()),
-            );
-            setVehiculosResults(filtered);
-        }
-    };
-
-    const handleImprimir = (prestamo: PrestamoEvento) => {
-        setPrestamoParaImprimir(prestamo);
-        setShowOutputModal(true);
-    };
-
+    const seq = useRef(0);
     const cargarPrestamos = async () => {
+        const mio = ++seq.current;
         setLoading(true);
-        setError('');
         try {
-            const filtros: any = {};
+            const filtros: Record<string, string | number> = { page: pagina, per_page: POR_PAGINA };
             if (filtroEstado) filtros.estado = filtroEstado;
-            if (filtroId) filtros.id = filtroId;
-            if (nombreEventoSearch) filtros.nombre_evento = nombreEventoSearch;
-            if (encargadoSeleccionado) filtros.encargado_evento = encargadoSeleccionado;
-            if (chofersSeleccionado) filtros.nombre_chofer = chofersSeleccionado.name;
-            if (vehiculoSeleccionado) filtros.vehiculo_asignado = vehiculoSeleccionado.placa;
-            if (filtroFechaDesde) filtros.fecha_desde = filtroFechaDesde;
-            if (filtroFechaHasta) filtros.fecha_hasta = filtroFechaHasta;
-            filtros.page = paginaActual;
-            filtros.per_page = 15;
-
+            if (filtroIdD) filtros.id = filtroIdD;
+            if (busquedaD) filtros.nombre_evento = busquedaD;
+            if (encargadoD) filtros.encargado_evento = encargadoD;
+            if (choferNombre) filtros.nombre_chofer = choferNombre;
+            if (vehiculoPlaca) filtros.vehiculo_asignado = vehiculoPlaca;
+            if (fechaDesde) filtros.fecha_desde = fechaDesde;
+            if (fechaHasta) filtros.fecha_hasta = fechaHasta;
             const resultado = await prestamoEventoService.listar(filtros);
-            // ✅ NUEVO: Log para debugging
-            console.group('📥 DATOS DEL BACKEND - EVENTOS');
-            console.log('Total prestamos:', resultado.data?.length);
-            resultado.data?.forEach((prestamo: any) => {
-                console.group(`🎉 Préstamo #${prestamo.id} - ${prestamo.nombre_evento}`);
-                console.log('Estado:', prestamo.estado);
-                console.log('Detalles:', prestamo.detalles);
-                console.log('Devoluciones:', prestamo.devoluciones);
-                if (prestamo.detalles) {
-                    prestamo.detalles.forEach((detalle: any, idx: number) => {
-                        const totalPrestado = detalle.cantidad_prestada || 0;
-                        const totalDevuelto =
-                            (detalle.devolucion_detalles || [])
-                                .filter((dev: any) => dev.devolucionEvento?.estado?.toUpperCase() !== 'ANULADA') // Filtrar ANULADAS
-                                .reduce(
-                                    (s: number, dev: any) => s + ((dev.cantidad_devuelta || 0) + (dev.cantidad_dañada_total || 0)),
-                                    0,
-                                ) || 0;
-                        const falta = totalPrestado - totalDevuelto;
-                        console.log(
-                            `  Detalle ${idx + 1}: ${detalle.prestable?.nombre} | Prestado: ${totalPrestado} | Devuelto: ${totalDevuelto} | Falta: ${falta} | Estado: ${detalle.estado}`,
-                        );
-                    });
-                }
-                console.groupEnd();
-            });
-            console.groupEnd();
+            if (mio !== seq.current) return;
             setPrestamos(resultado.data || []);
             setPaginacion(resultado.pagination);
         } catch (err: any) {
-            const msg = err.message || 'Error cargando préstamos';
-            setError(msg);
-            toastError(msg);
+            if (mio !== seq.current) return;
+            toastError(err?.message || 'Error cargando préstamos');
             setPrestamos([]);
         } finally {
-            setLoading(false);
+            if (mio === seq.current) setLoading(false);
         }
     };
 
-    const limpiarFiltros = () => {
-        setFiltroId('');
-        setFiltroEstado('');
-        setNombreEventoSearch('');
-        setEncargadoSearch('');
-        setEncargadoSeleccionado(null);
-        setChofersSeleccionado(null);
-        setChofersSearch('');
-        setVehiculoSeleccionado(null);
-        setVehiculosSearch('');
-        setFiltroFechaDesde('');
-        setFiltroFechaHasta('');
-        setPaginaActual(1);
-    };
+    useEffect(() => {
+        cargarPrestamos();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pagina, filtroEstado, busquedaD, encargadoD, filtroIdD, choferNombre, vehiculoPlaca, fechaDesde, fechaHasta]);
 
-    const getEstadoBadge = (estado: string) => {
-        const estilos: Record<string, string> = {
-            ACTIVO: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-            PARCIALMENTE_DEVUELTO: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
-            COMPLETAMENTE_DEVUELTO: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-            CANCELADO: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
-        };
-
-        return <span className={`rounded-full px-3 py-1 text-xs font-medium ${estilos[estado] || 'bg-gray-100 text-gray-800'}`}>{estado}</span>;
-    };
-
-    const formatDate = (date: string | undefined) => {
-        if (!date) return '-';
-        return new Date(date).toLocaleDateString('es-ES', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-        });
-    };
-
-    // ✅ NUEVO: Calcular información de préstamos pendientes
-    const calcularPendientes = () => {
-        const prestamosPendientes = prestamos.filter((p) => p.estado === 'ACTIVO' || p.estado === 'PARCIALMENTE_DEVUELTO');
-
-        const resumen = {
-            totalPrestamos: prestamosPendientes.length,
-            canastillas: { prestadas: 0, devueltas: 0, pendientes: 0 },
-            embases: { prestadas: 0, devueltas: 0, pendientes: 0 },
-            montoGarantia: 0,
-        };
-
-        prestamosPendientes.forEach((prestamo) => {
-            resumen.montoGarantia += Number(prestamo.monto_garantia || 0);
-            (prestamo.detalles || []).forEach((detalle: any) => {
-                const totalDetalle = Number(detalle.cantidad_prestada || 0);
-                const devueltoDetalle =
-                    (detalle.devolucion_detalles || [])
-                        .filter((dev: any) => dev.devolucionEvento?.estado?.toUpperCase() !== 'ANULADA') // Filtrar ANULADAS
-                        .reduce(
-                            (s: number, dev: any) => s + ((dev.cantidad_devuelta || 0) + (dev.cantidad_dañada_total || 0)),
-                            0,
-                        ) || 0;
-                const pendienteDetalle = Math.max(0, totalDetalle - devueltoDetalle);
-
-                if (detalle.prestable?.tipo === 'CANASTILLA') {
-                    resumen.canastillas.prestadas += totalDetalle;
-                    resumen.canastillas.devueltas += devueltoDetalle;
-                    resumen.canastillas.pendientes += pendienteDetalle;
-                } else if (detalle.prestable?.tipo === 'EMBASES') {
-                    resumen.embases.prestadas += totalDetalle;
-                    resumen.embases.devueltas += devueltoDetalle;
-                    resumen.embases.pendientes += pendienteDetalle;
-                }
+    useEffect(() => {
+        prestamoEventoService
+            .listar({ per_page: 100 })
+            .then((r) => setBase(r.data || []))
+            .catch(() => {
+                /* los indicadores quedan en cero */
             });
-        });
+    }, []);
 
-        return resumen;
+    const resumenes = useMemo(() => new Map(prestamos.map((p) => [Number(p.id), resumirPrestamo(p)])), [prestamos]);
+
+    const kpis = useMemo(() => {
+        let abiertos = 0;
+        let vencidos = 0;
+        let canastillas = 0;
+        let embases = 0;
+        let garantia = 0;
+        base.forEach((p) => {
+            if (!abierto(p.estado)) return;
+            const r = resumirPrestamo(p);
+            abiertos++;
+            if (r.vencido) vencidos++;
+            canastillas += r.canastillas.pendiente;
+            embases += r.embases.pendiente;
+            garantia += Number(p.monto_garantia || 0);
+        });
+        return { abiertos, vencidos, canastillas, embases, garantia };
+    }, [base]);
+
+    const filtrosAvanzados = [encargado, filtroId, choferNombre, vehiculoPlaca, fechaDesde, fechaHasta].filter(Boolean).length;
+    const hayFiltros = filtrosAvanzados > 0 || !!filtroEstado || !!busqueda;
+
+    const limpiarFiltros = () => {
+        setFiltroEstado('');
+        setBusqueda('');
+        setEncargado('');
+        setFiltroId('');
+        setChoferNombre('');
+        setVehiculoPlaca('');
+        setFechaDesde('');
+        setFechaHasta('');
     };
 
-    // ✅ NUEVO: Calcular pendientes por préstamo individual
-    const calcularPendientesPorPrestamo = (prestamo: PrestamoEvento) => {
-        const resumen = {
-            canastillas_prestadas: 0,
-            embases_prestadas: 0,
-            canastillas: 0,
-            embases: 0,
-        };
-        (prestamo.detalles || []).forEach((detalle: any) => {
-            const totalDetalle = Number(detalle.cantidad_prestada || 0);
-            const devueltoDetalle =
-                (detalle.devolucion_detalles || [])
-                    .filter((dev: any) => dev.devolucionEvento?.estado?.toUpperCase() !== 'ANULADA') // Filtrar ANULADAS
-                    .reduce(
-                        (s: number, dev: any) => s + ((dev.cantidad_devuelta || 0) + (dev.cantidad_dañada_total || 0)),
-                        0,
-                    ) || 0;
-            const pendienteDetalle = Math.max(0, totalDetalle - devueltoDetalle);
-
-            if (detalle.prestable?.tipo === 'CANASTILLA') {
-                resumen.canastillas_prestadas += totalDetalle;
-                resumen.canastillas += pendienteDetalle;
-            } else if (detalle.prestable?.tipo === 'EMBASES') {
-                resumen.embases_prestadas += totalDetalle;
-                resumen.embases += pendienteDetalle;
-            }
+    const toggleExpandido = (id: number) =>
+        setExpandidos((prev) => {
+            const s = new Set(prev);
+            if (s.has(id)) s.delete(id);
+            else s.add(id);
+            return s;
         });
-        return resumen;
-    };
 
-    const pendientes = calcularPendientes();
+    const paginas = useMemo(() => {
+        const { current_page: actual, last_page: ultima } = paginacion;
+        const inicio = Math.max(1, Math.min(actual - 2, ultima - 4));
+        return Array.from({ length: Math.min(5, ultima) }, (_, i) => inicio + i);
+    }, [paginacion]);
 
     return (
         <AppLayout>
-            <Head title="Préstamos a Eventos" />
-            <div className="min-h-screen bg-white p-4 dark:bg-gray-950">
-                <div className="mb-2 flex items-center justify-between">
+            <Head title="Préstamos a eventos" />
+            <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
+                {/* ENCABEZADO */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">🎉 Préstamos a Eventos</h1>
-                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Préstamos a eventos, devoluciones pendientes y garantías</p>
+                        <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Préstamos a eventos</h1>
+                        <p className="text-[13px] text-slate-500 dark:text-slate-400">Canastillas y embases prestados para eventos, plazos y garantías.</p>
                     </div>
-                    <div>
-                        <a href="/prestamos/eventos/crear">
-                            <Button className="gap-2">
-                                <Plus size={20} />
-                                Nuevo Préstamo
-                            </Button>
-                        </a>
-                        {/* Botón para mostrar/ocultar filtros */}
-                        <Button
-                            variant={mostrarFiltros ? 'default' : 'outline'}
-                            onClick={() => setMostrarFiltros(!mostrarFiltros)}
-                            className="ml-2 gap-2"
-                        >
-                            <span>{mostrarFiltros ? '▼' : '▶'}</span>
-                            {mostrarFiltros ? 'Ocultar Filtros' : 'Mostrar Filtros'}
-                        </Button>
-                    </div>
-                </div>
-
-                {error && (
-                    <div className="mb-4 rounded-lg border border-red-300 bg-red-100 p-4 text-red-800 dark:border-red-700 dark:bg-red-900/30 dark:text-red-300">
-                        {error}
-                    </div>
-                )}
-
-                {/* Indicadores (bento) */}
-                <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:grid-cols-4">
-                    <div className="bg-white p-4 dark:bg-slate-900">
-                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Préstamos pendientes</p>
-                        <p className="mt-1 text-2xl font-semibold tabular-nums text-rose-700 dark:text-rose-300">{pendientes.totalPrestamos}</p>
-                        <p className="mt-1 text-[10px] text-slate-500">Préstamos activos</p>
-                    </div>
-                    <div className="bg-white p-4 dark:bg-slate-900">
-                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">📦 Canastillas por devolver</p>
-                        <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-700 dark:text-amber-300">{pendientes.canastillas.pendientes}</p>
-                        <p className="mt-1 text-[10px] text-slate-500">Pendientes de devolución</p>
-                    </div>
-                    <div className="bg-white p-4 dark:bg-slate-900">
-                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">🥫 Embases por devolver</p>
-                        <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-700 dark:text-amber-300">{pendientes.embases.pendientes}</p>
-                        <p className="mt-1 text-[10px] text-slate-500">Pendientes de devolución</p>
-                    </div>
-                    <div className="bg-white p-4 dark:bg-slate-900">
-                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">💰 Garantías en riesgo</p>
-                        <p className="mt-1 text-2xl font-semibold tabular-nums text-violet-700 dark:text-violet-300">
-                            Bs {pendientes.montoGarantia.toLocaleString('es-ES')}
-                        </p>
-                        <p className="mt-1 text-[10px] text-slate-500">Recuperar para liberar garantías</p>
-                    </div>
-                </div>
-
-                {/* Filtros */}
-                {mostrarFiltros && (
-                    <Card className="mb-6 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                        <div className="space-y-4">
-                            {/* Primera fila de filtros */}
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div>
-                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">ID Préstamo</label>
-                                    <input
-                                        type="text"
-                                        placeholder="Buscar por ID..."
-                                        value={filtroId}
-                                        onChange={(e) => setFiltroId(e.target.value)}
-                                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Nombre Evento</label>
-                                    <input
-                                        type="text"
-                                        placeholder="Buscar por nombre de evento..."
-                                        value={nombreEventoSearch}
-                                        onChange={(e) => setNombreEventoSearch(e.target.value)}
-                                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                </div>
-                                <div>
-                                    <DynamicSearchSelect
-                                        label="Chofer"
-                                        placeholder="Buscar chofer..."
-                                        selectedItem={chofersSeleccionado}
-                                        items={chofersResults}
-                                        isLoading={chofersLoading}
-                                        searchValue={chofersSearch}
-                                        onSearch={handleSearchChoferes}
-                                        onSelect={(chofer) => setChofersSeleccionado(chofer)}
-                                        onClear={() => {
-                                            setChofersSeleccionado(null);
-                                            setChofersSearch('');
-                                        }}
-                                        renderItem={(chofer) => <p className="font-medium">{chofer.name}</p>}
-                                        getItemId={(chofer) => chofer.id}
-                                        getDisplayValue={(chofer) => chofer.name}
-                                    />
-                                </div>
-                                <div>
-                                    <DynamicSearchSelect
-                                        label="Vehículo"
-                                        placeholder="Buscar por placa, marca, modelo..."
-                                        selectedItem={vehiculoSeleccionado}
-                                        items={vehiculosResults}
-                                        isLoading={false}
-                                        searchValue={vehiculosSearch}
-                                        onSearch={handleSearchVehiculos}
-                                        onSelect={(vehiculo) => setVehiculoSeleccionado(vehiculo)}
-                                        onClear={() => {
-                                            setVehiculoSeleccionado(null);
-                                            setVehiculosSearch('');
-                                        }}
-                                        renderItem={(vehiculo) => (
-                                            <div>
-                                                <p className="font-medium">{vehiculo.placa}</p>
-                                                <p className="text-xs text-gray-500">
-                                                    {vehiculo.marca} {vehiculo.modelo}
-                                                </p>
-                                            </div>
-                                        )}
-                                        getItemId={(vehiculo) => vehiculo.id}
-                                        getDisplayValue={(vehiculo) => vehiculo.placa}
-                                    />
-                                </div>
-                                <div>
-                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Encargado Evento</label>
-                                    <input
-                                        type="text"
-                                        placeholder="Buscar por encargado..."
-                                        value={encargadoSearch}
-                                        onChange={(e) => {
-                                            setEncargadoSearch(e.target.value);
-                                            setEncargadoSeleccionado(e.target.value);
-                                        }}
-                                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Desde (Fecha Préstamo)</label>
-                                    <input
-                                        type="date"
-                                        value={filtroFechaDesde}
-                                        onChange={(e) => setFiltroFechaDesde(e.target.value)}
-                                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Hasta (Fecha Devolución)
-                                    </label>
-                                    <input
-                                        type="date"
-                                        value={filtroFechaHasta}
-                                        onChange={(e) => setFiltroFechaHasta(e.target.value)}
-                                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Estado</label>
-                                    <select
-                                        value={filtroEstado}
-                                        onChange={(e) => setFiltroEstado(e.target.value)}
-                                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    >
-                                        <option value="">Todos</option>
-                                        <option value="ACTIVO">Activos</option>
-                                        <option value="PARCIALMENTE_DEVUELTO">Parcialmente Devueltos</option>
-                                        <option value="COMPLETAMENTE_DEVUELTO">Completamente Devueltos</option>
-                                        <option value="CANCELADO">Cancelados</option>
-                                    </select>
-                                </div>
-                                <div className="flex items-end gap-2">
-                                    <Button variant="outline" onClick={() => cargarPrestamos()} className="flex-1">
-                                        🔄 Buscar
-                                    </Button>
-                                    <Button variant="outline" onClick={limpiarFiltros} className="flex-1">
-                                        ✖️ Limpiar
-                                    </Button>
-                                </div>
-                            </div>
-
-                            {/* Segunda fila de filtros */}
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3"></div>
-
-                            {/* Cuarta fila: Estado y botones */}
-                            <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3"></div>
+                    <div className="flex items-center gap-2">
+                        <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900">
+                            {(
+                                [
+                                    ['tabla', 'Tabla', Table2],
+                                    ['calendario', 'Calendario', CalendarDays],
+                                ] as const
+                            ).map(([id, label, Icono]) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    onClick={() => setVista(id)}
+                                    className={`inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[13px] font-medium transition-colors ${
+                                        vista === id
+                                            ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                                    }`}
+                                >
+                                    <Icono className="h-3.5 w-3.5" />
+                                    {label}
+                                </button>
+                            ))}
                         </div>
-                    </Card>
-                )}
-
-                {/* Toggle de Vista */}
-                <div className="flex justify-end gap-2 mb-4">
-                    <Button
-                        variant={vistaActual === 'calendario' ? 'default' : 'outline'}
-                        onClick={() => setVistaActual('calendario')}
-                        className="gap-2"
-                    >
-                        📅 Calendario
-                    </Button>
-                    <Button
-                        variant={vistaActual === 'tabla' ? 'default' : 'outline'}
-                        onClick={() => setVistaActual('tabla')}
-                        className="gap-2"
-                    >
-                        📊 Tabla
-                    </Button>
+                        <Link href="/prestamos/eventos/crear" className={BTN_PRI}>
+                            <Plus className="h-4 w-4" /> Nuevo préstamo
+                        </Link>
+                    </div>
                 </div>
 
-                {/* Calendario de Vencimientos */}
-                {vistaActual === 'calendario' && (
+                {/* KPIs */}
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-4 dark:border-slate-800 dark:bg-slate-800">
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className={EYEBROW}>Préstamos abiertos</p>
+                        <p className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">{kpis.abiertos}</p>
+                        {kpis.vencidos > 0 ? (
+                            <p className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-rose-600 dark:text-rose-400">
+                                <AlertTriangle className="h-3 w-3" />
+                                {kpis.vencidos} vencido{kpis.vencidos !== 1 ? 's' : ''}
+                            </p>
+                        ) : (
+                            <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Ninguno vencido</p>
+                        )}
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className={EYEBROW}>Canastillas por devolver</p>
+                        <p className={`mt-1 text-2xl font-semibold tabular-nums ${kpis.canastillas > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}>
+                            {kpis.canastillas}
+                        </p>
+                        <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">En préstamos abiertos</p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className={EYEBROW}>Embases por devolver</p>
+                        <p className={`mt-1 text-2xl font-semibold tabular-nums ${kpis.embases > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}>
+                            {kpis.embases}
+                        </p>
+                        <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">En préstamos abiertos</p>
+                    </div>
+                    <div className="bg-white p-4 dark:bg-slate-900">
+                        <p className={EYEBROW}>Garantías retenidas</p>
+                        <p className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">{bs(kpis.garantia)}</p>
+                        <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Se liberan al devolver</p>
+                    </div>
+                </div>
+
+                {vista === 'calendario' ? (
                     <CalendarioVencimientos
-                        prestamos={prestamos}
+                        prestamos={base as any}
                         onFechaChange={(desde, hasta) => {
-                            setFiltroFechaDesde(desde);
-                            setFiltroFechaHasta(hasta);
-                            // Los filtros se aplican automáticamente
+                            setFechaDesde(desde);
+                            setFechaHasta(hasta);
                         }}
                         tipo="evento"
-                        titulo="📅 Calendario de Devoluciones Esperadas"
+                        titulo="Calendario de devoluciones esperadas"
                     />
-                )}
+                ) : (
+                    <section className={CARD}>
+                        {/* BARRA DE FILTROS */}
+                        <div className="flex flex-col gap-3 border-b border-slate-200 p-3 dark:border-slate-800">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <div className="relative min-w-56 flex-1">
+                                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                    <input
+                                        type="text"
+                                        value={busqueda}
+                                        onChange={(e) => setBusqueda(e.target.value)}
+                                        placeholder="Buscar por nombre del evento…"
+                                        className={`${INPUT} pl-8`}
+                                    />
+                                </div>
+                                <div className="inline-flex flex-wrap rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800/60">
+                                    {FILTROS_ESTADO.map(([valor, label]) => (
+                                        <button
+                                            key={valor || 'todos'}
+                                            type="button"
+                                            onClick={() => setFiltroEstado(valor)}
+                                            className={`h-8 rounded px-2.5 text-[13px] font-medium transition-colors ${
+                                                filtroEstado === valor
+                                                    ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-100 dark:ring-slate-700'
+                                                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                                <button type="button" onClick={() => setMostrarFiltros((v) => !v)} className={mostrarFiltros ? BTN_SEC_ON : BTN_SEC}>
+                                    <SlidersHorizontal className="h-3.5 w-3.5" /> Más filtros
+                                    {filtrosAvanzados > 0 && (
+                                        <span className="rounded-full bg-slate-900 px-1.5 text-[11px] text-white tabular-nums dark:bg-slate-100 dark:text-slate-900">
+                                            {filtrosAvanzados}
+                                        </span>
+                                    )}
+                                </button>
+                                {hayFiltros && (
+                                    <button
+                                        type="button"
+                                        onClick={limpiarFiltros}
+                                        className="inline-flex h-9 items-center gap-1 px-2 text-[13px] font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                                    >
+                                        <X className="h-3.5 w-3.5" /> Limpiar
+                                    </button>
+                                )}
+                            </div>
 
-                {/* Tabla de Préstamos */}
-                {vistaActual === 'tabla' && (
-                <div className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white text-xs tabular-nums dark:border-slate-800 dark:bg-slate-900">
-                    {loading ? (
-                        <div className="p-8 text-center text-gray-500 dark:text-gray-400">Cargando préstamos...</div>
-                    ) : prestamos.length === 0 ? (
-                        <div className="p-8 text-center text-gray-500 dark:text-gray-400">No hay préstamos a eventos</div>
-                    ) : (
-                        <table className="w-full">
-                            <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider dark:border-slate-800 dark:bg-slate-900">
-                                <tr>
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Folio</th>
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Evento/Encargado</th>
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Chofer/Vehiculo</th>
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Garantía</th>
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Prestados</th>
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Préstamo</th>
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Devolución</th>
-                                    {/* ✅ NUEVO: Columna de Pendientes */}
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Pendientes</th>
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Estado</th>
-                                    <th className="px-2 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">-</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {prestamos.map((prestamo) => (
-                                    <tr key={prestamo.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                                        <td className="px-2 py-4 text-center text-sm text-gray-600 dark:text-gray-300">{prestamo.id}</td>
-                                        <td className="px-1 py-4 text-center text-gray-900 dark:text-white">
-                                            <p>{prestamo.nombre_evento}</p>
-                                            {/* <p>{prestamo.cliente?.nombre || prestamo.cliente?.razon_social || '-'}</p> */}
-                                            <p className="text-xs text-gray-600 dark:text-gray-300">
-                                                Encargado: <b> {prestamo.encargado_evento || '-'}</b>
-                                            </p>
-                                        </td>
-                                        <td className="px-1 py-4 text-center text-sm text-gray-600 dark:text-gray-300">
-                                            <p>{prestamo.chofer?.name || prestamo.chofer?.nombre || '-'}</p>
-                                            <p className="text-xs">
-                                                <b>Vehículo:</b> {prestamo.vehiculo_asignado || '-'}
-                                            </p>
-                                        </td>
-                                        <td className="px-1 py-4 text-center text-sm text-gray-600 dark:text-gray-300">
-                                            Bs {Number(prestamo.monto_garantia).toFixed(2)}
-                                        </td>
-                                        <td className="px-1 py-4 text-center text-sm text-gray-600 dark:text-gray-300">
-                                            {formatDate(prestamo.fecha_prestamo)}
-                                        </td>
-                                        <td className="px-1 py-4 text-center text-sm text-gray-600 dark:text-gray-300">
-                                            {formatDate(prestamo.fecha_esperada_devolucion)}
-                                        </td>
-                                        {/* Prestados y Pendientes - Calculado una sola vez */}
-                                        {(() => {
-                                            const pend = calcularPendientesPorPrestamo(prestamo);
-                                            const totalPendiente = pend.canastillas + pend.embases;
+                            {mostrarFiltros && (
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                                    <div className="lg:col-span-2">
+                                        <label className={LABEL}>Encargado</label>
+                                        <input type="text" value={encargado} onChange={(e) => setEncargado(e.target.value)} placeholder="Nombre…" className={INPUT} />
+                                    </div>
+                                    <div className="lg:col-span-2">
+                                        <label className={LABEL}>Chofer</label>
+                                        <select value={choferNombre} onChange={(e) => setChoferNombre(e.target.value)} className={INPUT}>
+                                            <option value="">Todos</option>
+                                            {choferes.map((c) => (
+                                                <option key={c.id} value={c.name}>
+                                                    {c.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="lg:col-span-2">
+                                        <label className={LABEL}>Vehículo</label>
+                                        <select value={vehiculoPlaca} onChange={(e) => setVehiculoPlaca(e.target.value)} className={INPUT}>
+                                            <option value="">Todos</option>
+                                            {vehiculos.map((v) => (
+                                                <option key={v.id} value={v.placa}>
+                                                    {v.placa}
+                                                    {v.marca ? ` · ${v.marca} ${v.modelo ?? ''}` : ''}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className={LABEL}>N.º de préstamo</label>
+                                        <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            value={filtroId}
+                                            onChange={(e) => setFiltroId(e.target.value.replace(/\D/g, ''))}
+                                            placeholder="Ej. 12"
+                                            className={INPUT}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className={LABEL}>Prestado desde</label>
+                                        <input type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} className={INPUT} />
+                                    </div>
+                                    <div>
+                                        <label className={LABEL}>Vence hasta</label>
+                                        <input type="date" value={fechaHasta} onChange={(e) => setFechaHasta(e.target.value)} className={INPUT} />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* TABLA */}
+                        {loading && prestamos.length === 0 ? (
+                            <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-slate-500 dark:text-slate-400">
+                                <Loader2 className="h-4 w-4 animate-spin" /> Cargando préstamos…
+                            </div>
+                        ) : prestamos.length === 0 ? (
+                            <div className="flex flex-col items-center gap-3 py-16 text-center">
+                                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                    {hayFiltros ? 'Ningún préstamo coincide con los filtros' : 'Aún no hay préstamos a eventos'}
+                                </p>
+                                {hayFiltros ? (
+                                    <button type="button" onClick={limpiarFiltros} className={BTN_SEC}>
+                                        <X className="h-3.5 w-3.5" /> Limpiar filtros
+                                    </button>
+                                ) : (
+                                    <Link href="/prestamos/eventos/crear" className={BTN_PRI}>
+                                        <Plus className="h-4 w-4" /> Registrar el primero
+                                    </Link>
+                                )}
+                            </div>
+                        ) : (
+                            <div className={`max-h-[70vh] overflow-auto ${loading ? 'opacity-60' : ''}`}>
+                                <table className="w-full text-[13px]">
+                                    <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
+                                        <tr>
+                                            <th className={`${TH} w-24`}>Préstamo</th>
+                                            <th className={TH}>Evento</th>
+                                            <th className={TH}>Despacho</th>
+                                            <th className={TH}>Prestado</th>
+                                            <th className={TH}>Vence</th>
+                                            <th className={`${TH} text-right`} title="Pendientes / prestadas">
+                                                Canastillas
+                                            </th>
+                                            <th className={`${TH} text-right`} title="Pendientes / prestados">
+                                                Embases
+                                            </th>
+                                            <th className={`${TH} text-right`}>Garantía</th>
+                                            <th className={TH}>Estado</th>
+                                            <th className={`${TH} text-right`}>
+                                                <span className="sr-only">Acciones</span>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                        {prestamos.map((p) => {
+                                            const id = Number(p.id);
+                                            const r = resumenes.get(id)!;
+                                            const abiertoP = abierto(p.estado);
+                                            const desplegado = expandidos.has(id);
+                                            const chofer: any = p.chofer;
+
+                                            let plazo: ReactNode = null;
+                                            if (abiertoP && r.dias != null) {
+                                                if (r.dias < 0) plazo = <Pill tono="rose">Vencido {-r.dias} d</Pill>;
+                                                else if (r.dias === 0) plazo = <Pill tono="amber">Hoy</Pill>;
+                                                else if (r.dias <= 2) plazo = <Pill tono="amber">En {r.dias} d</Pill>;
+                                            }
+
                                             return (
-                                                <>
-                                                    {/* Prestados */}
-                                                    <td className="text-center">
-                                                        <div className="flex flex-col gap-1 text-sm">
-                                                            {pend.canastillas_prestadas > 0 && (
-                                                                <div className="flex items-center justify-center gap-1">
-                                                                    <span>📦</span>
-                                                                    <span className="font-semibold text-blue-600 dark:text-blue-400">
-                                                                        {pend.canastillas_prestadas}
-                                                                    </span>
-                                                                </div>
-                                                            )}
-                                                            {pend.embases_prestadas > 0 && (
-                                                                <div className="flex items-center justify-center gap-1">
-                                                                    <span>🥫</span>
-                                                                    <span className="font-semibold text-purple-600 dark:text-purple-400">
-                                                                        {pend.embases_prestadas}
-                                                                    </span>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                    {/* ✅ NUEVO: Celda de Pendientes */}
-                                                    <td className="text-center">
-                                                        {totalPendiente === 0 ? (
-                                                            <span className="font-semibold text-green-600 dark:text-green-400">✓ Completo</span>
-                                                        ) : (
-                                                            <div className="flex flex-col gap-1 text-sm">
-                                                                {pend.canastillas > 0 && (
-                                                                    <div className="flex items-center justify-center gap-1">
-                                                                        <span>📦</span>
-                                                                        <span className="font-semibold text-orange-600 dark:text-orange-400">
-                                                                            {pend.canastillas}
-                                                                        </span>
-                                                                    </div>
+                                                <React.Fragment key={id}>
+                                                    <tr
+                                                        className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 ${
+                                                            p.estado === 'CANCELADO' ? 'text-slate-400 dark:text-slate-500' : ''
+                                                        }`}
+                                                        onClick={() => toggleExpandido(id)}
+                                                    >
+                                                        <td className={TD}>
+                                                            <div className="flex items-center gap-1.5 font-medium text-slate-900 dark:text-slate-100">
+                                                                {desplegado ? (
+                                                                    <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                                                                ) : (
+                                                                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
                                                                 )}
-                                                                {pend.embases > 0 && (
-                                                                    <div className="flex items-center justify-center gap-1">
-                                                                        <span>🥫</span>
-                                                                        <span className="font-semibold text-pink-600 dark:text-pink-400">
-                                                                            {pend.embases}
-                                                                        </span>
-                                                                    </div>
+                                                                #{id}
+                                                            </div>
+                                                        </td>
+                                                        <td className={`${TD} max-w-64`}>
+                                                            <p className="truncate font-medium text-slate-900 dark:text-slate-100">{p.nombre_evento || 'Sin nombre'}</p>
+                                                            <p className="truncate text-[12px] text-slate-500 dark:text-slate-400">
+                                                                {p.encargado_evento ? `Encargado: ${p.encargado_evento}` : '—'}
+                                                            </p>
+                                                        </td>
+                                                        <td className={`${TD} max-w-48`}>
+                                                            <p className="truncate text-slate-700 dark:text-slate-300">{chofer?.name || chofer?.nombre || '—'}</p>
+                                                            {p.vehiculo_asignado && (
+                                                                <p className="truncate font-mono text-[12px] text-slate-500 dark:text-slate-400">{p.vehiculo_asignado}</p>
+                                                            )}
+                                                        </td>
+                                                        <td className={`${TD} whitespace-nowrap text-slate-700 tabular-nums dark:text-slate-300`}>
+                                                            {fmtFecha(p.fecha_prestamo)}
+                                                        </td>
+                                                        <td className={`${TD} whitespace-nowrap`}>
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="text-slate-700 tabular-nums dark:text-slate-300">
+                                                                    {p.fecha_esperada_devolucion ? fmtFecha(p.fecha_esperada_devolucion) : 'Sin plazo'}
+                                                                </span>
+                                                                {plazo}
+                                                            </div>
+                                                        </td>
+                                                        <td className={`${TD} text-right`}>
+                                                            <Cantidades prestado={r.canastillas.prestado} pendiente={r.canastillas.pendiente} cerrado={!abiertoP} />
+                                                        </td>
+                                                        <td className={`${TD} text-right`}>
+                                                            <Cantidades prestado={r.embases.prestado} pendiente={r.embases.pendiente} cerrado={!abiertoP} />
+                                                        </td>
+                                                        <td className={`${TD} text-right whitespace-nowrap tabular-nums`}>
+                                                            {Number(p.monto_garantia || 0) > 0 ? bs(Number(p.monto_garantia)) : <span className="text-slate-400">—</span>}
+                                                        </td>
+                                                        <td className={TD}>
+                                                            <Estado estado={p.estado} />
+                                                        </td>
+                                                        <td className={`${TD} text-right`} onClick={(e) => e.stopPropagation()}>
+                                                            <div className="flex items-center justify-end gap-0.5">
+                                                                <Link
+                                                                    href={`/prestamos/eventos/${id}`}
+                                                                    title="Ver detalle"
+                                                                    aria-label="Ver detalle"
+                                                                    className={`${ICON_BTN} text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100`}
+                                                                >
+                                                                    <Eye className="h-4 w-4" />
+                                                                </Link>
+                                                                <button
+                                                                    type="button"
+                                                                    title="Imprimir"
+                                                                    aria-label="Imprimir"
+                                                                    onClick={() => setPrestamoImprimir(p)}
+                                                                    className={`${ICON_BTN} text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100`}
+                                                                >
+                                                                    <Printer className="h-4 w-4" />
+                                                                </button>
+                                                                {abiertoP && (
+                                                                    <Link
+                                                                        href={`/prestamos/eventos/${id}/devoluciones`}
+                                                                        title="Registrar devolución"
+                                                                        aria-label="Registrar devolución"
+                                                                        className={`${ICON_BTN} text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10`}
+                                                                    >
+                                                                        <RotateCcw className="h-4 w-4" />
+                                                                    </Link>
                                                                 )}
                                                             </div>
-                                                        )}
-                                                    </td>
-                                                </>
+                                                        </td>
+                                                    </tr>
+
+                                                    {desplegado && (
+                                                        <tr className="bg-slate-50/70 dark:bg-slate-800/30">
+                                                            <td colSpan={10} className="px-4 py-3 pl-10">
+                                                                {r.lineas.length > 0 ? (
+                                                                    <div className="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                                                                        <table className="w-full text-[13px]">
+                                                                            <thead className="border-b border-slate-200 dark:border-slate-800">
+                                                                                <tr>
+                                                                                    <th className={TH}>Artículo</th>
+                                                                                    <th className={`${TH} text-right`}>Prestado</th>
+                                                                                    <th className={`${TH} text-right`}>Devuelto</th>
+                                                                                    <th className={`${TH} text-right`}>Pendiente</th>
+                                                                                    <th className={`${TH} w-40`}>Avance</th>
+                                                                                    <th className={TH}>Estado</th>
+                                                                                </tr>
+                                                                            </thead>
+                                                                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                                                                {r.lineas.map((l) => {
+                                                                                    const avance = l.prestado > 0 ? Math.min(100, Math.round((l.devuelto / l.prestado) * 100)) : 0;
+                                                                                    return (
+                                                                                        <tr key={l.id}>
+                                                                                            <td className="px-3 py-2">
+                                                                                                <span className="font-medium text-slate-900 dark:text-slate-100">{l.nombre}</span>
+                                                                                                {l.tipo && (
+                                                                                                    <span className="ml-2 text-[12px] text-slate-500 capitalize dark:text-slate-400">
+                                                                                                        {l.tipo.toLowerCase()}
+                                                                                                    </span>
+                                                                                                )}
+                                                                                            </td>
+                                                                                            <td className="px-3 py-2 text-right tabular-nums">{l.prestado}</td>
+                                                                                            <td className="px-3 py-2 text-right text-emerald-600 tabular-nums dark:text-emerald-400">
+                                                                                                {l.devuelto}
+                                                                                            </td>
+                                                                                            <td
+                                                                                                className={`px-3 py-2 text-right tabular-nums ${
+                                                                                                    l.pendiente > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
+                                                                                                }`}
+                                                                                            >
+                                                                                                {l.pendiente}
+                                                                                            </td>
+                                                                                            <td className="px-3 py-2">
+                                                                                                <div className="flex items-center gap-2">
+                                                                                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                                                                                        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${avance}%` }} />
+                                                                                                    </div>
+                                                                                                    <span className="w-9 text-right text-[12px] text-slate-500 tabular-nums">{avance}%</span>
+                                                                                                </div>
+                                                                                            </td>
+                                                                                            <td className="px-3 py-2">{l.estado && <Estado estado={l.estado} />}</td>
+                                                                                        </tr>
+                                                                                    );
+                                                                                })}
+                                                                            </tbody>
+                                                                        </table>
+                                                                    </div>
+                                                                ) : (
+                                                                    <p className="text-slate-500 dark:text-slate-400">Sin artículos registrados.</p>
+                                                                )}
+                                                                {(p.direccion_evento || p.telefono_uno) && (
+                                                                    <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">
+                                                                        {[p.direccion_evento, p.telefono_uno ? `Tel. ${p.telefono_uno}` : null].filter(Boolean).join(' · ')}
+                                                                    </p>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    )}
+                                                </React.Fragment>
                                             );
-                                        })()}
-                                        <td className="px-2 py-4 text-center text-xs">{getEstadoBadge(prestamo.estado)}</td>
-                                        <td className="px-2 py-3 text-center">
-                                            <div className="flex items-center justify-center gap-1">
-                                                {(prestamo.estado === 'ACTIVO' || prestamo.estado === 'PARCIALMENTE_DEVUELTO') && (
-                                                    <button
-                                                        type="button"
-                                                        title="Registrar devolución"
-                                                        aria-label="Registrar devolución"
-                                                        onClick={() => {
-                                                            window.location.href = `/prestamos/eventos/${prestamo.id}/devoluciones`;
-                                                        }}
-                                                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-emerald-600 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
-                                                    >
-                                                        <RotateCcw className="h-4 w-4" />
-                                                    </button>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    title="Imprimir"
-                                                    aria-label="Imprimir"
-                                                    onClick={() => handleImprimir(prestamo)}
-                                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-violet-600 transition hover:bg-violet-50 dark:text-violet-400 dark:hover:bg-violet-900/30"
-                                                >
-                                                    <Printer className="h-4 w-4" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    title="Ver detalle"
-                                                    aria-label="Ver detalle"
-                                                    onClick={() => window.open(`/prestamos/eventos/${prestamo.id}`, '_blank')}
-                                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-sky-600 transition hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-900/30"
-                                                >
-                                                    <Eye className="h-4 w-4" />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    )}
-
-                    {/* Controles de Paginación */}
-                    {prestamos.length > 0 && (
-                        <div className="flex flex-col items-center justify-between gap-4 border-t border-gray-200 bg-gray-50 p-2 md:flex-row dark:border-gray-700 dark:bg-gray-800">
-                            {/* Información de resultados */}
-                            <div className="text-sm text-gray-600 dark:text-gray-400">
-                                Mostrando <span className="font-semibold text-gray-900 dark:text-white">{paginacion.from}</span> a{' '}
-                                <span className="font-semibold text-gray-900 dark:text-white">{paginacion.to}</span> de{' '}
-                                <span className="font-semibold text-gray-900 dark:text-white">{paginacion.total}</span> resultados
+                                        })}
+                                    </tbody>
+                                </table>
                             </div>
+                        )}
 
-                            {/* Controles de navegación */}
-                            <div className="flex items-center gap-2">
-                                <Button
-                                    variant="outline"
-                                    onClick={() => setPaginaActual(Math.max(1, paginaActual - 1))}
-                                    disabled={paginaActual === 1}
-                                    className="text-sm"
-                                >
-                                    ← Anterior
-                                </Button>
-
-                                {/* Números de página */}
-                                <div className="flex gap-1">
-                                    {Array.from({ length: Math.min(5, paginacion.last_page) }, (_, i) => {
-                                        const numeroPagina = paginacion.current_page <= 3 ? i + 1 : Math.max(1, paginacion.current_page - 2 + i);
-
-                                        if (numeroPagina > paginacion.last_page) return null;
-
-                                        return (
-                                            <Button
-                                                key={numeroPagina}
-                                                onClick={() => setPaginaActual(numeroPagina)}
-                                                variant={numeroPagina === paginacion.current_page ? 'default' : 'outline'}
-                                                className="h-10 w-10 p-0 text-sm"
+                        {/* PAGINACIÓN */}
+                        {paginacion.total > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-2 text-[12px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                                <span className="tabular-nums">
+                                    {paginacion.from}–{paginacion.to} de {paginacion.total} préstamo{paginacion.total !== 1 ? 's' : ''}
+                                </span>
+                                {paginacion.last_page > 1 && (
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => setPagina((n) => Math.max(1, n - 1))}
+                                            disabled={paginacion.current_page <= 1 || loading}
+                                            className={`${ICON_BTN} border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800`}
+                                            aria-label="Página anterior"
+                                        >
+                                            <ChevronLeft className="h-4 w-4" />
+                                        </button>
+                                        {paginas.map((n) => (
+                                            <button
+                                                key={n}
+                                                type="button"
+                                                onClick={() => setPagina(n)}
+                                                disabled={loading}
+                                                className={`h-7 min-w-7 rounded-md px-2 text-[12px] font-medium tabular-nums ${
+                                                    n === paginacion.current_page
+                                                        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                                                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                                }`}
                                             >
-                                                {numeroPagina}
-                                            </Button>
-                                        );
-                                    })}
-                                </div>
-
-                                <Button
-                                    variant="outline"
-                                    onClick={() => setPaginaActual(Math.min(paginacion.last_page, paginaActual + 1))}
-                                    disabled={paginaActual === paginacion.last_page}
-                                    className="text-sm"
-                                >
-                                    Siguiente →
-                                </Button>
+                                                {n}
+                                            </button>
+                                        ))}
+                                        <button
+                                            type="button"
+                                            onClick={() => setPagina((n) => Math.min(paginacion.last_page, n + 1))}
+                                            disabled={paginacion.current_page >= paginacion.last_page || loading}
+                                            className={`${ICON_BTN} border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800`}
+                                            aria-label="Página siguiente"
+                                        >
+                                            <ChevronRight className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                )}
                             </div>
+                        )}
+                    </section>
+                )}
 
-                            {/* Información de página */}
-                            <div className="text-sm text-gray-600 dark:text-gray-400">
-                                Página <span className="font-semibold text-gray-900 dark:text-white">{paginacion.current_page}</span> de{' '}
-                                <span className="font-semibold text-gray-900 dark:text-white">{paginacion.last_page}</span>
-                            </div>
-                        </div>
-                    )}
-                </div>
+                {prestamoImprimir && (
+                    <OutputSelectionModal
+                        isOpen
+                        onClose={() => setPrestamoImprimir(null)}
+                        documentoId={prestamoImprimir.id}
+                        tipoDocumento="prestamo-evento"
+                        documentoInfo={{
+                            numero: prestamoImprimir.nombre_evento || `#${prestamoImprimir.id}`,
+                            fecha: ymdDe(prestamoImprimir.fecha_prestamo),
+                            monto: Number(prestamoImprimir.monto_garantia ?? 0),
+                        }}
+                    />
                 )}
 
                 <ToastContainer toasts={toasts} onClose={removeToast} />
-
-                {prestamoParaImprimir && (
-                    <OutputSelectionModal
-                        isOpen={showOutputModal}
-                        onClose={() => {
-                            setShowOutputModal(false);
-                            setPrestamoParaImprimir(null);
-                        }}
-                        documentoId={prestamoParaImprimir.id}
-                        tipoDocumento="prestamo-evento"
-                        documentoInfo={prestamoParaImprimir}
-                    />
-                )}
             </div>
         </AppLayout>
     );

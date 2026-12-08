@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\EntregaReporteService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 class EntregaReporteController extends Controller
 {
@@ -53,5 +54,117 @@ class EntregaReporteController extends Controller
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * PDF del reporte de entregas por chofer con los mismos filtros de la pantalla
+     * GET /logistica/reportes/chofer-entregas/imprimir
+     *   ?chofer_id=&fecha_desde=&fecha_hasta=&busqueda=&contenido=completo|ventas|productos&formato=A4|TICKET_80&accion=stream|download
+     */
+    public function imprimirChoferEntregas(Request $request)
+    {
+        $validated = $request->validate([
+            'chofer_id' => 'required|integer|exists:users,id',
+            'fecha_desde' => 'required|date',
+            'fecha_hasta' => 'required|date|after_or_equal:fecha_desde',
+            'busqueda' => 'nullable|string|max:100',
+            'contenido' => 'nullable|in:completo,ventas,productos',
+            'formato' => 'nullable|in:A4,TICKET_80',
+            'accion' => 'nullable|in:stream,download',
+        ]);
+
+        $contenido = $validated['contenido'] ?? 'completo';
+        $formato = $validated['formato'] ?? 'A4';
+        $accion = $validated['accion'] ?? 'stream';
+        $busqueda = trim((string) ($validated['busqueda'] ?? ''));
+
+        try {
+            $chofer = User::findOrFail($validated['chofer_id']);
+            $reporte = $this->entregaReporteService->generarReporteConfirmaciones(
+                $chofer->id,
+                $validated['fecha_desde'],
+                $validated['fecha_hasta']
+            );
+
+            $ventas = collect($reporte['productos_por_venta']);
+            $productos = collect($reporte['productos_resumen'])->sortByDesc('valor_total')->values();
+
+            // Misma búsqueda que la pantalla: venta, cliente, NIT o producto / producto o SKU
+            if ($busqueda !== '') {
+                $q = mb_strtolower($busqueda);
+                $contiene = fn($valor) => $valor !== null && str_contains(mb_strtolower((string) $valor), $q);
+                $ventas = $ventas->filter(fn($v) => $contiene($v['numero_venta'] ?? null)
+                    || $contiene($v['cliente']['nombre'] ?? null)
+                    || $contiene($v['cliente']['nit'] ?? null)
+                    || collect($v['productos'] ?? [])->contains(fn($p) => $contiene($p['nombre'] ?? null)))->values();
+                $productos = $productos->filter(fn($p) => $contiene($p['nombre'] ?? null) || $contiene($p['sku'] ?? null))->values();
+            }
+
+            $empresa = auth()->user()->empresa ?? \App\Models\Empresa::first();
+
+            $datos = [
+                'empresa' => $empresa,
+                'logo_principal_base64' => $this->logoToBase64($empresa?->logo_principal),
+                'chofer' => ['id' => $chofer->id, 'nombre' => $chofer->name, 'email' => $chofer->email],
+                'fecha_desde' => $validated['fecha_desde'],
+                'fecha_hasta' => $validated['fecha_hasta'],
+                'busqueda' => $busqueda,
+                'contenido' => $contenido,
+                'resumen' => $reporte['resumen'],
+                'ventas' => $ventas,
+                'productos' => $productos,
+                'totales' => [
+                    'ventas' => $ventas->count(),
+                    'total_venta' => $ventas->sum('total_venta'),
+                    'devuelto' => $ventas->sum('monto_devuelto'),
+                    'unidades' => $productos->sum('cantidad_total'),
+                    'neto' => $productos->sum('valor_total'),
+                ],
+                'fecha_impresion' => now(),
+                'usuario' => auth()->user()->name ?? null,
+            ];
+
+            $vista = $formato === 'TICKET_80'
+                ? 'impresion.reportes.chofer-entregas-80'
+                : 'impresion.reportes.chofer-entregas-a4';
+
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML(view($vista, $datos)->render());
+            if ($formato === 'TICKET_80') {
+                // 80 mm de ancho; alto según las líneas impresas (≈11 pt por línea) para no dejar papel en blanco
+                $lineas = 32
+                    + (in_array($contenido, ['completo', 'productos']) ? $productos->count() * 2 + 6 : 0)
+                    + (in_array($contenido, ['completo', 'ventas']) ? $ventas->count() * 2 + 6 : 0);
+                $pdf->setPaper([0, 0, 226.77, max(360, $lineas * 11)], 'portrait');
+            } else {
+                $pdf->setPaper('A4', 'portrait');
+            }
+
+            $nombre = 'entregas-' . \Illuminate\Support\Str::slug($chofer->name) . "-{$validated['fecha_desde']}_{$validated['fecha_hasta']}.pdf";
+
+            return $accion === 'download' ? $pdf->download($nombre) : $pdf->stream($nombre);
+        } catch (\Exception $e) {
+            Log::error('Error imprimiendo reporte de entregas por chofer', ['error' => $e->getMessage()]);
+
+            return response('Error al generar el reporte: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /** Logo como data URI para que DomPDF lo incruste sin acceder a la red */
+    private function logoToBase64(?string $logoUrl): ?string
+    {
+        if (!$logoUrl) {
+            return null;
+        }
+        if (str_starts_with($logoUrl, 'data:')) {
+            return $logoUrl;
+        }
+        $ruta = public_path(ltrim(parse_url($logoUrl, PHP_URL_PATH) ?? $logoUrl, '/'));
+        if (!is_file($ruta)) {
+            return null;
+        }
+        $ext = strtolower(pathinfo($ruta, PATHINFO_EXTENSION));
+        $mime = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'svg' => 'image/svg+xml', 'webp' => 'image/webp'][$ext] ?? 'image/png';
+
+        return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($ruta));
     }
 }
