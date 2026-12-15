@@ -1,14 +1,17 @@
 import type { DatosParaFiltrosVentas, FiltrosVentas } from '@/domain/entities/ventas';
 import ventasService from '@/infrastructure/services/ventas.service';
 import { format, startOfMonth, subDays } from 'date-fns';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CreditCard, Search, SlidersHorizontal, UserRound, Wallet, X } from 'lucide-react';
+import { useEffect, useState, type ReactElement } from 'react';
 import DynamicSearchSelect from '../form-sections/DynamicSearchSelect';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 interface FiltrosVentasProps {
     filtros: FiltrosVentas;
     datosParaFiltros?: DatosParaFiltrosVentas;
     onFiltrosChange?: (filtros: FiltrosVentas) => void;
+    /** Caja abierta del usuario (null si no tiene) */
+    miCaja?: { apertura_id: number; nombre: string | null; desde: string } | null;
 }
 
 interface Usuario {
@@ -24,10 +27,11 @@ interface ClienteResumen {
 
 const LABEL = 'mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300';
 const INPUT =
-    'h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-500 dark:focus:ring-slate-800';
+    'h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20';
 const SEGMENTO = 'h-7 rounded px-2.5 text-xs font-medium transition';
-const SEGMENTO_ON = 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-700';
-const SEGMENTO_OFF = 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white';
+const SEGMENTO_ON = 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 dark:from-blue-500 dark:to-indigo-500';
+const ICONO_BTN = 'inline-flex h-7 w-7 items-center justify-center rounded transition';
+const SEGMENTO_OFF = 'text-slate-500 hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300';
 
 /** Fecha local YYYY-MM-DD (evita el corrimiento de toISOString, que usa UTC). */
 const diaLocal = (d: Date) => format(d, 'yyyy-MM-dd');
@@ -39,11 +43,9 @@ const fmtCorta = (iso?: string | null) => {
     return d && m ? `${d}/${m}${y !== String(new Date().getFullYear()) ? `/${y.slice(2)}` : ''}` : iso;
 };
 
-export default function FiltrosVentasComponent({ filtros: filtrosIniciales, datosParaFiltros, onFiltrosChange }: FiltrosVentasProps) {
+export default function FiltrosVentasComponent({ filtros: filtrosIniciales, datosParaFiltros, onFiltrosChange, miCaja = null }: FiltrosVentasProps) {
     const [filtros, setFiltros] = useState<FiltrosVentas>(filtrosIniciales);
-    const [busqueda, setBusqueda] = useState<string>(
-        String(filtrosIniciales.search ?? filtrosIniciales.numero ?? filtrosIniciales.id ?? ''),
-    );
+    const [busqueda, setBusqueda] = useState<string>(String(filtrosIniciales.search ?? filtrosIniciales.numero ?? filtrosIniciales.id ?? ''));
 
     // Usuario creador: búsqueda remota
     const [usuariosBusqueda, setUsuariosBusqueda] = useState<Usuario[]>([]);
@@ -76,7 +78,14 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
             : { tipo_pago_id: valor ? Number(valor) : null, excluir_tipo_pago_id: null };
 
     const tieneAvanzados = Boolean(
-        filtros.id_desde || filtros.id_hasta || filtros.usuario_id || filtros.tipo_pago_id || filtros.excluir_tipo_pago_id || filtros.preventista_id || filtros.monto_min || filtros.monto_max,
+        filtros.id_desde ||
+            filtros.id_hasta ||
+            filtros.usuario_id ||
+            filtros.tipo_pago_id ||
+            filtros.excluir_tipo_pago_id ||
+            filtros.preventista_id ||
+            filtros.monto_min ||
+            filtros.monto_max,
     );
     const [mostrarAvanzados, setMostrarAvanzados] = useState(tieneAvanzados);
 
@@ -187,7 +196,11 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
     }
     if (filtrosIniciales.estado_documento_id) {
         const e = datos.estados_documento.find((x) => Number(x.id) === Number(filtrosIniciales.estado_documento_id));
-        chips.push({ clave: 'estado', etiqueta: `Estado: ${e?.nombre ?? filtrosIniciales.estado_documento_id}`, quitar: { estado_documento_id: undefined } });
+        chips.push({
+            clave: 'estado',
+            etiqueta: `Estado: ${e?.nombre ?? filtrosIniciales.estado_documento_id}`,
+            quitar: { estado_documento_id: undefined },
+        });
     }
     if (filtrosIniciales.tipo_pago_id) {
         const t = datos.tipos_pago.find((x) => Number(x.id) === Number(filtrosIniciales.tipo_pago_id));
@@ -210,7 +223,20 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
     }
     if (filtrosIniciales.preventista_id) {
         const p = datos.preventistas.find((x) => Number(x.id) === Number(filtrosIniciales.preventista_id));
-        chips.push({ clave: 'preventista', etiqueta: `Preventista: ${p?.name ?? filtrosIniciales.preventista_id}`, quitar: { preventista_id: null } });
+        chips.push({
+            clave: 'preventista',
+            etiqueta: `Preventista: ${p?.name ?? filtrosIniciales.preventista_id}`,
+            quitar: { preventista_id: null },
+        });
+    }
+    if (filtrosIniciales.mis_ventas === 'caja') {
+        chips.push({
+            clave: 'mis-ventas',
+            etiqueta: miCaja ? `Mi caja: ${miCaja.nombre ?? ''} · desde ${miCaja.desde}` : 'Mi caja (sin caja abierta)',
+            quitar: { mis_ventas: null },
+        });
+    } else if (filtrosIniciales.mis_ventas === 'usuario') {
+        chips.push({ clave: 'mis-ventas', etiqueta: 'Mis ventas', quitar: { mis_ventas: null } });
     }
     if (filtrosIniciales.monto_min || filtrosIniciales.monto_max) {
         chips.push({
@@ -230,7 +256,12 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
         onFiltrosChange?.(finales);
     };
 
-    const cantidadAvanzados = [filtros.id_desde || filtros.id_hasta, filtros.usuario_id, filtros.tipo_pago_id || filtros.excluir_tipo_pago_id, filtros.preventista_id].filter(Boolean).length;
+    const cantidadAvanzados = [
+        filtros.id_desde || filtros.id_hasta,
+        filtros.usuario_id,
+        filtros.tipo_pago_id || filtros.excluir_tipo_pago_id,
+        filtros.preventista_id,
+    ].filter(Boolean).length;
     const soloHoyPorDefecto = rangoActivo === 'hoy' && chips.length === 1;
 
     return (
@@ -289,65 +320,158 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                     ))}
                 </div>
 
-                {tipoCredito && (
-                    <button
-                        type="button"
-                        aria-pressed={sinCredito}
-                        onClick={() => aplicar(sinCredito ? { excluir_tipo_pago_id: null } : { tipo_pago_id: null, excluir_tipo_pago_id: Number(tipoCredito.id) })}
-                        title={`Mostrar todas las ventas excepto las de ${tipoCredito.nombre}`}
-                        className={`inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium transition ${
-                            sinCredito
-                                ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                        }`}
+                <div className="flex items-center gap-0.5 rounded-md bg-slate-100 p-0.5 dark:bg-slate-950" role="group" aria-label="Atajos">
+                    {tipoCredito && (
+                        <Ayuda
+                            texto={
+                                sinCredito
+                                    ? `Mostrando todo excepto ${tipoCredito.nombre.toLowerCase()} · clic para quitar`
+                                    : `Ocultar las ventas a ${tipoCredito.nombre.toLowerCase()}`
+                            }
+                        >
+                            <button
+                                type="button"
+                                aria-pressed={sinCredito}
+                                aria-label={`Sin ${tipoCredito.nombre.toLowerCase()}`}
+                                onClick={() =>
+                                    aplicar(
+                                        sinCredito
+                                            ? { excluir_tipo_pago_id: null }
+                                            : { tipo_pago_id: null, excluir_tipo_pago_id: Number(tipoCredito.id) },
+                                    )
+                                }
+                                className={`${ICONO_BTN} ${sinCredito ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500' : `${SEGMENTO_OFF} [&>svg]:text-blue-500`}`}
+                            >
+                                <CreditCard className="h-4 w-4" />
+                            </button>
+                        </Ayuda>
+                    )}
+                    <Ayuda
+                        texto={
+                            miCaja
+                                ? filtros.mis_ventas === 'caja'
+                                    ? 'Mostrando las ventas de tu caja abierta · clic para quitar'
+                                    : `Mi caja: ventas registradas en tu caja abierta (${miCaja.nombre ?? 'caja'}, desde ${miCaja.desde})`
+                                : 'Mi caja: no tienes una caja abierta'
+                        }
                     >
-                        Sin {tipoCredito.nombre.toLowerCase()}
-                    </button>
-                )}
+                        <span className="inline-flex">
+                            <button
+                                type="button"
+                                aria-pressed={filtros.mis_ventas === 'caja'}
+                                aria-label="Mi caja"
+                                disabled={!miCaja && filtros.mis_ventas !== 'caja'}
+                                onClick={() =>
+                                    aplicar(
+                                        filtros.mis_ventas === 'caja'
+                                            ? { mis_ventas: null }
+                                            : { mis_ventas: 'caja', fecha_desde: undefined, fecha_hasta: undefined }, // toda la caja, sin importar el día
+                                    )
+                                }
+                                className={`${ICONO_BTN} disabled:cursor-not-allowed disabled:opacity-40 ${
+                                    filtros.mis_ventas === 'caja'
+                                        ? 'bg-emerald-600 text-white shadow-sm dark:bg-emerald-500 dark:text-slate-950'
+                                        : `${SEGMENTO_OFF} [&>svg]:text-emerald-500`
+                                }`}
+                            >
+                                <Wallet className="h-4 w-4" />
+                            </button>
+                        </span>
+                    </Ayuda>
+                    <Ayuda
+                        texto={
+                            filtros.mis_ventas === 'usuario'
+                                ? 'Mostrando solo tus ventas · clic para quitar'
+                                : 'Mis ventas: solo las ventas que hiciste tú (respeta el periodo elegido)'
+                        }
+                    >
+                        <button
+                            type="button"
+                            aria-pressed={filtros.mis_ventas === 'usuario'}
+                            aria-label="Mis ventas"
+                            onClick={() => aplicar({ mis_ventas: filtros.mis_ventas === 'usuario' ? null : 'usuario' })}
+                            className={`${ICONO_BTN} ${
+                                filtros.mis_ventas === 'usuario'
+                                    ? 'bg-violet-600 text-white shadow-sm dark:bg-violet-500'
+                                    : `${SEGMENTO_OFF} [&>svg]:text-violet-500`
+                            }`}
+                        >
+                            <UserRound className="h-4 w-4" />
+                        </button>
+                    </Ayuda>
+                </div>
 
                 <div className="ml-auto flex items-center gap-1.5">
-                    <button
-                        type="button"
-                        onClick={() => setMostrarAvanzados((v) => !v)}
-                        aria-expanded={mostrarAvanzados}
-                        className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition ${
+                    <Ayuda
+                        texto={
                             mostrarAvanzados
-                                ? 'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white'
-                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                        }`}
+                                ? 'Ocultar filtros avanzados'
+                                : 'Más filtros: fechas exactas, folios, tipo de pago, usuario, preventista, monto'
+                        }
                     >
-                        <SlidersHorizontal className="h-3.5 w-3.5" />
-                        Filtros
-                        {cantidadAvanzados > 0 && (
-                            <span className="rounded bg-slate-900 px-1 text-[10px] leading-4 text-white tabular-nums dark:bg-slate-100 dark:text-slate-900">
-                                {cantidadAvanzados}
-                            </span>
-                        )}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => aplicar()}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
-                    >
-                        <Search className="h-3.5 w-3.5" />
-                        Buscar
-                    </button>
+                        <button
+                            type="button"
+                            onClick={() => setMostrarAvanzados((v) => !v)}
+                            aria-expanded={mostrarAvanzados}
+                            aria-label="Filtros avanzados"
+                            className={`relative inline-flex h-8 w-8 items-center justify-center rounded-md border transition ${
+                                mostrarAvanzados
+                                    ? 'border-blue-200 bg-blue-50/80 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                            }`}
+                        >
+                            <SlidersHorizontal className="h-4 w-4" />
+                            {cantidadAvanzados > 0 && (
+                                <span className="absolute -top-1.5 -right-1.5 rounded-full bg-blue-600 px-1.5 text-[10px] leading-4 text-white tabular-nums dark:bg-blue-500">
+                                    {cantidadAvanzados}
+                                </span>
+                            )}
+                        </button>
+                    </Ayuda>
+                    <Ayuda texto="Buscar con los filtros actuales (Enter)">
+                        <button
+                            type="button"
+                            onClick={() => aplicar()}
+                            aria-label="Buscar"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 dark:from-blue-500 dark:to-indigo-500 dark:hover:from-blue-400 dark:hover:to-indigo-400"
+                        >
+                            <Search className="h-4 w-4" />
+                        </button>
+                    </Ayuda>
                 </div>
             </div>
 
             {/* Panel de filtros avanzados */}
             {mostrarAvanzados && (
-                <div className="grid grid-cols-2 gap-3 border-t border-slate-200 bg-slate-50/60 p-3 md:grid-cols-4 xl:grid-cols-7 dark:border-slate-800 dark:bg-slate-950/40">
+                <div className="grid grid-cols-2 gap-3 border-t border-blue-100 bg-blue-50/40 p-3 md:grid-cols-4 xl:grid-cols-7 dark:border-slate-800 dark:bg-slate-950/40">
                     <div>
-                        <label className={LABEL} htmlFor="fv-desde">Fecha desde</label>
-                        <input id="fv-desde" type="date" className={INPUT} value={filtros.fecha_desde || ''} onChange={(e) => set('fecha_desde', e.target.value || undefined)} />
+                        <label className={LABEL} htmlFor="fv-desde">
+                            Fecha desde
+                        </label>
+                        <input
+                            id="fv-desde"
+                            type="date"
+                            className={INPUT}
+                            value={filtros.fecha_desde || ''}
+                            onChange={(e) => set('fecha_desde', e.target.value || undefined)}
+                        />
                     </div>
                     <div>
-                        <label className={LABEL} htmlFor="fv-hasta">Fecha hasta</label>
-                        <input id="fv-hasta" type="date" className={INPUT} value={filtros.fecha_hasta || ''} onChange={(e) => set('fecha_hasta', e.target.value || undefined)} />
+                        <label className={LABEL} htmlFor="fv-hasta">
+                            Fecha hasta
+                        </label>
+                        <input
+                            id="fv-hasta"
+                            type="date"
+                            className={INPUT}
+                            value={filtros.fecha_hasta || ''}
+                            onChange={(e) => set('fecha_hasta', e.target.value || undefined)}
+                        />
                     </div>
                     <div>
-                        <label className={LABEL} htmlFor="fv-id-desde">Folio desde</label>
+                        <label className={LABEL} htmlFor="fv-id-desde">
+                            Folio desde
+                        </label>
                         <input
                             id="fv-id-desde"
                             type="number"
@@ -359,7 +483,9 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                         />
                     </div>
                     <div>
-                        <label className={LABEL} htmlFor="fv-id-hasta">Folio hasta</label>
+                        <label className={LABEL} htmlFor="fv-id-hasta">
+                            Folio hasta
+                        </label>
                         <input
                             id="fv-id-hasta"
                             type="number"
@@ -371,8 +497,15 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                         />
                     </div>
                     <div>
-                        <label className={LABEL} htmlFor="fv-pago">Tipo de pago</label>
-                        <select id="fv-pago" className={INPUT} value={valorPago} onChange={(e) => setFiltros((f) => ({ ...f, ...cambiosPago(e.target.value) }))}>
+                        <label className={LABEL} htmlFor="fv-pago">
+                            Tipo de pago
+                        </label>
+                        <select
+                            id="fv-pago"
+                            className={INPUT}
+                            value={valorPago}
+                            onChange={(e) => setFiltros((f) => ({ ...f, ...cambiosPago(e.target.value) }))}
+                        >
                             <option value="">Todos</option>
                             {tipoCredito && <option value={`-${tipoCredito.id}`}>Todos menos {tipoCredito.nombre}</option>}
                             <optgroup label="Solo">
@@ -385,7 +518,9 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                         </select>
                     </div>
                     <div>
-                        <label className={LABEL} htmlFor="fv-preventista">Preventista</label>
+                        <label className={LABEL} htmlFor="fv-preventista">
+                            Preventista
+                        </label>
                         <select
                             id="fv-preventista"
                             className={INPUT}
@@ -424,18 +559,20 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                         />
                     </div>
                     <div className="col-span-full flex items-center justify-end gap-1.5">
-                        <span className="mr-auto text-[11px] text-slate-500 dark:text-slate-400">Los cambios del panel se aplican al pulsar Buscar.</span>
+                        <span className="mr-auto text-[11px] text-slate-500 dark:text-slate-400">
+                            Los cambios del panel se aplican al pulsar Buscar.
+                        </span>
                         <button
                             type="button"
                             onClick={limpiar}
-                            className="inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                            className="inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-300"
                         >
                             Restablecer
                         </button>
                         <button
                             type="button"
                             onClick={() => aplicar()}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-3 text-xs font-medium text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 dark:from-blue-500 dark:to-indigo-500 dark:hover:from-blue-400 dark:hover:to-indigo-400"
                         >
                             Aplicar filtros
                         </button>
@@ -450,13 +587,13 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                     {chips.map((c) => (
                         <span
                             key={c.clave}
-                            className="inline-flex h-6 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 pr-1 pl-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                            className="inline-flex h-6 items-center gap-1 rounded-md border border-blue-200 bg-blue-50 py-0.5 pr-1 pl-2 text-xs text-blue-700 dark:border-blue-500/25 dark:bg-blue-500/10 dark:text-blue-300"
                         >
                             {c.etiqueta}
                             <button
                                 type="button"
                                 onClick={() => quitarChip(c.clave, c.quitar)}
-                                className="rounded p-0.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-white"
+                                className="rounded p-0.5 text-blue-500/70 transition hover:bg-blue-100 hover:text-blue-800 dark:text-blue-300/70 dark:hover:bg-blue-500/20 dark:hover:text-blue-200"
                                 aria-label={`Quitar filtro ${c.etiqueta}`}
                             >
                                 <X className="h-3 w-3" />
@@ -467,15 +604,27 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                         <span className="text-[11px] text-slate-400 dark:text-slate-500">Sin otros filtros se muestran las ventas de hoy.</span>
                     ) : (
                         <button
-                                type="button"
-                                onClick={limpiar}
-                                className="ml-1 text-xs font-medium text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
-                            >
-                                Limpiar todo
-                            </button>
+                            type="button"
+                            onClick={limpiar}
+                            className="ml-1 text-xs font-medium text-blue-600 underline-offset-2 hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                        >
+                            Limpiar todo
+                        </button>
                     )}
                 </div>
             )}
         </div>
+    );
+}
+
+/** Tooltip explicativo para botones de solo icono */
+function Ayuda({ texto, children }: { texto: string; children: ReactElement }) {
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>{children}</TooltipTrigger>
+            <TooltipContent side="bottom" className="max-w-xs text-xs">
+                {texto}
+            </TooltipContent>
+        </Tooltip>
     );
 }

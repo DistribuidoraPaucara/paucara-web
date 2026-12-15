@@ -32,8 +32,8 @@ export function PeriodSelector({ value, onChange, className = '' }: PeriodSelect
                         onClick={() => !activo && onChange(p.value)}
                         className={`h-full rounded px-2.5 text-xs font-medium transition ${
                             activo
-                                ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-700'
-                                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25 dark:bg-blue-500'
+                                : 'text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300'
                         }`}
                     >
                         {p.label}

@@ -1,1020 +1,699 @@
-import { Almacen } from '@/domain/entities/almacenes';
-import { Producto, StockProducto } from '@/domain/entities/movimientos-inventario';
 import AppLayout from '@/layouts/app-layout';
-import { Breadcrumbs } from '@/presentation/components/breadcrumbs';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
-import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/presentation/components/ui/select';
-import { Textarea } from '@/presentation/components/ui/textarea';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
-import { Head, router, usePage } from '@inertiajs/react';
-import { FileText, Loader, Plus, Save, Search, Trash2, XCircle } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import axios from 'axios';
+import { AlertTriangle, ArrowLeft, Loader2, PackagePlus, Save, Search, SlidersHorizontal, Trash2, Warehouse } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { toast } from 'react-hot-toast';
 
-interface TipoAjusteInventario {
+interface TipoAjuste {
     id: number;
     clave: string;
     label: string;
     tipo_operacion: 'entrada' | 'salida' | 'ambos';
-    descripcion?: string;
-    color?: string;
-    bg_color?: string;
-    text_color?: string;
-    activo: boolean;
+    descripcion?: string | null;
 }
 
-interface AjusteItem {
-    id: string; // ID temporal para la fila
+/** Resultado de /api/inventario/productos-almacen/{almacen} (una fila por lote) */
+interface Resultado {
+    id: number | null;
     stock_producto_id: number | null;
-    producto?: StockProducto & { producto: Producto };
-    cantidad_actual: number;
-    cantidad_ajuste: number;
-    cantidad_nueva: number;
-    tipo_ajuste: 'entrada' | 'salida';
-    tipo_ajuste_inventario_id?: number;
-    tipoAjusteInventario?: TipoAjusteInventario;
-    // ✅ Removida: observacion por línea (ahora es general del documento)
+    producto_id: number;
+    nombre: string;
+    sku: string | null;
+    lote: string | null;
+    cantidad_actual: number | string;
+    cantidad_disponible: number | string;
+    cantidad_reservada?: number | string;
+    existe_en_almacen: boolean;
+}
+
+type Operacion = 'entrada' | 'salida';
+
+interface Fila {
+    key: string;
+    stock_producto_id: number;
+    nombre: string;
+    sku: string | null;
+    lote: string | null;
+    actual: number;
+    reservada: number;
+    operacion: Operacion;
+    /** Cantidad a sumar (entrada) o restar (salida) */
+    valor: string;
 }
 
 interface PageProps extends InertiaPageProps {
-    almacenes: Almacen[];
-    stock_productos: StockProducto[];
-    almacen_seleccionado?: number;
-    tipos_ajuste_inventario?: TipoAjusteInventario[];
+    almacenes: { id: number; nombre: string }[];
+    tipos_ajuste_inventario?: TipoAjuste[];
+    almacen_empresa_id?: number | null;
 }
 
-const breadcrumbs = [
-    { title: 'Inventario', href: '/inventario' },
-    { title: 'Ajuste por Tabla', href: '/inventario/ajuste-tabla' },
-];
+const NUM = 'font-mono tabular-nums tracking-tight';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-white/[0.07] dark:bg-[#10151c]';
+const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const TH = 'px-3 py-2 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const CAMPO =
+    'h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100 dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100 dark:focus:ring-sky-500/20';
+const MOTIVOS_RAPIDOS = ['Conteo físico', 'Corrección de error de registro', 'Producto encontrado', 'Faltante en almacén'];
 
-// Componente para renderizar el dropdown como Portal
-interface DropdownPortalProps {
-    ajusteId: string;
-    inputRef: React.RefObject<HTMLInputElement>;
-    searchResults: any[];
-    loadingSearch: boolean;
-    onSelectProduct: (producto: any) => void;
-    visible: boolean;
+const n = (v: number | string | null | undefined) => {
+    const x = typeof v === 'number' ? v : parseFloat(String(v ?? ''));
+    return Number.isFinite(x) ? x : 0;
+};
+const cant = (v: number) => v.toLocaleString('es-BO', { maximumFractionDigits: 2 });
+const redondear = (v: number) => Math.round(v * 100) / 100;
+
+/** Stock final, movimiento con signo y error de validación de una fila */
+function calcular(f: Fila) {
+    const vacio = f.valor.trim() === '';
+    const v = n(f.valor);
+    const nuevo = f.operacion === 'entrada' ? f.actual + v : f.actual - v;
+    const delta = redondear(nuevo - f.actual);
+    let error: string | null = null;
+    if (vacio) error = 'Ingresa la cantidad';
+    else if (v < 0) error = 'No puede ser negativo';
+    else if (v === 0) error = 'Debe ser mayor a 0';
+    else if (nuevo < 0) error = `Solo hay ${cant(f.actual)} en stock`;
+    else if (nuevo < f.reservada) error = `${cant(f.reservada)} están reservadas: el stock no puede quedar por debajo`;
+    return { nuevo: redondear(nuevo), delta, error, vacio };
 }
 
-function DropdownPortal({ ajusteId, inputRef, searchResults, onSelectProduct, visible }: DropdownPortalProps) {
-    const [position, setPosition] = useState<{
-        top: number;
-        left: number;
-        width: number;
-    }>({ top: 0, left: 0, width: 0 });
-
-    useEffect(() => {
-        if (!inputRef.current || !visible) return;
-
-        const rect = inputRef.current.getBoundingClientRect();
-        // ✅ getBoundingClientRect() ya da posición relativa al viewport
-        // para fixed positioning, NO necesitamos sumar scrollY/scrollX
-        setPosition({
-            top: rect.bottom + 4, // Posición exacta debajo del input
-            left: rect.left, // Posición exacta a la izquierda del input
-            width: rect.width,
-        });
-    }, [visible, inputRef, searchResults]);
-
-    if (!visible || searchResults.length === 0) return null;
-
-    // Agrupar resultados por producto_id para mostrar lotes
-    const agrupadosPorProducto = searchResults.reduce(
-        (acc, item) => {
-            const productoId = item.producto_id || item.id;
-            if (!acc[productoId]) {
-                acc[productoId] = {
-                    nombre: item.nombre,
-                    sku: item.sku,
-                    producto_id: productoId,
-                    existe_en_almacen: item.existe_en_almacen ?? true, // ✅ Rastrear si es producto nuevo
-                    lotes: [],
-                };
-            }
-            acc[productoId].lotes.push(item);
-            return acc;
-        },
-        {} as Record<string | number, any>,
-    );
-
-    return createPortal(
-        <div
-            className="absolute z-[9999] overflow-y-auto rounded-md border border-gray-200 bg-white shadow-2xl dark:border-slate-600 dark:bg-slate-700"
-            style={{
-                position: 'fixed',
-                top: `${position.top}px`,
-                left: `${position.left}px`,
-                width: `${position.width}px`,
-                maxHeight: 'calc(100vh - ' + position.top + 'px - 20px)', // Dinámico: hasta 20px del final
-                minHeight: '150px',
-            }}
-        >
-            {Object.values(agrupadosPorProducto).map((grupo) => (
-                <div key={grupo.producto_id} className="border-b last:border-b-0 dark:border-slate-600">
-                    {/* Encabezado del Producto */}
-                    <div
-                        className={`sticky top-0 px-3 py-2 ${
-                            grupo.existe_en_almacen ? 'bg-gray-50 dark:bg-slate-600' : 'border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-900/30'
-                        }`}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div className="text-sm font-semibold dark:text-gray-100">{grupo.nombre}</div>
-                            {!grupo.existe_en_almacen && (
-                                <span className="rounded bg-amber-100 px-2 py-1 text-xs font-bold text-amber-600 dark:bg-amber-900 dark:text-amber-400">
-                                    🆕 NUEVO
-                                </span>
-                            )}
-                        </div>
-                        <div className="text-xs text-gray-600 dark:text-gray-300">SKU: {grupo.sku}</div>
-                    </div>
-
-                    {/* Lotes del Producto */}
-                    <div className="divide-y dark:divide-slate-600">
-                        {grupo.lotes.map((lote: any) => (
-                            <div
-                                key={`${lote.id}-${lote.lote || 'sin-lote'}`}
-                                onClick={() => {
-                                    onSelectProduct(lote);
-                                }}
-                                className="cursor-pointer px-3 py-2 transition hover:bg-blue-50 dark:hover:bg-slate-500"
-                            >
-                                <div className="space-y-1 text-xs text-gray-700 dark:text-gray-300">
-                                    {lote.lote ? (
-                                        <div className="font-medium text-blue-600 dark:text-blue-400">📋 Lote: {lote.lote}</div>
-                                    ) : (
-                                        <div className="font-medium text-orange-600 dark:text-orange-400">⚠️ Sin Lote</div>
-                                    )}
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <span className="block">
-                                            📦 Stock:{' '}
-                                            <span className="font-semibold text-blue-600 dark:text-blue-400">
-                                                {parseFloat(lote.cantidad_actual || 0).toFixed(2)}
-                                            </span>
-                                        </span>
-                                        <span className="block">
-                                            ✓ Disp:{' '}
-                                            <span className="font-semibold text-green-600 dark:text-green-400">
-                                                {parseFloat(lote.cantidad_disponible || 0).toFixed(2)}
-                                            </span>
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            ))}
-        </div>,
-        document.body,
-    );
-}
-
-export default function AjusteTabla() {
+export default function NuevoAjuste() {
     const { props } = usePage<PageProps>();
-    const { almacenes, stock_productos: initialStockProductos, tipos_ajuste_inventario = [] } = props;
+    const { almacenes = [], tipos_ajuste_inventario: tipos = [], almacen_empresa_id } = props;
 
-    const [almacenSeleccionado, setAlmacenSeleccionado] = useState<string>('');
-    const [ajustes, setAjustes] = useState<AjusteItem[]>([]);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [observacionGeneral, setObservacionGeneral] = useState<string>(''); // ✅ NUEVA: Observación general del documento
+    // Los ajustes se registran en el almacén de la empresa: se usa ese por defecto
+    const almacenInicial =
+        almacenes.find((a) => a.id === almacen_empresa_id) ?? almacenes.find((a) => a.nombre?.toLowerCase().includes('principal')) ?? almacenes[0];
+    const [almacenId, setAlmacenId] = useState<string>(almacenInicial ? String(almacenInicial.id) : '');
+    const [observacion, setObservacion] = useState('');
+    const [tipoId, setTipoId] = useState<string>('');
+    const [filas, setFilas] = useState<Fila[]>([]);
+    const [intentoGuardar, setIntentoGuardar] = useState(false);
+    const [confirmar, setConfirmar] = useState(false);
+    const [guardando, setGuardando] = useState(false);
+    const [ajusteGuardado, setAjusteGuardado] = useState<{ id: number; productos: number } | null>(null);
 
-    // Cargar tipos de ajuste si no vienen del backend
-    const [tiposAjuste, setTiposAjuste] = useState<TipoAjusteInventario[]>(tipos_ajuste_inventario);
+    // Búsqueda
+    const [termino, setTermino] = useState('');
+    const [resultados, setResultados] = useState<Resultado[]>([]);
+    const [buscando, setBuscando] = useState(false);
+    const [abierto, setAbierto] = useState(false);
+    const [activo, setActivo] = useState(0);
+    const [agregando, setAgregando] = useState(false);
+    const buscadorRef = useRef<HTMLInputElement>(null);
+    const cajaRef = useRef<HTMLDivElement>(null);
+    const valorRefs = useRef<Record<string, HTMLInputElement | null>>({});
+    const peticion = useRef(0);
 
-    // ✅ Cargar tipos de ajuste desde el API si no vienen en props
+    const almacenNombre = almacenes.find((a) => String(a.id) === almacenId)?.nombre ?? '';
+
+    // Búsqueda con retardo (300 ms)
     useEffect(() => {
-        if (tiposAjuste.length === 0) {
-            fetch('/api/tipos-ajuste-inventario', {
-                headers: { Accept: 'application/json' },
-            })
-                .then((res) => res.json())
-                .then((data) => {
-                    if (data.success && data.data) {
-                        setTiposAjuste(data.data);
-                    }
-                })
-                .catch((err) => console.error('Error cargando tipos de ajuste:', err));
+        const q = termino.trim();
+        if (!almacenId || q.length < 2) {
+            setResultados([]);
+            setBuscando(false);
+            return;
         }
+        const id = ++peticion.current;
+        setBuscando(true);
+        const t = setTimeout(async () => {
+            try {
+                const { data } = await axios.get(`/api/inventario/productos-almacen/${almacenId}`, { params: { q, limit: 12 } });
+                if (id !== peticion.current) return;
+                setResultados(Array.isArray(data?.data) ? data.data : []);
+                setActivo(0);
+                setAbierto(true);
+            } catch {
+                if (id === peticion.current) setResultados([]);
+            } finally {
+                if (id === peticion.current) setBuscando(false);
+            }
+        }, 300);
+        return () => clearTimeout(t);
+    }, [termino, almacenId]);
+
+    // Cerrar resultados al hacer clic fuera
+    useEffect(() => {
+        const fuera = (e: MouseEvent) => {
+            if (cajaRef.current && !cajaRef.current.contains(e.target as Node)) setAbierto(false);
+        };
+        document.addEventListener('mousedown', fuera);
+        return () => document.removeEventListener('mousedown', fuera);
     }, []);
 
-    // ✅ Seleccionar "Almacen Principal" por defecto al montar
-    useEffect(() => {
-        const almacenPrincipal = almacenes.find((a) => a.nombre && a.nombre.toLowerCase().includes('principal'));
+    const enfocarValor = (key: string) => setTimeout(() => valorRefs.current[key]?.focus(), 50);
 
-        if (almacenPrincipal) {
-            setAlmacenSeleccionado(String(almacenPrincipal.id));
-            console.log('📦 Almacén Principal seleccionado:', almacenPrincipal.nombre);
+    const agregar = async (r: Resultado) => {
+        let stockId = r.stock_producto_id ?? r.id;
+        const existente = filas.find((f) => f.stock_producto_id === stockId);
+        if (stockId && existente) {
+            toast(`${r.nombre}${r.lote ? ` (lote ${r.lote})` : ''} ya está en la lista`, { icon: 'ℹ️' });
+            setAbierto(false);
+            setTermino('');
+            enfocarValor(existente.key);
+            return;
         }
-    }, [almacenes]);
-
-    // Estados para búsqueda de productos
-    const [searchTerms, setSearchTerms] = useState<{ [key: string]: string }>({});
-    const [searchResults, setSearchResults] = useState<{ [key: string]: any[] }>({});
-    const [loadingSearch, setLoadingSearch] = useState<{ [key: string]: boolean }>({});
-    const [showDropdown, setShowDropdown] = useState<{ [key: string]: boolean }>({});
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [ajusteInventarioId, setAjusteInventarioId] = useState<number | null>(null);
-    const ajustesGuardadosRef = useRef<AjusteItem[]>([]);
-    const searchTimeoutRef = useRef<{ [key: string]: NodeJS.Timeout }>({});
-    const dropdownRefsRef = useRef<{ [key: string]: HTMLDivElement | null }>({});
-    const inputRefsRef = useRef<{ [key: string]: HTMLInputElement | null }>({});
-
-    // Filtrar stock_productos según almacén seleccionado
-    const stockProductosFiltrados = useMemo(() => {
-        if (!almacenSeleccionado) return [];
-        return initialStockProductos.filter((sp) => String(sp.almacen_id) === almacenSeleccionado);
-    }, [almacenSeleccionado, initialStockProductos]);
-
-    // Generar ID temporal único
-    const generarIdTemporal = (): string => {
-        return `temp_${Date.now()}_${Math.random()}`;
-    };
-
-    // Seleccionar producto de la búsqueda
-    const seleccionarProducto = useCallback(
-        async (ajusteId: string, producto: any) => {
-            try {
-                // ✅ Si el producto NO existe en este almacén, crear automáticamente stock_producto
-                if (!producto.existe_en_almacen && producto.producto_id && almacenSeleccionado) {
-                    console.log('📦 Creando stock_producto para producto nuevo:', {
-                        producto_id: producto.producto_id,
-                        almacen_id: almacenSeleccionado,
-                        nombre: producto.nombre,
-                        sku: producto.sku,
-                    });
-
-                    const createResponse = await fetch('/api/inventario/crear-stock-producto', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            Accept: 'application/json',
-                        },
-                        body: JSON.stringify({
-                            producto_id: producto.producto_id,
-                            almacen_id: almacenSeleccionado,
-                        }),
-                    });
-
-                    const createData = await createResponse.json();
-
-                    if (!createData.success) {
-                        toast.error('Error al crear stock: ' + createData.message);
-                        return;
-                    }
-
-                    // ✅ Actualizar el producto con el nuevo stock_producto_id
-                    producto.stock_producto_id = createData.data.stock_producto_id;
-                    producto.id = createData.data.stock_producto_id;
-                    console.log('✅ Stock creado:', createData.data);
-                }
-
-                // Cerrar dropdown
-                setShowDropdown((prev) => ({
-                    ...prev,
-                    [ajusteId]: false,
-                }));
-
-                // Actualizar el término de búsqueda con el nombre del producto
-                setSearchTerms((prev) => ({
-                    ...prev,
-                    [ajusteId]: `${producto.sku ? `${producto.sku} - ` : ''}${producto.nombre}`,
-                }));
-
-                // Actualizar la fila con el stock_producto_id
-                // Actualizar ajustes directamente aquí para evitar stale closure
-                setAjustes((prevAjustes) =>
-                    prevAjustes.map((ajuste) => {
-                        if (ajuste.id !== ajusteId) return ajuste;
-
-                        const actualizado = { ...ajuste, stock_producto_id: producto.id || producto.stock_producto_id };
-
-                        // Buscar el producto en los stock filtrados
-                        const stockProducto = stockProductosFiltrados.find((sp) => sp.id === (producto.id || producto.stock_producto_id));
-
-                        if (stockProducto) {
-                            actualizado.producto = stockProducto;
-                            actualizado.cantidad_actual = parseFloat(stockProducto.cantidad) || 0; // ✅ Usar cantidad (stock total), no cantidad_disponible
-                            actualizado.cantidad_nueva = actualizado.cantidad_actual;
-                        } else {
-                            // ✅ Si es producto nuevo, inicializar con cantidad 0
-                            actualizado.producto = {
-                                id: producto.stock_producto_id,
-                                nombre: producto.nombre,
-                                sku: producto.sku,
-                                codigo_barras: producto.codigo_barras,
-                                cantidad: 0,
-                                cantidad_disponible: 0,
-                            };
-                            actualizado.cantidad_actual = 0;
-                            actualizado.cantidad_nueva = 0;
-                        }
-
-                        return actualizado;
-                    }),
-                );
-            } catch (error) {
-                console.error('Error al seleccionar producto:', error);
-                toast.error('Error al seleccionar producto');
-            }
-        },
-        [stockProductosFiltrados, almacenSeleccionado],
-    );
-
-    // Buscar productos por término de búsqueda (Enter o botón)
-    const buscarProductos = useCallback(
-        async (ajusteId: string, term: string) => {
-            if (!almacenSeleccionado) {
-                toast.error('Selecciona un almacén primero');
-                return;
-            }
-
-            if (term.trim() === '') {
-                toast.error('Ingresa un término de búsqueda');
-                return;
-            }
-
-            try {
-                setLoadingSearch((prev) => ({ ...prev, [ajusteId]: true }));
-
-                const response = await fetch(`/api/inventario/productos-almacen/${almacenSeleccionado}?q=${encodeURIComponent(term)}&limit=10`, {
-                    headers: {
-                        Accept: 'application/json',
-                    },
-                });
-
-                const data = await response.json();
-
-                // ✅ DEBUG: Mostrar qué llega del backend
-                console.log('🔍 Búsqueda de productos:', {
-                    busqueda: term,
-                    almacen: almacenSeleccionado,
-                    resultados: data.data,
-                    totalResultados: data.data?.length || 0,
-                    respuestaCompleta: data,
-                });
-
-                if (data.success) {
-                    if (data.data.length === 0) {
-                        toast.error('No se encontraron productos');
-                    } else {
-                        // ✅ SIEMPRE mostrar dropdown (incluso si hay 1 resultado)
-                        // Esto permite que el usuario vea todos los lotes disponibles
-                        setSearchResults((prev) => ({
-                            ...prev,
-                            [ajusteId]: data.data || [],
-                        }));
-                        setShowDropdown((prev) => ({
-                            ...prev,
-                            [ajusteId]: true,
-                        }));
-                    }
-                } else {
-                    toast.error(data.message || 'Error en la búsqueda');
-                }
-            } catch (error) {
-                console.error('Error buscando productos:', error);
-                toast.error('Error al buscar productos');
-            } finally {
-                setLoadingSearch((prev) => ({ ...prev, [ajusteId]: false }));
-            }
-        },
-        [almacenSeleccionado, seleccionarProducto],
-    );
-
-    // Agregar nueva fila de ajuste
-    const agregarFila = useCallback(() => {
-        const nuevaFila: AjusteItem = {
-            id: generarIdTemporal(),
-            stock_producto_id: null,
-            cantidad_actual: 0,
-            cantidad_ajuste: 0,
-            cantidad_nueva: 0,
-            tipo_ajuste: 'entrada',
-            observacion: '',
-        };
-        setAjustes([...ajustes, nuevaFila]);
-    }, [ajustes]);
-
-    // Eliminar fila de ajuste
-    const eliminarFila = useCallback(
-        (id: string) => {
-            setAjustes(ajustes.filter((a) => a.id !== id));
-        },
-        [ajustes],
-    );
-
-    // Actualizar fila de ajuste
-    const actualizarFila = useCallback(
-        (id: string, campo: string, valor: any) => {
-            setAjustes(
-                ajustes.map((ajuste) => {
-                    if (ajuste.id !== id) return ajuste;
-
-                    const actualizado = { ...ajuste, [campo]: valor };
-
-                    // Si cambió el stock_producto_id
-                    if (campo === 'stock_producto_id') {
-                        const stockProducto = stockProductosFiltrados.find((sp) => sp.id === valor);
-                        if (stockProducto) {
-                            actualizado.producto = stockProducto;
-                            actualizado.cantidad_actual = parseFloat(stockProducto.cantidad) || 0; // ✅ Usar cantidad (stock total), no cantidad_disponible
-                            actualizado.cantidad_nueva = actualizado.cantidad_actual;
-                            // Actualizar término de búsqueda con el nombre del producto
-                            setSearchTerms((prev) => ({
-                                ...prev,
-                                [id]: stockProducto.producto?.nombre || '',
-                            }));
-                        }
-                    }
-
-                    // Recalcular cantidad_nueva
-                    if (campo === 'cantidad_ajuste' || campo === 'tipo_ajuste') {
-                        const ajusteNum = campo === 'cantidad_ajuste' ? parseInt(valor) || 0 : actualizado.cantidad_ajuste;
-                        const tipoAjuste = campo === 'tipo_ajuste' ? valor : actualizado.tipo_ajuste;
-
-                        if (tipoAjuste === 'entrada') {
-                            actualizado.cantidad_nueva = actualizado.cantidad_actual + ajusteNum;
-                        } else {
-                            actualizado.cantidad_nueva = Math.max(0, actualizado.cantidad_actual - ajusteNum);
-                        }
-                    }
-
-                    return actualizado;
-                }),
-            );
-        },
-        [ajustes, stockProductosFiltrados],
-    );
-
-    // Validar ajustes
-    const validarAjustes = (): boolean => {
-        if (ajustes.length === 0) {
-            toast.error('Debes agregar al menos un ajuste');
-            return false;
-        }
-
-        for (const ajuste of ajustes) {
-            if (!ajuste.stock_producto_id) {
-                toast.error('Selecciona un producto en todas las filas');
-                return false;
-            }
-            if (ajuste.cantidad_ajuste <= 0) {
-                toast.error('La cantidad de ajuste debe ser mayor a 0');
-                return false;
-            }
-        }
-
-        return true;
-    };
-
-    // Preparar datos para enviar
-    const prepararDatos = () => {
-        return ajustes.map((ajuste) => ({
-            stock_producto_id: ajuste.stock_producto_id,
-            nueva_cantidad: ajuste.cantidad_nueva,
-            observacion: observacionGeneral || 'Ajuste de inventario', // ✅ Usa observación general
-            tipo_ajuste: ajuste.tipo_ajuste,
-            tipo_ajuste_inventario_id: ajuste.tipo_ajuste_inventario_id,
-        }));
-    };
-
-    // Procesar ajustes
-    const procesarAjustes = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        if (!validarAjustes()) return;
-
-        setIsSubmitting(true);
         try {
-            const response = await fetch('/api/inventario/ajuste', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+            setAgregando(true);
+            // Producto sin registro de stock en este almacén: se crea en 0 para poder ajustarlo
+            if (!r.existe_en_almacen || !stockId) {
+                const { data } = await axios.post('/api/inventario/crear-stock-producto', {
+                    producto_id: r.producto_id,
+                    almacen_id: Number(almacenId),
+                });
+                if (!data?.success) throw new Error(data?.message);
+                stockId = data.data.stock_producto_id ?? data.data.id;
+            }
+            const key = `f${stockId}`;
+            setFilas((prev) => [
+                ...prev,
+                {
+                    key,
+                    stock_producto_id: Number(stockId),
+                    nombre: r.nombre,
+                    sku: r.sku,
+                    lote: r.lote,
+                    actual: n(r.cantidad_actual),
+                    reservada: n(r.cantidad_reservada),
+                    operacion: 'entrada',
+                    valor: '',
                 },
-                body: JSON.stringify({
-                    almacen_id: almacenSeleccionado,
-                    ajustes: prepararDatos(),
-                }),
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                toast.error(data.message || 'Error al procesar ajustes');
-                return;
-            }
-
-            toast.success(`Se procesaron ${ajustes.length} ajustes exitosamente`);
-
-            // Guardar ajustes temporalmente para impresión
-            ajustesGuardadosRef.current = ajustes;
-
-            // Guardar el ajuste_inventario_id para impresión histórica
-            if (data.data?.ajuste_inventario_id) {
-                setAjusteInventarioId(data.data.ajuste_inventario_id);
-            }
-
-            // Preparar para impresión
-            abrirOpcionesImpresionDespuesDeGuardar();
-        } catch (error) {
-            console.error('Error:', error);
-            toast.error('Error al procesar ajustes');
+            ]);
+            setTermino('');
+            setResultados([]);
+            setAbierto(false);
+            enfocarValor(key);
+        } catch (err: unknown) {
+            const msg = axios.isAxiosError(err) ? err.response?.data?.message : err instanceof Error ? err.message : null;
+            toast.error(msg || 'No se pudo agregar el producto');
         } finally {
-            setIsSubmitting(false);
+            setAgregando(false);
         }
     };
 
-    // Cerrar modal de impresión y limpiar datos
-    const cerrarModalImpresion = () => {
-        setIsModalOpen(false);
-        // Limpiar datos después de cerrar el modal
-        setTimeout(() => {
-            setAjustes([]);
-            setAlmacenSeleccionado('');
-            ajustesGuardadosRef.current = [];
-            setAjusteInventarioId(null);
-            // Redireccionar a /inventario/ajuste después de cerrar el modal
-            router.visit('/inventario/ajuste');
-        }, 300); // Esperar a que se cierre la animación del modal
-    };
-
-    // Preparar ajustes para impresión y abrir modal de opciones
-    const abrirOpcionesImpresion = async () => {
-        if (ajustes.length === 0) {
-            toast.error('No hay ajustes para imprimir');
-            return;
-        }
-
-        try {
-            // Preparar datos con información formateada para impresión
-            const datosImpresion = ajustes.map((ajuste) => ({
-                fecha: new Date().toISOString().split('T')[0],
-                producto_nombre: ajuste.producto?.producto?.nombre || 'N/A',
-                producto_sku: ajuste.producto?.producto?.sku || '-',
-                almacen_nombre: ajuste.producto?.almacen?.nombre || 'N/A',
-                cantidad: ajuste.cantidad_ajuste,
-                cantidad_anterior: ajuste.cantidad_actual,
-                cantidad_posterior: ajuste.cantidad_nueva,
-                tipo_operacion: ajuste.tipo_ajuste,
-                tipo_ajuste_label: ajuste.tipoAjusteInventario?.label || '',
-                observacion: ajuste.observacion,
-            }));
-
-            // Enviar a backend para preparar la impresión (guardar en sesión)
-            const response = await fetch('/api/inventario/ajuste/preparar-impresion', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                },
-                body: JSON.stringify({
-                    ajustes: datosImpresion,
-                    almacen_filtro: ajustes[0]?.producto?.almacen?.nombre || 'Todos',
-                    tipo_ajuste_filtro: null,
-                }),
-            });
-
-            if (!response.ok) {
-                const data = await response.json();
-                toast.error(data.message || 'Error al preparar impresión');
-                return;
-            }
-
-            // Abrir modal de opciones de salida
-            setIsModalOpen(true);
-        } catch (error) {
-            console.error('Error:', error);
-            toast.error('Error al preparar ajustes para impresión');
+    const teclaBuscador = (e: KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setAbierto(true);
+            setActivo((i) => Math.min(i + 1, resultados.length - 1));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setActivo((i) => Math.max(i - 1, 0));
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (resultados[activo]) agregar(resultados[activo]);
+        } else if (e.key === 'Escape') {
+            setAbierto(false);
         }
     };
 
-    // Preparar ajustes guardados para impresión y abrir modal (se ejecuta después de guardar)
-    const abrirOpcionesImpresionDespuesDeGuardar = async () => {
-        const ajustesGuardados = ajustesGuardadosRef.current;
+    const actualizar = (key: string, cambios: Partial<Fila>) => setFilas((prev) => prev.map((f) => (f.key === key ? { ...f, ...cambios } : f)));
+    const quitar = (key: string) => setFilas((prev) => prev.filter((f) => f.key !== key));
 
-        if (ajustesGuardados.length === 0) {
-            toast.error('No hay ajustes para imprimir');
-            setAjustes([]);
-            setAlmacenSeleccionado('');
-            return;
-        }
-
-        try {
-            // Preparar datos con información formateada para impresión
-            const datosImpresion = ajustesGuardados.map((ajuste) => ({
-                fecha: new Date().toISOString().split('T')[0],
-                producto_nombre: ajuste.producto?.producto?.nombre || 'N/A',
-                producto_sku: ajuste.producto?.producto?.sku || '-',
-                almacen_nombre: ajuste.producto?.almacen?.nombre || 'N/A',
-                cantidad: ajuste.cantidad_ajuste,
-                cantidad_anterior: ajuste.cantidad_actual,
-                cantidad_posterior: ajuste.cantidad_nueva,
-                tipo_operacion: ajuste.tipo_ajuste,
-                tipo_ajuste_label: ajuste.tipoAjusteInventario?.label || '',
-                observacion: ajuste.observacion,
-            }));
-
-            // Enviar a backend para preparar la impresión (guardar en sesión)
-            const response = await fetch('/api/inventario/ajuste/preparar-impresion', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                },
-                body: JSON.stringify({
-                    ajustes: datosImpresion,
-                    almacen_filtro: ajustesGuardados[0]?.producto?.almacen?.nombre || 'Todos',
-                    tipo_ajuste_filtro: null,
-                }),
-            });
-
-            if (!response.ok) {
-                const data = await response.json();
-                toast.error(data.message || 'Error al preparar impresión');
-                setAjustes([]);
-                setAlmacenSeleccionado('');
-                return;
-            }
-
-            // Abrir modal de opciones de salida
-            setIsModalOpen(true);
-        } catch (error) {
-            console.error('Error:', error);
-            toast.error('Error al preparar ajustes para impresión');
-            setAjustes([]);
-            setAlmacenSeleccionado('');
-        }
+    const cambiarAlmacen = (id: string) => {
+        if (id === almacenId) return;
+        if (filas.length && !window.confirm('Cambiar de almacén quitará los productos de la lista. ¿Continuar?')) return;
+        setFilas([]);
+        setTermino('');
+        setResultados([]);
+        setAlmacenId(id);
     };
 
-    // Calcular resumen
+    const calculos = useMemo(() => filas.map((f) => ({ fila: f, ...calcular(f) })), [filas]);
     const resumen = useMemo(() => {
-        const totalProductos = ajustes.filter((a) => a.stock_producto_id !== null).length;
-        const entradas = ajustes.reduce((sum, a) => (a.tipo_ajuste === 'entrada' ? sum + a.cantidad_ajuste : sum), 0);
-        const salidas = ajustes.reduce((sum, a) => (a.tipo_ajuste === 'salida' ? sum + a.cantidad_ajuste : sum), 0);
+        const entradas = calculos.reduce((s, c) => (!c.error && c.delta > 0 ? s + c.delta : s), 0);
+        const salidas = calculos.reduce((s, c) => (!c.error && c.delta < 0 ? s - c.delta : s), 0);
+        return { entradas: redondear(entradas), salidas: redondear(salidas), errores: calculos.filter((c) => c.error).length };
+    }, [calculos]);
 
-        return { totalProductos, entradas, salidas };
-    }, [ajustes]);
+    const abrirConfirmacion = () => {
+        setIntentoGuardar(true);
+        if (!filas.length) {
+            toast.error('Agrega al menos un producto');
+            buscadorRef.current?.focus();
+            return;
+        }
+        const conError = calculos.find((c) => c.error);
+        if (conError) {
+            toast.error(`${conError.fila.nombre}: ${conError.error}`);
+            enfocarValor(conError.fila.key);
+            return;
+        }
+        setConfirmar(true);
+    };
+
+    const guardar = async () => {
+        setGuardando(true);
+        try {
+            const obs = observacion.trim() || 'Ajuste de inventario';
+            const { data } = await axios.post('/api/inventario/ajuste', {
+                almacen_id: Number(almacenId),
+                ajustes: calculos.map((c) => ({
+                    stock_producto_id: c.fila.stock_producto_id,
+                    // El servidor recalcula el stock final con el stock real al guardar
+                    nueva_cantidad: c.nuevo,
+                    cantidad: n(c.fila.valor),
+                    observacion: obs,
+                    tipo_ajuste: c.fila.operacion,
+                    tipo_ajuste_inventario_id: tipoId ? Number(tipoId) : null,
+                })),
+            });
+            if (data?.success === false) throw new Error(data.message);
+            toast.success('Ajuste registrado');
+            setConfirmar(false);
+            const id = Number(data?.data?.ajuste_inventario_id);
+            if (id) setAjusteGuardado({ id, productos: filas.length });
+            else router.visit('/inventario/ajuste');
+        } catch (err: unknown) {
+            const msg = axios.isAxiosError(err) ? err.response?.data?.message : err instanceof Error ? err.message : null;
+            toast.error(msg || 'No se pudo registrar el ajuste');
+        } finally {
+            setGuardando(false);
+        }
+    };
 
     return (
-        <AppLayout>
-            <Head title="Ajuste de Inventario por Tabla" />
-
-            <div className="space-y-4 p-6">
-                <Breadcrumbs breadcrumbs={breadcrumbs} />
-
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold dark:text-white">Ajuste de Inventario</h1>
-                        <p className="mt-1 text-gray-500 dark:text-gray-400">Realiza ajustes de stock por tabla editable</p>
+        <AppLayout
+            breadcrumbs={[
+                { title: 'Inventario', href: '/inventario' },
+                { title: 'Ajustes', href: '/inventario/ajuste' },
+                { title: 'Nuevo ajuste', href: '/inventario/ajuste-tabla' },
+            ]}
+        >
+            <Head title="Nuevo ajuste de inventario" />
+            <div className="flex flex-col gap-3 p-3 md:p-4">
+                {/* Encabezado + datos generales */}
+                <section className={`${CARD} overflow-hidden`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-white/[0.07]">
+                        <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
+                                <SlidersHorizontal className="h-4.5 w-4.5" />
+                            </span>
+                            <div>
+                                <h1 className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                                    Nuevo ajuste de inventario
+                                </h1>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                    Corrige el stock cuando el conteo físico no coincide con el sistema
+                                </p>
+                            </div>
+                        </div>
+                        <Link
+                            href="/inventario/ajuste"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-white/[0.04]"
+                        >
+                            <ArrowLeft className="h-4 w-4" /> Volver a ajustes
+                        </Link>
                     </div>
-                </div>
 
-                {/* Selector de Almacén y Observación General */}
-                <div className="space-y-4 rounded-lg bg-white p-6 shadow dark:bg-slate-800 dark:shadow-slate-900">
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="grid gap-4 px-4 py-3 md:grid-cols-[minmax(0,220px)_minmax(0,1fr)_minmax(0,240px)]">
                         <div>
-                            <label className="mb-2 block text-sm font-medium dark:text-gray-200">Almacén</label>
-                            <Select value={almacenSeleccionado} onValueChange={setAlmacenSeleccionado}>
-                                <SelectTrigger className="w-full max-w-md">
-                                    <SelectValue placeholder="Selecciona un almacén" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {almacenes.map((almacen) => (
-                                        <SelectItem key={almacen.id} value={String(almacen.id)}>
-                                            {almacen.nombre}
-                                        </SelectItem>
+                            <label className={EYEBROW}>Almacén</label>
+                            {almacenes.length > 1 ? (
+                                <select value={almacenId} onChange={(e) => cambiarAlmacen(e.target.value)} className={`${CAMPO} mt-1 w-full`}>
+                                    {almacenes.map((a) => (
+                                        <option key={a.id} value={a.id}>
+                                            {a.nombre}
+                                        </option>
                                     ))}
-                                </SelectContent>
-                            </Select>
+                                </select>
+                            ) : (
+                                <div className="mt-1 flex h-9 items-center gap-2 rounded-lg bg-slate-50 px-2.5 text-sm font-medium text-slate-700 dark:bg-white/[0.04] dark:text-slate-200">
+                                    <Warehouse className="h-4 w-4 text-slate-400" /> {almacenNombre || 'Sin almacén'}
+                                </div>
+                            )}
                         </div>
-
-                        {/* ✅ NUEVA: Observación General del Documento */}
                         <div>
-                            <label className="mb-2 block text-sm font-medium dark:text-gray-200">📝 Observación General del Ajuste (Opcional)</label>
-                            <Textarea
-                                value={observacionGeneral}
-                                onChange={(e) => setObservacionGeneral(e.target.value)}
-                                placeholder="Ej: Ajuste por faltantes encontrados en recuento físico..."
-                                className="w-full"
-                                rows={3}
+                            <label htmlFor="obs" className={EYEBROW}>
+                                Motivo del ajuste <span className="tracking-normal normal-case">(sale en el documento)</span>
+                            </label>
+                            <input
+                                id="obs"
+                                value={observacion}
+                                onChange={(e) => setObservacion(e.target.value)}
+                                maxLength={500}
+                                placeholder="Ej.: conteo físico del 14/12, faltantes en estante 3"
+                                className={`${CAMPO} mt-1 w-full`}
                             />
-                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                Esta observación se mostrará en el documento y en la impresión
-                            </p>
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                                {MOTIVOS_RAPIDOS.map((m) => (
+                                    <button
+                                        key={m}
+                                        type="button"
+                                        onClick={() => setObservacion(m)}
+                                        className="rounded-md border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-500 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 dark:border-white/[0.1] dark:text-slate-400 dark:hover:bg-sky-500/10 dark:hover:text-sky-300"
+                                    >
+                                        {m}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div>
+                            <label htmlFor="tipo-ajuste" className={EYEBROW}>
+                                Tipo de ajuste
+                            </label>
+                            <select id="tipo-ajuste" value={tipoId} onChange={(e) => setTipoId(e.target.value)} className={`${CAMPO} mt-1 w-full`}>
+                                <option value="">Sin tipo</option>
+                                {tipos.map((t) => (
+                                    <option key={t.id} value={t.id}>
+                                        {t.label}
+                                    </option>
+                                ))}
+                            </select>
                         </div>
                     </div>
-                </div>
+                </section>
 
-                {/* Tabla de Ajustes */}
-                {almacenSeleccionado && (
-                    <div className="overflow-hidden rounded-lg bg-white shadow dark:bg-slate-800 dark:shadow-slate-900">
-                        <form onSubmit={procesarAjustes}>
-                            {/* Tabla */}
-                            <div className="overflow-x-auto overflow-y-visible">
-                                <table className="relative w-full">
-                                    <thead className="border-b bg-gray-100 dark:border-slate-600 dark:bg-slate-700">
-                                        <tr>
-                                            <th className="px-4 py-3 text-left text-sm font-medium dark:text-gray-200">Producto</th>
-                                            <th className="px-4 py-3 text-center text-sm font-medium dark:text-gray-200">📥/📤 Movimiento</th>
-                                            <th className="px-4 py-3 text-left text-sm font-medium dark:text-gray-200">Stock Actual</th>
-                                            <th className="px-4 py-3 text-left text-sm font-medium dark:text-gray-200">Cantidad</th>
-                                            <th className="px-4 py-3 text-left text-sm font-medium dark:text-gray-200">Stock Nuevo</th>
-                                            {/* ✅ REMOVIDA: Columna de Observación - ahora es general */}
-                                            <th className="px-4 py-3 text-center text-sm font-medium dark:text-gray-200">Acción</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {ajustes.map((ajuste, idx) => (
-                                            <tr key={ajuste.id} className="border-b hover:bg-gray-50 dark:border-slate-700 dark:hover:bg-slate-700">
-                                                {/* Producto - Search Input */}
-                                                <td className="relative px-4 py-3">
-                                                    <div className="relative">
-                                                        <div className="relative flex items-center gap-1">
-                                                            <div className="relative flex-1">
-                                                                <Search
-                                                                    size={16}
-                                                                    className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 transform text-gray-400 dark:text-gray-500"
-                                                                />
-                                                                <Input
-                                                                    ref={(el) => {
-                                                                        if (el) inputRefsRef.current[ajuste.id] = el;
-                                                                    }}
-                                                                    type="text"
-                                                                    placeholder="SKU o nombre..."
-                                                                    value={searchTerms[ajuste.id] || ''}
-                                                                    onChange={(e) => {
-                                                                        setSearchTerms((prev) => ({
-                                                                            ...prev,
-                                                                            [ajuste.id]: e.target.value,
-                                                                        }));
-                                                                    }}
-                                                                    onKeyPress={(e) => {
-                                                                        if (e.key === 'Enter') {
-                                                                            e.preventDefault();
-                                                                            buscarProductos(ajuste.id, searchTerms[ajuste.id] || '');
-                                                                        }
-                                                                    }}
-                                                                    onFocus={() =>
-                                                                        searchResults[ajuste.id]?.length > 0 &&
-                                                                        setShowDropdown((prev) => ({
-                                                                            ...prev,
-                                                                            [ajuste.id]: true,
-                                                                        }))
-                                                                    }
-                                                                    className="w-full pr-10 pl-8"
-                                                                />
-                                                                {loadingSearch[ajuste.id] && (
-                                                                    <Loader
-                                                                        size={16}
-                                                                        className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 transform animate-spin text-blue-500"
-                                                                    />
-                                                                )}
-                                                            </div>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => buscarProductos(ajuste.id, searchTerms[ajuste.id] || '')}
-                                                                disabled={loadingSearch[ajuste.id] || !almacenSeleccionado}
-                                                                className="flex items-center justify-center rounded-md bg-blue-500 p-2 text-white transition hover:bg-blue-600 disabled:bg-gray-300 dark:disabled:bg-gray-600"
-                                                                title="Buscar (Enter)"
-                                                            >
-                                                                <Search size={16} />
-                                                            </button>
+                {/* Productos */}
+                <section className={`${CARD}`}>
+                    <div className="border-b border-slate-200 px-3 py-2.5 dark:border-white/[0.07]">
+                        <div ref={cajaRef} className="relative">
+                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                            <input
+                                ref={buscadorRef}
+                                value={termino}
+                                onChange={(e) => setTermino(e.target.value)}
+                                onFocus={() => resultados.length && setAbierto(true)}
+                                onKeyDown={teclaBuscador}
+                                disabled={!almacenId || agregando}
+                                autoFocus
+                                placeholder={almacenId ? 'Agregar producto: escribe nombre, SKU o código de barras…' : 'Selecciona un almacén'}
+                                className={`${CAMPO} h-10 w-full pr-9 pl-9`}
+                                aria-label="Buscar producto"
+                            />
+                            {(buscando || agregando) && (
+                                <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-sky-500" />
+                            )}
+
+                            {abierto && termino.trim().length >= 2 && !buscando && (
+                                <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg dark:border-white/[0.1] dark:bg-[#151b24]">
+                                    {resultados.length ? (
+                                        resultados.map((r, i) => {
+                                            const yaEsta = filas.some((f) => f.stock_producto_id === (r.stock_producto_id ?? r.id));
+                                            return (
+                                                <button
+                                                    key={`${r.producto_id}-${r.id ?? 'nuevo'}`}
+                                                    type="button"
+                                                    onMouseEnter={() => setActivo(i)}
+                                                    onClick={() => agregar(r)}
+                                                    className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-0 dark:border-white/[0.05] ${
+                                                        i === activo ? 'bg-sky-50 dark:bg-sky-500/10' : ''
+                                                    }`}
+                                                >
+                                                    <div className="min-w-0">
+                                                        <div className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                                                            {r.nombre}
                                                         </div>
-
-                                                        {/* Dropdown Portal - Renderizado fuera de la tabla */}
-                                                        <DropdownPortal
-                                                            ajusteId={ajuste.id}
-                                                            inputRef={
-                                                                {
-                                                                    current: inputRefsRef.current[ajuste.id] || null,
-                                                                } as React.RefObject<HTMLInputElement>
-                                                            }
-                                                            searchResults={searchResults[ajuste.id] || []}
-                                                            loadingSearch={loadingSearch[ajuste.id] || false}
-                                                            onSelectProduct={(producto) => {
-                                                                seleccionarProducto(ajuste.id, producto);
-                                                            }}
-                                                            visible={showDropdown[ajuste.id] || false}
-                                                        />
-                                                    </div>
-                                                </td>
-                                                {/* 📥/📤 MOVIMIENTO - ENTRADA O SALIDA - INTERACTIVO */}
-                                                <td className="px-4 py-3 text-center">
-                                                    <div className="mb-2 flex justify-center gap-1">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                // Usar actualizarFila para ejecutar el recálculo automático
-                                                                actualizarFila(ajuste.id, 'tipo_ajuste', 'entrada');
-                                                            }}
-                                                            className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                                                                ajuste.tipo_ajuste === 'entrada'
-                                                                    ? 'bg-green-500 text-white'
-                                                                    : 'bg-gray-200 text-gray-700 hover:bg-green-100 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-green-900/30'
-                                                            }`}
-                                                            title="Selecciona ENTRADA"
-                                                        >
-                                                            📥 ENTRADA
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                // Usar actualizarFila para ejecutar el recálculo automático
-                                                                actualizarFila(ajuste.id, 'tipo_ajuste', 'salida');
-                                                            }}
-                                                            className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                                                                ajuste.tipo_ajuste === 'salida'
-                                                                    ? 'bg-red-500 text-white'
-                                                                    : 'bg-gray-200 text-gray-700 hover:bg-red-100 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-red-900/30'
-                                                            }`}
-                                                            title="Selecciona SALIDA"
-                                                        >
-                                                            📤 SALIDA
-                                                        </button>
-                                                    </div>
-                                                    {/* Mostrar tipos filtrados según ENTRADA/SALIDA */}
-                                                    <Select
-                                                        value={String(ajuste.tipo_ajuste_inventario_id || '')}
-                                                        onValueChange={(val) => {
-                                                            const tipo = tiposAjuste.find((t) => String(t.id) === val);
-                                                            if (tipo) {
-                                                                setAjustes((prevAjustes) =>
-                                                                    prevAjustes.map((a) => {
-                                                                        if (a.id !== ajuste.id) return a;
-                                                                        return {
-                                                                            ...a,
-                                                                            tipo_ajuste_inventario_id: tipo.id,
-                                                                            tipoAjusteInventario: tipo,
-                                                                            // ✅ NO actualizar tipo_ajuste - son independientes
-                                                                        };
-                                                                    }),
-                                                                );
-                                                            }
-                                                        }}
-                                                    >
-                                                        <SelectTrigger className={`w-full ${!ajuste.tipo_ajuste ? 'border-yellow-300' : ''}`}>
-                                                            <SelectValue
-                                                                placeholder={ajuste.tipoAjusteInventario?.label || 'Selecciona subtipo...'}
-                                                            />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {/* Mostrar todos los tipos si están vacíos, sino filtrar */}
-                                                            {tiposAjuste.length === 0 ? (
-                                                                <div className="p-2 text-sm text-gray-500">Cargando tipos de ajuste...</div>
-                                                            ) : (
-                                                                (() => {
-                                                                    const tiposFiltrados = tiposAjuste.filter(
-                                                                        (tipo) => tipo.tipo_operacion === ajuste.tipo_ajuste,
-                                                                    );
-                                                                    // Si no hay tipos filtrados, mostrar todos
-                                                                    const tiposAMostrar = tiposFiltrados.length > 0 ? tiposFiltrados : tiposAjuste;
-
-                                                                    return tiposAMostrar.map((tipo) => (
-                                                                        <SelectItem key={tipo.id} value={String(tipo.id)}>
-                                                                            {tipo.tipo_operacion === 'entrada' ? '📥' : '📤'} {tipo.label}
-                                                                        </SelectItem>
-                                                                    ));
-                                                                })()
+                                                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                            {[r.sku, r.lote ? `Lote ${r.lote}` : null].filter(Boolean).join(' · ') || 'Sin SKU'}
+                                                            {yaEsta && (
+                                                                <span className="ml-1.5 text-sky-600 dark:text-sky-400">· ya en la lista</span>
                                                             )}
-                                                        </SelectContent>
-                                                    </Select>
-                                                </td>
-
-                                                {/* Stock Actual */}
-                                                <td className="px-4 py-3">
-                                                    <div className="text-sm font-medium dark:text-gray-200">
-                                                        <div className="font-semibold text-blue-600 dark:text-blue-400">
-                                                            {ajuste.cantidad_actual.toFixed(2)}
                                                         </div>
-                                                        {ajuste.producto && (
-                                                            <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                                                📦 Disp: {parseFloat(ajuste.producto.cantidad_disponible || 0).toFixed(2)}
+                                                    </div>
+                                                    {r.existe_en_almacen ? (
+                                                        <div className="shrink-0 text-right">
+                                                            <div className={`text-sm font-semibold text-slate-800 dark:text-slate-100 ${NUM}`}>
+                                                                {cant(n(r.cantidad_actual))}
                                                             </div>
-                                                        )}
+                                                            <div className="text-[10px] text-slate-400">en stock</div>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                                                            Sin stock en este almacén
+                                                        </span>
+                                                    )}
+                                                </button>
+                                            );
+                                        })
+                                    ) : (
+                                        <div className="px-3 py-4 text-center text-sm text-slate-500 dark:text-slate-400">
+                                            No se encontraron productos para «{termino.trim()}»
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {filas.length ? (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="border-b border-slate-200 bg-slate-50 dark:border-white/[0.07] dark:bg-white/[0.02]">
+                                    <tr>
+                                        <th className={`${TH} text-left`}>Producto</th>
+                                        <th className={`${TH} text-left`}>Operación</th>
+                                        <th className={`${TH} text-right`}>Cantidad</th>
+                                        <th className={`${TH} text-right`}>Stock actual » nuevo</th>
+                                        <th className={`${TH} w-10`} />
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                    {calculos.map(({ fila: f, nuevo, delta, error, vacio }) => {
+                                        const mostrarError = error && (!vacio || intentoGuardar);
+                                        return (
+                                            <tr key={f.key} className="align-top">
+                                                <td className="px-3 py-2.5">
+                                                    <div className="font-medium text-slate-900 dark:text-slate-100">{f.nombre}</div>
+                                                    <div className="text-[11px] text-slate-400">
+                                                        {[f.sku, f.lote ? `Lote ${f.lote}` : null].filter(Boolean).join(' · ') || 'Sin SKU'}
+                                                        {f.reservada > 0 && <> · {cant(f.reservada)} reservadas</>}
                                                     </div>
                                                 </td>
-
-                                                {/* Cantidad Ajuste */}
-                                                <td className="px-4 py-3">
-                                                    <Input
+                                                <td className="px-3 py-2.5">
+                                                    <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-white/[0.1]">
+                                                        {(
+                                                            [
+                                                                { v: 'entrada', l: 'Entrada', on: 'bg-emerald-600 text-white' },
+                                                                { v: 'salida', l: 'Salida', on: 'bg-rose-600 text-white' },
+                                                            ] as const
+                                                        ).map((o) => (
+                                                            <button
+                                                                key={o.v}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    actualizar(f.key, { operacion: o.v, valor: '' });
+                                                                    enfocarValor(f.key);
+                                                                }}
+                                                                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                                                                    f.operacion === o.v
+                                                                        ? o.on
+                                                                        : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/[0.06]'
+                                                                }`}
+                                                            >
+                                                                {o.l}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </td>
+                                                <td className="px-3 py-2.5 text-right">
+                                                    <input
+                                                        ref={(el) => {
+                                                            valorRefs.current[f.key] = el;
+                                                        }}
                                                         type="number"
+                                                        inputMode="decimal"
                                                         min="0"
-                                                        step="0.01"
-                                                        value={ajuste.cantidad_ajuste || ''}
-                                                        onChange={(e) => {
-                                                            const valor = e.target.value.trim();
-                                                            // Convertir a número, permitiendo decimales
-                                                            const numero = valor === '' ? 0 : parseFloat(valor) || 0;
-                                                            actualizarFila(ajuste.id, 'cantidad_ajuste', numero);
+                                                        step="any"
+                                                        value={f.valor}
+                                                        onChange={(e) => actualizar(f.key, { valor: e.target.value })}
+                                                        onFocus={(e) => e.target.select()}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter') {
+                                                                e.preventDefault();
+                                                                buscadorRef.current?.focus();
+                                                            }
                                                         }}
-                                                        onFocus={(e) => {
-                                                            // ✅ Seleccionar todo el texto al hacer foco
-                                                            e.target.select();
-                                                        }}
-                                                        className="w-full"
                                                         placeholder="0"
+                                                        aria-label="Cantidad"
+                                                        className={`${CAMPO} w-28 text-right ${NUM} ${
+                                                            mostrarError
+                                                                ? 'border-rose-300 focus:border-rose-400 focus:ring-rose-100 dark:border-rose-500/50'
+                                                                : ''
+                                                        }`}
                                                     />
+                                                    <div className="mt-0.5 text-[10px] text-slate-400">
+                                                        {f.operacion === 'entrada' ? 'unidades que entran' : 'unidades que salen'}
+                                                    </div>
                                                 </td>
-
-                                                {/* Stock Nuevo */}
-                                                <td className="bg-blue-50 px-4 py-3 text-sm font-semibold dark:bg-blue-900 dark:text-blue-100">
-                                                    {ajuste.cantidad_nueva.toFixed(2)}
+                                                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                    <div className={NUM}>
+                                                        <span className="text-slate-500 dark:text-slate-400">{cant(f.actual)}</span>
+                                                        <span className="mx-1 text-slate-300 dark:text-slate-600">»</span>
+                                                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                                                            {vacio || error ? '—' : cant(nuevo)}
+                                                        </span>
+                                                    </div>
+                                                    {mostrarError ? (
+                                                        <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-rose-600 dark:text-rose-400">
+                                                            <AlertTriangle className="h-3 w-3" /> {error}
+                                                        </div>
+                                                    ) : (
+                                                        !vacio &&
+                                                        !error && (
+                                                            <div
+                                                                className={`mt-0.5 text-[11px] font-semibold ${NUM} ${
+                                                                    delta > 0
+                                                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                                                        : 'text-rose-600 dark:text-rose-400'
+                                                                }`}
+                                                            >
+                                                                {delta > 0 ? `+${cant(delta)} entra` : `−${cant(-delta)} sale`}
+                                                            </div>
+                                                        )
+                                                    )}
                                                 </td>
-
-                                                {/* ✅ REMOVIDA: Columna de Observación - ahora es general */}
-
-                                                {/* Acción */}
-                                                <td className="px-4 py-3 text-center">
+                                                <td className="px-2 py-2.5 text-right">
                                                     <button
                                                         type="button"
-                                                        onClick={() => eliminarFila(ajuste.id)}
-                                                        className="text-red-600 hover:text-red-900"
+                                                        onClick={() => quitar(f.key)}
+                                                        title="Quitar de la lista"
+                                                        className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                                                     >
-                                                        <Trash2 size={18} />
+                                                        <Trash2 className="h-4 w-4" />
                                                     </button>
                                                 </td>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+                            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-50 text-sky-500 dark:bg-sky-500/10">
+                                <PackagePlus className="h-6 w-6" />
+                            </span>
+                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Agrega los productos a ajustar</p>
+                            <p className="max-w-md text-xs text-slate-500 dark:text-slate-400">
+                                Búscalos arriba y elige <strong>Entrada</strong> para sumar stock o <strong>Salida</strong> para restarlo.
+                            </p>
+                        </div>
+                    )}
+                </section>
+            </div>
+
+            {/* Barra fija de resumen */}
+            <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur md:px-4 dark:border-white/[0.07] dark:bg-[#0d1117]/95">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+                        <div className="flex items-baseline gap-1.5">
+                            <dt className={EYEBROW}>Productos</dt>
+                            <dd className={`font-semibold text-slate-900 dark:text-slate-100 ${NUM}`}>{filas.length}</dd>
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                            <dt className={EYEBROW}>Entran</dt>
+                            <dd className={`font-semibold text-emerald-600 dark:text-emerald-400 ${NUM}`}>+{cant(resumen.entradas)}</dd>
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                            <dt className={EYEBROW}>Salen</dt>
+                            <dd className={`font-semibold text-rose-600 dark:text-rose-400 ${NUM}`}>−{cant(resumen.salidas)}</dd>
+                        </div>
+                        {resumen.errores > 0 && intentoGuardar && (
+                            <div className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400">
+                                <AlertTriangle className="h-3.5 w-3.5" /> {resumen.errores} fila{resumen.errores === 1 ? '' : 's'} por corregir
                             </div>
-
-                            {/* Resumen */}
-                            {ajustes.length > 0 && (
-                                <div className="grid grid-cols-3 gap-4 border-t bg-gray-50 px-6 py-4 dark:border-slate-600 dark:bg-slate-700">
-                                    <div>
-                                        <p className="text-sm text-gray-600 dark:text-gray-400">Total Productos</p>
-                                        <p className="text-2xl font-bold dark:text-white">{resumen.totalProductos}</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm text-gray-600 dark:text-gray-400">Total Entradas</p>
-                                        <p className="text-2xl font-bold text-green-600 dark:text-green-400">+{resumen.entradas}</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm text-gray-600 dark:text-gray-400">Total Salidas</p>
-                                        <p className="text-2xl font-bold text-red-600 dark:text-red-400">-{resumen.salidas}</p>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Botones */}
-                            <div className="flex justify-between gap-3 border-t bg-gray-50 px-6 py-4 dark:border-slate-600 dark:bg-slate-700">
-                                <Button type="button" onClick={agregarFila} variant="outline" disabled={!almacenSeleccionado}>
-                                    <Plus size={18} className="mr-2" />
-                                    Agregar Fila
-                                </Button>
-
-                                <div className="flex gap-3">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => {
-                                            setAjustes([]);
-                                            setAlmacenSeleccionado('');
-                                        }}
-                                    >
-                                        <XCircle size={18} className="mr-2" />
-                                        Cancelar
-                                    </Button>
-                                    <Button type="button" variant="outline" onClick={abrirOpcionesImpresion} disabled={ajustes.length === 0}>
-                                        <FileText size={18} className="mr-2" />
-                                        Opciones de Salida
-                                    </Button>
-                                    <Button type="submit" disabled={isSubmitting || ajustes.length === 0}>
-                                        <Save size={18} className="mr-2" />
-                                        {isSubmitting ? 'Procesando...' : 'Guardar Ajustes'}
-                                    </Button>
-                                </div>
-                            </div>
-                        </form>
+                        )}
+                    </dl>
+                    <div className="flex items-center gap-2">
+                        <Link
+                            href="/inventario/ajuste"
+                            className="inline-flex h-9 items-center rounded-lg px-3 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.05]"
+                        >
+                            Cancelar
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={abrirConfirmacion}
+                            disabled={!filas.length || guardando}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-sky-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <Save className="h-4 w-4" /> Guardar ajuste
+                        </button>
                     </div>
-                )}
+                </div>
+            </div>
 
-                {/* Mensaje cuando no hay almacén seleccionado */}
-                {!almacenSeleccionado && (
-                    <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-700 dark:border-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                        <p>Selecciona un almacén para comenzar a realizar ajustes</p>
+            {/* Confirmación */}
+            <Dialog open={confirmar} onOpenChange={(o) => !guardando && setConfirmar(o)}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>¿Registrar el ajuste?</DialogTitle>
+                        <DialogDescription>
+                            Se modificará el stock de {filas.length} producto{filas.length === 1 ? '' : 's'} en {almacenNombre}. Si te equivocas,
+                            luego puedes anular el ajuste desde la lista.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 dark:border-white/[0.08]">
+                        <table className="w-full text-sm">
+                            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                {calculos.map(({ fila: f, nuevo, delta }) => (
+                                    <tr key={f.key}>
+                                        <td className="px-3 py-1.5 text-slate-700 dark:text-slate-200">
+                                            {f.nombre}
+                                            {f.lote && <span className="text-[11px] text-slate-400"> · Lote {f.lote}</span>}
+                                        </td>
+                                        <td className={`px-3 py-1.5 text-right whitespace-nowrap ${NUM}`}>
+                                            <span
+                                                className={delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}
+                                            >
+                                                {delta > 0 ? '+' : '−'}
+                                                {cant(Math.abs(delta))}
+                                            </span>
+                                            <span className="ml-2 text-[11px] text-slate-400">
+                                                {cant(f.actual)} » {cant(nuevo)}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
-                )}
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-medium text-slate-600 dark:text-slate-300">Motivo:</span> {observacion.trim() || 'Ajuste de inventario'}
+                    </p>
+                    <DialogFooter>
+                        <button
+                            type="button"
+                            onClick={() => setConfirmar(false)}
+                            disabled={guardando}
+                            className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-white/[0.04]"
+                        >
+                            Revisar
+                        </button>
+                        <button
+                            type="button"
+                            onClick={guardar}
+                            disabled={guardando}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-sky-600 px-4 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60"
+                        >
+                            {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                            {guardando ? 'Guardando…' : 'Confirmar y guardar'}
+                        </button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
-                {/* Modal de opciones de salida/impresión */}
+            {ajusteGuardado && (
                 <OutputSelectionModal
-                    isOpen={isModalOpen}
-                    onClose={cerrarModalImpresion}
-                    documentoId={ajusteInventarioId || 0}
+                    isOpen
+                    onClose={() => {
+                        setAjusteGuardado(null);
+                        router.visit('/inventario/ajuste');
+                    }}
+                    documentoId={ajusteGuardado.id}
                     tipoDocumento="ajuste"
                     documentoInfo={{
-                        numero: `${ajustesGuardadosRef.current.length} ajuste(s)`,
-                        fecha: new Date().toLocaleDateString('es-ES'),
+                        numero: `${ajusteGuardado.productos} producto${ajusteGuardado.productos === 1 ? '' : 's'}`,
+                        fecha: new Date().toLocaleDateString('es-BO'),
                     }}
                 />
-            </div>
+            )}
         </AppLayout>
     );
 }

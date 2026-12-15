@@ -27,13 +27,13 @@ export interface ReservaProforma {
     stock_total: number;
     stock_disponible: number;
     stock_reservado: number;
-    precio_venta: number;
-    valor_reservado: number;
+    precio_venta: number | null; // precio unitario en la proforma
+    valor_reservado: number | null;
     estado: 'ACTIVA' | 'LIBERADA' | 'CONSUMIDA';
     fecha_reserva: string; // ISO 8601
     fecha_expiracion: string | null; // ISO 8601
     esta_expirada: boolean;
-    dias_para_expirar: number | null;
+    dias_para_expirar: number | null; // días enteros; negativo si ya venció
     created_at: string;
     updated_at: string;
 }

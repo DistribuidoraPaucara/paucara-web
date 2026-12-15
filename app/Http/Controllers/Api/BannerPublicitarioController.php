@@ -14,7 +14,9 @@ class BannerPublicitarioController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $banners = BannerPublicitario::vigentes()->get();
+            $banners = BannerPublicitario::vigentes()->get()
+                // promocion: producto a abrir al tocar el banner y precio a mostrar
+                ->map(fn ($b) => $b->toArray() + ['promocion' => $b->datosPromocion()]);
 
             return response()->json([
                 'success' => true,

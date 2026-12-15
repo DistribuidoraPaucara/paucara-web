@@ -8,8 +8,10 @@ use App\Models\PrestamoProveedorDetalle;
 use App\Models\PrestamoProveedorAlmacen;
 use App\Models\DevolucionProveedor;
 use App\Models\DevolucionProveedorDetalle;
+use App\Models\DevolucionProveedorDetalleAlmacen;
 use App\Models\PrestableStock;
 use App\Services\MovimientoPrestableService;
+use App\Services\Prestamos\Concerns\RepartoDevolucionAlmacenes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -21,6 +23,11 @@ use Illuminate\Support\Facades\Log;
  */
 class PrestamoProveedorService
 {
+    use RepartoDevolucionAlmacenes;
+
+    /** Motivo del último fallo de registrarDevolucion (para mostrarlo al usuario). */
+    public ?string $ultimoError = null;
+
     private PrestableStockService $stockService;
     private MovimientoPrestableService $movimientoService;
 
@@ -30,138 +37,119 @@ class PrestamoProveedorService
         $this->movimientoService = $movimientoService;
     }
 
-    /**
-     * ✅ NUEVO: Validar que no se devuelve más de lo prestado POR CADA ALMACÉN
-     * Consulta PrestamoProveedorAlmacen (prestado) vs DevolucionProveedorDetalleAlmacen (devuelto)
-     *
-     * @param PrestamoProveedorDetalle $detalle Detalle del préstamo
-     * @param array $devolucionesAlmacenes Array con las devoluciones por almacén
-     * @throws \Exception Si algún almacén excede lo prestado
-     */
-    private function validarDevolucionPorAlmacen(PrestamoProveedorDetalle $detalle, array $devolucionesAlmacenes): void
+    /** Lo recibido y lo pendiente de devolver de cada almacén de un detalle (sin devoluciones anuladas). */
+    private function pendientesProveedor(int $detalleId): array
     {
-        foreach ($devolucionesAlmacenes as $almacenDev) {
-            $almacenId = (int) $almacenDev['almacenes_prestables_id'];
-            $cantDevAlmacen = (int) ($almacenDev['cantidad_devuelta'] ?? 0);
-            $cantDanAlmacen = (int) ($almacenDev['cantidad_dañada_total'] ?? 0);
-            $cantTotalAlmacen = $cantDevAlmacen + $cantDanAlmacen;
-
-            // Cantidad prestada de ESTE almacén específico
-            $cantidadPrestadaAlmacen = (int) PrestamoProveedorAlmacen::where('prestamo_proveedor_detalle_id', $detalle->id)
-                ->where('almacenes_prestables_id', $almacenId)
-                ->value('cantidad') ?? 0;
-
-            if ($cantidadPrestadaAlmacen === 0) {
-                throw new \Exception(
-                    "❌ Almacén {$almacenId} no fue usado para prestar el detalle {$detalle->id}. " .
-                    "No se puede devolver de un almacén del cual no se prestó."
-                );
-            }
-
-            // Cantidad DEVUELTA de ESTE almacén específico (en devoluciones anteriores)
-            $cantidadDevueltaAlmacen = (int) DB::table('devolucion_proveedor_detalle_almacen as dpda')
-                ->join('devolucion_proveedor_detalle as dpd', 'dpda.devolucion_proveedor_detalle_id', '=', 'dpd.id')
-                ->where('dpd.prestamo_proveedor_detalle_id', $detalle->id)
-                ->where('dpda.almacenes_prestables_id', $almacenId)
-                ->sum(DB::raw('dpda.cantidad_devuelta + dpda.cantidad_dañada_total'));
-
-            // Cantidad que FALTA devolver de este almacén
-            $faltaPorDevolverAlmacen = $cantidadPrestadaAlmacen - $cantidadDevueltaAlmacen;
-
-            // Validar que NO se devuelve más de lo que falta
-            if ($cantTotalAlmacen > $faltaPorDevolverAlmacen) {
-                throw new \Exception(
-                    "❌ Devolución excede lo faltante para almacén {$almacenId} en detalle {$detalle->id}: " .
-                    "Prestado: {$cantidadPrestadaAlmacen}, " .
-                    "Ya devuelto: {$cantidadDevueltaAlmacen}, " .
-                    "Falta: {$faltaPorDevolverAlmacen}, " .
-                    "Intenta devolver ahora: {$cantTotalAlmacen}"
-                );
-            }
-
-            \Log::info('✅ Validación por almacén correcta (Proveedor)', [
-                'detalle_id' => $detalle->id,
-                'almacen_id' => $almacenId,
-                'cantidad_prestada_almacen' => $cantidadPrestadaAlmacen,
-                'cantidad_ya_devuelta_almacen' => $cantidadDevueltaAlmacen,
-                'cantidad_falta_devolver' => $faltaPorDevolverAlmacen,
-                'cantidad_devolviendo_ahora' => $cantTotalAlmacen,
-            ]);
-        }
+        return $this->pendientesPorAlmacen(
+            $detalleId,
+            'prestamo_proveedor_almacenes',
+            'devolucion_proveedor_detalle_almacenes',
+            'devolucion_proveedor_detalle',
+            'devolucion_proveedor',
+            'prestamo_proveedor_detalle_id',
+            'devolucion_proveedor_detalle_id',
+            'devolucion_proveedor_id',
+        );
     }
 
     /**
-     * Calcular devoluciones automáticas por almacén si devolucion_automatica = true
-     * Distribuye secuencialmente: termina un almacén antes de pasar al siguiente
-     *
-     * @param array $detalleData Datos del detalle de devolución
-     * @param PrestamoProveedor $prestamo Préstamo asociado
-     * @return array Array de almacenes con cantidades calculadas
+     * Aplica (o revierte, con $anular) en un almacén el efecto de devolver al proveedor:
+     * buenas → sin_liquido, todo → baja la deuda con el proveedor, dañadas → proveedor_dañada.
      */
-    private function calcularDevolucionesAutomaticas(array $detalleData, PrestamoProveedor $prestamo): array
-    {
-        // ✅ SIEMPRE calcular automáticamente basado en PrestamoProveedorAlmacen
-        // Ignorar lo que venga del frontend para asegurar correcta distribución FIFO
-
-        $cantidadDevuelta = $detalleData['cantidad_devuelta'] ?? 0;
-        $cantidadDañadaTotal = $detalleData['cantidad_dañada_total'] ?? 0;
-        $detalleId = $detalleData['prestamo_proveedor_detalle_id'];
-
-        // ✅ CORREGIDO: Obtener almacenes correctamente desde PrestamoProveedorAlmacen
-        $almacenesPrestados = PrestamoProveedorAlmacen::where(
-            'prestamo_proveedor_detalle_id',
-            $detalleId
-        )->orderBy('id')->get();
-
-        if ($almacenesPrestados->isEmpty()) {
-            // Fallback: usar almacén de cabecera si no hay registro de almacenes
-            \Log::warning('⚠️ No hay almacenes específicos para detalle proveedor, usando cabecera', [
-                'detalle_id' => $detalleId,
-                'almacen_cabecera_id' => $prestamo->almacenes_prestables_id,
-            ]);
-
-            return [[
-                'almacenes_prestables_id' => $prestamo->almacenes_prestables_id,
-                'cantidad_devuelta' => $cantidadDevuelta,
-                'cantidad_dañada_total' => $cantidadDañadaTotal,
-            ]];
+    private function moverStockDevolucion(
+        int $prestableId,
+        int $almacenId,
+        int $buenas,
+        int $danadas,
+        PrestamoProveedor $prestamo,
+        int $devolucionId,
+        bool $anular,
+        string $observaciones,
+    ): void {
+        if ($buenas + $danadas <= 0) {
+            return;
         }
 
-        $devolucionesAlmacenes = [];
-        $cantidadRestante = $cantidadDevuelta;
-
-        // Devolver secuencialmente: termina un almacén antes de pasar al siguiente
-        foreach ($almacenesPrestados as $almacenPrestado) {
-            if ($cantidadRestante <= 0) break;
-
-            $cantidadDispuesta = $almacenPrestado->cantidad;
-            $aDevolverDeEste = min($cantidadRestante, $cantidadDispuesta);
-
-            // ✅ CRÍTICO: Incluir es_proveedor para saber qué columna de stock actualizar
-            $devolucionesAlmacenes[] = [
-                'almacenes_prestables_id' => $almacenPrestado->almacenes_prestables_id,
-                'cantidad_devuelta' => $aDevolverDeEste,
-                'cantidad_dañada_total' => 0,
-                'es_proveedor' => $almacenPrestado->es_proveedor, // ← CRÍTICO
-            ];
-
-            $cantidadRestante -= $aDevolverDeEste;
-        }
-
-        // Distribuir cantidad dañada al último almacén procesado
-        if ($cantidadDañadaTotal > 0 && !empty($devolucionesAlmacenes)) {
-            $devolucionesAlmacenes[count($devolucionesAlmacenes) - 1]['cantidad_dañada_total'] = $cantidadDañadaTotal;
-        }
-
-        \Log::info('✅ Devoluciones automáticas calculadas (Proveedor)', [
-            'detalle_id' => $detalleId,
-            'cantidad_devuelta_total' => $cantidadDevuelta,
-            'almacenes_encontrados' => count($almacenesPrestados),
-            'almacenes_devolucion' => count($devolucionesAlmacenes),
-            'distribucion' => $devolucionesAlmacenes,
+        $stock = PrestableStock::firstOrCreate([
+            'prestable_id' => $prestableId,
+            'almacenes_prestables_id' => $almacenId,
         ]);
+        if ($stock->wasRecentlyCreated) {
+            $stock->refresh();
+        }
 
-        return $devolucionesAlmacenes;
+        $antes = [
+            'disponible' => (int) ($stock->cantidad_disponible ?? 0),
+            'sin_liquido' => (int) ($stock->cantidad_sin_liquido ?? 0),
+            'cliente' => (int) ($stock->cantidad_cliente_deudor ?? 0),
+            'proveedor' => (int) ($stock->cantidad_proveedor_acreedor ?? 0),
+            'evento' => (int) ($stock->cantidad_evento_deudor ?? 0),
+            'cliente_dañada' => (int) ($stock->cantidad_cliente_dañada ?? 0),
+            'proveedor_dañada' => (int) ($stock->cantidad_proveedor_dañada ?? 0),
+            'evento_dañada' => (int) ($stock->cantidad_evento_dañada ?? 0),
+        ];
+
+        $signo = $anular ? -1 : 1;
+        $stock->update([
+            'cantidad_sin_liquido' => max(0, $antes['sin_liquido'] + $signo * $buenas),
+            'cantidad_proveedor_acreedor' => max(0, $antes['proveedor'] - $signo * ($buenas + $danadas)),
+            'cantidad_proveedor_dañada' => max(0, $antes['proveedor_dañada'] + $signo * $danadas),
+        ]);
+        $stock->refresh();
+
+        $this->movimientoService->registrarMovimiento([
+            'prestable_stock_id' => $stock->id,
+            'almacenes_prestables_id' => $almacenId,
+            'usuario_id' => Auth::id(),
+            'tipo' => $anular ? 'ENTRADA' : 'SALIDA',
+            'cantidad' => $anular ? -$buenas : -($buenas + $danadas),
+            'cantidad_dañada_registrada' => $signo * $danadas,
+            'cantidad_dañada_total' => $signo * $danadas,
+            'disponible_anterior' => $antes['disponible'],
+            'disponible_posterior' => $antes['disponible'],
+            'cantidad_sin_liquido_anterior' => $antes['sin_liquido'],
+            'cantidad_sin_liquido_posterior' => $stock->cantidad_sin_liquido,
+            'prestamo_cliente_anterior' => $antes['cliente'],
+            'prestamo_cliente_posterior' => $stock->cantidad_cliente_deudor,
+            'prestamo_evento_anterior' => $antes['evento'],
+            'prestamo_evento_posterior' => $stock->cantidad_evento_deudor,
+            'prestamo_proveedor_anterior' => $antes['proveedor'],
+            'prestamo_proveedor_posterior' => $stock->cantidad_proveedor_acreedor,
+            'cantidad_cliente_dañada_anterior' => $antes['cliente_dañada'],
+            'cantidad_cliente_dañada_posterior' => $stock->cantidad_cliente_dañada,
+            'cantidad_evento_dañada_anterior' => $antes['evento_dañada'],
+            'cantidad_evento_dañada_posterior' => $stock->cantidad_evento_dañada,
+            'cantidad_proveedor_dañada_anterior' => $antes['proveedor_dañada'],
+            'cantidad_proveedor_dañada_posterior' => $stock->cantidad_proveedor_dañada ?? 0,
+            'categoria_afectada' => $anular ? 'prestamo_proveedor_anulacion' : 'prestamo_proveedor',
+            'motivo' => $anular ? 'Anulación de devolución a proveedor' : 'Devolución a proveedor',
+            'numero_referencia' => $prestamo->id,
+            'referencia_tipo' => $anular ? 'ANULACION_DEVOLUCION_PROVEEDOR' : 'DEVOLUCION_PROVEEDOR',
+            'referencia_id' => $devolucionId,
+            'observaciones' => $observaciones,
+        ]);
+    }
+
+    /** Recalcula el estado de los detalles y del préstamo según lo devuelto (sin anuladas). */
+    private function actualizarEstadoPrestamo(PrestamoProveedor $prestamo): void
+    {
+        foreach ($prestamo->detalles()->get() as $detalle) {
+            $devuelto = (int) $detalle->devolucionDetalles()
+                ->whereHas('devolucion', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))
+                ->sum(DB::raw('cantidad_devuelta + cantidad_dañada_total'));
+            $estado = $devuelto >= $detalle->cantidad_prestada ? 'COMPLETAMENTE_DEVUELTO' : ($devuelto > 0 ? 'PARCIALMENTE_DEVUELTO' : 'ACTIVO');
+            if ($detalle->estado !== $estado) {
+                $detalle->update(['estado' => $estado]);
+            }
+        }
+
+        $estados = $prestamo->detalles()->pluck('estado');
+        $nuevo = $estados->every(fn($e) => $e === 'COMPLETAMENTE_DEVUELTO')
+            ? 'COMPLETAMENTE_DEVUELTO'
+            : ($estados->contains(fn($e) => $e !== 'ACTIVO') ? 'PARCIALMENTE_DEVUELTO' : 'ACTIVO');
+        if ($prestamo->estado !== $nuevo) {
+            $prestamo->update(['estado' => $nuevo]);
+        }
     }
 
     /**
@@ -350,10 +338,16 @@ class PrestamoProveedorService
                         $almacenId = (int) $almacenData['almacenes_prestables_id'];
                         $cantidad = (int) $almacenData['cantidad'];
 
-                        // Obtener stock ANTES de actualizar
-                        $stock = PrestableStock::where('prestable_id', $detalle['prestable_id'])
-                            ->where('almacenes_prestables_id', $almacenId)
-                            ->first();
+                        // Obtener stock ANTES de actualizar. Si el almacén aún no tiene fila para este
+                        // prestable (p. ej. el primer ingreso a un almacén nuevo) se crea en cero; antes
+                        // el registro fallaba al leer $stock->id de null.
+                        $stock = PrestableStock::firstOrCreate([
+                            'prestable_id' => (int) $detalle['prestable_id'],
+                            'almacenes_prestables_id' => $almacenId,
+                        ]);
+                        if ($stock->wasRecentlyCreated) {
+                            $stock->refresh(); // traer los ceros por defecto de la base
+                        }
                         $disponibleAntes = $stock->cantidad_disponible ?? 0;
                         $sinLiquidoAntes = $stock->cantidad_sin_liquido ?? 0;
                         $prestamoClienteAntes = $stock->cantidad_cliente_deudor ?? 0;
@@ -473,6 +467,7 @@ class PrestamoProveedorService
      */
     public function registrarDevolucion(array $datos): DevolucionProveedor|false
     {
+        $this->ultimoError = null;
         try {
             return DB::transaction(function () use ($datos) {
                 // Validar que prestamo existe
@@ -481,8 +476,8 @@ class PrestamoProveedorService
                     throw new \Exception('Préstamo de proveedor no encontrado');
                 }
 
-                // ✅ CORREGIDO: Usar el almacén del payload si viene especificado, sino usar el de la cabecera
-                $almacenId = $datos['almacenes_prestables_id'] ?? $prestamo->almacenes_prestables_id ?? $this->obtenerAlmacenProveedorId();
+                // Almacén de respaldo para préstamos sin registro por almacén
+                $almacenCabeceraId = $prestamo->almacenes_prestables_id ?? $this->obtenerAlmacenProveedorId();
 
                 // Crear encabezado de devolución
                 $devolucion = DevolucionProveedor::create([
@@ -505,8 +500,13 @@ class PrestamoProveedorService
                         throw new \Exception('Detalle de préstamo no encontrado: ' . $detalleData['prestamo_proveedor_detalle_id']);
                     }
 
-                    $cantidadDevuelta = $detalleData['cantidad_devuelta'] ?? 0;
-                    $cantidadDañadaTotal = $detalleData['cantidad_dañada_total'] ?? 0;
+                    $cantidadDevuelta = (int) ($detalleData['cantidad_devuelta'] ?? 0);
+                    $cantidadDañadaTotal = (int) ($detalleData['cantidad_dañada_total'] ?? 0);
+
+                    // Artículo que no vuelve en esta devolución: no se registra nada
+                    if ($cantidadDevuelta + $cantidadDañadaTotal <= 0) {
+                        continue;
+                    }
 
                     // Misma regla que préstamos de cliente/evento y que anularDevolucion():
                     // cantidad_devuelta = unidades en BUEN ESTADO; cantidad_dañada_total va aparte.
@@ -526,7 +526,7 @@ class PrestamoProveedorService
                     }
 
                     // Crear detalle de devolución
-                    DevolucionProveedorDetalle::create([
+                    $detalleDevolucion = DevolucionProveedorDetalle::create([
                         'devolucion_proveedor_id' => $devolucion->id,
                         'prestamo_proveedor_detalle_id' => $detalle->id,
                         'fecha_devolucion' => $datos['fecha_devolucion'],
@@ -537,113 +537,47 @@ class PrestamoProveedorService
                         'monto_garantia_devuelta' => 0,
                     ]);
 
-                    // ✅ Registrar movimiento si hay cantidad devuelta
-                    if ($cantidadDevuelta > 0 || $cantidadDañadaTotal > 0) {
-                        $stockAntes = PrestableStock::where('prestable_id', $detalle->prestable_id)
-                            ->where('almacenes_prestables_id', $almacenId)
-                            ->first();
-                        $disponibleAntes = $stockAntes->cantidad_disponible ?? 0;
-                        $sinLiquidoAntes = $stockAntes->cantidad_sin_liquido ?? 0;
-                        $prestamoClienteAntes = $stockAntes->cantidad_cliente_deudor ?? 0;
-                        $prestamoProveedorAntes = $stockAntes->cantidad_proveedor_acreedor ?? 0;
-                        $prestamoEventoAntes = $stockAntes->cantidad_evento_deudor ?? 0;
-                        $clienteDañadaAntes = $stockAntes->cantidad_cliente_dañada ?? 0;
-                        $proveedorDañadaAntes = $stockAntes->cantidad_proveedor_dañada ?? 0;
-                        $eventoDañadaAntes = $stockAntes->cantidad_evento_dañada ?? 0;
-                        $vendidaAntes = 0;
+                    // Sale de los almacenes donde se recibió el préstamo (reparto del formulario o FIFO)
+                    $pendientes = $this->pendientesProveedor($detalle->id);
+                    $filas = empty($pendientes)
+                        ? [['almacenes_prestables_id' => (int) $almacenCabeceraId, 'cantidad_devuelta' => $cantidadDevuelta, 'cantidad_dañada_total' => $cantidadDañadaTotal]]
+                        : $this->repartirDevolucion(
+                            $pendientes,
+                            $cantidadDevuelta,
+                            $cantidadDañadaTotal,
+                            is_array($detalleData['devolucion_almacenes'] ?? null) ? $detalleData['devolucion_almacenes'] : null,
+                        );
 
-                        // Procesar devolución en stock
-                        if ($stockAntes) {
-                            // Solo las buenas vuelven a sin_liquido; la deuda con el proveedor baja por el total
-                            $cantidadBuenas = $cantidadDevuelta;
-                            $totalDevuelto = $totalDevolucion;
-                            $stockAntes->update([
-                                'cantidad_disponible' => $stockAntes->cantidad_disponible, // ✅ No cambia
-                                'cantidad_sin_liquido' => $stockAntes->cantidad_sin_liquido + $cantidadBuenas,  // ✅ Solo buenas llegan vacías
-                                'cantidad_proveedor_acreedor' => max(0, $stockAntes->cantidad_proveedor_acreedor - $totalDevuelto),  // ✅ Disminuye por todo devuelto
-                                'cantidad_proveedor_dañada' => $stockAntes->cantidad_proveedor_dañada + $cantidadDañadaTotal,  // ✅ Incrementa solo dañadas
+                    $obs = trim(
+                        'Devueltas: ' . $totalDevolucion .
+                        ($cantidadDañadaTotal > 0 ? ' | Buenas: ' . $cantidadDevuelta . ' | Dañadas: ' . $cantidadDañadaTotal : '') .
+                        (!empty($datos['observaciones']) ? ' | ' . $datos['observaciones'] : '')
+                    );
+
+                    foreach ($filas as $fila) {
+                        $almId = (int) $fila['almacenes_prestables_id'];
+                        $b = (int) $fila['cantidad_devuelta'];
+                        $d = (int) $fila['cantidad_dañada_total'];
+                        if (!empty($pendientes)) {
+                            DevolucionProveedorDetalleAlmacen::create([
+                                'devolucion_proveedor_detalle_id' => $detalleDevolucion->id,
+                                'almacenes_prestables_id' => $almId,
+                                'cantidad_devuelta' => $b,
+                                'cantidad_dañada_total' => $d,
                             ]);
                         }
-
-                        // Registrar movimiento
-                        $movimiento = $this->movimientoService->registrarMovimiento([
-                            'prestable_stock_id' => $stockAntes->id,
-                            'almacenes_prestables_id' => $almacenId,
-                            'usuario_id' => Auth::id(),
-                            'tipo' => 'SALIDA',
-                            'cantidad' => -$totalDevolucion,
-                            'cantidad_dañada_registrada' => $cantidadDañadaTotal,
-                            'cantidad_dañada_total' => $cantidadDañadaTotal,
-                            'disponible_anterior' => $disponibleAntes,
-                            'disponible_posterior' => $disponibleAntes,
-                            'cantidad_sin_liquido_anterior' => $sinLiquidoAntes,
-                            'cantidad_sin_liquido_posterior' => $sinLiquidoAntes + $cantidadDevuelta,  // Solo buenas
-                            'prestamo_cliente_anterior' => $prestamoClienteAntes,
-                            'prestamo_cliente_posterior' => $stockAntes->cantidad_cliente_deudor,
-                            'prestamo_evento_anterior' => $prestamoEventoAntes,
-                            'prestamo_evento_posterior' => $stockAntes->cantidad_evento_deudor,
-                            'prestamo_proveedor_anterior' => $prestamoProveedorAntes,
-                            'prestamo_proveedor_posterior' => $stockAntes->cantidad_proveedor_acreedor,
-                            'cantidad_cliente_dañada_anterior' => $clienteDañadaAntes,
-                            'cantidad_cliente_dañada_posterior' => $stockAntes->cantidad_cliente_dañada,
-                            'cantidad_evento_dañada_anterior' => $eventoDañadaAntes,
-                            'cantidad_evento_dañada_posterior' => $stockAntes->cantidad_evento_dañada,
-                            'cantidad_proveedor_dañada_anterior' => $proveedorDañadaAntes,
-                            'cantidad_proveedor_dañada_posterior' => $stockAntes->cantidad_proveedor_dañada ?? 0,
-                            'categoria_afectada' => 'prestamo_proveedor',
-                            'motivo' => 'Devolución a proveedor',
-                            'numero_referencia' => $prestamo->id,
-                            'referencia_tipo' => 'DEVOLUCION_PROVEEDOR',
-                            'referencia_id' => $devolucion->id,
-                            'observaciones' => trim(
-                                'Devueltas: ' . $totalDevolucion .
-                                ($cantidadDañadaTotal > 0 ? ' | Buenas: ' . $cantidadDevuelta . ' | Dañadas: ' . $cantidadDañadaTotal : '') .
-                                (!empty($datos['observaciones']) ? ' | ' . $datos['observaciones'] : '')
-                            ),
-                        ]);
-
-                        Log::info('✅ Movimiento de DEVOLUCIÓN PROVEEDOR registrado', [
-                            'movimiento_id' => $movimiento->id,
-                            'prestamo_id' => $prestamo->id,
-                            'prestable_id' => $detalle->prestable_id,
-                            'cantidad_devuelta' => $cantidadDevuelta,
-                            'cantidad_dañada' => $cantidadDañadaTotal,
-                            'disponible_anterior' => $disponibleAntes,
-                            'disponible_posterior' => $disponibleAntes,
-                            'sin_liquido_anterior' => $sinLiquidoAntes,
-                            'sin_liquido_posterior' => $stockAntes->cantidad_sin_liquido,
-                            'proveedor_acreedor_anterior' => $prestamoProveedorAntes,
-                            'proveedor_acreedor_posterior' => $stockAntes->cantidad_proveedor_acreedor,
-                        ]);
-                    }
-
-                    // Calcular TOTAL DEVUELTO para actualizar estado
-                    // IMPORTANTE: Incluir TANTO cantidad_devuelta como cantidad_dañada_total
-                    $totalDevueltoAhora = $detalle->devolucionDetalles()
-                        ->whereHas('devolucion', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))
-                        ->sum(DB::raw('cantidad_devuelta + cantidad_dañada_total'));
-
-                    // Actualizar estado del detalle
-                    if ($totalDevueltoAhora >= $detalle->cantidad_prestada) {
-                        $detalle->update(['estado' => 'COMPLETAMENTE_DEVUELTO']);
-                    } else {
-                        $detalle->update(['estado' => 'PARCIALMENTE_DEVUELTO']);
+                        $this->moverStockDevolucion($detalle->prestable_id, $almId, $b, $d, $prestamo, $devolucion->id, false, $obs);
                     }
                 }
 
                 // Actualizar monto_garantia_devuelta_total en la cabecera
                 $devolucion->update(['monto_garantia_devuelta_total' => $montoGarantiaTotal]);
 
-                // Actualizar estado del encabezado si todos los detalles están devueltos
-                $todosDevueltos = $prestamo->detalles()
-                    ->where('estado', '!=', 'COMPLETAMENTE_DEVUELTO')
-                    ->count() === 0;
-
-                if ($todosDevueltos) {
-                    $prestamo->update(['estado' => 'COMPLETAMENTE_DEVUELTO']);
-                } else {
-                    $prestamo->update(['estado' => 'PARCIALMENTE_DEVUELTO']);
+                if ($devolucion->detalles()->count() === 0) {
+                    throw new \Exception('No hay unidades para devolver.');
                 }
+
+                $this->actualizarEstadoPrestamo($prestamo);
 
                 Log::info('✅ Devolución a proveedor registrada', [
                     'devolucion_id' => $devolucion->id,
@@ -651,8 +585,7 @@ class PrestamoProveedorService
                     'cantidad_detalles' => count($detalles),
                 ]);
 
-                // ✅ NUEVO: Disparar evento para notificaciones en tiempo real
-                event(new \App\Events\DevolucionProveedorRegistrada($devolucion));
+                // La notificación la dispara el controlador una vez confirmada la transacción
 
                 return $devolucion->load('detalles');
             });
@@ -661,6 +594,7 @@ class PrestamoProveedorService
                 'error' => $e->getMessage(),
                 'datos' => $datos,
             ]);
+            $this->ultimoError = trim(preg_replace('/^\\W+/u', '', $e->getMessage()));
             return false;
         }
     }
@@ -894,82 +828,21 @@ class PrestamoProveedorService
                     'razon' => $razonAnulacion,
                 ]);
 
-                $almacenId = $prestamo->almacenes_prestables_id ?? $this->obtenerAlmacenProveedorId();
+                $almacenCabeceraId = (int) ($prestamo->almacenes_prestables_id ?? $this->obtenerAlmacenProveedorId());
+                $obs = "Proveedor: {$prestamo->proveedor?->nombre}, Razón: {$razonAnulacion}";
 
-                // Iterar sobre detalles de la devolución
-                $detalles = $devolucion->detalles()->with('detallePrestamoProveedor')->get();
+                foreach ($devolucion->detalles()->with('detallePrestamoProveedor')->get() as $detalleDevolucion) {
+                    $prestableId = $detalleDevolucion->detallePrestamoProveedor->prestable_id;
+                    $filas = DevolucionProveedorDetalleAlmacen::where('devolucion_proveedor_detalle_id', $detalleDevolucion->id)->get();
 
-                foreach ($detalles as $detalleDevolucion) {
-                    $detallePrestamoProveedor = $detalleDevolucion->detallePrestamoProveedor;
-
-                    $cantidadDevuelta = $detalleDevolucion->cantidad_devuelta;
-                    $cantidadDañada = $detalleDevolucion->cantidad_dañada_total;
-                    $cantidadBuenas = $cantidadDevuelta; // cantidad_devuelta ya son solo las buenas
-
-                    // Obtener stock actual
-                    $stock = PrestableStock::where('prestable_id', $detallePrestamoProveedor->prestable_id)
-                        ->where('almacenes_prestables_id', $almacenId)
-                        ->first();
-
-                    if (!$stock) {
-                        throw new \Exception("Stock no encontrado para prestable {$detallePrestamoProveedor->prestable_id} en almacén {$almacenId}");
+                    if ($filas->isEmpty()) {
+                        // Devoluciones antiguas (sin reparto por almacén): se registraron en la cabecera
+                        $this->moverStockDevolucion($prestableId, $almacenCabeceraId, (int) $detalleDevolucion->cantidad_devuelta, (int) $detalleDevolucion->cantidad_dañada_total, $prestamo, $devolucionId, true, $obs);
+                        continue;
                     }
-
-                    $disponibleAntes = $stock->cantidad_disponible ?? 0;
-                    $sinLiquidoAntes = $stock->cantidad_sin_liquido ?? 0;
-                    $prestamoProveedorAntes = $stock->cantidad_proveedor_acreedor ?? 0;
-                    $proveedorDañadaAntes = $stock->cantidad_proveedor_dañada ?? 0;
-
-                    // Invertir cambios de stock (deshacer la devolución)
-                    // ✅ Durante registrarDevolucion:
-                    //    - Solo BUENAS fueron sumadas a sin_liquido ($cantidadDevuelta)
-                    //    - Dañadas fueron sumadas a cantidad_proveedor_dañada ($cantidadDañada)
-                    //    - Todo fue restado de cantidad_proveedor_acreedor ($cantidadDevuelta + $cantidadDañada)
-                    $stock->update([
-                        'cantidad_disponible' => $stock->cantidad_disponible, // ✅ No cambia
-                        'cantidad_sin_liquido' => max(0, $stock->cantidad_sin_liquido - $cantidadDevuelta),  // ✅ Revertir buenas
-                        'cantidad_proveedor_acreedor' => $stock->cantidad_proveedor_acreedor + $cantidadDevuelta + $cantidadDañada,  // ✅ Todo lo devuelto regresa
-                        'cantidad_proveedor_dañada' => max(0, $stock->cantidad_proveedor_dañada - $cantidadDañada),  // ✅ Revertir dañadas
-                    ]);
-
-                    // Registrar movimiento INVERSO por anulación
-                    $movimiento = $this->movimientoService->registrarMovimiento([
-                        'prestable_stock_id' => $stock->id,
-                        'almacenes_prestables_id' => $almacenId,
-                        'usuario_id' => auth()->id(),
-                        'tipo' => 'ENTRADA',
-                        'cantidad' => -$cantidadDevuelta,
-                        'cantidad_dañada_registrada' => -$cantidadDañada,
-                        'cantidad_dañada_total' => -$cantidadDañada,
-                        'disponible_anterior' => $disponibleAntes,
-                        'cantidad_sin_liquido_anterior' => $sinLiquidoAntes,
-                        'prestamo_proveedor_anterior' => $prestamoProveedorAntes,
-                        'disponible_posterior' => $disponibleAntes, // ✅ NO cambia
-                        'cantidad_sin_liquido_posterior' => $sinLiquidoAntes - $cantidadBuenas,  // ✅ Solo buenas se restan
-                        'prestamo_proveedor_posterior' => $stock->cantidad_proveedor_acreedor,
-                        'cantidad_proveedor_dañada_anterior' => $proveedorDañadaAntes,
-                        'cantidad_proveedor_dañada_posterior' => $stock->cantidad_proveedor_dañada ?? 0,
-                        'categoria_afectada' => 'prestamo_proveedor_anulacion',
-                        'motivo' => 'Anulación de devolución a proveedor',
-                        'numero_referencia' => $prestamo->id,
-                        'referencia_tipo' => 'ANULACION_DEVOLUCION_PROVEEDOR',
-                        'referencia_id' => $devolucionId,
-                        'observaciones' => "Proveedor: {$prestamo->proveedor?->nombre}, Razón: {$razonAnulacion}",
-                    ]);
-
-                    Log::info('✅ Movimiento de ANULACIÓN DEVOLUCIÓN PROVEEDOR registrado', [
-                        'movimiento_id' => $movimiento->id,
-                        'prestable_id' => $detallePrestamoProveedor->prestable_id,
-                        'almacen_id' => $almacenId,
-                        'cantidad_devuelta_anulada' => $cantidadDevuelta,
-                        'cantidad_dañada_anulada' => $cantidadDañada,
-                        'disponible_anterior' => $disponibleAntes,
-                        'disponible_posterior' => $disponibleAntes,
-                        'sin_liquido_anterior' => $sinLiquidoAntes,
-                        'sin_liquido_posterior' => $stock->cantidad_sin_liquido,
-                        'proveedor_acreedor_anterior' => $prestamoProveedorAntes,
-                        'proveedor_acreedor_posterior' => $stock->cantidad_proveedor_acreedor,
-                    ]);
+                    foreach ($filas as $fila) {
+                        $this->moverStockDevolucion($prestableId, (int) $fila->almacenes_prestables_id, (int) $fila->cantidad_devuelta, (int) $fila->cantidad_dañada_total, $prestamo, $devolucionId, true, $obs);
+                    }
                 }
 
                 // Actualizar devolución como anulada
@@ -979,6 +852,9 @@ class PrestamoProveedorService
                     'fecha_anulacion' => now(),
                     'razon_anulacion' => $razonAnulacion,
                 ]);
+
+                // Lo anulado vuelve a quedar pendiente
+                $this->actualizarEstadoPrestamo($prestamo);
 
                 Log::info('✅ DEVOLUCIÓN PROVEEDOR ANULADA CORRECTAMENTE', [
                     'prestamo_proveedor_id' => $prestamoProveedorId,

@@ -3,6 +3,14 @@
 @section('titulo', 'Cierre de Caja #' . $apertura->id)
 
 @section('contenido')
+@php
+    $__ingEf = collect(data_get($efectivoEsperado ?? [], 'efectivo.ingresos_por_tipo', []));
+    $__ingNo = collect(data_get($efectivoEsperado ?? [], 'no_efectivo.ingresos_por_tipo', []));
+    $__esPago = fn ($r) => in_array(data_get($r, 'codigo'), ['PAGO', 'PAGO_CREDITO', 'COBRO_CREDITO'], true);
+    $cxcEfectivo = (float) $__ingEf->filter($__esPago)->sum('total');
+    $cxcOtros = (float) $__ingNo->filter($__esPago)->sum('total');
+    if (! $__ingEf->count() && ! $__ingNo->count()) { $cxcEfectivo = (float) ($montoPagosCreditos ?? 0); }
+@endphp
 <div style="padding: 20px;">
     <!-- Header -->
     <div style="border-bottom: 3px solid #000; margin-bottom: 20px; padding-bottom: 15px; text-align: center;">
@@ -125,7 +133,7 @@
             <tbody>
                 <tr style="border-bottom: 1px solid #ddd;">
                     <td style="padding: 8px; width: 50%;"><strong>+ Pagos CXC (Efectivo):</strong></td>
-                    <td style="padding: 8px; text-align: right;">{{ number_format($montoPagosCreditos ?? 0, 2) }}</td>
+                    <td style="padding: 8px; text-align: right;">{{ number_format($cxcEfectivo, 2) }}</td>
                 </tr>
                 <tr style="border-bottom: 2px solid #000; background-color: #ffe6e6; font-weight: bold;">
                     <td style="padding: 8px;"><strong>- TOTAL EGRESOS:</strong></td>
@@ -153,6 +161,21 @@
         </table>
     </div>
 
+@php
+    // ✅ 2026-12-09: el esperado impreso es el GUARDADO en el cierre (coincide con la diferencia).
+    // Transferencias/QR se muestran aparte: se verifican en el banco, no se cuentan.
+    $esperadoCierre = (float) ($cierre->monto_esperado ?? ($efectivoEsperado['total'] ?? 0));
+    $qrNeto = (float) ($efectivoEsperado['no_efectivo']['neto'] ?? 0);
+    $qrIncluidoEnEsperado = abs($qrNeto) >= 0.01
+        && abs($esperadoCierre - (float) ($efectivoEsperado['total_general'] ?? 0)) < 0.01
+        && abs($esperadoCierre - (float) ($efectivoEsperado['total'] ?? 0)) >= 0.01;
+    // Total esperado = efectivo + transferencias/QR (guardado en el cierre; si no, se calcula)
+    $totalEsperado = $cierre->monto_total_esperado !== null
+        ? (float) $cierre->monto_total_esperado
+        : ($qrIncluidoEnEsperado ? $esperadoCierre : $esperadoCierre + $qrNeto);
+    // Parte en efectivo (en cierres antiguos el esperado guardado incluía QR)
+    $efectivoParte = $qrIncluidoEnEsperado ? $esperadoCierre - $qrNeto : $esperadoCierre;
+@endphp
     <!-- Resumen Financiero -->
     <div style="margin-bottom: 25px; padding: 15px; background-color: #fff3cd; border: 2px solid #ffc107; border-radius: 5px;">
         <h3 style="font-size: 13px; border-bottom: 2px solid #ffc107; padding-bottom: 8px; margin: 0 0 12px 0; font-weight: bold;">RESUMEN FINANCIERO</h3>
@@ -166,16 +189,24 @@
                     <td style="padding: 8px;"><strong>Total Ventas:</strong></td>
                     <td style="padding: 8px; text-align: right;">{{ number_format(($sumatorialVentas ?? 0) + ($sumatorialVentasCredito ?? 0), 2) }}</td>
                 </tr>
+                <tr style="border-top: 2px solid #b45309; border-bottom: 2px solid #b45309; background-color: #fff3c4;">
+                    <td style="padding: 10px; color: #92400e;"><strong style="font-size: 12px;">TOTAL ESPERADO</strong> <span style="font-size: 9px; color: #92400e;">(efectivo + transf./QR)</span></td>
+                    <td style="padding: 10px; text-align: right; font-weight: bold; font-size: 14px; color: #92400e;">{{ number_format($totalEsperado, 2) }}</td>
+                </tr>
                 <tr style="border-bottom: 1px solid #ddd;">
-                    <td style="padding: 8px;"><strong>Efectivo Esperado:</strong></td>
-                    <td style="padding: 8px; text-align: right; font-weight: bold;">{{ number_format(($efectivoEsperado['total'] ?? 0), 2) }}</td>
+                    <td style="padding: 6px 8px 6px 24px;">Efectivo en caja @if($qrIncluidoEnEsperado)<span style="font-size: 9px; color: #666;">(el esperado guardado incluía Transf./QR)</span>@endif</td>
+                    <td style="padding: 6px 8px; text-align: right; font-weight: bold;">{{ number_format($efectivoParte, 2) }}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #ddd;">
+                    <td style="padding: 6px 8px 6px 24px; color: #1d4ed8;">+ Transferencias / QR <span style="font-size: 9px; color: #666;">(verificar en banco)</span></td>
+                    <td style="padding: 6px 8px; text-align: right; color: #1d4ed8;">{{ number_format($qrNeto, 2) }}</td>
                 </tr>
                 <tr style="border-bottom: 1px solid #ddd;">
                     <td style="padding: 8px;"><strong>Efectivo Contado:</strong></td>
                     <td style="padding: 8px; text-align: right; font-weight: bold;">{{ number_format($cierre->monto_real, 2) }}</td>
                 </tr>
                 <tr style="border-top: 2px solid #000; border-bottom: 2px solid #000; background-color: {{ $cierre->diferencia == 0 ? '#d4edda' : '#f8d7da' }};">
-                    <td style="padding: 10px; font-weight: bold;">DIFERENCIA:</td>
+                    <td style="padding: 10px; font-weight: bold;">DIFERENCIA (efectivo):</td>
                     <td style="padding: 10px; text-align: right; font-weight: bold; font-size: 12px; color: {{ $cierre->diferencia == 0 ? '#155724' : '#721c24' }};">
                         {{ $cierre->diferencia == 0 ? '✓ 0.00' : number_format($cierre->diferencia, 2) }}
                     </td>
@@ -183,6 +214,47 @@
             </tbody>
         </table>
     </div>
+
+@php
+    $ve = $ventasEntregas ?? null;
+    $veT = $ve['totales'] ?? null;
+    $veC = $ve['conciliacion'] ?? null;
+    $veHay = $veT && ($veT['ventas'] ?? 0) > 0;
+    if ($veHay) {
+        $veTransf = (float) $veT['transferencia'] + (float) $veT['otros'];
+        $veCobrado = (float) $veT['efectivo'] + $veTransf;
+        $veCuadra = abs((float) ($veC['diferencia'] ?? 0)) < 0.01;
+        $veNoRecibido = max(0, (float) ($veC['efectivo_no_recibido'] ?? 0));
+        $veMotivos = collect($veC['ventas_con_diferencia'] ?? [])->pluck('motivos')->flatten()->countBy();
+    }
+@endphp
+    @if($veHay)
+    <!-- Ventas de esta caja en entregas (referencial) -->
+    <div style="margin-bottom: 25px;">
+        <h3 style="font-size: 13px; border-bottom: 2px solid #333; padding-bottom: 8px; margin: 0 0 6px 0; font-weight: bold;">
+            VENTAS DE ESTA CAJA EN ENTREGAS
+            <span style="font-size: 9px; font-weight: normal; color: #666;">— referencial, no afecta el cierre · {{ $veT['ventas'] }} ventas en {{ $veT['entregas'] }} entregas · Bs {{ number_format($veT['total'], 2) }}</span>
+        </h3>
+        <table style="width: 100%; font-size: 11px; border-collapse: collapse; text-align: center;">
+            <tr style="background-color: #f5f5f5;">
+                <td style="padding: 6px; border: 1px solid #ddd;"><div style="font-size: 9px; color: #666;">EFECTIVO CONFIRMADO</div><strong style="color: #047857;">{{ number_format($veT['efectivo'], 2) }}</strong></td>
+                <td style="padding: 6px; border: 1px solid #ddd;"><div style="font-size: 9px; color: #666;">TRANSF. / QR</div><strong style="color: #1d4ed8;">{{ number_format($veTransf, 2) }}</strong></td>
+                <td style="padding: 6px; border: 1px solid #ddd;"><div style="font-size: 9px; color: #666;">CRÉDITO</div><strong style="color: #6d28d9;">{{ number_format($veT['credito'], 2) }}</strong></td>
+                <td style="padding: 6px; border: 1px solid #ddd;"><div style="font-size: 9px; color: #666;">POR COBRAR ({{ $veT['sin_confirmar'] }} sin conf.)</div><strong style="color: #b45309;">{{ number_format($veT['por_cobrar'], 2) }}</strong></td>
+                <td style="padding: 6px; border: 1px solid #ddd; background-color: #eef2ff;"><div style="font-size: 9px; color: #666;">TOTAL COBRADO</div><strong style="color: #3730a3;">{{ number_format($veCobrado, 2) }}</strong></td>
+            </tr>
+        </table>
+        <p style="font-size: 10px; margin: 6px 0 0 0; color: #333;">
+            <strong style="color: {{ $veCuadra ? '#155724' : '#92400e' }};">{{ $veCuadra ? '✓ Cuadra' : 'No cuadra (' . number_format($veC['diferencia'], 2) . ')' }}</strong>
+            — registrado en caja {{ number_format($veC['registrado_contado'], 2) }} = efectivo + transf./QR + por cobrar.
+            @if($veNoRecibido > 0)
+                Registrado como efectivo pero cobrado por QR o pendiente: <strong>{{ number_format($veNoRecibido, 2) }}</strong>.
+            @endif
+            @if($veMotivos->get('cobrado_qr')) Cobradas por QR: {{ $veMotivos->get('cobrado_qr') }}. @endif
+            @if($veMotivos->get('sin_confirmar')) Sin confirmar: {{ $veMotivos->get('sin_confirmar') }}. @endif
+        </p>
+    </div>
+    @endif
 
     <!-- Observaciones -->
     @if($cierre->observaciones)

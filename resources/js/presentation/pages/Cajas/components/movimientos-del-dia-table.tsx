@@ -10,9 +10,24 @@
  */
 
 import type { AperturaCaja, MovimientoCaja } from '@/domain/entities/cajas';
-import { formatCurrency, formatDateTime, getMovimientoColor, getMovimientoIcon, toNumber } from '@/lib/cajas.utils';
+import { formatCurrency, formatDateTime, getMovimientoColor, toNumber } from '@/lib/cajas.utils';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
-import { Printer } from 'lucide-react';
+import {
+    AlertTriangle,
+    ArrowDown,
+    ArrowDownRight,
+    ArrowUp,
+    ArrowUpDown,
+    ArrowUpRight,
+    ClipboardList,
+    Download,
+    Printer,
+    Search,
+    SlidersHorizontal,
+    User,
+    Wallet,
+    X,
+} from 'lucide-react';
 import React, { useState } from 'react';
 
 import {
@@ -29,10 +44,9 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/presentation/components/ui/dropdown-menu';
-import { Eye, Loader2, MoreVertical, Trash2 } from 'lucide-react';
+import { Eye, Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
 
 interface Props {
     cajaAbiertaHoy: AperturaCaja | null;
@@ -84,36 +98,13 @@ const tieneDiscrepancia = (movimiento: MovimientoCaja): boolean => {
     return false;
 };
 
-// ✅ NUEVO: Función para obtener colores según el tipo de operación
-const getTipoOperacionColor = (codigo: string): string => {
-    switch (codigo.toUpperCase()) {
-        case 'VENTA':
-            return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
-        case 'PAGO':
-            return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300';
-        case 'GASTOS':
-            return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
-        case 'APERTURA':
-            return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300';
-        case 'CIERRE':
-            return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-300';
-        case 'AJUSTE':
-            return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300';
-        case 'COMPRA':
-            return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300';
-        case 'ANULACION':
-            return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300';
-        case 'CREDITO':
-            return 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-300';
-        case 'DEVOLUCION':
-            return 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-300';
-        case 'SERVICIO':
-            return 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-300';
-        default:
-            return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300';
-    }
-};
-
+const NUM = 'font-mono tabular-nums tracking-tight';
+const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+const LABEL = 'block text-[10px] font-medium tracking-wide text-slate-400 uppercase dark:text-slate-500';
+const CAMPO =
+    'h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-white/[0.08] dark:bg-[#10151c] dark:text-slate-100 dark:[color-scheme:dark]';
+const BTN_GHOST =
+    'inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/[0.08] dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/[0.04]';
 export function MovimientosDelDiaTable({
     cajaAbiertaHoy,
     movimientosHoy,
@@ -153,9 +144,10 @@ export function MovimientosDelDiaTable({
     const [montoMin, setMontoMin] = useState<string>('');
     const [montoMax, setMontoMax] = useState<string>('');
     const [filtroUsuario, setFiltroUsuario] = useState<string>('');
-    const [filtroDocumento, setFiltroDocumento] = useState<string>('');
+    const [filtroTipoPago, setFiltroTipoPago] = useState<string>('');
     const [filtroEstadoVenta, setFiltroEstadoVenta] = useState<'todos' | 'APROBADO' | 'ANULADO'>('todos'); // ✅ NUEVO: Filtro estado venta
     const [ordenarPor, setOrdenarPor] = useState<'fecha' | 'monto' | 'tipo'>('fecha');
+    const [ordenAscendente, setOrdenAscendente] = useState(false);
     const [filtrosVisibles, setFiltrosVisibles] = useState(false);
     const [mostrarModalImpresion, setMostrarModalImpresion] = useState(false);
     const [mostrarModalMovimientoIndividual, setMostrarModalMovimientoIndividual] = useState(false);
@@ -177,16 +169,12 @@ export function MovimientosDelDiaTable({
 
     if (!cajaAbiertaHoy || movimientosHoy.length === 0) {
         return (
-            <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg dark:bg-gray-800">
-                <div className="p-6">
-                    <div className="flex flex-col items-center justify-center py-12">
-                        <div className="mb-4 text-5xl opacity-50">📋</div>
-                        <p className="mb-2 text-lg font-medium text-gray-900 dark:text-gray-100">Aún no hay movimientos</p>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {!cajaAbiertaHoy ? 'Abra una caja para registrar movimientos' : 'Los movimientos aparecerán aquí cuando se registren'}
-                        </p>
-                    </div>
-                </div>
+            <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white py-12 text-center dark:border-white/[0.07] dark:bg-[#10151c]">
+                <ClipboardList className="h-5 w-5 text-slate-300 dark:text-slate-600" />
+                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Aún no hay movimientos</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {!cajaAbiertaHoy ? 'Abra una caja para registrar movimientos' : 'Los movimientos aparecerán aquí cuando se registren'}
+                </p>
             </div>
         );
     }
@@ -196,6 +184,8 @@ export function MovimientosDelDiaTable({
     const hoy = new Date();
     const esHoy = fechaApertura.toDateString() === hoy.toDateString();
     const etiquetaPeriodo = esHoy ? 'del Día' : `desde ${fechaApertura.toLocaleDateString('es-BO', { month: 'short', day: 'numeric' })}`;
+
+    const esAprobada = (codigo?: string) => codigo === 'APROBADO' || codigo === 'APROBADA';
 
     // ✅ MEJORADO: Agrupar movimientos por tipo, EXCLUYENDO ventas anuladas del tipo VENTA y ANULADO-VENTA
     const movimientosAgrupados = movimientosHoy.reduce((acc: Record<string, MovimientoCaja[]>, mov) => {
@@ -208,7 +198,7 @@ export function MovimientosDelDiaTable({
 
         // 🔴 IMPORTANTE: Si es VENTA, solo contar si está APROBADA (excluir ANULADAS)
         if (tipo === 'Venta' || tipo === 'VENTA') {
-            if (mov.venta?.estado_documento?.codigo !== 'APROBADO') {
+            if (!esAprobada(mov.venta?.estado_documento?.codigo)) {
                 return acc; // Saltar ventas no aprobadas
             }
         }
@@ -221,7 +211,6 @@ export function MovimientosDelDiaTable({
     }, {});
 
     // ✅ NUEVO: Obtener tipos únicos y calcular totales
-    const tipos = Object.keys(movimientosAgrupados);
     const totalesPorTipo = Object.entries(movimientosAgrupados)
         .filter(([tipo]) => tipo !== 'Venta Anulada' && tipo !== 'ANULADO-VENTA') // ✅ NUEVO: Excluir ANULADO-VENTA
         .map(([tipo, movs]) => {
@@ -231,15 +220,18 @@ export function MovimientosDelDiaTable({
                 return {
                     tipo,
                     total: totalDetallesPago || 0, // Usar dinero real pagado (desde detalles_pago_venta)
-                    count: movs.length,
+                    // Ventas distintas: una venta con pago mixto puede tener más de un movimiento
+                    count: new Set(movs.map((m) => m.venta_id ?? `mov-${m.id}`)).size,
                 };
             }
 
             // ✅ CORREGIDO (2026-04-30): Filtrar solo movimientos APROBADOS antes de sumar
             const movsAprobados = movs.filter((m) => {
+                // Las anulaciones siempre apuntan a una venta ANULADA: se cuentan todas
+                if (m.tipo_operacion.codigo?.toUpperCase() === 'ANULACION') return true;
                 // Para movimientos con venta asociada, verificar que esté aprobada
                 if (m.venta?.estado_documento) {
-                    return m.venta.estado_documento.codigo === 'APROBADO';
+                    return esAprobada(m.venta.estado_documento.codigo);
                 }
                 // Para otros movimientos sin venta (gastos, etc.), incluirlos
                 return true;
@@ -256,41 +248,21 @@ export function MovimientosDelDiaTable({
     // agregar un card de VENTA manual (puede ocurrir si los movimientos aún no se crean en backend)
     const tieneVentaEnTotales = totalesPorTipo.some((t) => t.tipo === 'Venta' || t.tipo === 'VENTA');
     if (totalDetallesPago > 0 && !tieneVentaEnTotales) {
-        totalesPorTipo.unshift({
-            tipo: 'Venta',
-            total: totalDetallesPago,
-            count: detallesPagoDesglosado.length,
-        });
-
-        console.log('💡 [MovimientosDelDiaTable] Agregando card de VENTA manual porque totalDetallesPago > 0', {
-            totalDetallesPago,
-            detallesCount: detallesPagoDesglosado.length,
-        });
+        // Sin movimientos de venta: contar las ventas en efectivo/QR del desglose (no la cantidad de medios de pago)
+        const ventasContado = detallesPagoDesglosado
+            .filter((d) => ['EFECTIVO', 'TRANSFERENCIA/QR'].includes((d as { codigo?: string }).codigo ?? ''))
+            .reduce((n, d) => n + (d.cantidad || 0), 0);
+        totalesPorTipo.unshift({ tipo: 'Venta', total: totalDetallesPago, count: ventasContado });
     }
 
-    // ✅ CORREGIDO (2026-04-30): Si hay ventasAnuladas pero el card de ANULACION tiene total=0,
-    // reemplazarlo con el valor correcto desde props (ventasAnuladas viene del backend calculado correctamente)
+    // Monto de anulaciones: el del backend (CierreCajaService). La cantidad sale de los movimientos de anulación.
     const anulacionIndex = totalesPorTipo.findIndex((t) => t.tipo === 'Anulación' || t.tipo === 'ANULACION');
     if (ventasAnuladas > 0) {
         if (anulacionIndex >= 0) {
-            // Reemplazar si existe
-            totalesPorTipo[anulacionIndex] = {
-                tipo: 'Anulación',
-                total: -ventasAnuladas, // Negativo porque es salida
-                count: totalesPorTipo[anulacionIndex].count,
-            };
+            totalesPorTipo[anulacionIndex] = { ...totalesPorTipo[anulacionIndex], total: -ventasAnuladas };
         } else {
-            // Agregar si no existe
-            totalesPorTipo.push({
-                tipo: 'Anulación',
-                total: -ventasAnuladas, // Negativo porque es salida
-                count: 0,
-            });
+            totalesPorTipo.push({ tipo: 'Anulación', total: -ventasAnuladas, count: 0 });
         }
-
-        console.log('💡 [MovimientosDelDiaTable] Agregando/Actualizando card de ANULACION desde props', {
-            ventasAnuladas,
-        });
     }
 
     // ✅ NUEVO: Agrupar movimientos por tipo de pago y calcular totales
@@ -334,6 +306,67 @@ export function MovimientosDelDiaTable({
     const usuariosUnicos = Array.from(new Set(movimientosHoy.map((mov) => mov.usuario?.name || 'Sin Usuario')))
         .filter((u) => u !== 'Sin Usuario')
         .sort();
+
+    // Tipos de pago presentes, con cuántos movimientos tiene cada uno
+    const tiposPagoUnicos = Object.entries(
+        movimientosHoy.reduce((acc: Record<string, number>, mov) => {
+            const nombre = mov.tipo_pago?.nombre || 'Sin tipo de pago';
+            acc[nombre] = (acc[nombre] ?? 0) + 1;
+            return acc;
+        }, {}),
+    ).sort((x, y) => y[1] - x[1]);
+
+    const filtrosExtra = [filtroFechaDesde || filtroFechaHasta, montoMin || montoMax, filtroEstadoVenta !== 'todos'].filter(Boolean).length;
+
+    const chipsFiltro: { clave: string; texto: string; quitar: () => void }[] = [
+        ...(filtroTipo ? [{ clave: 'tipo', texto: filtroTipo, quitar: () => setFiltroTipo(null) }] : []),
+        ...(filtroSigno !== 'todos'
+            ? [{ clave: 'signo', texto: filtroSigno === 'ingresos' ? 'Ingresos' : 'Egresos', quitar: () => setFiltroSigno('todos') }]
+            : []),
+        ...(filtroTipoPago ? [{ clave: 'pago', texto: filtroTipoPago, quitar: () => setFiltroTipoPago('') }] : []),
+        ...(filtroUsuario ? [{ clave: 'usuario', texto: filtroUsuario, quitar: () => setFiltroUsuario('') }] : []),
+        ...(busquedaDescripcion ? [{ clave: 'q', texto: `“${busquedaDescripcion}”`, quitar: () => setBusquedaDescripcion('') }] : []),
+        ...(filtroFechaDesde || filtroFechaHasta
+            ? [
+                  {
+                      clave: 'fecha',
+                      texto: `Fecha ${filtroFechaDesde || '…'} → ${filtroFechaHasta || '…'}`,
+                      quitar: () => {
+                          setFiltroFechaDesde('');
+                          setFiltroFechaHasta('');
+                      },
+                  },
+              ]
+            : []),
+        ...(montoMin || montoMax
+            ? [
+                  {
+                      clave: 'monto',
+                      texto: `Bs ${montoMin || '0'} – ${montoMax || '∞'}`,
+                      quitar: () => {
+                          setMontoMin('');
+                          setMontoMax('');
+                      },
+                  },
+              ]
+            : []),
+        ...(filtroEstadoVenta !== 'todos'
+            ? [{ clave: 'estado', texto: filtroEstadoVenta === 'ANULADO' ? 'Ventas anuladas' : 'Ventas aprobadas', quitar: () => setFiltroEstadoVenta('todos') }]
+            : []),
+    ];
+
+    const limpiarFiltros = () => {
+        setFiltroTipo(null);
+        setFiltroSigno('todos');
+        setFiltroTipoPago('');
+        setFiltroUsuario('');
+        setBusquedaDescripcion('');
+        setFiltroFechaDesde('');
+        setFiltroFechaHasta('');
+        setMontoMin('');
+        setMontoMax('');
+        setFiltroEstadoVenta('todos');
+    };
 
     // ✅ NUEVO: Filtrar movimientos por múltiples criterios
     let movimientosAMostrar = movimientosHoy.filter((mov) => {
@@ -391,12 +424,9 @@ export function MovimientosDelDiaTable({
             }
         }
 
-        // 7️⃣ Filtro por documento
-        if (filtroDocumento) {
-            const busqueda = filtroDocumento.toLowerCase();
-            if (!mov.numero_documento?.toLowerCase().includes(busqueda)) {
-                return false;
-            }
+        // 7️⃣ Filtro por tipo de pago
+        if (filtroTipoPago && (mov.tipo_pago?.nombre || 'Sin tipo de pago') !== filtroTipoPago) {
+            return false;
         }
 
         // 8️⃣ Filtro por estado de venta (APROBADO/ANULADO) - ✅ NUEVO
@@ -409,20 +439,51 @@ export function MovimientosDelDiaTable({
         return true;
     });
 
-    // ✅ Aplicar ordenamiento
+    // ✅ Aplicar ordenamiento (formato tabla de ventas: clic en encabezado alterna asc/desc)
     movimientosAMostrar = [...movimientosAMostrar].sort((a, b) => {
+        let comparacion = 0;
         switch (ordenarPor) {
             case 'fecha':
-                // ✅ CORREGIDO: Ordenar por fecha DESCENDENTE (más nuevos primero)
-                return new Date(b.fecha).getTime() - new Date(a.fecha).getTime();
+                comparacion = new Date(a.fecha).getTime() - new Date(b.fecha).getTime();
+                break;
             case 'monto':
-                return Math.abs(toNumber(b.monto)) - Math.abs(toNumber(a.monto));
+                comparacion = Math.abs(toNumber(a.monto)) - Math.abs(toNumber(b.monto));
+                break;
             case 'tipo':
-                return a.tipo_operacion.nombre.localeCompare(b.tipo_operacion.nombre);
+                comparacion = a.tipo_operacion.nombre.localeCompare(b.tipo_operacion.nombre);
+                break;
             default:
-                return 0;
+                comparacion = 0;
         }
+        return ordenAscendente ? comparacion : -comparacion;
     });
+
+    // ✅ Formato compartido con la tabla de ventas
+    const sumaNeta = movimientosAMostrar.reduce((acc, m) => acc + toNumber(m.monto), 0);
+    const ingresosVista = movimientosAMostrar.reduce((acc, m) => acc + Math.max(0, toNumber(m.monto)), 0);
+    const egresosVista = movimientosAMostrar.reduce((acc, m) => acc + Math.min(0, toNumber(m.monto)), 0);
+
+    const fechaCorta = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+    const horaCorta = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : '');
+
+    const handleSort = (field: 'fecha' | 'monto' | 'tipo') => {
+        if (ordenarPor === field) {
+            setOrdenAscendente((prev) => !prev);
+        } else {
+            setOrdenarPor(field);
+            setOrdenAscendente(false);
+        }
+    };
+
+    const SortIcon = ({ field }: { field: 'fecha' | 'monto' | 'tipo' }) => {
+        if (ordenarPor !== field) return <ArrowUpDown className="h-3 w-3 opacity-40" />;
+        return ordenAscendente ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
+    };
+
+    const TH = 'h-8 px-3 text-left text-[10px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
+    const TH_SORT = `${TH} cursor-pointer select-none transition hover:text-blue-700 dark:hover:text-blue-300`;
+    const ICON_BTN =
+        'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
 
     // ✅ Función para exportar movimientos a CSV
     const exportarACSV = () => {
@@ -497,595 +558,480 @@ export function MovimientosDelDiaTable({
     };
 
     return (
-        <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg dark:bg-gray-800">
-            <div className="p-3">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">Movimientos {etiquetaPeriodo}</h3>
-                        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                            📋 Mostrando <strong className="text-gray-900 dark:text-white">{movimientosAMostrar.length}</strong> de{' '}
-                            <strong className="text-gray-900 dark:text-white">{movimientosHoy.length}</strong> movimientos
-                        </p>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/[0.07] dark:bg-[#10151c]">
+            {/* Encabezado compacto */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-4 py-2 dark:border-white/[0.07]">
+                <ClipboardList className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Movimientos {etiquetaPeriodo.toLowerCase()}</h3>
+                <span className={`rounded-full bg-slate-100 px-2 text-[11px] font-semibold text-slate-600 dark:bg-white/[0.06] dark:text-slate-300 ${NUM}`}>
+                    {movimientosHoy.length}
+                </span>
+                {rangoVentas && (
+                    <span className="ml-auto text-[11px] text-slate-500 dark:text-slate-400" title="Rango de números de venta de esta caja">
+                        Ventas <b className={`text-blue-600 dark:text-blue-400 ${NUM}`}>#{rangoVentas.minId} – #{rangoVentas.maxId}</b>
+                    </span>
+                )}
+            </div>
+
+            <div className="space-y-3 p-4">
+                {/* Barra de filtros: el tipo de operación se elige en las tarjetas de abajo */}
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative min-w-[13rem] flex-1">
+                        <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                            type="search"
+                            placeholder="Buscar descripción, folio o tipo…"
+                            value={busquedaDescripcion}
+                            onChange={(e) => setBusquedaDescripcion(e.target.value)}
+                            aria-label="Buscar movimientos"
+                            className={`${CAMPO} w-full pl-8`}
+                        />
                     </div>
-                    <br />
-                    {/* ✅ NUEVO: Rango de IDs de Venta */}
-                    <div className="display-block text-right">
-                        <p className="mb-1 text-xs text-gray-600 dark:text-gray-400">Rango de Ventas (ID)</p>
-                        {rangoVentas ? (
-                            <>
-                                <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                                    {rangoVentas.minId} - {rangoVentas.maxId}
-                                </p>
-                                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                    {rangoVentas.totalVentas} venta{rangoVentas.totalVentas !== 1 ? 's' : ''}
-                                </p>
-                            </>
-                        ) : (
-                            <>
-                                <p className="text-lg font-bold text-gray-400 dark:text-gray-500">—</p>
-                                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Sin ventas</p>
-                            </>
+
+                    <div className="inline-flex h-8 items-center rounded-md bg-slate-100 p-0.5 dark:bg-white/[0.05]" role="group" aria-label="Ingresos o egresos">
+                        {(
+                            [
+                                ['todos', 'Todos', null],
+                                ['ingresos', 'Ingresos', ArrowUpRight],
+                                ['egresos', 'Egresos', ArrowDownRight],
+                            ] as const
+                        ).map(([valor, texto, Ic]) => (
+                            <button
+                                key={valor}
+                                type="button"
+                                onClick={() => setFiltroSigno(valor)}
+                                aria-pressed={filtroSigno === valor}
+                                className={`inline-flex h-full items-center gap-1 rounded px-2.5 text-xs font-medium transition ${
+                                    filtroSigno === valor
+                                        ? 'bg-white text-slate-900 shadow-sm dark:bg-[#10151c] dark:text-white'
+                                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                                }`}
+                            >
+                                {Ic && <Ic className={`h-3.5 w-3.5 ${valor === 'ingresos' ? 'text-emerald-600' : 'text-rose-600'}`} />}
+                                {texto}
+                            </button>
+                        ))}
+                    </div>
+
+                    <label className="relative inline-flex items-center">
+                        <Wallet className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+                        <select
+                            value={filtroTipoPago}
+                            onChange={(e) => setFiltroTipoPago(e.target.value)}
+                            aria-label="Tipo de pago"
+                            className={`${CAMPO} pr-7 pl-8 ${filtroTipoPago ? 'border-blue-400 text-blue-700 dark:text-blue-300' : ''}`}
+                        >
+                            <option value="">Todo tipo de pago</option>
+                            {tiposPagoUnicos.map(([nombre, n]) => (
+                                <option key={nombre} value={nombre}>
+                                    {nombre} ({n})
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+
+                    {usuariosUnicos.length > 1 && (
+                        <label className="relative inline-flex items-center">
+                            <User className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+                            <select
+                                value={filtroUsuario}
+                                onChange={(e) => setFiltroUsuario(e.target.value)}
+                                aria-label="Usuario"
+                                className={`${CAMPO} pr-7 pl-8 ${filtroUsuario ? 'border-blue-400 text-blue-700 dark:text-blue-300' : ''}`}
+                            >
+                                <option value="">Todos los usuarios</option>
+                                {usuariosUnicos.map((usuario) => (
+                                    <option key={usuario} value={usuario}>
+                                        {usuario}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
+
+                    <div className="ml-auto flex items-center gap-1">
+                        <button
+                            type="button"
+                            onClick={() => setFiltrosVisibles(!filtrosVisibles)}
+                            aria-expanded={filtrosVisibles}
+                            className={`${BTN_GHOST} h-8 ${filtrosVisibles || filtrosExtra > 0 ? 'border-blue-300 text-blue-700 dark:border-blue-500/40 dark:text-blue-300' : ''}`}
+                        >
+                            <SlidersHorizontal className="h-3.5 w-3.5" />
+                            Más
+                            {filtrosExtra > 0 && <span className="rounded-full bg-blue-600 px-1.5 text-[10px] text-white">{filtrosExtra}</span>}
+                        </button>
+                        <button type="button" onClick={exportarACSV} className={ICON_BTN} title="Exportar lo filtrado a CSV" aria-label="Exportar a CSV">
+                            <Download className="h-4 w-4" />
+                        </button>
+                        {cajaAbiertaHoy && (
+                            <button
+                                type="button"
+                                onClick={() => setMostrarModalImpresion(true)}
+                                className={ICON_BTN}
+                                title="Imprimir movimientos"
+                                aria-label="Imprimir movimientos"
+                            >
+                                <Printer className="h-4 w-4" />
+                            </button>
                         )}
                     </div>
                 </div>
 
-                {/* ✅ NUEVO: Filtros por tipo */}
-                <div className="flex flex-wrap gap-2">
-                    <button
-                        onClick={() => setFiltroTipo(null)}
-                        className={`rounded-full px-3 py-1 text-sm font-medium transition ${
-                            !filtroTipo
-                                ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
-                        }`}
-                    >
-                        Todos ({movimientosHoy.length})
-                    </button>
-                    {tipos
-                        .filter((tipo) => tipo !== 'Venta Anulada' && tipo !== 'ANULADO-VENTA') // ✅ NUEVO: Excluir ANULADO-VENTA
-                        .map((tipo) => {
-                            // const total = totalesPorTipo.find(t => t.tipo === tipo)?.total || 0;
+                {/* Filtros menos usados */}
+                {filtrosVisibles && (
+                    <div className="flex flex-wrap items-end gap-x-6 gap-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-white/[0.07] dark:bg-white/[0.02]">
+                        <div>
+                            <p className={`${LABEL} mb-1`}>Fecha</p>
+                            <div className="flex items-center gap-1.5">
+                                <input
+                                    type="date"
+                                    value={filtroFechaDesde}
+                                    max={filtroFechaHasta || undefined}
+                                    onChange={(e) => setFiltroFechaDesde(e.target.value)}
+                                    className={CAMPO}
+                                    aria-label="Fecha desde"
+                                />
+                                <span className="text-slate-400">→</span>
+                                <input
+                                    type="date"
+                                    value={filtroFechaHasta}
+                                    min={filtroFechaDesde || undefined}
+                                    onChange={(e) => setFiltroFechaHasta(e.target.value)}
+                                    className={CAMPO}
+                                    aria-label="Fecha hasta"
+                                />
+                            </div>
+                        </div>
+                        <div>
+                            <p className={`${LABEL} mb-1`}>Monto (Bs)</p>
+                            <div className="flex items-center gap-1.5">
+                                <input
+                                    type="number"
+                                    placeholder="Mín."
+                                    value={montoMin}
+                                    onChange={(e) => setMontoMin(e.target.value)}
+                                    className={`${CAMPO} w-24`}
+                                    aria-label="Monto mínimo"
+                                />
+                                <span className="text-slate-400">–</span>
+                                <input
+                                    type="number"
+                                    placeholder="Máx."
+                                    value={montoMax}
+                                    onChange={(e) => setMontoMax(e.target.value)}
+                                    className={`${CAMPO} w-24`}
+                                    aria-label="Monto máximo"
+                                />
+                            </div>
+                        </div>
+                        <div>
+                            <p className={`${LABEL} mb-1`}>Estado de la venta</p>
+                            <div className="inline-flex h-8 items-center rounded-md bg-white p-0.5 ring-1 ring-slate-200 dark:bg-transparent dark:ring-white/[0.08]">
+                                {(
+                                    [
+                                        ['todos', 'Todas'],
+                                        ['APROBADO', 'Aprobadas'],
+                                        ['ANULADO', 'Anuladas'],
+                                    ] as const
+                                ).map(([valor, texto]) => (
+                                    <button
+                                        key={valor}
+                                        type="button"
+                                        onClick={() => setFiltroEstadoVenta(valor)}
+                                        aria-pressed={filtroEstadoVenta === valor}
+                                        className={`h-full rounded px-2.5 text-xs font-medium transition ${
+                                            filtroEstadoVenta === valor
+                                                ? valor === 'ANULADO'
+                                                    ? 'bg-rose-600 text-white'
+                                                    : valor === 'APROBADO'
+                                                      ? 'bg-emerald-600 text-white'
+                                                      : 'bg-blue-600 text-white'
+                                                : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                                        }`}
+                                    >
+                                        {texto}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Filtros aplicados: cada uno se quita por separado */}
+                {chipsFiltro.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs text-slate-500">
+                            <b className={`text-slate-900 dark:text-white ${NUM}`}>{movimientosAMostrar.length}</b> de {movimientosHoy.length} ·
+                        </span>
+                        {chipsFiltro.map((c) => (
+                            <span
+                                key={c.clave}
+                                className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-0.5 pr-1 pl-2.5 text-xs font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
+                            >
+                                {c.texto}
+                                <button
+                                    type="button"
+                                    onClick={c.quitar}
+                                    className="rounded-full p-0.5 hover:bg-blue-100 dark:hover:bg-blue-500/20"
+                                    aria-label={`Quitar ${c.texto}`}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        ))}
+                        <button type="button" onClick={limpiarFiltros} className="ml-1 text-xs text-slate-500 hover:text-blue-600 hover:underline">
+                            Limpiar todo
+                        </button>
+                    </div>
+                )}
+
+                {/* Resumen por tipo de operación (bento) */}
+                {totalesPorTipo.length >= 1 && (
+                    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-8 dark:border-white/[0.07] dark:bg-white/[0.07]">
+                        {totalesPorTipo.map(({ tipo, total, count }) => {
+                            const esIngreso = total > 0;
+                            const esVenta = tipo === 'Venta' || tipo === 'VENTA';
+                            const mostrarDesglose = esVenta && detallesPagoDesglosado && detallesPagoDesglosado.length > 0;
+                            const activo = filtroTipo === tipo;
+                            const codigoTipo = (movimientosHoy.find((m) => m.tipo_operacion.nombre === tipo)?.tipo_operacion.codigo || tipo).toUpperCase();
+                            const tono = ACENTO_TIPO[codigoTipo] ?? (esIngreso ? ACENTO_TIPO.VENTA : ACENTO_TIPO.GASTOS);
                             return (
                                 <button
                                     key={tipo}
-                                    onClick={() => {
-                                        setFiltroTipo(tipo);
-                                        // ✅ DEBUG: Mostrar en consola qué datos llegaron para este tipo
-                                        console.log(`\n📋 [MovimientosDelDiaTable] Datos del tipo: ${tipo}`, {
-                                            tipo,
-                                            cantidad: movimientosAgrupados[tipo].length,
-                                            movimientos: movimientosAgrupados[tipo],
-                                            detalles: movimientosAgrupados[tipo].map((m) => ({
-                                                id: m.id,
-                                                numero_documento: m.numero_documento,
-                                                monto: m.monto,
-                                                venta_id: m.venta_id,
-                                                venta_numero: m.venta?.numero,
-                                                venta_estado: m.venta?.estado_documento?.codigo,
-                                                fecha: m.fecha,
-                                            })),
-                                        });
-                                    }}
-                                    className={`rounded-full px-3 py-1 text-sm font-medium transition ${
-                                        filtroTipo === tipo
-                                            ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
+                                    type="button"
+                                    onClick={() => setFiltroTipo(activo ? null : tipo)}
+                                    className={`flex flex-col gap-0.5 border-t-2 px-3 py-2 text-left transition ${tono.borde} ${
+                                        activo
+                                            ? 'bg-blue-50/70 ring-2 ring-blue-500/40 ring-inset dark:bg-blue-500/[0.08]'
+                                            : 'bg-white hover:bg-slate-50 dark:bg-[#10151c] dark:hover:bg-white/[0.02]'
                                     }`}
                                 >
-                                    {tipo} ({movimientosAgrupados[tipo].length})
+                                    <span className={`${EYEBROW} flex items-center justify-between gap-2`}>
+                                        <span className="flex items-center gap-1.5 truncate">
+                                            <span className={`h-1.5 w-1.5 shrink-0 rounded-sm ${tono.punto}`} />
+                                            {tipo}
+                                        </span>
+                                        <span className="text-slate-400 tabular-nums">{count}</span>
+                                    </span>
+                                    <span className={`text-base font-semibold ${NUM} ${getMovimientoColor(total)}`}>
+                                        {total < 0 ? '−' : ''}
+                                        {formatCurrency(Math.abs(total))}
+                                    </span>
+                                    {mostrarDesglose && (
+                                        <span className="space-y-0.5">
+                                            {detallesPagoDesglosado
+                                                .filter((d) => d.codigo.toUpperCase() === 'EFECTIVO' || d.codigo.toUpperCase() === 'TRANSFERENCIA/QR')
+                                                .map((d, idx) => (
+                                                    <span key={idx} className="flex items-center justify-between text-[11px]">
+                                                        <span className="text-slate-500 dark:text-slate-400">{d.tipo}</span>
+                                                        <span className={`text-slate-700 dark:text-slate-300 ${NUM}`}>{formatCurrency(d.total)}</span>
+                                                    </span>
+                                                ))}
+                                        </span>
+                                    )}
                                 </button>
                             );
                         })}
-                    <button
-                        onClick={() => setFiltrosVisibles(!filtrosVisibles)}
-                        className="ml-auto rounded bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-                    >
-                        {filtrosVisibles ? '🔼 Ocultar Filtros' : '🔽 Mostrar Filtros'}
-                    </button>
-                </div>
-
-                {/* ✅ NUEVO: Filtros Avanzados */}
-                {filtrosVisibles && (
-                    <div className="mb-6 space-y-4 rounded-lg bg-gray-50 p-4 dark:bg-gray-700">
-                        {/* Filtro por Rango de Fechas */}
-                        <div>
-                            <p className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Rango de Fechas</p>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <div className="flex items-center gap-2">
-                                    <label className="text-xs text-gray-600 dark:text-gray-400">Desde:</label>
-                                    <input
-                                        type="datetime-local"
-                                        value={filtroFechaDesde}
-                                        onChange={(e) => setFiltroFechaDesde(e.target.value ? e.target.value.split('T')[0] : '')}
-                                        className="rounded border border-gray-300 px-3 py-1 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <label className="text-xs text-gray-600 dark:text-gray-400">Hasta:</label>
-                                    <input
-                                        type="datetime-local"
-                                        value={filtroFechaHasta}
-                                        onChange={(e) => setFiltroFechaHasta(e.target.value ? e.target.value.split('T')[0] : '')}
-                                        className="rounded border border-gray-300 px-3 py-1 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                </div>
-                                {(filtroFechaDesde || filtroFechaHasta) && (
-                                    <button
-                                        onClick={() => {
-                                            setFiltroFechaDesde('');
-                                            setFiltroFechaHasta('');
-                                        }}
-                                        className="rounded bg-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-400 dark:bg-gray-600 dark:text-gray-300"
-                                    >
-                                        Limpiar
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Filtro por Rango de Monto */}
-                        <div>
-                            <p className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Rango de Monto</p>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <div className="flex items-center gap-2">
-                                    <label className="text-xs text-gray-600 dark:text-gray-400">Min:</label>
-                                    <input
-                                        type="number"
-                                        placeholder="0"
-                                        value={montoMin}
-                                        onChange={(e) => setMontoMin(e.target.value)}
-                                        className="w-24 rounded border border-gray-300 px-3 py-1 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <label className="text-xs text-gray-600 dark:text-gray-400">Max:</label>
-                                    <input
-                                        type="number"
-                                        placeholder="∞"
-                                        value={montoMax}
-                                        onChange={(e) => setMontoMax(e.target.value)}
-                                        className="w-24 rounded border border-gray-300 px-3 py-1 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                    />
-                                </div>
-                                {(montoMin || montoMax) && (
-                                    <button
-                                        onClick={() => {
-                                            setMontoMin('');
-                                            setMontoMax('');
-                                        }}
-                                        className="rounded bg-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-400 dark:bg-gray-600 dark:text-gray-300"
-                                    >
-                                        Limpiar
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Filtro por Documento */}
-                        <div>
-                            <p className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Buscar por Folio</p>
-                            <div className="flex gap-2">
-                                <input
-                                    type="text"
-                                    placeholder="Número de folio..."
-                                    value={filtroDocumento}
-                                    onChange={(e) => setFiltroDocumento(e.target.value)}
-                                    className="flex-1 rounded border border-gray-300 px-3 py-1 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                />
-                                {filtroDocumento && (
-                                    <button
-                                        onClick={() => setFiltroDocumento('')}
-                                        className="rounded bg-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-400 dark:bg-gray-600 dark:text-gray-300"
-                                    >
-                                        Limpiar
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Filtro por Estado de Venta (APROBADO/ANULADO) - ✅ NUEVO */}
-                        <div>
-                            <p className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Estado de Venta</p>
-                            <div className="flex flex-wrap gap-2">
-                                <button
-                                    onClick={() => setFiltroEstadoVenta('todos')}
-                                    className={`rounded px-3 py-1 text-sm font-medium transition ${
-                                        filtroEstadoVenta === 'todos'
-                                            ? 'bg-blue-600 text-white'
-                                            : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300'
-                                    }`}
-                                >
-                                    Todos
-                                </button>
-                                <button
-                                    onClick={() => setFiltroEstadoVenta('APROBADO')}
-                                    className={`rounded px-3 py-1 text-sm font-medium transition ${
-                                        filtroEstadoVenta === 'APROBADO'
-                                            ? 'bg-green-600 text-white'
-                                            : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300'
-                                    }`}
-                                >
-                                    ✅ Aprobadas
-                                </button>
-                                <button
-                                    onClick={() => setFiltroEstadoVenta('ANULADO')}
-                                    className={`rounded px-3 py-1 text-sm font-medium transition ${
-                                        filtroEstadoVenta === 'ANULADO'
-                                            ? 'bg-red-600 text-white'
-                                            : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300'
-                                    }`}
-                                >
-                                    ❌ Anuladas
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Ordenamiento */}
-                        <div>
-                            <p className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">Ordenar por</p>
-                            <div className="flex gap-2">
-                                <select
-                                    value={ordenarPor}
-                                    onChange={(e) => setOrdenarPor(e.target.value as 'fecha' | 'monto' | 'tipo')}
-                                    className="flex-1 rounded border border-gray-300 px-3 py-1 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                >
-                                    <option value="fecha">📅 Por Fecha (más reciente)</option>
-                                    <option value="monto">💰 Por Monto (mayor primero)</option>
-                                    <option value="tipo">📋 Por Tipo de Operación</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        {/* Botones Exportar e Imprimir */}
-                        <div className="space-y-2">
-                            <button
-                                onClick={exportarACSV}
-                                className="w-full rounded bg-green-600 px-4 py-2 font-medium text-white transition hover:bg-green-700"
-                            >
-                                📥 Exportar a CSV
-                            </button>
-                            {cajaAbiertaHoy && (
-                                <button
-                                    onClick={() => setMostrarModalImpresion(true)}
-                                    className="w-full rounded bg-blue-600 px-4 py-2 font-medium text-white transition hover:bg-blue-700"
-                                >
-                                    🖨️ Imprimir Movimientos
-                                </button>
-                            )}
-                        </div>
-
-                        {/* Resumen de Filtros Activos */}
-                        {(filtroFechaDesde ||
-                            filtroFechaHasta ||
-                            filtroSigno !== 'todos' ||
-                            busquedaDescripcion ||
-                            montoMin ||
-                            montoMax ||
-                            filtroUsuario ||
-                            filtroDocumento ||
-                            filtroEstadoVenta !== 'todos') && (
-                            <div className="mt-4 border-t border-gray-300 pt-4 dark:border-gray-600">
-                                <div className="flex items-center justify-between">
-                                    <div className="text-sm text-gray-600 dark:text-gray-400">
-                                        ✅ <strong className="text-gray-900 dark:text-white">{movimientosAMostrar.length}</strong> resultado
-                                        {movimientosAMostrar.length !== 1 ? 's' : ''} de{' '}
-                                        <strong className="text-gray-900 dark:text-white">{movimientosHoy.length}</strong> movimientos
-                                    </div>
-                                    {movimientosAMostrar.length === 0 && (
-                                        <div className="text-sm text-red-600 dark:text-red-400">⚠️ Sin resultados</div>
-                                    )}
-                                </div>
-                                {movimientosAMostrar.length > 0 && (
-                                    <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                                        {movimientosAMostrar.length === movimientosHoy.length
-                                            ? 'Mostrando todos los movimientos'
-                                            : `Filtrado: ${((movimientosAMostrar.length / movimientosHoy.length) * 100).toFixed(0)}% de los movimientos`}
-                                    </div>
-                                )}
-                            </div>
-                        )}
                     </div>
                 )}
 
-                {/* ✅ NUEVO: Resumen por tipo de operación */}
-                {totalesPorTipo.length >= 1 && (
-                    <div className="mb-2 mt-2">
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                            {totalesPorTipo.map(({ tipo, total, count }) => {
-                                // Obtener el código del tipo operación para usar los colores
-                                const tipoOperacionMatch = movimientosHoy.find((m) => m.tipo_operacion.nombre === tipo);
-                                const codigo = tipoOperacionMatch?.tipo_operacion.codigo || tipo.toUpperCase();
-                                const esIngreso = total > 0;
-
-                                console.log('Movimientos del día - Resumen por tipo:', { tipo, total, count, codigo, esIngreso });
-
-                                // ✅ ACTUALIZADO (2026-04-30): Para VENTA, mostrar desglose de tipos de pago
-                                const esVenta = tipo === 'Venta' || tipo === 'VENTA';
-                                const mostrarDesglose = esVenta && detallesPagoDesglosado && detallesPagoDesglosado.length > 0;
-
-                                return (
-                                    <div
-                                        key={tipo}
-                                        className={`cursor-pointer rounded-lg border-l-4 p-2 transition hover:shadow-md ${
-                                            getTipoOperacionColor(codigo).includes('bg-green')
-                                                ? 'border-green-400 bg-green-50 dark:bg-green-900/20'
-                                                : getTipoOperacionColor(codigo).includes('bg-red')
-                                                  ? 'border-red-400 bg-red-50 dark:bg-red-900/20'
-                                                  : getTipoOperacionColor(codigo).includes('bg-blue')
-                                                    ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20'
-                                                    : getTipoOperacionColor(codigo).includes('bg-yellow')
-                                                      ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-900/20'
-                                                      : getTipoOperacionColor(codigo).includes('bg-orange')
-                                                        ? 'border-orange-400 bg-orange-50 dark:bg-orange-900/20'
-                                                        : getTipoOperacionColor(codigo).includes('bg-purple')
-                                                          ? 'border-purple-400 bg-purple-50 dark:bg-purple-900/20'
-                                                          : getTipoOperacionColor(codigo).includes('bg-indigo')
-                                                            ? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-900/20'
-                                                            : 'border-gray-400 bg-gray-50 dark:bg-gray-900/20'
-                                        }`}
-                                        onClick={() => setFiltroTipo(filtroTipo === tipo ? null : tipo)}
-                                    >
-                                        <div className="flex items-start justify-between">
-                                            <div className="flex-1">
-                                                <p className="text-xs font-medium tracking-wide text-gray-600 uppercase dark:text-gray-400">{tipo}</p>
-                                                <p className={`mt-1 text-lg font-bold ${getMovimientoColor(total)}`}>
-                                                    {formatCurrency(Math.abs(total))}
-                                                </p>
-
-                                                {/* ✅ NUEVO (2026-04-30): Mostrar desglose de tipos de pago para VENTA */}
-                                                {mostrarDesglose && (
-                                                    <div className="mt-1 space-y-1 border-t border-gray-300 pt-2 dark:border-gray-600">
-                                                        {/* ✅ ACTUALIZADO (2026-05-03): SOLO mostrar EFECTIVO + TRANSFERENCIA (CRÉDITO tiene su propio card) */}
-                                                        {detallesPagoDesglosado
-                                                            .filter(
-                                                                (detalle) => detalle.codigo.toUpperCase() === 'EFECTIVO' || detalle.codigo.toUpperCase() === 'TRANSFERENCIA/QR',
-                                                            )
-                                                            .map((detalle, idx) => (
-                                                                <div key={idx} className="flex items-center justify-between text-xs">
-                                                                    <span className="text-gray-600 dark:text-gray-400">{detalle.tipo}</span>
-                                                                    <span className="font-semibold text-gray-700 dark:text-gray-300">
-                                                                        {formatCurrency(detalle.total)}
-                                                                    </span>
-                                                                </div>
-                                                            ))}
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <div className={`text-2xl ${esIngreso ? '📈' : '📉'}`}></div>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-                )}
-
-                <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                        <thead className="bg-gray-50 dark:bg-gray-700">
-                            <tr>
-                                <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Id</th>
-                                <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Tipo Operación</th>
-                                <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Estado</th>
-                                {/* <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Estado Pago</th> */}
-                                <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Pago</th>
-                                <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Monto</th>
-                                <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Fecha</th>
-                                <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Descripcion</th>
-                                <th className="px-1 py-2 text-center text-xs font-medium text-gray-500 uppercase dark:text-gray-400">-</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
-                            {movimientosAMostrar.map((movimiento) => (
-                                <React.Fragment key={movimiento.id}>
-                                    <tr className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                                        <td className="px-1 py-2 text-sm text-gray-900 dark:text-gray-100">
-                                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">#{movimiento.id}</p>
-                                        </td>
-                                        <td className="px-1 py-2 text-left text-sm">
-                                            <span
-                                                className={`inline-flex items-center rounded-full px-1 py-1 text-left text-xs ${getTipoOperacionColor(movimiento.tipo_operacion.codigo)}`}
-                                            >
-                                                {movimiento.tipo_operacion.nombre}{' '}
-                                                {(movimiento.venta_id || movimiento.pago_id || movimiento.egreso_id) && (
-                                                    <div className="ml-1 text-xs text-gray-500 dark:text-gray-400">
-                                                        {movimiento.venta_id && (
-                                                            <span className="mr-2 inline-block">
-                                                                {' '}
-                                                                <span className="font-semibold text-gray-700 dark:text-gray-300">
-                                                                    Vta #{movimiento.venta_id}
-                                                                </span>
-                                                            </span>
-                                                        )}
-                                                        {movimiento.pago_id && (
-                                                            <span className="mr-2 inline-block">
-                                                                {' '}
-                                                                <span className="font-semibold text-gray-700 dark:text-gray-300">
-                                                                    Pgo #{movimiento.pago_id}
-                                                                </span>
-                                                            </span>
-                                                        )}
-                                                        {movimiento.egreso_id && (
-                                                            <span className="inline-block">
-                                                                {' '}
-                                                                <span className="font-semibold text-white-600 dark:text-white-400">
-                                                                    Egr #{movimiento.egreso_id}
-                                                                </span>
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </span>
-                                        </td>
-
-                                        <td className="px-1 py-2 text-sm">
-                                            {movimiento.venta?.estado_documento && (
-                                                <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                                        movimiento.venta.estado_documento.codigo === 'APROBADO'
-                                                            ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
-                                                            : movimiento.venta.estado_documento.codigo === 'ANULADO'
-                                                              ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
-                                                              : movimiento.venta.estado_documento.codigo === 'PENDIENTE'
-                                                                ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300'
-                                                                : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300'
-                                                    }`}
-                                                >
-                                                    {movimiento.venta.estado_documento.nombre}
-                                                </span>
-                                            )}
-                                            {movimiento.pago?.estado && (
-                                                <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                                        movimiento.pago.estado.toUpperCase() === 'REGISTRADO'
-                                                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300'
-                                                            : movimiento.pago.estado.toUpperCase() === 'ANULADO'
-                                                              ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
-                                                              : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300'
-                                                    }`}
-                                                    title={`Estado de pago: ${movimiento.pago.estado}`}
-                                                >
-                                                    {movimiento.pago.estado}
-                                                </span>
-                                            )}
-                                            {movimiento.egreso?.estado_documento && (
-                                                <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                                        movimiento.egreso.estado_documento.codigo === 'APROBADO'
-                                                            ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
-                                                            : movimiento.egreso.estado_documento.codigo === 'ANULADO'
-                                                              ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
-                                                              : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300'
-                                                    }`}
-                                                    title={`Estado de egreso: ${movimiento.egreso.estado_documento.nombre}`}
-                                                >
-                                                    {movimiento.egreso.estado_documento.nombre}
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td className="px-1 py-2 text-sm">
-                                            {movimiento.tipo_pago?.nombre ? (
-                                                <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                                        movimiento.tipo_pago.nombre.toUpperCase() === 'EFECTIVO'
-                                                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300'
-                                                            : movimiento.tipo_pago.nombre.toUpperCase() === 'TRANSFERENCIA/QR'
-                                                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300'
-                                                              : movimiento.tipo_pago.nombre.toUpperCase() === 'CHEQUE'
-                                                                ? 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300'
-                                                                : movimiento.tipo_pago.nombre.toUpperCase() === 'CREDITO'
-                                                                  ? 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-300'
-                                                                  : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300'
-                                                    }`}
-                                                >
-                                                    {movimiento.tipo_pago.nombre}
-                                                </span>
-                                            ) : (
-                                                <span className="text-gray-400 dark:text-gray-500">—</span>
-                                            )}
-                                        </td>
-                                        <td className="px-1 py-2 text-sm">
-                                            {/* Monto */}
-                                            <div className="flex items-center">
-                                                {getMovimientoIcon(toNumber(movimiento.monto))}
-                                                <span className={`ml-1 text-sm font-medium ${getMovimientoColor(toNumber(movimiento.monto))}`}>
-                                                    {formatCurrency(Math.abs(toNumber(movimiento.monto)))}
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td className="px-1 py-2 text-left text-xs text-gray-500 dark:text-gray-400">
-                                            {formatDateTime(movimiento.fecha)}
-                                        </td>
-                                        <td className="max-w-[180px] px-1 py-2 text-xs text-gray-900 dark:text-gray-100">
-                                            {movimiento.observaciones ? (
-                                                <div className="truncate" title={movimiento.observaciones}>
-                                                    {movimiento.observaciones.length > 25
-                                                        ? `${movimiento.observaciones.slice(0, 25)}...`
-                                                        : movimiento.observaciones}
-                                                </div>
-                                            ) : (
-                                                <span className="text-gray-400 dark:text-gray-500">—</span>
-                                            )}
-                                        </td>
-                                        <td className="px-1 py-2 text-right">
-                                            {/* ✅ MENÚ DROPDOWN DE ACCIONES */}
-                                            <div className="flex items-center justify-end">
-                                                {/* Imprimir Movimiento Individual */}
-                                                {movimiento.venta_id === null && movimiento.pago_id === null && (
-                                                    <button
-                                                        onClick={() => {
-                                                            setMovimientoSeleccionado(movimiento);
-                                                            setMostrarModalMovimientoIndividual(true);
-                                                        }}
-                                                        disabled={movimiento.venta_id !== null}
-                                                    title={
-                                                        movimiento.venta_id !== null
-                                                            ? 'No se puede imprimir movimientos vinculados a ventas'
-                                                            : 'Imprimir este movimiento'
-                                                    }
-                                                >
-                                                    <Printer className="h-4 w-4" />
-                                                </button> )}
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <button
-                                                            className="inline-flex items-center justify-center rounded-lg p-1.5 transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                            title="Acciones"
-                                                        >
-                                                            <MoreVertical className="h-4 w-4" />
-                                                        </button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end" className="w-48">
-                                                        {/* Ver Detalles de Venta */}
-                                                        {movimiento.venta && (
-                                                            <>
-                                                                <DropdownMenuItem
-                                                                    onClick={() => {
-                                                                        setMovimientoVentaSeleccionado(movimiento);
-                                                                        setMostrarModalVenta(true);
-                                                                    }}
-                                                                    className={
-                                                                        tieneDiscrepancia(movimiento)
-                                                                            ? 'text-orange-600 dark:text-orange-400'
-                                                                            : 'text-purple-600 dark:text-purple-400'
-                                                                    }
-                                                                >
-                                                                    <Eye className="h-4 w-4" />
-                                                                    {tieneDiscrepancia(movimiento)
-                                                                        ? '⚠️ Ver detalles (Discrepancia)'
-                                                                        : 'Ver detalles de venta'}
-                                                                </DropdownMenuItem>
-                                                                <DropdownMenuSeparator />
-                                                            </>
-                                                        )}
-
-                                                        {/* Eliminar (para cualquier movimiento menos VENTA/PAGO) */}
-                                                        {movimiento.tipo_operacion.codigo !== 'VENTA' &&
-                                                            movimiento.tipo_operacion.codigo !== 'PAGO' && (
-                                                                <>
-                                                                    <DropdownMenuSeparator />
-                                                                    <DropdownMenuItem
-                                                                        onClick={() => {
-                                                                            setMovimientoAEliminar(movimiento);
-                                                                            setMostrarDialogoEliminacion(true);
-                                                                        }}
-                                                                        variant="destructive"
-                                                                        title="Eliminar este movimiento"
-                                                                    >
-                                                                        <Trash2 className="h-4 w-4" />
-                                                                        Eliminar
-                                                                    </DropdownMenuItem>
-                                                                </>
-                                                            )}
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </div>
+                <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-white/[0.07]">
+                    <div className="max-h-[70vh] overflow-auto">
+                        <table className="w-full min-w-[860px] text-xs">
+                            <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-[#0e1620]">
+                                <tr className="border-b border-slate-200 dark:border-white/[0.07]">
+                                    <th className={`${TH_SORT} pl-4`} onClick={() => handleSort('fecha')}>
+                                        <span className="inline-flex items-center gap-1">
+                                            Hora <SortIcon field="fecha" />
+                                        </span>
+                                    </th>
+                                    <th className={TH_SORT} onClick={() => handleSort('tipo')}>
+                                        <span className="inline-flex items-center gap-1">
+                                            Operación <SortIcon field="tipo" />
+                                        </span>
+                                    </th>
+                                    <th className={TH}>Documento</th>
+                                    <th className={TH}>Pago</th>
+                                    <th className={TH}>Descripción</th>
+                                    <th className={`${TH_SORT} text-right`} onClick={() => handleSort('monto')}>
+                                        <span className="inline-flex items-center gap-1">
+                                            Monto <SortIcon field="monto" />
+                                        </span>
+                                    </th>
+                                    <th className={`${TH} w-[1%]`}>
+                                        <span className="sr-only">Acciones</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                {movimientosAMostrar.length === 0 && (
+                                    <tr>
+                                        <td colSpan={7} className="py-10 text-center text-sm text-slate-500">
+                                            Ningún movimiento coincide con los filtros.{' '}
+                                            <button type="button" onClick={limpiarFiltros} className="text-blue-600 hover:underline">
+                                                Limpiar filtros
+                                            </button>
                                         </td>
                                     </tr>
-                                </React.Fragment>
-                            ))}
-                        </tbody>
-                    </table>
+                                )}
+                                {movimientosAMostrar.map((movimiento) => {
+                                    const monto = toNumber(movimiento.monto);
+                                    const anulada = movimiento.venta?.estado_documento?.codigo?.toUpperCase().startsWith('ANULAD');
+                                    const discrepancia = tieneDiscrepancia(movimiento);
+                                    const estado = movimiento.venta?.estado_documento ?? movimiento.egreso?.estado_documento ?? null;
+                                    const mismoDia = new Date(movimiento.fecha).toDateString() === new Date(cajaAbiertaHoy.fecha).toDateString();
+                                    return (
+                                        <tr
+                                            key={movimiento.id}
+                                            onClick={() => {
+                                                if (movimiento.venta) {
+                                                    setMovimientoVentaSeleccionado(movimiento);
+                                                    setMostrarModalVenta(true);
+                                                }
+                                            }}
+                                            className={`group border-l-[3px] transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] ${
+                                                monto >= 0 ? 'border-l-emerald-400' : 'border-l-rose-400'
+                                            } ${movimiento.venta ? 'cursor-pointer' : ''} ${anulada ? 'opacity-60' : ''}`}
+                                        >
+                                            <td className="py-2 pr-3 pl-4 whitespace-nowrap">
+                                                <span className={`font-semibold text-slate-900 dark:text-slate-100 ${NUM}`}>{horaCorta(movimiento.fecha)}</span>
+                                                {!mismoDia && <span className="block text-[11px] text-slate-400">{fechaCorta(movimiento.fecha)}</span>}
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                <div className="flex flex-wrap items-center gap-1">
+                                                    <TipoOperacionPill codigo={movimiento.tipo_operacion.codigo} nombre={movimiento.tipo_operacion.nombre} />
+                                                    {estado && !['APROBADO', 'APROBADA'].includes(estado.codigo.toUpperCase()) && (
+                                                        <EstadoPill codigo={estado.codigo} nombre={estado.nombre} />
+                                                    )}
+                                                    {movimiento.pago?.estado && <EstadoPagoPill estado={movimiento.pago.estado} />}
+                                                </div>
+                                            </td>
+                                            <td className="px-3 py-2 whitespace-nowrap">
+                                                {movimiento.venta_id ? (
+                                                    <a
+                                                        href={`/ventas/${movimiento.venta_id}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        className={`font-semibold text-blue-600 hover:underline dark:text-blue-400 ${NUM}`}
+                                                        title={`Abrir venta #${movimiento.venta_id} en otra pestaña`}
+                                                    >
+                                                        Venta #{movimiento.venta_id}
+                                                    </a>
+                                                ) : movimiento.pago_id ? (
+                                                    <span className={`font-medium text-slate-700 dark:text-slate-200 ${NUM}`}>Pago #{movimiento.pago_id}</span>
+                                                ) : movimiento.egreso_id ? (
+                                                    <span className={`font-medium text-slate-700 dark:text-slate-200 ${NUM}`}>Egreso #{movimiento.egreso_id}</span>
+                                                ) : (
+                                                    <span className="text-slate-400">—</span>
+                                                )}
+                                                <span className="block text-[10px] text-slate-400 tabular-nums">
+                                                    mov. #{movimiento.id}
+                                                    {movimiento.numero_documento ? ` · ${movimiento.numero_documento}` : ''}
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                {movimiento.tipo_pago?.nombre ? (
+                                                    <PagoPill nombre={movimiento.tipo_pago.nombre} />
+                                                ) : (
+                                                    <span className="text-slate-400">—</span>
+                                                )}
+                                            </td>
+                                            <td className="max-w-[280px] px-3 py-2">
+                                                <div className="truncate text-slate-700 dark:text-slate-300" title={movimiento.observaciones}>
+                                                    {movimiento.observaciones || <span className="text-slate-400">Sin descripción</span>}
+                                                </div>
+                                                {movimiento.usuario?.name && (
+                                                    <div className="truncate text-[11px] text-slate-400">{movimiento.usuario.name}</div>
+                                                )}
+                                            </td>
+                                            <td className={`px-3 py-2 text-right font-semibold whitespace-nowrap ${NUM} ${getMovimientoColor(monto)}`}>
+                                                <span className="inline-flex items-center justify-end gap-1">
+                                                    {discrepancia && (
+                                                        <span title="El monto no coincide con el total o lo pagado de la venta">
+                                                            <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                                                        </span>
+                                                    )}
+                                                    {monto < 0 ? '−' : '+'}
+                                                    {formatCurrency(Math.abs(monto))}
+                                                </span>
+                                            </td>
+                                            <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
+                                                <div className="flex items-center justify-end gap-0.5">
+                                                    {movimiento.venta ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setMovimientoVentaSeleccionado(movimiento);
+                                                                setMostrarModalVenta(true);
+                                                            }}
+                                                            className={ICON_BTN}
+                                                            title={discrepancia ? 'Ver detalle (hay una diferencia de montos)' : 'Ver detalle de la venta'}
+                                                            aria-label="Ver detalle de la venta"
+                                                        >
+                                                            <Eye className="h-4 w-4" />
+                                                        </button>
+                                                    ) : (
+                                                        movimiento.pago_id === null && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setMovimientoSeleccionado(movimiento);
+                                                                    setMostrarModalMovimientoIndividual(true);
+                                                                }}
+                                                                className={ICON_BTN}
+                                                                title="Imprimir este movimiento"
+                                                                aria-label="Imprimir este movimiento"
+                                                            >
+                                                                <Printer className="h-4 w-4" />
+                                                            </button>
+                                                        )
+                                                    )}
+                                                    {movimiento.tipo_operacion.codigo !== 'VENTA' && movimiento.tipo_operacion.codigo !== 'PAGO' && (
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <button type="button" className={ICON_BTN} aria-label="Más acciones">
+                                                                    <MoreHorizontal className="h-4 w-4" />
+                                                                </button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end" className="w-48">
+                                                                <DropdownMenuItem
+                                                                    onClick={() => {
+                                                                        setMovimientoAEliminar(movimiento);
+                                                                        setMostrarDialogoEliminacion(true);
+                                                                    }}
+                                                                    className="text-rose-600 focus:bg-rose-50 focus:text-rose-700 dark:text-rose-400 dark:focus:bg-rose-950/40"
+                                                                >
+                                                                    <Trash2 className="h-4 w-4" />
+                                                                    Eliminar
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Totales de lo que se ve */}
+                    <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1 border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs dark:border-white/[0.07] dark:bg-white/[0.02]">
+                        <span className="mr-auto text-slate-500">
+                            <b className={`text-slate-900 dark:text-white ${NUM}`}>{movimientosAMostrar.length.toLocaleString('es-BO')}</b> movimientos
+                        </span>
+                        <span className="text-slate-500">
+                            Ingresos <b className={`text-emerald-600 dark:text-emerald-400 ${NUM}`}>{formatCurrency(ingresosVista)}</b>
+                        </span>
+                        <span className="text-slate-500">
+                            Egresos <b className={`text-rose-600 dark:text-rose-400 ${NUM}`}>{formatCurrency(Math.abs(egresosVista))}</b>
+                        </span>
+                        <span className="text-slate-500">
+                            Neto <b className={`text-sm ${NUM} ${getMovimientoColor(sumaNeta)}`}>{formatCurrency(sumaNeta)}</b>
+                        </span>
+                    </div>
                 </div>
 
                 {/* ✅ NUEVO: Modal de Impresión (Todos los movimientos) */}
@@ -1133,31 +1079,31 @@ export function MovimientosDelDiaTable({
                         </AlertDialogHeader>
 
                         {/* ✅ Detalles del movimiento */}
-                        <div className="space-y-3 border-y border-gray-200 py-4 dark:border-gray-700">
+                        <div className="space-y-3 border-y border-slate-200 py-4 dark:border-slate-700">
                             <div className="flex items-center justify-between">
-                                <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Monto:</span>
-                                <span className="font-semibold text-gray-900 dark:text-gray-100">
+                                <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Monto:</span>
+                                <span className="font-semibold text-slate-900 dark:text-slate-100">
                                     {formatCurrency(Math.abs(toNumber(movimientoAEliminar?.monto || 0)))}
                                 </span>
                             </div>
                             <div className="flex items-center justify-between">
-                                <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Fecha:</span>
-                                <span className="text-sm text-gray-900 dark:text-gray-100">
+                                <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Fecha:</span>
+                                <span className="text-sm text-slate-900 dark:text-slate-100">
                                     {movimientoAEliminar && formatDateTime(movimientoAEliminar.fecha)}
                                 </span>
                             </div>
                             <div className="flex items-start justify-between">
-                                <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Observación:</span>
-                                <span className="max-w-xs text-right text-sm text-gray-900 dark:text-gray-100">
+                                <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Observación:</span>
+                                <span className="max-w-xs text-right text-sm text-slate-900 dark:text-slate-100">
                                     {movimientoAEliminar?.observaciones || 'Sin observaciones'}
                                 </span>
                             </div>
                         </div>
 
                         {/* ✅ Advertencia */}
-                        <div className="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-900/20">
-                            <p className="text-sm text-red-800 dark:text-red-200">
-                                <strong>⚠️ Advertencia:</strong> Esta acción no se puede deshacer.
+                        <div className="rounded-lg border border-slate-200 p-3 dark:border-white/[0.07]">
+                            <p className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                                <span className="h-1.5 w-1.5 rounded-full bg-rose-500" /> Esta acción no se puede deshacer.
                             </p>
                         </div>
 
@@ -1167,7 +1113,7 @@ export function MovimientosDelDiaTable({
                             <AlertDialogAction
                                 onClick={handleEliminarMovimiento}
                                 disabled={eliminandoMovimiento}
-                                className="bg-red-600 text-white hover:bg-red-700"
+                                className="bg-rose-600 text-white hover:bg-rose-700"
                             >
                                 {eliminandoMovimiento ? (
                                     <>
@@ -1187,7 +1133,7 @@ export function MovimientosDelDiaTable({
 
                 {/* ✅ NUEVO: Modal de Detalles de Venta */}
                 <Dialog open={mostrarModalVenta} onOpenChange={setMostrarModalVenta}>
-                    <DialogContent className="max-w-2xl dark:border-slate-700 dark:bg-slate-800">
+                    <DialogContent className="max-w-2xl dark:border-white/[0.07] dark:bg-[#10151c]">
                         <DialogHeader>
                             <DialogTitle className="dark:text-white">Detalles de Venta</DialogTitle>
                         </DialogHeader>
@@ -1195,21 +1141,21 @@ export function MovimientosDelDiaTable({
                         {movimientoVentaSeleccionado?.venta && (
                             <div className="space-y-6 py-4">
                                 {/* IDs y Monto */}
-                                <div className="grid grid-cols-3 gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-700 dark:bg-blue-900/20">
-                                    <div>
-                                        <p className="text-xs font-medium text-blue-600 uppercase dark:text-blue-400">ID Venta</p>
-                                        <p className="mt-1 text-lg font-bold text-blue-900 dark:text-blue-100">
+                                <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-white/[0.07] dark:bg-white/[0.07]">
+                                    <div className="bg-white p-3 dark:bg-[#10151c]">
+                                        <p className={EYEBROW}>ID Venta</p>
+                                        <p className={`mt-1 text-base font-semibold text-slate-900 dark:text-slate-100 ${NUM}`}>
                                             #{movimientoVentaSeleccionado.venta.id}
                                         </p>
                                     </div>
-                                    <div>
-                                        <p className="text-xs font-medium text-blue-600 uppercase dark:text-blue-400">ID Movimiento</p>
-                                        <p className="mt-1 text-lg font-bold text-blue-900 dark:text-blue-100">#{movimientoVentaSeleccionado.id}</p>
+                                    <div className="bg-white p-3 dark:bg-[#10151c]">
+                                        <p className={EYEBROW}>ID Movimiento</p>
+                                        <p className={`mt-1 text-base font-semibold text-slate-900 dark:text-slate-100 ${NUM}`}>#{movimientoVentaSeleccionado.id}</p>
                                     </div>
-                                    <div>
-                                        <p className="text-xs font-medium text-blue-600 uppercase dark:text-blue-400">Monto Movimiento</p>
+                                    <div className="bg-white p-3 dark:bg-[#10151c]">
+                                        <p className={EYEBROW}>Monto Movimiento</p>
                                         <p
-                                            className={`mt-1 text-lg font-bold ${movimientoVentaSeleccionado.monto > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+                                            className={`mt-1 text-base font-semibold ${NUM} ${movimientoVentaSeleccionado.monto > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}
                                         >
                                             {movimientoVentaSeleccionado.monto > 0 ? '+' : ''}Bs.{' '}
                                             {Number(movimientoVentaSeleccionado.monto).toFixed(2)}
@@ -1220,26 +1166,19 @@ export function MovimientosDelDiaTable({
                                 {/* Información General */}
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Número de Venta</p>
-                                        <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">
+                                        <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Número de Venta</p>
+                                        <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
                                             {movimientoVentaSeleccionado.venta.numero_documento || movimientoVentaSeleccionado.venta.numero}
                                         </p>
                                     </div>
                                     <div>
-                                        <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Estado</p>
+                                        <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Estado</p>
                                         <p className="mt-1">
                                             {movimientoVentaSeleccionado.venta.estado_documento ? (
-                                                <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                                        movimientoVentaSeleccionado.venta.estado_documento.codigo === 'APROBADO'
-                                                            ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
-                                                            : movimientoVentaSeleccionado.venta.estado_documento.codigo === 'ANULADO'
-                                                              ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
-                                                              : 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300'
-                                                    }`}
-                                                >
-                                                    {movimientoVentaSeleccionado.venta.estado_documento.nombre}
-                                                </span>
+                                                <EstadoPill
+                                                    codigo={movimientoVentaSeleccionado.venta.estado_documento.codigo}
+                                                    nombre={movimientoVentaSeleccionado.venta.estado_documento.nombre}
+                                                />
                                             ) : (
                                                 '-'
                                             )}
@@ -1248,23 +1187,23 @@ export function MovimientosDelDiaTable({
                                 </div>
 
                                 {/* Montos */}
-                                <div className="grid grid-cols-3 gap-4 rounded-lg bg-gray-50 p-4 dark:bg-slate-900/50">
+                                <div className="grid grid-cols-3 gap-4 rounded-lg border border-slate-200 p-4 dark:border-white/[0.07]">
                                     <div>
-                                        <p className="text-xs font-medium text-gray-600 uppercase dark:text-gray-400">Total</p>
-                                        <p className="mt-2 text-xl font-bold text-gray-900 dark:text-white">
+                                        <p className="text-xs font-medium text-slate-600 uppercase dark:text-slate-400">Total</p>
+                                        <p className={`mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100 ${NUM}`}>
                                             Bs. {Number(movimientoVentaSeleccionado.venta.total ?? 0).toFixed(2)}
                                         </p>
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-600 uppercase dark:text-gray-400">Pagado</p>
-                                        <p className="mt-2 text-xl font-bold text-green-600 dark:text-green-400">
+                                        <p className="text-xs font-medium text-slate-600 uppercase dark:text-slate-400">Pagado</p>
+                                        <p className={`mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100 ${NUM}`}>
                                             Bs. {Number(movimientoVentaSeleccionado.venta.monto_pagado ?? 0).toFixed(2)}
                                         </p>
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-600 uppercase dark:text-gray-400">Pendiente</p>
+                                        <p className="text-xs font-medium text-slate-600 uppercase dark:text-slate-400">Pendiente</p>
                                         <p
-                                            className={`mt-2 text-xl font-bold ${Number(movimientoVentaSeleccionado.venta.monto_pendiente ?? 0) > 0 ? 'text-orange-600 dark:text-orange-400' : 'text-green-600 dark:text-green-400'}`}
+                                            className={`mt-1 text-lg font-semibold ${NUM} ${Number(movimientoVentaSeleccionado.venta.monto_pendiente ?? 0) > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400'}`}
                                         >
                                             Bs. {Number(movimientoVentaSeleccionado.venta.monto_pendiente ?? 0).toFixed(2)}
                                         </p>
@@ -1275,17 +1214,17 @@ export function MovimientosDelDiaTable({
                                 {movimientoVentaSeleccionado.venta.detallesPagoVenta &&
                                     movimientoVentaSeleccionado.venta.detallesPagoVenta.length > 0 && (
                                         <div>
-                                            <h3 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Desglose de Pagos</h3>
+                                            <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Desglose de Pagos</h3>
                                             <div className="space-y-2">
                                                 {movimientoVentaSeleccionado.venta.detallesPagoVenta.map((detalle, idx) => (
                                                     <div
                                                         key={idx}
-                                                        className="flex items-center justify-between rounded bg-gray-50 p-3 dark:bg-slate-900/50"
+                                                        className="flex items-center justify-between rounded bg-slate-50 p-3 dark:bg-slate-900/50"
                                                     >
-                                                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
                                                             {detalle.tipoPago?.nombre || 'Sin tipo'}
                                                         </span>
-                                                        <span className="font-semibold text-gray-900 dark:text-white">
+                                                        <span className="font-semibold text-slate-900 dark:text-white">
                                                             Bs. {Number(detalle.monto).toFixed(2)}
                                                         </span>
                                                     </div>
@@ -1297,8 +1236,8 @@ export function MovimientosDelDiaTable({
                                 {/* Cliente */}
                                 {movimientoVentaSeleccionado.venta.cliente && (
                                     <div>
-                                        <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Cliente</p>
-                                        <p className="mt-1 text-gray-900 dark:text-white">{movimientoVentaSeleccionado.venta.cliente.nombre}</p>
+                                        <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Cliente</p>
+                                        <p className="mt-1 text-slate-900 dark:text-white">{movimientoVentaSeleccionado.venta.cliente.nombre}</p>
                                     </div>
                                 )}
 
@@ -1306,7 +1245,7 @@ export function MovimientosDelDiaTable({
                                 <div className="flex justify-end gap-2 border-t pt-4 dark:border-slate-700">
                                     <button
                                         onClick={() => setMostrarModalVenta(false)}
-                                        className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 transition hover:bg-gray-50 dark:border-slate-600 dark:text-gray-300 dark:hover:bg-slate-700"
+                                        className={BTN_GHOST}
                                     >
                                         Cerrar
                                     </button>
@@ -1318,4 +1257,79 @@ export function MovimientosDelDiaTable({
             </div>
         </div>
     );
+}
+
+const PILL = 'inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset';
+
+const TONOS_ESTADO: Record<string, string> = {
+    APROBADO: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900',
+    PENDIENTE: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900',
+    BORRADOR: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+    ANULADO: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900',
+    REGISTRADO: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:ring-blue-900',
+};
+
+const ETIQUETAS_ESTADO: Record<string, string> = {
+    APROBADO: 'Aprobada',
+    PENDIENTE: 'Pendiente',
+    BORRADOR: 'Borrador',
+    ANULADO: 'Anulada',
+    REGISTRADO: 'Registrado',
+};
+
+function EstadoPill({ codigo, nombre }: { codigo: string; nombre?: string }) {
+    const clave = codigo.toUpperCase();
+    return <span className={`${PILL} ${TONOS_ESTADO[clave] ?? TONOS_ESTADO.BORRADOR}`}>{ETIQUETAS_ESTADO[clave] ?? nombre ?? codigo}</span>;
+}
+
+function EstadoPagoPill({ estado }: { estado: string }) {
+    return <span className={`${PILL} ${TONOS_ESTADO[estado.toUpperCase()] ?? TONOS_ESTADO.BORRADOR}`}>{estado}</span>;
+}
+
+const TONOS_PAGO: Record<string, string> = {
+    EFECTIVO: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900',
+    'TRANSFERENCIA/QR': 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-900',
+    CHEQUE: 'bg-purple-50 text-purple-700 ring-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:ring-purple-900',
+    CREDITO: 'bg-cyan-50 text-cyan-700 ring-cyan-200 dark:bg-cyan-950/40 dark:text-cyan-300 dark:ring-cyan-900',
+};
+
+function PagoPill({ nombre }: { nombre: string }) {
+    // 'Transferencia / QR' → 'TRANSFERENCIA/QR', 'Crédito' → 'CREDITO'
+    const clave = nombre
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, '')
+        .toUpperCase();
+    return <span className={`${PILL} ${TONOS_PAGO[clave] ?? TONOS_ESTADO.BORRADOR}`}>{nombre}</span>;
+}
+
+const TONOS_TIPO_OPERACION: Record<string, string> = {
+    VENTA: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900',
+    PAGO: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:ring-blue-900',
+    GASTOS: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900',
+    APERTURA: 'bg-purple-50 text-purple-700 ring-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:ring-purple-900',
+    CIERRE: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:ring-indigo-900',
+    AJUSTE: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900',
+    COMPRA: 'bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:ring-orange-900',
+    ANULACION: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+    CREDITO: 'bg-cyan-50 text-cyan-700 ring-cyan-200 dark:bg-cyan-950/40 dark:text-cyan-300 dark:ring-cyan-900',
+    DEVOLUCION: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900',
+    SERVICIO: 'bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:ring-teal-900',
+};
+
+/** Color de acento (borde superior + punto) por tipo de operación, para el resumen. */
+const ACENTO_TIPO: Record<string, { borde: string; punto: string }> = {
+    VENTA: { borde: 'border-t-emerald-500', punto: 'bg-emerald-500' },
+    PAGO: { borde: 'border-t-blue-500', punto: 'bg-blue-500' },
+    GASTOS: { borde: 'border-t-rose-500', punto: 'bg-rose-500' },
+    COMPRA: { borde: 'border-t-orange-500', punto: 'bg-orange-500' },
+    AJUSTE: { borde: 'border-t-amber-500', punto: 'bg-amber-500' },
+    CREDITO: { borde: 'border-t-cyan-500', punto: 'bg-cyan-500' },
+    DEVOLUCION: { borde: 'border-t-rose-500', punto: 'bg-rose-500' },
+    SERVICIO: { borde: 'border-t-teal-500', punto: 'bg-teal-500' },
+    ANULACION: { borde: 'border-t-slate-400', punto: 'bg-slate-400' },
+};
+
+function TipoOperacionPill({ codigo, nombre }: { codigo: string; nombre: string }) {
+    return <span className={`${PILL} ${TONOS_TIPO_OPERACION[codigo.toUpperCase()] ?? TONOS_TIPO_OPERACION.PAGO}`}>{nombre}</span>;
 }

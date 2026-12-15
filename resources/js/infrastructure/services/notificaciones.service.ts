@@ -35,6 +35,8 @@ export interface NotificacionRecurrente {
     roles?: Role[];
     horarios?: HorarioNotificacion[];
     imagen_url?: string | null;
+    producto_id?: number | null;
+    tipo_precio_id?: number | null;
     usuario?: {
         id: number;
         name: string;
@@ -57,6 +59,8 @@ export interface NotificacionPayload {
     dia_mes: number | null;
     activo: boolean;
     imagen_url: string | null;
+    producto_id: number | null;
+    tipo_precio_id: number | null;
     roles: number[]; // IDs
 }
 

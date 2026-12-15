@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/application/hooks/use-auth';
 import { Alert, AlertTitle, AlertDescription } from '@/presentation/components/ui/alert';
 import { formatCurrencyWith2Decimals } from '@/lib/utils';
-import { Check, Copy, Eraser, Layers, Loader2, Package, Truck } from 'lucide-react';
+import { Check, Copy, Eraser, Layers, Loader2 } from 'lucide-react';
 import { NotificationService } from '@/infrastructure/services/notification.service';
 import SearchSelect, { SelectOption } from '@/presentation/components/ui/search-select';
 import InputSearch from '@/presentation/components/ui/input-search';
@@ -1122,10 +1122,16 @@ export default function CompraForm() {
   // ── Helpers de presentación ─────────────────────────────
   const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
   const LABEL = 'mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300';
-  const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
-  const CARD_HEAD = 'flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800';
+  // Mismo lenguaje visual que Crear venta: tarjetas con acento superior de color y barra inferior fija
+  const CARD = 'rounded-xl border border-t-2 border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+  const TONO = {
+    blue: 'border-t-blue-500 dark:border-t-blue-500',
+    indigo: 'border-t-indigo-500 dark:border-t-indigo-500',
+  } as const;
   const INPUT =
-    'h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-500 dark:focus:ring-slate-800 dark:disabled:bg-slate-900';
+    'h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 dark:disabled:bg-slate-900';
+  const INPUT_BARRA =
+    'block h-8 w-28 rounded-md border border-slate-200 bg-white px-2.5 text-right font-mono text-sm text-slate-900 tabular-nums outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20';
   const ERROR = 'mt-1 text-xs text-rose-600 dark:text-rose-400';
   const fmt = (v: number | string | null | undefined) => formatCurrencyWith2Decimals(Number(v || 0), selectedMoneda?.codigo);
   const lineasConProducto = data.detalles.filter((d) => d.producto_id !== '').length;
@@ -1190,22 +1196,18 @@ export default function CompraForm() {
 
         {/* Estado actual (solo en edición) */}
         {isEditing && Boolean(estadoActual) && (
-          <div className={`${CARD} flex flex-wrap items-center gap-3 px-4 py-3`}>
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] dark:border-slate-800 dark:bg-slate-900">
             <span className={EYEBROW}>Estado</span>
             <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${toneEstado[estadoMayus] ?? toneEstado.BORRADOR}`}>
               {String(estadoActual)}
             </span>
-            <span className="text-sm text-slate-600 dark:text-slate-400">{descripcionEstado[estadoMayus] ?? ''}</span>
+            <span className="text-slate-600 dark:text-slate-400">{descripcionEstado[estadoMayus] ?? ''}</span>
           </div>
         )}
 
         {/* Proveedor y documento */}
-        <section className={`${CARD} relative z-20`}>
-          <div className={CARD_HEAD}>
-            <Truck className="h-4 w-4 text-slate-400" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Proveedor y documento</h2>
-          </div>
-          <div className="space-y-4 p-4">
+        <section className={`${CARD} ${TONO.blue} relative z-20`}>
+          <div className="space-y-3 p-4">
             <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12">
               <div className="md:col-span-5">
                 <InputSearch
@@ -1358,17 +1360,8 @@ export default function CompraForm() {
         </section>
 
         {/* Productos */}
-        <section className={`${CARD} relative z-10`}>
-          <div className={CARD_HEAD}>
-            <Package className="h-4 w-4 text-slate-400" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Productos</h2>
-            {lineasConProducto > 0 && (
-              <span className="ml-auto text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                {lineasConProducto} {lineasConProducto === 1 ? 'línea' : 'líneas'} · {unidadesTotales.toLocaleString('es-BO')} unidades
-              </span>
-            )}
-          </div>
-          <div className="p-4">
+        <section className={`${CARD} ${TONO.indigo} relative z-10`}>
+          <div className="p-2">
           <ProductosTable
             tipo="compra" // ✅ NUEVO: Indicar que es una compra (no filtrar por stock)
             productos={props.productos.map(p => ({
@@ -1450,25 +1443,30 @@ export default function CompraForm() {
         </section>
 
         {/* Barra de acciones fija */}
-        <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-auto border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:-mb-6 md:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-auto border-t-2 border-t-blue-500 bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:-mb-6 md:px-6 dark:border-slate-800 dark:bg-slate-900/95">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <div className="flex items-center gap-6 text-xs">
+            <div className="flex flex-wrap items-end gap-x-5 gap-y-2 text-xs">
               <div>
                 <div className={EYEBROW}>Productos</div>
-                <div className="text-sm font-semibold text-slate-900 tabular-nums dark:text-white">{lineasConProducto}</div>
+                <div className="font-mono text-sm leading-8 font-semibold text-indigo-700 tabular-nums dark:text-indigo-300">{lineasConProducto}</div>
+              </div>
+              <div className="hidden sm:block">
+                <div className={EYEBROW}>Unidades</div>
+                <div className="font-mono text-sm leading-8 font-semibold text-violet-700 tabular-nums dark:text-violet-300">{unidadesTotales.toLocaleString('es-BO')}</div>
               </div>
               <div className="hidden sm:block">
                 <div className={EYEBROW}>Subtotal</div>
-                <div className="text-sm font-medium text-slate-700 tabular-nums dark:text-slate-300">{fmt(formatearNumero(data.subtotal))}</div>
+                <div className="font-mono text-sm leading-8 font-medium text-slate-700 tabular-nums dark:text-slate-300">{fmt(formatearNumero(data.subtotal))}</div>
               </div>
               <div>
-                <label htmlFor="descuento_compra" className={EYEBROW}>Descuento</label>
+                <label htmlFor="descuento_compra" className={`${EYEBROW} block`}>Descuento</label>
                 <input
                   id="descuento_compra"
                   type="text"
                   inputMode="decimal"
                   disabled={soloLectura}
-                  className="mt-0.5 block h-7 w-24 rounded-md border border-slate-200 bg-white px-2 text-right text-sm text-slate-900 tabular-nums outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-slate-800"
+                  className={`${INPUT_BARRA} ${Number(data.descuento) > 0 ? 'text-amber-700 dark:text-amber-300' : ''}`}
+                  placeholder="0.00"
                   value={formatearNumero(data.descuento)}
                   onChange={e => {
                     // ✅ Solo permitir números decimales positivos
@@ -1482,9 +1480,9 @@ export default function CompraForm() {
                   }}
                 />
               </div>
-              <div>
+              <div className="border-l border-slate-200 pl-5 dark:border-slate-800">
                 <div className={EYEBROW}>Total</div>
-                <div className="text-lg leading-tight font-semibold text-slate-900 tabular-nums dark:text-white">{fmt(formatearNumero(data.total))}</div>
+                <div className="font-mono text-lg leading-8 font-bold text-blue-700 tabular-nums dark:text-blue-300">{fmt(formatearNumero(data.total))}</div>
               </div>
             </div>
 
@@ -1493,7 +1491,7 @@ export default function CompraForm() {
               {isEditing && estadoMayus === 'APROBADO' && (
                 <Link
                   href={route('compras.editar-lotes', props.compra?.id)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-indigo-200 bg-white px-3 text-sm font-medium text-indigo-700 transition hover:bg-indigo-50 dark:border-indigo-900 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-indigo-950/40"
                 >
                   <Layers className="h-4 w-4" />
                   <span className="hidden sm:inline">Asignar lotes</span>
@@ -1520,7 +1518,7 @@ export default function CompraForm() {
                 type="submit"
                 title="Guardar (Ctrl+Enter)"
                 disabled={sinPermiso || processing}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-4 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
               >
                 {processing ? (
                   <>

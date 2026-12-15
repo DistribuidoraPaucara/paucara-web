@@ -499,8 +499,8 @@ class PrestamoClienteController extends Controller
             if (!$devolución) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Error registrando devolución',
-                ], 500);
+                    'message' => $this->prestamoService->ultimoError ?: 'Error registrando devolución',
+                ], 422);
             }
 
             // Cargar relaciones

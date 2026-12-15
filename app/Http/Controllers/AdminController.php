@@ -84,6 +84,8 @@ class AdminController extends Controller
             'auth' => [
                 'user' => $user,
                 'roles' => $user->roles->pluck('name')->toArray(),
+                // Sin esto, este 'auth' reemplaza al compartido y la barra superior oculta Nueva venta / Caja
+                'permissions' => $user->getAllPermissions()->pluck('name')->toArray(),
             ],
         ]);
     }

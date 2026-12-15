@@ -195,6 +195,8 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
 
     // Resource route DESPUÉS de las rutas específicas
     Route::resource('productos', \App\Http\Controllers\ProductoController::class)->except(['show'])->middleware('permission:productos.manage');
+    // Ficha del producto (solo lectura): después del resource para no tapar productos/create
+    Route::get('productos/{producto}', [\App\Http\Controllers\ProductoDetalleController::class, 'show'])->whereNumber('producto')->middleware('permission:productos.manage')->name('productos.show');
     Route::get('productos/{producto}/historial-precios', [\App\Http\Controllers\ProductoController::class, 'historialPrecios'])->middleware('permission:productos.manage')->name('productos.historial-precios');
 
     // Rutas para gestión de códigos de barra
@@ -263,10 +265,11 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
     Route::prefix('admin/banners-publicitarios')->middleware('permission:admin')->group(function () {
         Route::get('/', [\App\Http\Controllers\BannerPublicitarioAdminController::class, 'index'])->name('admin.banners-publicitarios.index');
         Route::post('/', [\App\Http\Controllers\BannerPublicitarioAdminController::class, 'store'])->name('admin.banners-publicitarios.store');
+        // Antes de /{banner}: si no, 'actualizar-orden' se toma como id de banner
+        Route::post('/actualizar-orden', [\App\Http\Controllers\BannerPublicitarioAdminController::class, 'actualizarOrden'])->name('admin.banners-publicitarios.actualizar-orden');
         Route::post('/{banner}', [\App\Http\Controllers\BannerPublicitarioAdminController::class, 'update'])->name('admin.banners-publicitarios.update');
         Route::patch('/{banner}/toggle', [\App\Http\Controllers\BannerPublicitarioAdminController::class, 'toggleActivo'])->name('admin.banners-publicitarios.toggle');
         Route::delete('/{banner}', [\App\Http\Controllers\BannerPublicitarioAdminController::class, 'destroy'])->name('admin.banners-publicitarios.destroy');
-        Route::post('/actualizar-orden', [\App\Http\Controllers\BannerPublicitarioAdminController::class, 'actualizarOrden'])->name('admin.banners-publicitarios.actualizar-orden');
     });
 
     // ✅ Categorías de Cliente
@@ -351,6 +354,7 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
         Route::get('cuentas-por-pagar/{cuenta}/show', [\App\Http\Controllers\CuentaPorPagarController::class, 'show'])->name('cuentas-por-pagar.show');
         Route::patch('cuentas-por-pagar/{cuenta}/estado', [\App\Http\Controllers\CuentaPorPagarController::class, 'actualizarEstado'])->name('cuentas-por-pagar.actualizar-estado');
         Route::post('cuentas-por-pagar/{cuentaPorPagar}/registrar-pago', [\App\Http\Controllers\CuentaPorPagarController::class, 'registrarPago'])->name('cuentas-por-pagar.registrar-pago');
+        Route::post('cuentas-por-pagar/{cuentaPorPagar}/registrar-pagos', [\App\Http\Controllers\CuentaPorPagarController::class, 'registrarPagos'])->name('cuentas-por-pagar.registrar-pagos');
         Route::post('cuentas-por-pagar/{cuentaPorPagar}/anular-pago/{pago}', [\App\Http\Controllers\CuentaPorPagarController::class, 'anularPago'])->name('cuentas-por-pagar.anular-pago');
         Route::get('cuentas-por-pagar/{cuentaPorPagar}/imprimir-ticket-80', [\App\Http\Controllers\CuentaPorPagarController::class, 'imprimirTicket80'])->name('cuentas-por-pagar.imprimir-ticket-80');
 
@@ -657,6 +661,7 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
         Route::post('/abrir', [\App\Http\Controllers\CajaController::class, 'abrirCaja'])->name('abrir');
         Route::post('/cerrar', [\App\Http\Controllers\CajaController::class, 'cerrarCaja'])->name('cerrar');
         Route::get('/movimientos', [\App\Http\Controllers\CajaController::class, 'movimientosDia'])->name('movimientos');
+        Route::get('/ventas-en-entregas', [\App\Http\Controllers\CajaController::class, 'ventasEnEntregas'])->name('ventas-en-entregas'); // Referencial: no afecta la caja
         Route::post('/movimientos', [\App\Http\Controllers\CajaController::class, 'registrarMovimiento'])->name('registrar-movimiento');
         Route::post('/movimientos-json', [\App\Http\Controllers\CajaController::class, 'registrarMovimientoJson'])->name('registrar-movimiento-json'); // ✅ NUEVO: Para retornar JSON con movimiento_id
 
@@ -811,13 +816,13 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
         // ✅ NUEVO: Ruta para ajuste por tabla editable
         Route::get('ajuste-tabla', function () {
             $almacenes = \App\Models\Almacen::where('activo', true)->orderBy('nombre')->get(['id', 'nombre']);
-            $stock_productos = \App\Models\StockProducto::with(['producto:id,nombre,sku,codigo_barras,codigo_qr', 'producto.codigosBarra', 'almacen:id,nombre'])->get();
             // ✅ Cargar tipos de ajuste para la tabla
             $tipos_ajuste_inventario = \App\Models\TipoAjusteInventario::where('activo', true)->orderBy('label')->get();
             return \Inertia\Inertia::render('inventario/ajuste-tabla', [
                 'almacenes' => $almacenes,
-                'stock_productos' => $stock_productos,
                 'tipos_ajuste_inventario' => $tipos_ajuste_inventario,
+                // Almacén donde se registran los ajustes (procesarAjustesInventario usa el de la empresa)
+                'almacen_empresa_id' => auth()->user()->empresa->almacen_id ?? null,
             ]);
         })->middleware('permission:inventario.ajuste.form')->name('ajuste-tabla.form');
         Route::get('ajuste-masivo', [\App\Http\Controllers\InventarioController::class, 'ajusteMasivoForm'])->middleware('permission:inventario.ajuste.form')->name('ajuste-masivo.form');
@@ -1305,6 +1310,18 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
     });
 
     // ==========================================
+    // 💵 INGRESOS (manuales de caja)
+    // ==========================================
+    Route::prefix('ingresos')->name('ingresos.')->middleware('permission:ingresos.index')->group(function () {
+        Route::get('/', [\App\Http\Controllers\IngresosController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\IngresosController::class, 'create'])->name('create')->middleware('permission:ingresos.create');
+        Route::post('/', [\App\Http\Controllers\IngresosController::class, 'store'])->name('store')->middleware('permission:ingresos.create');
+        Route::post('{ingreso}/anular', [\App\Http\Controllers\IngresosController::class, 'anular'])->name('anular')->middleware('permission:ingresos.create')->where('ingreso', '[0-9]+');
+        Route::get('{ingreso}/imprimir', [\App\Http\Controllers\IngresosController::class, 'imprimir'])->name('imprimir')->where('ingreso', '[0-9]+');
+        Route::get('{ingreso}', [\App\Http\Controllers\IngresosController::class, 'show'])->name('show')->where('ingreso', '[0-9]+');
+    });
+
+    // ==========================================
     // 📦 PRÉSTAMOS - DASHBOARD, STOCK Y ALERTAS
     // ==========================================
     Route::prefix('prestamos')->name('prestamos.')->group(function () {
@@ -1316,6 +1333,8 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
 
     // ✨ NUEVO: Notificaciones Recurrentes
     // Imágenes de notificaciones (antes del resource para no chocar con notificaciones/{id})
+    // Productos y combos que se pueden promocionar en notificaciones y banners
+    Route::get('notificaciones/productos-promocion', [\App\Http\Controllers\ProductoPromocionController::class, 'buscar'])->name('notificaciones.productos-promocion');
     Route::get('notificaciones/imagenes', [\App\Http\Controllers\NotificacionRecurrenteController::class, 'listarImagenes'])->name('notificaciones.imagenes.index');
     Route::post('notificaciones/imagenes', [\App\Http\Controllers\NotificacionRecurrenteController::class, 'subirImagen'])->name('notificaciones.imagenes.store');
     Route::resource('notificaciones', \App\Http\Controllers\NotificacionRecurrenteController::class);

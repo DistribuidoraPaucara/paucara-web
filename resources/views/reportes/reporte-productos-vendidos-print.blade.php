@@ -13,7 +13,7 @@
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-size: 11px;
+            font-size: 13px;
             line-height: 1.4;
             color: #333;
         }
@@ -32,12 +32,12 @@
         }
 
         .header h1 {
-            font-size: 18px;
+            font-size: 20px;
             margin-bottom: 5px;
         }
 
         .header p {
-            font-size: 10px;
+            font-size: 12px;
             color: #666;
         }
 
@@ -45,7 +45,7 @@
             display: flex;
             justify-content: space-between;
             margin-bottom: 10px;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         .info-row span {
@@ -53,7 +53,7 @@
         }
 
         .section-title {
-            font-size: 13px;
+            font-size: 15px;
             font-weight: bold;
             margin-top: 20px;
             margin-bottom: 10px;
@@ -66,7 +66,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 20px;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         table thead {
@@ -98,7 +98,7 @@
             border-collapse: collapse;
             margin-top: 15px;
             margin-bottom: 15px;
-            font-size: 11px;
+            font-size: 13px;
             font-weight: bold;
         }
 
@@ -113,14 +113,14 @@
 
         .total-label {
             color: #666;
-            font-size: 8px;
+            font-size: 10px;
             margin-bottom: 2px;
             line-height: 1.2;
             display: block;
         }
 
         .total-value {
-            font-size: 12px;
+            font-size: 14px;
             color: #333;
             font-weight: bold;
             display: block;
@@ -129,7 +129,7 @@
         .footer {
             margin-top: 30px;
             text-align: center;
-            font-size: 9px;
+            font-size: 11px;
             color: #999;
             border-top: 1px solid #ddd;
             padding-top: 10px;
@@ -161,10 +161,24 @@
                 <td>
                     <span class="total-label">Cantidad Total de Productos Vendidos</span>
                     <span class="total-value">{{ number_format($totales['cantidad_total_vendida'] ?? 0, 2, ',', '.') }}</span>
+                    @if(($totales['cantidad_en_combos'] ?? 0) > 0)
+                        <span class="total-label">{{ number_format(($totales['cantidad_total_vendida'] ?? 0) - $totales['cantidad_en_combos'], 2, ',', '.') }} sueltas + {{ number_format($totales['cantidad_en_combos'], 2, ',', '.') }} en combos</span>
+                    @endif
                 </td>
                 <td>
                     <span class="total-label">Total Venta General</span>
                     <span class="total-value">Bs. {{ number_format($totales['total_venta_general'] ?? 0, 2, ',', '.') }}</span>
+                </td>
+                <td>
+                    <span class="total-label">Unidades Rechazadas</span>
+                    <span class="total-value" style="color: #be123c;">{{ number_format($rechazos['unidades'] ?? 0, 2, ',', '.') }}</span>
+                    <span class="total-label">
+                        @if(($rechazos['cantidad'] ?? 0) > 0)
+                            {{ $rechazos['cantidad'] }} {{ $rechazos['cantidad'] == 1 ? 'venta' : 'ventas' }} · Bs. {{ number_format($rechazos['monto'], 2, ',', '.') }}
+                        @else
+                            Ninguna venta rechazada
+                        @endif
+                    </span>
                 </td>
             </tr>
         </table>
@@ -176,7 +190,9 @@
                 <tr>
                     <th>Producto</th>
                     <th>Código</th>
-                    <th class="number">Cantidad</th>
+                    <th class="number">Sueltas</th>
+                    <th class="number">En combos</th>
+                    <th class="number">Total</th>
                     <th class="number">Total Venta</th>
                 </tr>
             </thead>
@@ -185,7 +201,9 @@
                 <tr>
                     <td>{{ $producto['nombre'] ?? 'N/A' }}</td>
                     <td>{{ $producto['codigo'] ?? 'N/A' }}</td>
-                    <td class="number">{{ number_format($producto['cantidad_total'] ?? 0, 2, ',', '.') }}</td>
+                    <td class="number">{{ number_format($producto['cantidad_directa'] ?? ($producto['cantidad_total'] ?? 0), 2, ',', '.') }}</td>
+                    <td class="number">{{ ($producto['cantidad_en_combos'] ?? 0) > 0 ? number_format($producto['cantidad_en_combos'], 2, ',', '.') : '—' }}</td>
+                    <td class="number"><strong>{{ number_format($producto['cantidad_total'] ?? 0, 2, ',', '.') }}</strong></td>
                     <td class="number">Bs. {{ number_format($producto['total_venta'] ?? 0, 2, ',', '.') }}</td>
                 </tr>
                 @endforeach
@@ -221,6 +239,62 @@
                     </td>
                     <td>{{ $venta['estado'] ?? 'N/A' }}</td>
                     <td class="number">Bs. {{ number_format($venta['total'] ?? 0, 2, ',', '.') }}</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+        @endif
+
+        @if (($rechazos['cantidad'] ?? 0) > 0)
+        <div class="section-title">Rechazos ({{ $rechazos['cantidad'] }}) · {{ collect($rechazos['por_tipo'])->map(fn ($t) => $t['cantidad'] . ' ' . mb_strtolower($t['label']))->implode(' · ') }}</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Venta #</th>
+                    <th>Cliente</th>
+                    <th>Chofer</th>
+                    <th>Fecha</th>
+                    <th>Motivo</th>
+                    <th class="number">Unidades</th>
+                    <th class="number">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($rechazos['ventas'] as $r)
+                <tr>
+                    <td>{{ $r['numero'] }}</td>
+                    <td>{{ $r['cliente'] ?? 'N/A' }}</td>
+                    <td>{{ $r['chofer'] ?? '—' }}</td>
+                    <td>{{ \Carbon\Carbon::parse($r['confirmado_en'])->format('d/m/Y') }}</td>
+                    <td>{{ $r['tipo_label'] }}</td>
+                    <td class="number"><strong>{{ number_format($r['unidades'], 2, ',', '.') }}</strong></td>
+                    <td class="number">Bs. {{ number_format($r['total'], 2, ',', '.') }}</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <div class="section-title">Productos Rechazados</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Producto</th>
+                    <th>Código</th>
+                    <th class="number">Sueltas</th>
+                    <th class="number">En combos</th>
+                    <th class="number">Total</th>
+                    <th class="number">Valor</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($rechazos['productos'] as $p)
+                <tr>
+                    <td>{{ $p['nombre'] ?? 'N/A' }}</td>
+                    <td>{{ $p['codigo'] ?? 'N/A' }}</td>
+                    <td class="number">{{ number_format($p['cantidad'] - $p['cantidad_en_combos'], 2, ',', '.') }}</td>
+                    <td class="number">{{ $p['cantidad_en_combos'] > 0 ? number_format($p['cantidad_en_combos'], 2, ',', '.') : '—' }}</td>
+                    <td class="number"><strong>{{ number_format($p['cantidad'], 2, ',', '.') }}</strong></td>
+                    <td class="number">Bs. {{ number_format($p['total'], 2, ',', '.') }}</td>
                 </tr>
                 @endforeach
             </tbody>

@@ -101,6 +101,8 @@ export interface VentaEntrega {
     /** Última confirmación de entrega de la venta (listado de entregas) */
     confirmacion_entrega?: {
         id?: Id;
+        /** Dinero registrado por el chofer, por medio de pago */
+        montos?: { efectivo: number; transferencia: number; otros: number };
         tipo_entrega?: 'COMPLETA' | 'CON_NOVEDAD';
         tipo_confirmacion?: string;
         tuvo_problema?: boolean;

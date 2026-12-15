@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../wayfinder'
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::index
- * @see app/Http/Controllers/ConfiguracionSitioController.php:14
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:16
  * @route '/configuracion-sitio'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::index
- * @see app/Http/Controllers/ConfiguracionSitioController.php:14
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:16
  * @route '/configuracion-sitio'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::index
- * @see app/Http/Controllers/ConfiguracionSitioController.php:14
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:16
  * @route '/configuracion-sitio'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::index
- * @see app/Http/Controllers/ConfiguracionSitioController.php:14
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:16
  * @route '/configuracion-sitio'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::index
- * @see app/Http/Controllers/ConfiguracionSitioController.php:14
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:16
  * @route '/configuracion-sitio'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::index
- * @see app/Http/Controllers/ConfiguracionSitioController.php:14
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:16
  * @route '/configuracion-sitio'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::index
- * @see app/Http/Controllers/ConfiguracionSitioController.php:14
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:16
  * @route '/configuracion-sitio'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::edit
- * @see app/Http/Controllers/ConfiguracionSitioController.php:21
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:22
  * @route '/configuracion-sitio/editar'
  */
 export const edit = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ edit.definition = {
 
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::edit
- * @see app/Http/Controllers/ConfiguracionSitioController.php:21
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:22
  * @route '/configuracion-sitio/editar'
  */
 edit.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ edit.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::edit
- * @see app/Http/Controllers/ConfiguracionSitioController.php:21
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:22
  * @route '/configuracion-sitio/editar'
  */
 edit.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -112,7 +112,7 @@ edit.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::edit
- * @see app/Http/Controllers/ConfiguracionSitioController.php:21
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:22
  * @route '/configuracion-sitio/editar'
  */
 edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -122,7 +122,7 @@ edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::edit
- * @see app/Http/Controllers/ConfiguracionSitioController.php:21
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:22
  * @route '/configuracion-sitio/editar'
  */
     const editForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -132,7 +132,7 @@ edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::edit
- * @see app/Http/Controllers/ConfiguracionSitioController.php:21
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:22
  * @route '/configuracion-sitio/editar'
  */
         editForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -141,7 +141,7 @@ edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::edit
- * @see app/Http/Controllers/ConfiguracionSitioController.php:21
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:22
  * @route '/configuracion-sitio/editar'
  */
         editForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -157,7 +157,7 @@ edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     edit.form = editForm
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::update
- * @see app/Http/Controllers/ConfiguracionSitioController.php:28
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:50
  * @route '/configuracion-sitio'
  */
 export const update = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -172,7 +172,7 @@ update.definition = {
 
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::update
- * @see app/Http/Controllers/ConfiguracionSitioController.php:28
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:50
  * @route '/configuracion-sitio'
  */
 update.url = (options?: RouteQueryOptions) => {
@@ -181,7 +181,7 @@ update.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::update
- * @see app/Http/Controllers/ConfiguracionSitioController.php:28
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:50
  * @route '/configuracion-sitio'
  */
 update.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -191,7 +191,7 @@ update.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::update
- * @see app/Http/Controllers/ConfiguracionSitioController.php:28
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:50
  * @route '/configuracion-sitio'
  */
     const updateForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -201,7 +201,7 @@ update.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\ConfiguracionSitioController::update
- * @see app/Http/Controllers/ConfiguracionSitioController.php:28
+ * @see app/Http/Controllers/ConfiguracionSitioController.php:50
  * @route '/configuracion-sitio'
  */
         updateForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

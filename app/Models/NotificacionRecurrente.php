@@ -1,6 +1,7 @@
 <?php
 namespace App\Models;
 
+use App\Models\Concerns\PromocionaProducto;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +11,7 @@ use Spatie\Permission\Models\Role;
 
 class NotificacionRecurrente extends Model
 {
-    use HasFactory;
+    use HasFactory, PromocionaProducto;
 
     protected $table = 'notificaciones_recurrentes';
 
@@ -30,6 +31,8 @@ class NotificacionRecurrente extends Model
         'ultimo_envio',
         'usuario_id',
         'imagen_url', // ✅ NUEVO: URL de imagen
+        'producto_id',
+        'tipo_precio_id',
     ];
 
     protected function casts(): array

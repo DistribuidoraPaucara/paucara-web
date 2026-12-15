@@ -1,5 +1,5 @@
-import { Input } from '@/presentation/components/ui/input';
 import type { Frecuencia } from '@/infrastructure/services/notificaciones.service';
+import { Input } from '@/presentation/components/ui/input';
 
 // Los nombres se guardan tal cual en dias_semana; el backend los compara con o sin tilde
 export const DIAS_SEMANA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -74,16 +74,12 @@ export function FrecuenciaNotificacionInput({
                                 onClick={() => cambiarFrecuencia(f.value)}
                                 className={`rounded-md border px-2.5 py-2 text-left transition ${
                                     activa
-                                        ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                                        ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-600 dark:text-white'
                                         : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'
                                 }`}
                             >
                                 <span className="block text-xs font-semibold">{f.label}</span>
-                                <span
-                                    className={`block text-[10px] ${
-                                        activa ? 'text-slate-300 dark:text-slate-600' : 'text-slate-500 dark:text-slate-400'
-                                    }`}
-                                >
+                                <span className={`block text-[10px] ${activa ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`}>
                                     {f.ayuda}
                                 </span>
                             </button>
@@ -108,7 +104,7 @@ export function FrecuenciaNotificacionInput({
                                         onClick={() => onChange({ dias_semana: atajo.dias })}
                                         className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
                                             mismosDias(dias_semana, atajo.dias)
-                                                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                                                ? 'bg-blue-600 text-white'
                                                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                                         }`}
                                     >
@@ -131,7 +127,7 @@ export function FrecuenciaNotificacionInput({
                                     title={dia}
                                     className={`rounded-md border py-1.5 text-xs font-semibold capitalize transition disabled:cursor-default ${
                                         seleccionado
-                                            ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                                            ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-600 dark:text-white'
                                             : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800'
                                     } ${frecuencia === 'diario' ? 'opacity-80' : ''}`}
                                 >

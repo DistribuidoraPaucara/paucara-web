@@ -7,6 +7,8 @@ use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,7 +23,62 @@ class AuthenticatedSessionController extends Controller
         return Inertia::render('auth/login', [
             'canResetPassword' => Route::has('password.request'),
             'status' => $request->session()->get('status'),
+            'vitrina' => $this->vitrina(),
         ]);
+    }
+
+    /**
+     * Imágenes del panel visual del login: logo de la empresa, banners
+     * vigentes y, de respaldo, un mosaico de productos visibles en la app.
+     * La página es pública: solo imágenes y nombres, nunca precios ni stock.
+     * Se cachea unos minutos para que el login siga siendo rápido.
+     */
+    private function vitrina(): array
+    {
+        try {
+            return Cache::remember('login_vitrina', now()->addMinutes(10), function () {
+                $empresa = \App\Models\Empresa::principal();
+
+                $banners = \App\Models\BannerPublicitario::vigentes()
+                    ->orderBy('orden')
+                    ->limit(5)
+                    ->get(['id', 'titulo', 'descripcion', 'imagen'])
+                    ->map(fn ($b) => [
+                        'titulo' => $b->titulo,
+                        'descripcion' => $b->descripcion,
+                        'imagen' => '/storage/' . ltrim($b->imagen, '/'),
+                    ])
+                    ->values();
+
+                // El mosaico solo hace falta si no hay banners
+                $productos = $banners->isEmpty()
+                    ? \App\Models\Producto::query()
+                        ->where('activo', true)
+                        ->where('visible_app', true)
+                        ->whereHas('imagenes')
+                        ->with(['imagenes' => fn ($q) => $q->orderByDesc('es_principal')->orderBy('orden')])
+                        ->inRandomOrder()
+                        ->limit(18)
+                        ->get(['id', 'nombre'])
+                        ->map(fn ($p) => ['nombre' => $p->nombre, 'imagen' => $p->imagenes->first()?->url])
+                        ->filter(fn ($p) => $p['imagen'])
+                        ->values()
+                    : collect();
+
+                return [
+                    'empresa' => $empresa?->nombre_comercial ?: $empresa?->razon_social,
+                    'logo' => $empresa?->getLogoUrl('principal'),
+                    'logo_compacto' => $empresa?->getLogoUrl('compacto'),
+                    'banners' => $banners->all(),
+                    'productos' => $productos->all(),
+                ];
+            });
+        } catch (\Throwable $e) {
+            // El login nunca debe fallar por las imágenes
+            Log::warning('No se pudo armar la vitrina del login', ['error' => $e->getMessage()]);
+
+            return ['empresa' => null, 'logo' => null, 'logo_compacto' => null, 'banners' => [], 'productos' => []];
+        }
     }
 
     /**

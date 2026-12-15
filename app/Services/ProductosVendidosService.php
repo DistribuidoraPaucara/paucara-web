@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Reportes\ExpansorCombos;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -46,18 +47,18 @@ class ProductosVendidosService
                 ];
             }
 
-            // ✅ QUERY 1: Productos DIRECTOS en ventas APROBADAS
-            $productosDirectos = DB::table('ventas')
+            // ✅ (2026-12-08) Unidades físicas: los combos se expanden en sus componentes
+            // (misma selección que se guarda en la venta) y su monto se reparte entre ellos.
+            $lineasQuery = DB::table('ventas')
                 ->join('detalle_ventas', 'ventas.id', '=', 'detalle_ventas.venta_id')
                 ->join('productos', 'detalle_ventas.producto_id', '=', 'productos.id')
                 ->select(
-                    'productos.id',
-                    'productos.nombre as producto_nombre',
-                    'productos.sku as producto_codigo',
-                    DB::raw('SUM(CAST(detalle_ventas.cantidad AS DECIMAL(15,2))) as cantidad_total'),
-                    DB::raw('AVG(CAST(detalle_ventas.precio_unitario AS DECIMAL(15,2))) as precio_promedio'),
-                    DB::raw('SUM(CAST(detalle_ventas.subtotal AS DECIMAL(15,2))) as total_venta'),
-                    'ventas.preventista_id'
+                    'detalle_ventas.producto_id',
+                    'detalle_ventas.cantidad',
+                    'detalle_ventas.subtotal',
+                    'detalle_ventas.combo_items_seleccionados',
+                    'productos.nombre',
+                    'productos.sku'
                 )
                 ->where('ventas.estado_documento_id', $estadoAprobadoId)
                 ->whereNotNull('ventas.preventista_id')
@@ -65,97 +66,57 @@ class ProductosVendidosService
                 ->whereDate('ventas.created_at', '<=', $fechaHasta);
 
             if ($preventistaId) {
-                $productosDirectos->where('ventas.preventista_id', $preventistaId);
+                $lineasQuery->where('ventas.preventista_id', $preventistaId);
             }
 
             if ($clienteId) {
-                $productosDirectos->where('ventas.cliente_id', $clienteId);
+                $lineasQuery->where('ventas.cliente_id', $clienteId);
             }
 
-            $productosDirectos = $productosDirectos
-                ->groupBy('productos.id', 'productos.nombre', 'productos.sku', 'ventas.preventista_id')
-                ->get();
+            $lineas = $lineasQuery->get();
+            $expansor = new ExpansorCombos($lineas->pluck('producto_id'));
 
-            // ✅ QUERY 2: Productos DENTRO DE COMBOS en ventas APROBADAS
-            // Cuando se vende un combo, los productos dentro también se cuentan
-            // cantidad_producto = cantidad_combo * cantidad_en_combo_items
-            $productosEnCombos = DB::table('ventas')
-                ->join('detalle_ventas', 'ventas.id', '=', 'detalle_ventas.venta_id')
-                ->join('combo_items', 'detalle_ventas.producto_id', '=', 'combo_items.combo_id')
-                ->join('productos', 'combo_items.producto_id', '=', 'productos.id')
-                ->select(
-                    'productos.id',
-                    'productos.nombre as producto_nombre',
-                    'productos.sku as producto_codigo',
-                    DB::raw('SUM(CAST(detalle_ventas.cantidad AS DECIMAL(15,2)) * CAST(combo_items.cantidad AS DECIMAL(15,2))) as cantidad_total'),
-                    DB::raw('AVG(CAST(combo_items.precio_unitario AS DECIMAL(15,2))) as precio_promedio'),
-                    DB::raw('SUM(CAST(detalle_ventas.cantidad AS DECIMAL(15,2)) * CAST(combo_items.cantidad AS DECIMAL(15,2)) * CAST(combo_items.precio_unitario AS DECIMAL(15,2))) as total_venta'),
-                    'ventas.preventista_id'
-                )
-                ->where('ventas.estado_documento_id', $estadoAprobadoId)
-                ->whereNotNull('ventas.preventista_id')
-                ->whereDate('ventas.created_at', '>=', $fechaDesde)
-                ->whereDate('ventas.created_at', '<=', $fechaHasta);
+            $acumulado = [];
+            $nombres = [];
+            foreach ($lineas as $linea) {
+                $nombres[$linea->producto_id] = ['nombre' => $linea->nombre, 'sku' => $linea->sku];
 
-            if ($preventistaId) {
-                $productosEnCombos->where('ventas.preventista_id', $preventistaId);
-            }
-
-            if ($clienteId) {
-                $productosEnCombos->where('ventas.cliente_id', $clienteId);
-            }
-
-            $productosEnCombos = $productosEnCombos
-                ->groupBy('productos.id', 'productos.nombre', 'productos.sku', 'ventas.preventista_id')
-                ->get();
-
-            // ✅ COMBINAR: Productos directos + productos en combos
-            $productosCombinados = collect();
-
-            foreach ($productosDirectos as $item) {
-                $productosCombinados->push([
-                    'id' => $item->id,
-                    'nombre' => $item->producto_nombre,
-                    'codigo' => $item->producto_codigo,
-                    'cantidad_total' => (float) $item->cantidad_total,
-                    'precio_promedio' => (float) $item->precio_promedio,
-                    'total_venta' => (float) $item->total_venta,
-                    'preventista_id' => $item->preventista_id,
-                ]);
-            }
-
-            foreach ($productosEnCombos as $item) {
-                $existe = $productosCombinados->firstWhere('id', $item->id);
-                if ($existe) {
-                    // Si el producto ya existe (fue vendido directo), sumar cantidades
-                    $existe['cantidad_total'] += (float) $item->cantidad_total;
-                    $existe['total_venta'] += (float) $item->total_venta;
-                    // Recalcular precio promedio ponderado
-                    $cantidadTotal = $existe['cantidad_total'];
-                    $existe['precio_promedio'] = $cantidadTotal > 0 ? $existe['total_venta'] / $cantidadTotal : 0;
-                } else {
-                    // Si no existe, agregarlo
-                    $productosCombinados->push([
-                        'id' => $item->id,
-                        'nombre' => $item->producto_nombre,
-                        'codigo' => $item->producto_codigo,
-                        'cantidad_total' => (float) $item->cantidad_total,
-                        'precio_promedio' => (float) $item->precio_promedio,
-                        'total_venta' => (float) $item->total_venta,
-                        'preventista_id' => $item->preventista_id,
-                    ]);
+                foreach ($expansor->expandir((int) $linea->producto_id, (float) $linea->cantidad, (float) $linea->subtotal, $linea->combo_items_seleccionados) as $parte) {
+                    $id = $parte['producto_id'];
+                    $acumulado[$id] ??= ['cantidad_total' => 0.0, 'cantidad_directa' => 0.0, 'cantidad_en_combos' => 0.0, 'total_venta' => 0.0];
+                    $acumulado[$id]['cantidad_total'] += $parte['cantidad'];
+                    $acumulado[$id]['total_venta'] += $parte['subtotal'];
+                    $acumulado[$id][$parte['combo_id'] ? 'cantidad_en_combos' : 'cantidad_directa'] += $parte['cantidad'];
                 }
             }
 
-            $productos = $productosCombinados->sortBy('nombre')->values();
+            $expansor->cargarNombres(array_keys(array_diff_key($acumulado, $nombres)));
+
+            $productos = collect($acumulado)->map(function ($a, $id) use ($nombres, $expansor, $preventistaId) {
+                $info = $nombres[$id] ?? $expansor->producto($id) ?? ['nombre' => "Producto #{$id}", 'sku' => null];
+
+                return [
+                    'id' => $id,
+                    'nombre' => $info['nombre'],
+                    'codigo' => $info['sku'],
+                    'cantidad_total' => round($a['cantidad_total'], 2),
+                    'cantidad_directa' => round($a['cantidad_directa'], 2),
+                    'cantidad_en_combos' => round($a['cantidad_en_combos'], 2),
+                    'precio_promedio' => $a['cantidad_total'] > 0 ? round($a['total_venta'] / $a['cantidad_total'], 2) : 0,
+                    'total_venta' => round($a['total_venta'], 2),
+                    'preventista_id' => $preventistaId, // consolidado por producto; null = todos
+                ];
+            })->sortBy('nombre')->values();
 
             // Calcular totales consolidados
+            $cantidadTotal = (float) $productos->sum('cantidad_total');
             $totales = [
                 'cantidad_productos' => $productos->count(),
-                'cantidad_total_vendida' => (float) $productos->sum('cantidad_total'),
-                'total_venta_general' => (float) $productos->sum('total_venta'),
-                'precio_promedio_general' => $productos->count() > 0
-                    ? (float) ($productos->sum('total_venta') / $productos->sum('cantidad_total'))
+                'cantidad_total_vendida' => $cantidadTotal,
+                'cantidad_en_combos' => (float) $productos->sum('cantidad_en_combos'),
+                'total_venta_general' => round((float) $productos->sum('total_venta'), 2),
+                'precio_promedio_general' => $cantidadTotal > 0
+                    ? (float) ($productos->sum('total_venta') / $cantidadTotal)
                     : 0,
             ];
 
@@ -171,10 +132,12 @@ class ProductosVendidosService
                     'ventas.created_at as fecha_venta',
                     'estados_documento.codigo as estado_codigo',
                     DB::raw("COALESCE(estados_logistica.codigo, 'SIN_ENTREGA') as estado_entrega"),
-                    'ventas.preventista_id'
+                    'ventas.preventista_id',
+                    'preventistas.name as preventista_nombre'
                 )
                 ->join('clientes', 'ventas.cliente_id', '=', 'clientes.id')
                 ->join('users', 'ventas.usuario_id', '=', 'users.id')
+                ->leftJoin('users as preventistas', 'ventas.preventista_id', '=', 'preventistas.id')
                 ->join('estados_documento', 'ventas.estado_documento_id', '=', 'estados_documento.id')
                 ->leftJoin('proformas', 'ventas.proforma_id', '=', 'proformas.id')
                 ->leftJoin('entregas', 'ventas.entrega_id', '=', 'entregas.id')
@@ -209,6 +172,7 @@ class ProductosVendidosService
                         'estado' => $item->estado_codigo,
                         'estado_entrega' => $item->estado_entrega,
                         'preventista_id' => $item->preventista_id,
+                        'preventista' => $item->preventista_nombre,
                     ];
                 });
 
@@ -223,6 +187,7 @@ class ProductosVendidosService
                     'preventista_id' => $preventistaId,
                     'cliente_id' => $clienteId,
                 ],
+                'rechazos' => self::obtenerRechazos($fechaDesde, $fechaHasta, $preventistaId, $clienteId),
             ];
 
         } catch (\Exception $e) {
@@ -240,5 +205,127 @@ class ProductosVendidosService
                 'totales' => [],
             ];
         }
+    }
+
+    private const TIPOS_SIN_ENTREGA = [
+        'RECHAZADO' => 'Rechazo total',
+        'CLIENTE_CERRADO' => 'Cliente cerrado',
+        'NO_CONTACTADO' => 'No contactado',
+    ];
+
+    /**
+     * Ventas del preventista que el chofer no pudo entregar (rechazo total, cliente cerrado, no contactado).
+     *
+     * Mismo criterio que el reporte de entregas por chofer: cuenta la última confirmación del chofer por venta,
+     * sin las confirmaciones RECHAZADO que el sistema crea al anular una venta ("ANULACIÓN DE VENTA…").
+     * Las ventas rechazadas suelen quedar anuladas, así que no suman en lo vendido.
+     * Las cantidades son unidades físicas (combos expandidos en sus componentes).
+     */
+    private static function obtenerRechazos($fechaDesde, $fechaHasta, ?int $preventistaId, ?int $clienteId): array
+    {
+        $ventas = \App\Models\Venta::query()
+            ->whereNotNull('preventista_id')
+            ->whereDate('created_at', '>=', $fechaDesde)
+            ->whereDate('created_at', '<=', $fechaHasta)
+            ->when($preventistaId, fn ($q) => $q->where('preventista_id', $preventistaId))
+            ->when($clienteId, fn ($q) => $q->where('cliente_id', $clienteId))
+            ->whereHas('confirmaciones', fn ($q) => $q->whereIn('tipo_confirmacion', array_keys(self::TIPOS_SIN_ENTREGA)))
+            ->with([
+                'cliente:id,nombre,nit',
+                'preventista:id,name',
+                'estadoDocumento:id,codigo',
+                'detalles:id,venta_id,producto_id,cantidad,subtotal,combo_items_seleccionados',
+                'detalles.producto:id,nombre,sku',
+                'confirmaciones' => fn ($q) => $q
+                    ->where(fn ($w) => $w->whereNull('observaciones_logistica')
+                        ->orWhere('observaciones_logistica', 'not like', 'ANULACIÓN DE VENTA%'))
+                    ->with('confirmadoPor:id,name')
+                    ->orderByDesc('id'),
+            ])
+            ->orderByDesc('id')
+            ->get()
+            ->filter(fn ($v) => isset(self::TIPOS_SIN_ENTREGA[$v->confirmaciones->first()?->tipo_confirmacion]));
+
+        $expansor = new ExpansorCombos($ventas->flatMap(fn ($v) => $v->detalles->pluck('producto_id')));
+        $porProducto = [];
+        $nombres = [];
+
+        $filas = $ventas->map(function ($v) use ($expansor, &$porProducto, &$nombres) {
+            $conf = $v->confirmaciones->first();
+            $productos = [];
+            foreach ($v->detalles as $d) {
+                $nombres[$d->producto_id] = ['nombre' => $d->producto?->nombre, 'sku' => $d->producto?->sku];
+                foreach ($expansor->expandir((int) $d->producto_id, (float) $d->cantidad, (float) $d->subtotal, $d->combo_items_seleccionados) as $parte) {
+                    $id = $parte['producto_id'];
+                    $productos[$id] ??= ['producto_id' => $id, 'cantidad' => 0.0, 'cantidad_en_combos' => 0.0, 'subtotal' => 0.0];
+                    $productos[$id]['cantidad'] += $parte['cantidad'];
+                    $productos[$id]['subtotal'] += $parte['subtotal'];
+                    if ($parte['combo_id']) {
+                        $productos[$id]['cantidad_en_combos'] += $parte['cantidad'];
+                    }
+                    $porProducto[$id] ??= ['cantidad' => 0.0, 'cantidad_en_combos' => 0.0, 'subtotal' => 0.0];
+                    $porProducto[$id]['cantidad'] += $parte['cantidad'];
+                    $porProducto[$id]['subtotal'] += $parte['subtotal'];
+                    if ($parte['combo_id']) {
+                        $porProducto[$id]['cantidad_en_combos'] += $parte['cantidad'];
+                    }
+                }
+            }
+
+            return [
+                'venta_id' => $v->id,
+                'numero' => $v->numero,
+                'cliente' => $v->cliente?->nombre,
+                'cliente_nit' => $v->cliente?->nit,
+                'preventista' => $v->preventista?->name,
+                'chofer' => $conf->confirmadoPor?->name,
+                'fecha_venta' => $v->created_at,
+                'confirmado_en' => $conf->confirmado_en,
+                'tipo' => $conf->tipo_confirmacion,
+                'tipo_label' => self::TIPOS_SIN_ENTREGA[$conf->tipo_confirmacion],
+                'motivo' => $conf->motivo_rechazo,
+                'estado' => $v->estadoDocumento?->codigo,
+                'total' => (float) $v->total,
+                'unidades' => round(array_sum(array_column($productos, 'cantidad')), 2),
+                'productos' => array_values($productos),
+            ];
+        })->values();
+
+        $expansor->cargarNombres(array_keys(array_diff_key($porProducto, $nombres)));
+        $nombre = fn ($id) => $nombres[$id] ?? $expansor->producto($id) ?? ['nombre' => "Producto #{$id}", 'sku' => null];
+
+        // Nombres en el detalle de cada venta
+        $filas = $filas->map(function ($f) use ($nombre) {
+            $f['productos'] = collect($f['productos'])->map(fn ($p) => [
+                ...$p,
+                'nombre' => $nombre($p['producto_id'])['nombre'],
+                'codigo' => $nombre($p['producto_id'])['sku'],
+                'cantidad' => round($p['cantidad'], 2),
+                'cantidad_en_combos' => round($p['cantidad_en_combos'], 2),
+                'subtotal' => round($p['subtotal'], 2),
+            ])->sortByDesc('cantidad')->values()->all();
+
+            return $f;
+        });
+
+        $productos = collect($porProducto)->map(fn ($a, $id) => [
+            'id' => $id,
+            'nombre' => $nombre($id)['nombre'],
+            'codigo' => $nombre($id)['sku'],
+            'cantidad' => round($a['cantidad'], 2),
+            'cantidad_en_combos' => round($a['cantidad_en_combos'], 2),
+            'total' => round($a['subtotal'], 2),
+        ])->sortByDesc('cantidad')->values();
+
+        return [
+            'cantidad' => $filas->count(),
+            'unidades' => round((float) $productos->sum('cantidad'), 2),
+            'monto' => round((float) $filas->sum('total'), 2),
+            'por_tipo' => $filas->groupBy('tipo')
+                ->map(fn ($g, $tipo) => ['tipo' => $tipo, 'label' => self::TIPOS_SIN_ENTREGA[$tipo], 'cantidad' => $g->count()])
+                ->values()->all(),
+            'ventas' => $filas->all(),
+            'productos' => $productos->all(),
+        ];
     }
 }

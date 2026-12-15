@@ -155,6 +155,9 @@ class ModuloSidebar extends Model
             'title' => $this->titulo,
             'href' => $this->ruta,
             'icon' => $this->icono,
+            // Para agrupar y colorear el menú en pantalla
+            'categoria' => $this->categoria,
+            'color' => $this->color,
         ];
 
         if ($this->submodulos->isNotEmpty()) {

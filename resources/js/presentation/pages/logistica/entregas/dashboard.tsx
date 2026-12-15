@@ -90,7 +90,7 @@ export default function DashboardEntregas() {
                         <Link href="/logistica/entregas/create">
                             <Button>
                                 <Plus className="h-4 w-4 mr-2" />
-                                Nueva Entrega
+                                Nueva Entregass
                             </Button>
                         </Link>
                     }

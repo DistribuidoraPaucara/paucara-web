@@ -525,12 +525,11 @@ class AdminCajaApiController extends Controller
 
                     // Procesar cada apertura
                     foreach ($aperturasAbiertas as $apertura) {
-                        // Calcular monto esperado (usando la misma lógica que el controlador web)
-                        $montoEsperado = $apertura->monto_apertura +
-                            MovimientoCaja::where('caja_id', $apertura->caja_id)
-                                ->where('user_id', $apertura->user_id)
-                                ->whereBetween('fecha', [$apertura->fecha, now()])
-                                ->sum('monto');
+                        // ✅ ACTUALIZADO (2026-12-09): misma lógica que el cierre web (CierreCajaService):
+                        // monto esperado = SOLO efectivo (transferencias/QR se verifican aparte en el banco)
+                        $esperadoCalc = (new \App\Services\CierreCajaService())->calcularDatos($apertura)['efectivoEsperado'] ?? [];
+                        $montoEsperado = (float) ($esperadoCalc['total'] ?? 0);
+                        $montoTransferencias = round((float) ($esperadoCalc['no_efectivo']['neto'] ?? 0), 2); // Transf./QR (banco)
 
                         $montoReal = $montoEsperado;
                         $diferencia = 0;
@@ -544,6 +543,8 @@ class AdminCajaApiController extends Controller
                             'apertura_caja_id' => $apertura->id,
                             'fecha' => now(),
                             'monto_esperado' => $montoEsperado,
+                            'monto_transferencias' => $montoTransferencias,
+                            'monto_total_esperado' => round($montoEsperado + $montoTransferencias, 2),
                             'monto_real' => $montoReal,
                             'diferencia' => $diferencia,
                             'observaciones' => 'Cierre automático diario general (API)',

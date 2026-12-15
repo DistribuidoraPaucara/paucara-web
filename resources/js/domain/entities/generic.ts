@@ -30,6 +30,8 @@ export interface ModuleConfig<T extends BaseEntity, F extends BaseFormData> {
   // Display configuration
   displayName: string;
   description: string;
+  // Icono del módulo en el encabezado del listado y del formulario (opcional)
+  icon?: import('lucide-react').LucideIcon;
 
   // Table configuration
   tableColumns: TableColumn<T>[];

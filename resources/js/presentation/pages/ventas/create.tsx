@@ -7,7 +7,7 @@ import { OutputSelectionModal } from '@/presentation/components/impresion/Output
 import { UbicacionesMultiplesModal } from '@/presentation/pages/logistica/entregas/components/UbicacionesMultiplesModal'; // ✅ NUEVO (2026-08-26): Modal de mapa
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { AlertCircle, Check, Eraser, Loader2, MapPin, Package, Store, Truck, User, Wallet } from 'lucide-react';
+import { AlertCircle, Check, Loader2, MapPin, Store, Truck, User, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Importar componentes y hooks adicionales
 import { useClienteSearch } from '@/infrastructure/hooks/use-api-search';
@@ -85,7 +85,6 @@ export default function VentaForm() {
     const isDuplicando = !venta && Boolean(venta_duplicar);
     // Fuente de datos iniciales: venta existente (edición) o copia (duplicar)
     const ventaBase = venta ?? venta_duplicar;
-    const isFarmacia = Boolean(es_farmacia);
     const { shouldShowBanner } = useCajaWarning();
 
     // ✅ DEBUG: Detectar cambios en es_farmacia y logistica_envios
@@ -320,67 +319,36 @@ export default function VentaForm() {
     const [pagos, setPagos] = useState<Pago[]>([]);
 
     // ✅ NUEVO (2026-05-02): Estados para desglose de pago (Efectivo + Transferencia/QR)
-    const [montoEfectivo, setMontoEfectivo] = useState<number | ''>('');
+    // Cobro desglosado (efectivo + transferencia/QR) para todas las empresas
+    const [montoEfectivo, setMontoEfectivo] = useState<number | ''>(Number(ventaBase?.monto_pagado_inicial) > 0 ? Number(ventaBase?.monto_pagado_inicial) : '');
     const [montoTransferencia, setMontoTransferencia] = useState<number | ''>('');
 
-    // ✅ NUEVO (2026-05-03): Auto-seleccionar tipo de pago y actualizar monto_pagado_inicial basado en montos de pago
+    // A crédito no se cobra en el momento: se limpian los montos ingresados
     useEffect(() => {
-        // ✅ NUEVO: Solo ejecutar este efecto en modo farmacia (desglose de pagos)
-        if (!isFarmacia) return;
+        if (tipos_pago?.find((t: TipoPago) => t.id === data.tipo_pago_id)?.codigo === 'CREDITO') {
+            setMontoEfectivo('');
+            setMontoTransferencia('');
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data.tipo_pago_id]);
 
+    // Tipo de pago y monto pagado a partir del desglose efectivo / transferencia
+    useEffect(() => {
         const efectivo = Number(montoEfectivo) || 0;
         const transferencia = Number(montoTransferencia) || 0;
         const totalPagado = efectivo + transferencia;
 
-        let tipoPagoIdAutomatico: number | null = null;
-
-        if (efectivo > 0 && transferencia > 0) {
-            // Ambos montos: MIXTO (id=4)
-            tipoPagoIdAutomatico = 4;
-        } else if (efectivo > 0) {
-            // Solo efectivo: EFECTIVO (id=1)
-            tipoPagoIdAutomatico = 1;
-        } else if (transferencia > 0) {
-            // Solo transferencia: TRANSFERENCIA/QR (id=2)
-            tipoPagoIdAutomatico = 2;
+        // Solo un medio: se elige solo. Con los dos se respeta el tipo elegido
+        // (no hay tipo "mixto"; el id 4 es Tarjeta). El crédito no se toca.
+        const codigoActual = tipos_pago?.find((t: TipoPago) => t.id === data.tipo_pago_id)?.codigo;
+        if (codigoActual !== 'CREDITO') {
+            const automatico = efectivo > 0 && transferencia === 0 ? 1 : transferencia > 0 && efectivo === 0 ? 2 : null;
+            if (automatico !== null && automatico !== data.tipo_pago_id) setData('tipo_pago_id', automatico);
         }
 
-        // Actualizar tipo de pago si hay cambio
-        if (tipoPagoIdAutomatico !== null && tipoPagoIdAutomatico !== data.tipo_pago_id) {
-            setData('tipo_pago_id', tipoPagoIdAutomatico);
-
-            console.log('💳 [VentaForm] Tipo de pago detectado automáticamente:', {
-                efectivo,
-                transferencia,
-                tipo_pago_id: tipoPagoIdAutomatico,
-                tipo_pago_nombre:
-                    tipoPagoIdAutomatico === 1
-                        ? 'EFECTIVO'
-                        : tipoPagoIdAutomatico === 2
-                          ? 'TRANSFERENCIA/QR'
-                          : tipoPagoIdAutomatico === 4
-                            ? 'MIXTO'
-                            : 'OTRO',
-            });
-        }
-
-        // ✅ NUEVO (2026-05-03): Actualizar monto_pagado_inicial con la suma de pagos desglosados
-        if (totalPagado > 0) {
-            setData('monto_pagado_inicial', totalPagado);
-
-            console.log('💰 [VentaForm] Monto pagado (desglose) actualizado:', {
-                efectivo,
-                transferencia,
-                total_pagado: totalPagado,
-                cambio: totalPagado - data.total,
-            });
-        } else if (totalPagado === 0 && data.monto_pagado_inicial > 0) {
-            // Si ambos inputs se vacían, resetear monto_pagado_inicial a 0
-            setData('monto_pagado_inicial', 0);
-
-            console.log('💰 [VentaForm] Monto pagado reseteado (inputs vacíos)');
-        }
-    }, [isFarmacia, montoEfectivo, montoTransferencia, data.monto_pagado_inicial]);
+        if (totalPagado !== Number(data.monto_pagado_inicial || 0)) setData('monto_pagado_inicial', totalPagado);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [montoEfectivo, montoTransferencia, data.monto_pagado_inicial]);
 
     // ✅ NUEVO (2026-08-26): Setear politica_pago = CONTRA_ENTREGA cuando requiere_envio = true
     const politicaPagoAnteriorRef = useRef<string | null>(null);
@@ -1191,22 +1159,22 @@ export default function VentaForm() {
 
     // ✅ NUEVO: Función para limpiar manualmente el borrador de localStorage
     // Limpiar borrador: pide confirmación con el diálogo de la app (sin alert) y recarga el formulario desde cero
-    const limpiarBorrador = async () => {
-        const confirmado = await NotificationService.confirm('¿Deseas limpiar el borrador? Esta acción no se puede deshacer.', {
-            confirmText: 'Limpiar',
-            cancelText: 'Cancelar',
-        });
-        if (!confirmado) return;
-
-        try {
-            localStorage.removeItem('venta-create-draft');
-            NotificationService.success('Borrador de venta eliminado');
-            // Recargar la pantalla en limpio: detalles, cliente general y precios se inicializan como al abrirla
-            router.visit('/ventas/create', { replace: true });
-        } catch (error) {
-            console.error('Error limpiando borrador:', error);
-            NotificationService.error('Error al limpiar el borrador');
+    // Cancelar = descartar la venta en curso: se borra el borrador y se vuelve a la lista
+    const cancelarVenta = async () => {
+        const hayDatos = detallesWithProducts.length > 0 || Number(data.descuento) > 0 || Number(montoEfectivo) > 0 || Number(montoTransferencia) > 0;
+        if (hayDatos) {
+            const confirmado = await NotificationService.confirm(
+                isEditing ? '¿Salir sin guardar los cambios?' : '¿Descartar esta venta? Se borrarán los productos cargados.',
+                { confirmText: isEditing ? 'Salir' : 'Descartar', cancelText: 'Seguir editando' },
+            );
+            if (!confirmado) return;
         }
+        if (!isEditing && !isDuplicando) {
+            // Evitar que el autoguardado pendiente vuelva a escribir el borrador
+            if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
+            localStorage.removeItem('venta-create-draft');
+        }
+        router.visit('/ventas');
     };
 
     // ✅ NUEVO (2026-05-08): Verificar si es farmacia y todos los productos permiten venta sin stock
@@ -1339,62 +1307,13 @@ export default function VentaForm() {
             }),
         };
 
-        // ✅ NUEVO (2026-05-03): Preparar pagos según es_farmacia
-        const pagosAEnviar = [];
-
-        if (es_farmacia) {
-            // 🏥 FARMACIA: Desglose de Efectivo + Transferencia
+        // Pagos desglosados: efectivo (id 1) y transferencia/QR (id 2). A crédito no se cobra ahora.
+        const pagosAEnviar: { tipo_pago_id: number; monto: number }[] = [];
+        if (tipoPagoSeleccionado?.codigo !== 'CREDITO') {
             const efectivo = Number(montoEfectivo) || 0;
             const transferencia = Number(montoTransferencia) || 0;
-
-            if (efectivo > 0) {
-                pagosAEnviar.push({
-                    tipo_pago_id: 1, // EFECTIVO
-                    monto: efectivo,
-                });
-            }
-
-            if (transferencia > 0) {
-                pagosAEnviar.push({
-                    tipo_pago_id: 2, // TRANSFERENCIA/QR
-                    monto: transferencia,
-                });
-            }
-
-            console.log('💳 [VentaForm] Pagos desglosados (FARMACIA) a enviar:', {
-                cantidad_formas_pago: pagosAEnviar.length,
-                detalle_pagos: pagosAEnviar.map((p) => ({
-                    tipo_pago_id: p.tipo_pago_id,
-                    tipo_pago: p.tipo_pago_id === 1 ? 'EFECTIVO' : p.tipo_pago_id === 2 ? 'TRANSFERENCIA/QR' : 'OTRO',
-                    monto: p.monto,
-                })),
-                total_pagado: pagosAEnviar.reduce((sum, p) => sum + p.monto, 0),
-            });
-        } else {
-            // 🏪 NO FARMACIA: Monto único con tipo_pago_id seleccionado
-            const montoPagado = Number(data.monto_pagado_inicial) || 0;
-
-            if (montoPagado > 0 && data.tipo_pago_id) {
-                pagosAEnviar.push({
-                    tipo_pago_id: data.tipo_pago_id,
-                    monto: montoPagado,
-                });
-
-                console.log('💳 [VentaForm] Pago único (NO FARMACIA) a enviar:', {
-                    tipo_pago_id: data.tipo_pago_id,
-                    tipo_pago_nombre:
-                        data.tipo_pago_id === 1
-                            ? 'EFECTIVO'
-                            : data.tipo_pago_id === 2
-                              ? 'TRANSFERENCIA/QR'
-                              : data.tipo_pago_id === 3
-                                ? 'CRÉDITO'
-                                : data.tipo_pago_id === 4
-                                  ? 'MIXTO'
-                                  : 'OTRO',
-                    monto: montoPagado,
-                });
-            }
+            if (efectivo > 0) pagosAEnviar.push({ tipo_pago_id: 1, monto: efectivo });
+            if (transferencia > 0) pagosAEnviar.push({ tipo_pago_id: 2, monto: transferencia });
         }
 
         if (pagosAEnviar.length > 0) {
@@ -1631,19 +1550,36 @@ export default function VentaForm() {
     // ── Helpers de presentación ─────────────────────────────
     const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
     const LABEL = 'mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300';
-    const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
-    const CARD_HEAD = 'flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800';
+    const CARD = 'rounded-xl border border-t-2 border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+    const CARD_HEAD = 'flex items-center gap-2.5 border-b border-slate-200 px-4 py-2.5 dark:border-slate-800';
+    // Acento por sección: borde superior + ícono (mismo lenguaje que préstamos/cajas)
+    const TONO = {
+        blue: { borde: 'border-t-blue-500 dark:border-t-blue-500', icono: 'bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400' },
+        violet: { borde: 'border-t-violet-500 dark:border-t-violet-500', icono: 'bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400' },
+        indigo: { borde: 'border-t-indigo-500 dark:border-t-indigo-500', icono: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400' },
+        emerald: { borde: 'border-t-emerald-500 dark:border-t-emerald-500', icono: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400' },
+    } as const;
+    const tituloSeccion = (Icono: typeof User, titulo: string, tono: keyof typeof TONO) => (
+        <>
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${TONO[tono].icono}`}>
+                <Icono className="h-4 w-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{titulo}</h2>
+        </>
+    );
     const INPUT_NUM =
-        'h-9 w-full [appearance:textfield] rounded-md border border-slate-200 bg-white px-2.5 text-right text-sm text-slate-900 tabular-nums outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-500 dark:focus:ring-slate-800 [&::-webkit-inner-spin-button]:[appearance:none] [&::-webkit-outer-spin-button]:[appearance:none]';
+        'h-9 w-full [appearance:textfield] rounded-md border border-slate-200 bg-white px-2.5 text-right text-sm text-slate-900 tabular-nums outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 [&::-webkit-inner-spin-button]:[appearance:none] [&::-webkit-outer-spin-button]:[appearance:none]';
+    // Entrada compacta para la barra inferior (descuento / montos)
+    const INPUT_BARRA = INPUT_NUM.replace('h-9 w-full', 'h-8 w-28');
     const BTN =
-        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
     const fmt = (v: number) => formatCurrencyMinimalDecimals(Number(v || 0));
 
     const tipoPagoSeleccionado = tipos_pago?.find((t: TipoPago) => t.id === data.tipo_pago_id);
     const isCreditoPayment = tipoPagoSeleccionado?.codigo === 'CREDITO';
     const stockBloquea = !stockValido && !isCreditoPayment;
     const buttonDisabled = isSubmitting || detallesWithProducts.length === 0 || stockBloquea;
-    const montoPagadoTotal = es_farmacia ? Number(montoEfectivo || 0) + Number(montoTransferencia || 0) : Number(data.monto_pagado_inicial || 0);
+    const montoPagadoTotal = isCreditoPayment ? 0 : Number(montoEfectivo || 0) + Number(montoTransferencia || 0);
     const cambio = montoPagadoTotal - Number(data.total || 0);
     const faltante = !data.cliente_id
         ? 'Selecciona un cliente'
@@ -1665,7 +1601,7 @@ export default function VentaForm() {
             >
                 <Head title="Nueva venta" />
                 <div className="flex min-h-[60vh] items-center justify-center p-6">
-                    <div className={`${CARD} w-full max-w-md p-6 text-center`}>
+                    <div className={`${CARD} border-t-rose-500 dark:border-t-rose-500 w-full max-w-md p-6 text-center`}>
                         <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-rose-50 dark:bg-rose-950/40">
                             <Wallet className="h-5 w-5 text-rose-600 dark:text-rose-400" />
                         </div>
@@ -1679,7 +1615,7 @@ export default function VentaForm() {
                             </Link>
                             <Link
                                 href="/cajas"
-                                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white transition hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400"
                             >
                                 <Wallet className="h-3.5 w-3.5" /> Ir a Cajas
                             </Link>
@@ -1707,11 +1643,7 @@ export default function VentaForm() {
                 {shouldShowBanner && <AlertSinCaja onAbrir={() => router.visit('/cajas')} onVerCajas={() => router.visit('/cajas')} />}
 
                 {/* Cliente y pago */}
-                <section className={`${CARD} relative z-20`}>
-                    <div className={CARD_HEAD}>
-                        <User className="h-4 w-4 text-slate-400" />
-                        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Cliente y pago</h2>
-                    </div>
+                <section className={`${CARD} ${TONO.blue.borde} relative z-20`}>
                     <div className="grid grid-cols-1 items-center gap-4 p-4 md:grid-cols-12">
                         <div className="md:col-span-6">
                             <InputSearch
@@ -1790,8 +1722,8 @@ export default function VentaForm() {
                                                 }}
                                                 className={`inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded text-xs font-medium transition ${
                                                     activo
-                                                        ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-700'
-                                                        : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                                                        ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-200 dark:bg-slate-800 dark:text-blue-300 dark:ring-blue-900'
+                                                        : 'text-slate-500 hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300'
                                                 }`}
                                             >
                                                 <Icono className="h-3.5 w-3.5" />
@@ -1807,11 +1739,8 @@ export default function VentaForm() {
 
                 {/* Entrega */}
                 {logistica_envios && data.requiere_envio && (
-                    <section className={`${CARD} relative z-10`}>
-                        <div className={CARD_HEAD}>
-                            <Truck className="h-4 w-4 text-slate-400" />
-                            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Entrega</h2>
-                        </div>
+                    <section className={`${CARD} ${TONO.violet.borde} relative z-10`}>
+                        <div className={CARD_HEAD}>{tituloSeccion(Truck, 'Entrega', 'violet')}</div>
                         <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
                             <div>
                                 <label className={LABEL} htmlFor="preventista_id">
@@ -1826,7 +1755,7 @@ export default function VentaForm() {
                                         id="preventista_id"
                                         value={data.preventista_id || ''}
                                         onChange={(e) => setData('preventista_id', e.target.value ? Number(e.target.value) : null)}
-                                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-slate-800"
+                                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400"
                                     >
                                         <option value="">Sin preventista</option>
                                         {preventistas.map((prev) => (
@@ -1869,16 +1798,16 @@ export default function VentaForm() {
                                                         onClick={() => setData('direccion_cliente_id', dir.id)}
                                                         className={`flex min-w-0 flex-1 items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
                                                             seleccionada
-                                                                ? 'border-slate-900 bg-slate-50 dark:border-slate-200 dark:bg-slate-800'
-                                                                : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
+                                                                ? 'border-blue-500 bg-blue-50/70 dark:border-blue-500 dark:bg-blue-950/30'
+                                                                : 'border-slate-200 hover:border-blue-300 dark:border-slate-700 dark:hover:border-blue-800'
                                                         }`}
                                                     >
                                                         <span
                                                             className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
-                                                                seleccionada ? 'border-slate-900 dark:border-white' : 'border-slate-300 dark:border-slate-600'
+                                                                seleccionada ? 'border-blue-600 dark:border-blue-400' : 'border-slate-300 dark:border-slate-600'
                                                             }`}
                                                         >
-                                                            {seleccionada && <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" />}
+                                                            {seleccionada && <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />}
                                                         </span>
                                                         <span className="min-w-0">
                                                             <span className="flex items-center gap-1.5">
@@ -1886,7 +1815,7 @@ export default function VentaForm() {
                                                                     {dir.observaciones || dir.direccion}
                                                                 </span>
                                                                 {dir.es_principal && (
-                                                                    <span className="shrink-0 rounded bg-emerald-50 px-1 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                                    <span className="shrink-0 rounded bg-emerald-50 px-1 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-600/20 ring-inset dark:bg-emerald-950/40 dark:text-emerald-300">
                                                                         Principal
                                                                     </span>
                                                                 )}
@@ -1904,7 +1833,7 @@ export default function VentaForm() {
                                                             onClick={() => setShowMapaUbicacion(true)}
                                                             title="Ver ubicación en el mapa"
                                                             aria-label="Ver ubicación en el mapa"
-                                                            className="inline-flex w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                                                            className="inline-flex w-8 shrink-0 items-center justify-center rounded-lg border border-blue-200 text-blue-600 transition hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300 dark:hover:bg-blue-950/40"
                                                         >
                                                             <MapPin className="h-3.5 w-3.5" />
                                                         </button>
@@ -1924,19 +1853,7 @@ export default function VentaForm() {
                 )}
 
                 {/* Productos */}
-                <section className={CARD}>
-                    <div className={CARD_HEAD}>
-                        <Package className="h-4 w-4 text-slate-400" />
-                        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Productos</h2>
-                        <span className="rounded bg-slate-100 px-1.5 text-[11px] font-medium text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
-                            {detallesWithProducts.length}
-                        </span>
-                        {precioRango.loading && (
-                            <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Recalculando precios…
-                            </span>
-                        )}
-                    </div>
+                <section className={`${CARD} ${TONO.indigo.borde}`}>
                     <div className="p-2">
                         <ProductosTable
                             productos={productosSeguro}
@@ -1967,172 +1884,118 @@ export default function VentaForm() {
                     </div>
                 </section>
 
-                {/* Cobro */}
-                {detallesWithProducts.length > 0 && (
-                    <section className={CARD}>
-                        <div className={CARD_HEAD}>
-                            <Wallet className="h-4 w-4 text-slate-400" />
-                            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Cobro</h2>
-                        </div>
-                        <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-12">
-                            <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7 ${es_farmacia ? 'xl:grid-cols-3' : ''}`}>
-                                <div>
-                                    <label className={LABEL} htmlFor="descuento_general">
-                                        Descuento general (Bs)
-                                    </label>
-                                    <input
-                                        id="descuento_general"
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        value={data.descuento === 0 && data.descuento.toString() === '0' ? '' : data.descuento}
-                                        onChange={(e) => {
-                                            const valor = e.target.value;
-                                            const descuento = valor === '' ? 0 : parseFloat(valor);
-                                            if (!isNaN(descuento) && descuento >= 0) {
-                                                setData('descuento', descuento);
-                                                setData('total', data.subtotal - descuento);
-                                            }
-                                        }}
-                                        onWheel={(e) => e.currentTarget.blur()}
-                                        className={INPUT_NUM}
-                                        placeholder="0.00"
-                                    />
-                                </div>
+                {/* Barra de acciones fija */}
+                <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-auto border-t-2 border-t-blue-500 dark:border-t-blue-500 bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:-mb-6 md:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                        <div className="flex flex-wrap items-end gap-x-5 gap-y-2 text-xs">
+                            <div>
+                                <div className={EYEBROW}>Productos</div>
+                                <div className="font-mono text-sm leading-8 font-semibold text-indigo-700 tabular-nums dark:text-indigo-300">{detallesWithProducts.length}</div>
+                            </div>
 
-                                {es_farmacia ? (
-                                    <>
-                                        <div>
-                                            <label className={LABEL} htmlFor="monto_efectivo">
-                                                Efectivo (Bs)
-                                            </label>
-                                            <input
-                                                id="monto_efectivo"
-                                                type="number"
-                                                step="0.01"
-                                                min="0"
-                                                value={montoEfectivo}
-                                                onChange={(e) => {
-                                                    const valor = e.target.value;
-                                                    setMontoEfectivo(valor === '' ? '' : parseFloat(valor) || 0);
-                                                }}
-                                                onWheel={(e) => e.currentTarget.blur()}
-                                                disabled={isSubmitting}
-                                                className={INPUT_NUM}
-                                                placeholder="0.00"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className={LABEL} htmlFor="monto_transferencia">
-                                                Transferencia / QR (Bs)
-                                            </label>
-                                            <input
-                                                id="monto_transferencia"
-                                                type="number"
-                                                step="0.01"
-                                                min="0"
-                                                value={montoTransferencia}
-                                                onChange={(e) => {
-                                                    const valor = e.target.value;
-                                                    setMontoTransferencia(valor === '' ? '' : parseFloat(valor) || 0);
-                                                }}
-                                                onWheel={(e) => e.currentTarget.blur()}
-                                                disabled={isSubmitting}
-                                                className={INPUT_NUM}
-                                                placeholder="0.00"
-                                            />
-                                        </div>
-                                    </>
-                                ) : (
+                            {/* Cobro: se ingresa aquí mismo, en la barra que siempre está visible */}
+                            {detallesWithProducts.length > 0 && (
+                                <>
                                     <div>
-                                        <label className={LABEL} htmlFor="monto_pagado">
-                                            Monto recibido (Bs)
+                                        <label className={`${EYEBROW} block`} htmlFor="descuento_general">
+                                            Descuento
                                         </label>
                                         <input
-                                            id="monto_pagado"
+                                            id="descuento_general"
                                             type="number"
                                             step="0.01"
                                             min="0"
-                                            value={data.monto_pagado_inicial === 0 && data.monto_pagado_inicial.toString() === '0' ? '' : data.monto_pagado_inicial}
+                                            value={data.descuento === 0 && data.descuento.toString() === '0' ? '' : data.descuento}
                                             onChange={(e) => {
                                                 const valor = e.target.value;
-                                                const montoPagado = valor === '' ? 0 : parseFloat(valor);
-                                                if (!isNaN(montoPagado) && montoPagado >= 0) {
-                                                    setData('monto_pagado_inicial', montoPagado);
+                                                const descuento = valor === '' ? 0 : parseFloat(valor);
+                                                if (!isNaN(descuento) && descuento >= 0) {
+                                                    setData('descuento', descuento);
+                                                    setData('total', data.subtotal - descuento);
                                                 }
                                             }}
                                             onWheel={(e) => e.currentTarget.blur()}
-                                            className={INPUT_NUM}
+                                            className={INPUT_BARRA}
                                             placeholder="0.00"
                                         />
-                                        {Number(data.total) > 0 && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setData('monto_pagado_inicial', Number(data.total))}
-                                                className="mt-1 text-[11px] font-medium text-slate-500 hover:text-slate-900 hover:underline dark:text-slate-400 dark:hover:text-white"
-                                            >
-                                                Pago exacto ({fmt(data.total)})
-                                            </button>
-                                        )}
                                     </div>
-                                )}
-                            </div>
 
-                            <dl className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-sm lg:col-span-5 dark:bg-slate-950/50">
-                                <div className="flex justify-between">
-                                    <dt className="text-slate-500 dark:text-slate-400">Subtotal</dt>
-                                    <dd className="text-slate-900 tabular-nums dark:text-white">{fmt(data.subtotal)}</dd>
-                                </div>
-                                {data.descuento > 0 && (
-                                    <div className="flex justify-between">
-                                        <dt className="text-slate-500 dark:text-slate-400">Descuento</dt>
-                                        <dd className="text-rose-600 tabular-nums dark:text-rose-400">−{fmt(data.descuento)}</dd>
-                                    </div>
-                                )}
-                                <div className="flex items-baseline justify-between border-t border-slate-200 pt-1.5 dark:border-slate-800">
-                                    <dt className="font-medium text-slate-900 dark:text-white">Total</dt>
-                                    <dd className="text-lg font-semibold text-slate-900 tabular-nums dark:text-white">{fmt(data.total)}</dd>
-                                </div>
-                                {montoPagadoTotal > 0 && (
-                                    <>
-                                        <div className="flex justify-between">
-                                            <dt className="text-slate-500 dark:text-slate-400">Recibido</dt>
-                                            <dd className="text-slate-900 tabular-nums dark:text-white">{fmt(montoPagadoTotal)}</dd>
+                                    {isCreditoPayment ? (
+                                        <div>
+                                            <div className={EYEBROW}>Cobro</div>
+                                            <div className="text-xs leading-8 font-medium text-violet-700 dark:text-violet-300">A crédito · sin cobro ahora</div>
                                         </div>
-                                        <div className={`flex justify-between font-medium ${cambio < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                                            <dt>{cambio < 0 ? 'Falta' : 'Cambio'}</dt>
-                                            <dd className="tabular-nums">{fmt(Math.abs(cambio))}</dd>
-                                        </div>
-                                    </>
-                                )}
-                            </dl>
-                        </div>
-                    </section>
-                )}
-
-                {/* Barra de acciones fija */}
-                <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-auto border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:-mb-6 md:px-6 dark:border-slate-800 dark:bg-slate-900/95">
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                        <div className="flex items-center gap-6 text-xs">
-                            <div>
-                                <div className={EYEBROW}>Productos</div>
-                                <div className="text-sm font-semibold text-slate-900 tabular-nums dark:text-white">{detallesWithProducts.length}</div>
-                            </div>
-                            {data.descuento > 0 && (
-                                <div className="hidden sm:block">
-                                    <div className={EYEBROW}>Descuento</div>
-                                    <div className="text-sm font-medium text-rose-600 tabular-nums dark:text-rose-400">−{fmt(data.descuento)}</div>
-                                </div>
+                                    ) : (
+                                        <>
+                                            <div>
+                                                <label className={`${EYEBROW} block`} htmlFor="monto_efectivo">
+                                                    Efectivo
+                                                </label>
+                                                <div className="flex items-center gap-1">
+                                                    <input
+                                                        id="monto_efectivo"
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0"
+                                                        value={montoEfectivo}
+                                                        onChange={(e) => {
+                                                            const valor = e.target.value;
+                                                            setMontoEfectivo(valor === '' ? '' : parseFloat(valor) || 0);
+                                                        }}
+                                                        onWheel={(e) => e.currentTarget.blur()}
+                                                        disabled={isSubmitting}
+                                                        className={INPUT_BARRA}
+                                                        placeholder="0.00"
+                                                    />
+                                                    {Number(data.total) > 0 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const resto = Number(data.total) - (Number(montoTransferencia) || 0);
+                                                                setMontoEfectivo(resto > 0 ? Number(resto.toFixed(2)) : '');
+                                                            }}
+                                                            title="Completar el total en efectivo"
+                                                            className="inline-flex h-8 items-center rounded-md border border-blue-200 px-2 text-[11px] font-medium text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300 dark:hover:bg-blue-950/40"
+                                                        >
+                                                            Exacto
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label className={`${EYEBROW} block`} htmlFor="monto_transferencia">
+                                                    Transf. / QR
+                                                </label>
+                                                <input
+                                                    id="monto_transferencia"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    value={montoTransferencia}
+                                                    onChange={(e) => {
+                                                        const valor = e.target.value;
+                                                        setMontoTransferencia(valor === '' ? '' : parseFloat(valor) || 0);
+                                                    }}
+                                                    onWheel={(e) => e.currentTarget.blur()}
+                                                    disabled={isSubmitting}
+                                                    className={INPUT_BARRA}
+                                                    placeholder="0.00"
+                                                />
+                                            </div>
+                                        </>
+                                    )}
+                                </>
                             )}
-                            <div>
+
+                            <div className="border-l border-slate-200 pl-5 dark:border-slate-800">
                                 <div className={EYEBROW}>Total</div>
-                                <div className="text-lg leading-tight font-semibold text-slate-900 tabular-nums dark:text-white">{fmt(data.total)}</div>
+                                <div className="font-mono text-lg leading-8 font-bold text-blue-700 tabular-nums dark:text-blue-300">{fmt(data.total)}</div>
                             </div>
                             {montoPagadoTotal > 0 && (
-                                <div className="hidden sm:block">
+                                <div>
                                     <div className={EYEBROW}>{cambio < 0 ? 'Falta' : 'Cambio'}</div>
                                     <div
-                                        className={`text-sm font-semibold tabular-nums ${cambio < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}
+                                        className={`font-mono text-sm leading-8 font-semibold tabular-nums ${cambio < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}
                                     >
                                         {fmt(Math.abs(cambio))}
                                     </div>
@@ -2158,26 +2021,19 @@ export default function VentaForm() {
                             )}
                             <button
                                 type="button"
-                                onClick={limpiarBorrador}
-                                title="Descartar el borrador guardado en este navegador"
-                                className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                            >
-                                <Eraser className="h-4 w-4" />
-                                <span className="hidden sm:inline">Limpiar borrador</span>
-                            </button>
-                            <Link
-                                href="/ventas"
+                                onClick={cancelarVenta}
+                                title={isEditing ? 'Salir sin guardar' : 'Descartar la venta y volver a la lista'}
                                 className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                             >
                                 Cancelar
-                            </Link>
+                            </button>
                             <button
                                 type="submit"
                                 disabled={buttonDisabled}
                                 className={`inline-flex h-9 items-center gap-1.5 rounded-md px-4 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
                                     stockBloquea
                                         ? 'bg-rose-600 hover:bg-rose-700'
-                                        : 'bg-slate-900 hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'
+                                        : 'bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400'
                                 }`}
                             >
                                 {isSubmitting ? (

@@ -85,9 +85,9 @@ const TIPOS: Record<Vencimiento['tipo'], { label: string; dot: string; chip: str
     },
     entrega: {
         label: 'Entrega',
-        dot: 'bg-slate-500',
-        chip: 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-500/15 dark:text-slate-200 dark:hover:bg-slate-500/25',
-        barra: 'bg-slate-500',
+        dot: 'bg-blue-600',
+        chip: 'bg-blue-50 text-blue-800 hover:bg-blue-100 dark:bg-blue-500/15 dark:text-blue-200 dark:hover:bg-blue-500/25',
+        barra: 'bg-blue-600',
     },
 };
 
@@ -119,7 +119,7 @@ function BadgePlazo({ v }: { v: Vencimiento }) {
         d < 0
             ? [`Vencido ${Math.abs(d)}d`, 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300']
             : d === 0
-              ? ['Hoy', 'bg-rose-600 text-white']
+              ? ['Hoy', 'bg-amber-400 text-amber-950']
               : d <= 7
                 ? [`En ${d}d`, 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300']
                 : [`En ${d}d`, 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'];
@@ -131,13 +131,23 @@ function FilaAgenda({ v, mostrarFecha = false }: { v: Vencimiento; mostrarFecha?
     return (
         <Link
             href={v.link}
-            className="group flex items-stretch gap-3 rounded-lg px-2 py-2 transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
+            className="group flex items-stretch gap-3 rounded-lg px-2 py-2 transition hover:bg-blue-50/60 dark:hover:bg-slate-800/60"
         >
-            <span className={`w-0.5 shrink-0 rounded-full ${estaVencido(v) ? 'bg-rose-500' : (tipo?.barra ?? 'bg-slate-400')}`} />
+            <span className={`w-1 shrink-0 rounded-full ${estaVencido(v) ? 'bg-rose-500' : (tipo?.barra ?? 'bg-slate-400')}`} />
             <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                     <p className="truncate text-xs font-medium text-slate-900 dark:text-slate-100">{v.nombre}</p>
-                    <p className="shrink-0 text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100">{fmtBs(v.monto)}</p>
+                    <p
+                        className={`shrink-0 font-mono text-xs font-semibold tracking-tight tabular-nums ${
+                            estaVencido(v)
+                                ? 'text-rose-700 dark:text-rose-300'
+                                : estaCerrado(v)
+                                  ? 'text-slate-400 dark:text-slate-500'
+                                  : 'text-emerald-700 dark:text-emerald-300'
+                        }`}
+                    >
+                        {fmtBs(v.monto)}
+                    </p>
                 </div>
                 <div className="mt-0.5 flex items-center justify-between gap-2">
                     <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
@@ -147,7 +157,7 @@ function FilaAgenda({ v, mostrarFecha = false }: { v: Vencimiento; mostrarFecha?
                             </span>
                         )}
                         {v.categoria}
-                        {v.referencia && <> · <span className="font-mono">{v.referencia}</span></>}
+                        {v.referencia && <> · <span className="font-mono text-blue-600 dark:text-blue-400">{v.referencia}</span></>}
                     </p>
                     <BadgePlazo v={v} />
                 </div>
@@ -207,32 +217,33 @@ export default function CalendarioVencimientosGrid({ vencimientos, mes }: Calend
         .slice(0, 5);
 
     return (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-xl border border-t-2 border-slate-200 border-t-blue-500 bg-white dark:border-slate-800 dark:border-t-blue-500 dark:bg-slate-900">
             {/* Barra superior */}
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
                 <div className="flex items-center gap-4 text-xs tabular-nums">
                     <span className="text-slate-500 dark:text-slate-400">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">{delMes.length}</span> vencimientos
+                        <span className="font-mono font-semibold text-blue-700 dark:text-blue-300">{delMes.length}</span> vencimientos
                     </span>
                     <span className="text-slate-500 dark:text-slate-400">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">{fmtBs(totalMes)}</span> en el mes
+                        <span className="font-mono font-semibold tracking-tight text-emerald-700 dark:text-emerald-300">{fmtBs(totalMes)}</span> en el mes
                     </span>
                     {vencidosMes > 0 && (
-                        <span className="text-rose-600 dark:text-rose-400">
-                            <span className="font-semibold">{vencidosMes}</span> vencidos
+                        <span className="rounded bg-rose-50 px-1.5 py-0.5 text-rose-700 ring-1 ring-rose-600/20 ring-inset dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30">
+                            <span className="font-mono font-semibold">{vencidosMes}</span> vencidos
                         </span>
                     )}
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                    {Object.entries(TIPOS).map(([k, t]) => (
-                        <span key={k} className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            <span className={`h-1.5 w-1.5 rounded-full ${t.dot}`} />
-                            {t.label}
-                            <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-300">
-                                {delMes.filter((v) => v.tipo === k).length}
+                    {Object.entries(TIPOS).map(([k, t]) => {
+                        const n = delMes.filter((v) => v.tipo === k).length;
+                        return (
+                            <span key={k} className={`flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 ${n === 0 ? 'opacity-50' : ''}`}>
+                                <span className={`h-2 w-2 rounded-full ${t.dot}`} />
+                                {t.label}
+                                <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-300">{n}</span>
                             </span>
-                        </span>
-                    ))}
+                        );
+                    })}
                     <span className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                         <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
                         Vencido
@@ -243,12 +254,12 @@ export default function CalendarioVencimientosGrid({ vencimientos, mes }: Calend
             <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
                 {/* ===== Cuadrícula del mes ===== */}
                 <div className="min-w-0">
-                    <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800">
+                    <div className="grid grid-cols-7 border-b border-blue-100 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]">
                         {DIAS_SEMANA.map((d, i) => (
                             <div
                                 key={d}
                                 className={`py-2 text-center text-[10px] font-medium uppercase tracking-wider ${
-                                    i >= 5 ? 'text-slate-400 dark:text-slate-500' : 'text-slate-500 dark:text-slate-400'
+                                    i >= 5 ? 'text-violet-500 dark:text-violet-400' : 'text-slate-500 dark:text-slate-400'
                                 }`}
                             >
                                 {d}
@@ -278,21 +289,21 @@ export default function CalendarioVencimientosGrid({ vencimientos, mes }: Calend
                                         i % 7 === 6 ? 'border-r-0' : ''
                                     } ${
                                         esSel
-                                            ? 'bg-slate-50 dark:bg-slate-800/60'
+                                            ? 'bg-blue-50/70 dark:bg-blue-500/10'
                                             : esDelMes
                                               ? finDeSemana
-                                                  ? 'bg-slate-50/40 hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/40'
-                                                  : 'bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/40'
+                                                  ? 'bg-violet-50/30 hover:bg-blue-50/40 dark:bg-slate-900 dark:hover:bg-slate-800/40'
+                                                  : 'bg-white hover:bg-blue-50/40 dark:bg-slate-900 dark:hover:bg-slate-800/40'
                                               : 'bg-slate-50/70 dark:bg-slate-950/40'
-                                    } focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100`}
+                                    } focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500`}
                                 >
-                                    {esSel && <span className="absolute inset-x-0 top-0 h-0.5 bg-slate-900 dark:bg-slate-100" />}
+                                    {esSel && <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-500" />}
 
                                     <div className="flex items-center justify-between">
                                         <span
                                             className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs tabular-nums ${
                                                 esHoy
-                                                    ? 'bg-slate-900 font-semibold text-white dark:bg-slate-100 dark:text-slate-900'
+                                                    ? 'bg-blue-600 font-semibold text-white shadow-sm shadow-blue-600/30 dark:bg-blue-500'
                                                     : esDelMes
                                                       ? 'font-medium text-slate-700 dark:text-slate-300'
                                                       : 'text-slate-300 dark:text-slate-700'
@@ -305,12 +316,12 @@ export default function CalendarioVencimientosGrid({ vencimientos, mes }: Calend
                                                 className={`rounded px-1 text-[10px] font-semibold tabular-nums ${
                                                     hayVencidos
                                                         ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
-                                                        : 'text-slate-400 dark:text-slate-500'
+                                                        : 'text-blue-700 dark:text-blue-300'
                                                 }`}
                                                 style={
                                                     hayVencidos
                                                         ? undefined
-                                                        : { backgroundColor: `rgba(100,116,139,${0.06 + intensidad * 0.16})` }
+                                                        : { backgroundColor: `rgba(59,130,246,${0.08 + intensidad * 0.22})` }
                                                 }
                                             >
                                                 {items.length}
@@ -334,7 +345,7 @@ export default function CalendarioVencimientosGrid({ vencimientos, mes }: Calend
                                             </span>
                                         ))}
                                         {items.length > MAX_CHIPS && (
-                                            <span className="px-1.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                            <span className="px-1.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
                                                 +{items.length - MAX_CHIPS} más
                                             </span>
                                         )}
@@ -359,14 +370,19 @@ export default function CalendarioVencimientosGrid({ vencimientos, mes }: Calend
 
                 {/* ===== Agenda del día ===== */}
                 <aside className="flex min-h-0 flex-col border-t border-slate-200 lg:border-l lg:border-t-0 dark:border-slate-800">
-                    <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                        <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Agenda</p>
+                    <div className="border-b border-blue-100 bg-blue-50/60 px-4 py-3 dark:border-slate-800 dark:bg-[#0e1620]">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">Agenda</p>
                         <p className="mt-0.5 text-sm font-semibold capitalize text-slate-900 dark:text-slate-100">
                             {format(parseISO(seleccionado), "EEEE d 'de' MMMM", { locale: es })}
                         </p>
                         <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
                             {delDia.length} vencimiento{delDia.length !== 1 ? 's' : ''}
-                            {delDia.length > 0 && <> · {fmtBs(totalDia)}</>}
+                            {delDia.length > 0 && (
+                                <>
+                                    {' '}
+                                    · <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">{fmtBs(totalDia)}</span>
+                                </>
+                            )}
                         </p>
                     </div>
 
@@ -386,7 +402,7 @@ export default function CalendarioVencimientosGrid({ vencimientos, mes }: Calend
 
                         {proximos.length > 0 && (
                             <div className="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-                                <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                                     Próximos
                                 </p>
                                 <div className="space-y-0.5">

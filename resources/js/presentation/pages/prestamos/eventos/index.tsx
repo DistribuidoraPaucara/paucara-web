@@ -14,6 +14,7 @@ import {
     ChevronRight,
     Eye,
     Loader2,
+    PartyPopper,
     Plus,
     Printer,
     RotateCcw,
@@ -34,13 +35,13 @@ const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 
 const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
 const LABEL = 'mb-1 block text-[13px] font-medium text-slate-600 dark:text-slate-300';
 const INPUT =
-    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark] dark:focus:ring-slate-700';
+    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark] dark:focus:border-blue-400';
 const BTN_SEC =
-    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
 const BTN_SEC_ON =
-    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-slate-100 px-3 text-[13px] font-medium text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-blue-300 bg-blue-50 px-3 text-[13px] font-medium text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-300';
 const BTN_PRI =
-    'inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white';
+    'inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[13px] font-medium text-white transition hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-600';
 const TH = 'px-3 py-2 text-left text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
 const TD = 'px-3 py-2.5 align-middle';
 const ICON_BTN = 'inline-flex h-7 w-7 items-center justify-center rounded-md transition';
@@ -61,6 +62,15 @@ const ESTADOS: Record<string, { tono: string; label: string }> = {
     CANCELADO: { tono: 'slate', label: 'Cancelado' },
 };
 
+/** Color del filtro de estado activo: el mismo tono que su etiqueta */
+const CHIP_ACTIVO: Record<string, string> = {
+    '': 'bg-blue-600 text-white shadow-sm dark:bg-blue-500',
+    ACTIVO: 'bg-sky-600 text-white shadow-sm dark:bg-sky-500',
+    PARCIALMENTE_DEVUELTO: 'bg-amber-500 text-white shadow-sm dark:bg-amber-500',
+    COMPLETAMENTE_DEVUELTO: 'bg-emerald-600 text-white shadow-sm dark:bg-emerald-500',
+    CANCELADO: 'bg-slate-600 text-white shadow-sm dark:bg-slate-500',
+};
+
 const FILTROS_ESTADO: Array<[string, string]> = [
     ['', 'Todos'],
     ['ACTIVO', 'Activos'],
@@ -71,7 +81,9 @@ const FILTROS_ESTADO: Array<[string, string]> = [
 
 function Pill({ tono, children }: { tono: string; children: ReactNode }) {
     return (
-        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[tono] ?? PILL.slate}`}>
+        <span
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[tono] ?? PILL.slate}`}
+        >
             {children}
         </span>
     );
@@ -132,12 +144,22 @@ function resumirPrestamo(p: PrestamoEvento): ResumenPrestamo {
         .forEach((dev) =>
             (dev.detalles ?? []).forEach((d: any) => {
                 const id = Number(d.prestamo_evento_detalle_id ?? d.prestamo_evento_detalle?.id ?? d.prestamoEventoDetalle?.id);
-                if (id) devueltoPorDetalle.set(id, (devueltoPorDetalle.get(id) ?? 0) + Number(d.cantidad_devuelta || 0) + Number(d.cantidad_dañada_total || 0));
+                if (id)
+                    devueltoPorDetalle.set(
+                        id,
+                        (devueltoPorDetalle.get(id) ?? 0) + Number(d.cantidad_devuelta || 0) + Number(d.cantidad_dañada_total || 0),
+                    );
             }),
         );
 
     const cancelado = p.estado === 'CANCELADO';
-    const r: ResumenPrestamo = { lineas: [], canastillas: { prestado: 0, pendiente: 0 }, embases: { prestado: 0, pendiente: 0 }, dias: null, vencido: false };
+    const r: ResumenPrestamo = {
+        lineas: [],
+        canastillas: { prestado: 0, pendiente: 0 },
+        embases: { prestado: 0, pendiente: 0 },
+        dias: null,
+        vencido: false,
+    };
 
     ((p.detalles ?? []) as any[]).forEach((d) => {
         const prestado = Number(d.cantidad_prestada || 0);
@@ -307,9 +329,17 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
             <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
                 {/* ENCABEZADO */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Préstamos a eventos</h1>
-                        <p className="text-[13px] text-slate-500 dark:text-slate-400">Canastillas y embases prestados para eventos, plazos y garantías.</p>
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white dark:bg-blue-500">
+                            <PartyPopper className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <p className={EYEBROW}>Préstamos</p>
+                            <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Préstamos a eventos</h1>
+                            <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                                Canastillas y embases prestados para eventos, plazos y garantías.
+                            </p>
+                        </div>
                     </div>
                     <div className="flex items-center gap-2">
                         <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900">
@@ -325,8 +355,8 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                     onClick={() => setVista(id)}
                                     className={`inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[13px] font-medium transition-colors ${
                                         vista === id
-                                            ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                                            ? 'bg-blue-600 text-white dark:bg-blue-500'
+                                            : 'text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-300'
                                     }`}
                                 >
                                     <Icono className="h-3.5 w-3.5" />
@@ -342,9 +372,9 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
 
                 {/* KPIs */}
                 <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-4 dark:border-slate-800 dark:bg-slate-800">
-                    <div className="bg-white p-4 dark:bg-slate-900">
+                    <div className={`border-t-2 bg-white p-4 dark:bg-slate-900 ${kpis.vencidos > 0 ? 'border-t-rose-500' : 'border-t-blue-500'}`}>
                         <p className={EYEBROW}>Préstamos abiertos</p>
-                        <p className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">{kpis.abiertos}</p>
+                        <p className="mt-1 text-2xl font-semibold text-blue-700 tabular-nums dark:text-blue-300">{kpis.abiertos}</p>
                         {kpis.vencidos > 0 ? (
                             <p className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-rose-600 dark:text-rose-400">
                                 <AlertTriangle className="h-3 w-3" />
@@ -354,23 +384,35 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                             <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Ninguno vencido</p>
                         )}
                     </div>
-                    <div className="bg-white p-4 dark:bg-slate-900">
+                    <div
+                        className={`border-t-2 bg-white p-4 dark:bg-slate-900 ${kpis.canastillas > 0 ? 'border-t-amber-500' : 'border-t-transparent'}`}
+                    >
                         <p className={EYEBROW}>Canastillas por devolver</p>
-                        <p className={`mt-1 text-2xl font-semibold tabular-nums ${kpis.canastillas > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}>
+                        <p
+                            className={`mt-1 text-2xl font-semibold tabular-nums ${kpis.canastillas > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}
+                        >
                             {kpis.canastillas}
                         </p>
                         <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">En préstamos abiertos</p>
                     </div>
-                    <div className="bg-white p-4 dark:bg-slate-900">
+                    <div className={`border-t-2 bg-white p-4 dark:bg-slate-900 ${kpis.embases > 0 ? 'border-t-violet-500' : 'border-t-transparent'}`}>
                         <p className={EYEBROW}>Embases por devolver</p>
-                        <p className={`mt-1 text-2xl font-semibold tabular-nums ${kpis.embases > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}>
+                        <p
+                            className={`mt-1 text-2xl font-semibold tabular-nums ${kpis.embases > 0 ? 'text-violet-600 dark:text-violet-400' : 'text-slate-400'}`}
+                        >
                             {kpis.embases}
                         </p>
                         <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">En préstamos abiertos</p>
                     </div>
-                    <div className="bg-white p-4 dark:bg-slate-900">
+                    <div
+                        className={`border-t-2 bg-white p-4 dark:bg-slate-900 ${kpis.garantia > 0 ? 'border-t-emerald-500' : 'border-t-transparent'}`}
+                    >
                         <p className={EYEBROW}>Garantías retenidas</p>
-                        <p className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">{bs(kpis.garantia)}</p>
+                        <p
+                            className={`mt-1 text-2xl font-semibold tabular-nums ${kpis.garantia > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400'}`}
+                        >
+                            {bs(kpis.garantia)}
+                        </p>
                         <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Se liberan al devolver</p>
                     </div>
                 </div>
@@ -388,7 +430,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                 ) : (
                     <section className={CARD}>
                         {/* BARRA DE FILTROS */}
-                        <div className="flex flex-col gap-3 border-b border-slate-200 p-3 dark:border-slate-800">
+                        <div className="flex flex-col gap-3 border-b border-slate-200 bg-blue-50/40 p-3 dark:border-slate-800 dark:bg-white/[0.02]">
                             <div className="flex flex-wrap items-center gap-2">
                                 <div className="relative min-w-56 flex-1">
                                     <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -408,7 +450,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                             onClick={() => setFiltroEstado(valor)}
                                             className={`h-8 rounded px-2.5 text-[13px] font-medium transition-colors ${
                                                 filtroEstado === valor
-                                                    ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-100 dark:ring-slate-700'
+                                                    ? (CHIP_ACTIVO[valor] ?? CHIP_ACTIVO[''])
                                                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                                             }`}
                                         >
@@ -419,7 +461,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                 <button type="button" onClick={() => setMostrarFiltros((v) => !v)} className={mostrarFiltros ? BTN_SEC_ON : BTN_SEC}>
                                     <SlidersHorizontal className="h-3.5 w-3.5" /> Más filtros
                                     {filtrosAvanzados > 0 && (
-                                        <span className="rounded-full bg-slate-900 px-1.5 text-[11px] text-white tabular-nums dark:bg-slate-100 dark:text-slate-900">
+                                        <span className="rounded-full bg-blue-600 px-1.5 text-[11px] text-white tabular-nums dark:bg-blue-500">
                                             {filtrosAvanzados}
                                         </span>
                                     )}
@@ -439,7 +481,13 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
                                     <div className="lg:col-span-2">
                                         <label className={LABEL}>Encargado</label>
-                                        <input type="text" value={encargado} onChange={(e) => setEncargado(e.target.value)} placeholder="Nombre…" className={INPUT} />
+                                        <input
+                                            type="text"
+                                            value={encargado}
+                                            onChange={(e) => setEncargado(e.target.value)}
+                                            placeholder="Nombre…"
+                                            className={INPUT}
+                                        />
                                     </div>
                                     <div className="lg:col-span-2">
                                         <label className={LABEL}>Chofer</label>
@@ -510,7 +558,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                         ) : (
                             <div className={`max-h-[70vh] overflow-auto ${loading ? 'opacity-60' : ''}`}>
                                 <table className="w-full text-[13px]">
-                                    <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
+                                    <thead className="sticky top-0 z-10 border-b border-blue-100 bg-blue-50 dark:border-slate-800 dark:bg-[#0e1620]">
                                         <tr>
                                             <th className={`${TH} w-24`}>Préstamo</th>
                                             <th className={TH}>Evento</th>
@@ -548,15 +596,15 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                             return (
                                                 <React.Fragment key={id}>
                                                     <tr
-                                                        className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 ${
+                                                        className={`cursor-pointer hover:bg-blue-50/40 dark:hover:bg-white/[0.03] ${desplegado ? 'bg-blue-50/60 dark:bg-blue-500/[0.06]' : ''} ${
                                                             p.estado === 'CANCELADO' ? 'text-slate-400 dark:text-slate-500' : ''
                                                         }`}
                                                         onClick={() => toggleExpandido(id)}
                                                     >
                                                         <td className={TD}>
-                                                            <div className="flex items-center gap-1.5 font-medium text-slate-900 dark:text-slate-100">
+                                                            <div className="flex items-center gap-1.5 font-semibold text-blue-700 tabular-nums dark:text-blue-400">
                                                                 {desplegado ? (
-                                                                    <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                                                                    <ChevronDown className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
                                                                 ) : (
                                                                     <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
                                                                 )}
@@ -564,15 +612,21 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                             </div>
                                                         </td>
                                                         <td className={`${TD} max-w-64`}>
-                                                            <p className="truncate font-medium text-slate-900 dark:text-slate-100">{p.nombre_evento || 'Sin nombre'}</p>
+                                                            <p className="truncate font-medium text-slate-900 dark:text-slate-100">
+                                                                {p.nombre_evento || 'Sin nombre'}
+                                                            </p>
                                                             <p className="truncate text-[12px] text-slate-500 dark:text-slate-400">
                                                                 {p.encargado_evento ? `Encargado: ${p.encargado_evento}` : '—'}
                                                             </p>
                                                         </td>
                                                         <td className={`${TD} max-w-48`}>
-                                                            <p className="truncate text-slate-700 dark:text-slate-300">{chofer?.name || chofer?.nombre || '—'}</p>
+                                                            <p className="truncate text-slate-700 dark:text-slate-300">
+                                                                {chofer?.name || chofer?.nombre || '—'}
+                                                            </p>
                                                             {p.vehiculo_asignado && (
-                                                                <p className="truncate font-mono text-[12px] text-slate-500 dark:text-slate-400">{p.vehiculo_asignado}</p>
+                                                                <p className="truncate font-mono text-[12px] text-slate-500 dark:text-slate-400">
+                                                                    {p.vehiculo_asignado}
+                                                                </p>
                                                             )}
                                                         </td>
                                                         <td className={`${TD} whitespace-nowrap text-slate-700 tabular-nums dark:text-slate-300`}>
@@ -581,19 +635,35 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                         <td className={`${TD} whitespace-nowrap`}>
                                                             <div className="flex items-center gap-1.5">
                                                                 <span className="text-slate-700 tabular-nums dark:text-slate-300">
-                                                                    {p.fecha_esperada_devolucion ? fmtFecha(p.fecha_esperada_devolucion) : 'Sin plazo'}
+                                                                    {p.fecha_esperada_devolucion
+                                                                        ? fmtFecha(p.fecha_esperada_devolucion)
+                                                                        : 'Sin plazo'}
                                                                 </span>
                                                                 {plazo}
                                                             </div>
                                                         </td>
                                                         <td className={`${TD} text-right`}>
-                                                            <Cantidades prestado={r.canastillas.prestado} pendiente={r.canastillas.pendiente} cerrado={!abiertoP} />
+                                                            <Cantidades
+                                                                prestado={r.canastillas.prestado}
+                                                                pendiente={r.canastillas.pendiente}
+                                                                cerrado={!abiertoP}
+                                                            />
                                                         </td>
                                                         <td className={`${TD} text-right`}>
-                                                            <Cantidades prestado={r.embases.prestado} pendiente={r.embases.pendiente} cerrado={!abiertoP} />
+                                                            <Cantidades
+                                                                prestado={r.embases.prestado}
+                                                                pendiente={r.embases.pendiente}
+                                                                cerrado={!abiertoP}
+                                                            />
                                                         </td>
-                                                        <td className={`${TD} text-right whitespace-nowrap tabular-nums`}>
-                                                            {Number(p.monto_garantia || 0) > 0 ? bs(Number(p.monto_garantia)) : <span className="text-slate-400">—</span>}
+                                                        <td
+                                                            className={`${TD} text-right whitespace-nowrap text-emerald-700 tabular-nums dark:text-emerald-400`}
+                                                        >
+                                                            {Number(p.monto_garantia || 0) > 0 ? (
+                                                                bs(Number(p.monto_garantia))
+                                                            ) : (
+                                                                <span className="text-slate-400">—</span>
+                                                            )}
                                                         </td>
                                                         <td className={TD}>
                                                             <Estado estado={p.estado} />
@@ -604,7 +674,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                                     href={`/prestamos/eventos/${id}`}
                                                                     title="Ver detalle"
                                                                     aria-label="Ver detalle"
-                                                                    className={`${ICON_BTN} text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100`}
+                                                                    className={`${ICON_BTN} text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300`}
                                                                 >
                                                                     <Eye className="h-4 w-4" />
                                                                 </Link>
@@ -613,7 +683,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                                     title="Imprimir"
                                                                     aria-label="Imprimir"
                                                                     onClick={() => setPrestamoImprimir(p)}
-                                                                    className={`${ICON_BTN} text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100`}
+                                                                    className={`${ICON_BTN} text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300`}
                                                                 >
                                                                     <Printer className="h-4 w-4" />
                                                                 </button>
@@ -632,12 +702,12 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                     </tr>
 
                                                     {desplegado && (
-                                                        <tr className="bg-slate-50/70 dark:bg-slate-800/30">
+                                                        <tr className="bg-blue-50/40 shadow-[inset_3px_0_0_#3b82f6] dark:bg-blue-500/[0.04]">
                                                             <td colSpan={10} className="px-4 py-3 pl-10">
                                                                 {r.lineas.length > 0 ? (
                                                                     <div className="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                                                                         <table className="w-full text-[13px]">
-                                                                            <thead className="border-b border-slate-200 dark:border-slate-800">
+                                                                            <thead className="border-b border-blue-100 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]">
                                                                                 <tr>
                                                                                     <th className={TH}>Artículo</th>
                                                                                     <th className={`${TH} text-right`}>Prestado</th>
@@ -649,24 +719,36 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                                             </thead>
                                                                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                                                                 {r.lineas.map((l) => {
-                                                                                    const avance = l.prestado > 0 ? Math.min(100, Math.round((l.devuelto / l.prestado) * 100)) : 0;
+                                                                                    const avance =
+                                                                                        l.prestado > 0
+                                                                                            ? Math.min(
+                                                                                                  100,
+                                                                                                  Math.round((l.devuelto / l.prestado) * 100),
+                                                                                              )
+                                                                                            : 0;
                                                                                     return (
                                                                                         <tr key={l.id}>
                                                                                             <td className="px-3 py-2">
-                                                                                                <span className="font-medium text-slate-900 dark:text-slate-100">{l.nombre}</span>
+                                                                                                <span className="font-medium text-slate-900 dark:text-slate-100">
+                                                                                                    {l.nombre}
+                                                                                                </span>
                                                                                                 {l.tipo && (
                                                                                                     <span className="ml-2 text-[12px] text-slate-500 capitalize dark:text-slate-400">
                                                                                                         {l.tipo.toLowerCase()}
                                                                                                     </span>
                                                                                                 )}
                                                                                             </td>
-                                                                                            <td className="px-3 py-2 text-right tabular-nums">{l.prestado}</td>
+                                                                                            <td className="px-3 py-2 text-right tabular-nums">
+                                                                                                {l.prestado}
+                                                                                            </td>
                                                                                             <td className="px-3 py-2 text-right text-emerald-600 tabular-nums dark:text-emerald-400">
                                                                                                 {l.devuelto}
                                                                                             </td>
                                                                                             <td
                                                                                                 className={`px-3 py-2 text-right tabular-nums ${
-                                                                                                    l.pendiente > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
+                                                                                                    l.pendiente > 0
+                                                                                                        ? 'text-rose-600 dark:text-rose-400'
+                                                                                                        : 'text-slate-400'
                                                                                                 }`}
                                                                                             >
                                                                                                 {l.pendiente}
@@ -674,12 +756,19 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                                                             <td className="px-3 py-2">
                                                                                                 <div className="flex items-center gap-2">
                                                                                                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                                                                                                        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${avance}%` }} />
+                                                                                                        <div
+                                                                                                            className="h-full rounded-full bg-emerald-500"
+                                                                                                            style={{ width: `${avance}%` }}
+                                                                                                        />
                                                                                                     </div>
-                                                                                                    <span className="w-9 text-right text-[12px] text-slate-500 tabular-nums">{avance}%</span>
+                                                                                                    <span className="w-9 text-right text-[12px] text-slate-500 tabular-nums">
+                                                                                                        {avance}%
+                                                                                                    </span>
                                                                                                 </div>
                                                                                             </td>
-                                                                                            <td className="px-3 py-2">{l.estado && <Estado estado={l.estado} />}</td>
+                                                                                            <td className="px-3 py-2">
+                                                                                                {l.estado && <Estado estado={l.estado} />}
+                                                                                            </td>
                                                                                         </tr>
                                                                                     );
                                                                                 })}
@@ -691,7 +780,9 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                                 )}
                                                                 {(p.direccion_evento || p.telefono_uno) && (
                                                                     <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">
-                                                                        {[p.direccion_evento, p.telefono_uno ? `Tel. ${p.telefono_uno}` : null].filter(Boolean).join(' · ')}
+                                                                        {[p.direccion_evento, p.telefono_uno ? `Tel. ${p.telefono_uno}` : null]
+                                                                            .filter(Boolean)
+                                                                            .join(' · ')}
                                                                     </p>
                                                                 )}
                                                             </td>
@@ -730,8 +821,8 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                 disabled={loading}
                                                 className={`h-7 min-w-7 rounded-md px-2 text-[12px] font-medium tabular-nums ${
                                                     n === paginacion.current_page
-                                                        ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                                                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                                        ? 'bg-blue-600 text-white dark:bg-blue-500'
+                                                        : 'text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-500/10 dark:hover:text-blue-300'
                                                 }`}
                                             >
                                                 {n}

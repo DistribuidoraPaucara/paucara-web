@@ -14,19 +14,13 @@
  * - Components: Sub-components from ./components/
  */
 
-import { Head, router } from '@inertiajs/react';
-import { useState, useEffect } from 'react';
-import toast, { Toaster } from 'react-hot-toast';
+import { useCajas } from '@/application/hooks/use-cajas';
+import type { CajasIndexProps } from '@/domain/entities/cajas';
 import AppLayout from '@/layouts/app-layout';
+import { toNumber } from '@/lib/cajas.utils';
 import AperturaCajaModal from '@/presentation/components/AperturaCajaModal';
 import CierreCajaModal from '@/presentation/components/CierreCajaModal';
-import RegistrarMovimientoModal from '@/presentation/components/RegistrarGastoModal';
 import { OutputSelectionModal, type TipoDocumento } from '@/presentation/components/impresion/OutputSelectionModal';
-import { CajaEstadoCard, MovimientosDelDiaTable, HistorialAperturasTable, DesglosePageosCard } from './components';
-import { ResumenCajaCard } from './components/resumen-caja-card';
-import { useCajas } from '@/application/hooks/use-cajas';
-import { toNumber } from '@/lib/cajas.utils';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/presentation/components/ui/tabs';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -35,9 +29,42 @@ import {
     AlertDialogDescription,
     AlertDialogTitle,
 } from '@/presentation/components/ui/alert-dialog';
-import type { CajasIndexProps } from '@/domain/entities/cajas';
+import { Tabs, TabsContent } from '@/presentation/components/ui/tabs';
+import { Head, router } from '@inertiajs/react';
+import { AlertTriangle, BarChart3, CalendarDays, History, Lock, Printer, UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import toast, { Toaster } from 'react-hot-toast';
+import { CajaEstadoCard, EntregasDelDiaCard, HistorialAperturasTable, MovimientosDelDiaTable } from './components';
 
+// Estilo: Enterprise Minimal + Bento + Data-Dense (mismo lenguaje que el dashboard)
+const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-white/[0.07] dark:bg-[#10151c]';
+const BTN_GHOST =
+    'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/[0.08] dark:bg-[#10151c] dark:text-slate-200 dark:hover:bg-white/[0.04]';
+const NUM = 'font-mono tabular-nums tracking-tight';
 
+const TABS = [
+    { value: 'movimientos', label: 'Movimientos del día', Icon: BarChart3, count: 'movimientos' },
+    { value: 'historial', label: 'Historial de cajas', Icon: History, count: 'historial' },
+] as const;
+
+interface CierrePendiente {
+    id: number;
+    caja_nombre?: string;
+    fecha_apertura?: string | null;
+    fecha_cierre?: string | null;
+    monto_real?: number | string | null;
+    monto_esperado?: number | string | null;
+    diferencia?: number | string | null;
+    observaciones?: string | null;
+}
+
+const fmtBs = (n: number) => `Bs ${n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtDif = (n: number) => `${n > 0 ? '+' : ''}${fmtBs(n)}`;
+const tonoDif = (n: number) =>
+    n > 0 ? 'text-emerald-700 dark:text-emerald-300' : n < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400 dark:text-slate-500';
+const fmtFechaCorta = (f?: string | null) =>
+    f ? new Date(f).toLocaleDateString('es-BO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 
 export default function Index(props: CajasIndexProps) {
     // ✅ DEBUG: Ver todos los props que llegan del backend
@@ -75,59 +102,16 @@ export default function Index(props: CajasIndexProps) {
         handleAbrirCierreModal,
         handleCerrarModalCierre,
         cajaAbiertaHoy,
-        cajas
+        cajas,
     } = useCajas(props);
 
-    const [showMovimientoModal, setShowMovimientoModal] = useState(false);
     const [isConsolidating, setIsConsolidating] = useState(false);
     const [showConsolidateDialog, setShowConsolidateDialog] = useState(false);
-    const [outputModal, setOutputModal] = useState<{ isOpen: boolean; printType?: 'cierre' | 'movimientos'; movimientoId?: number }>({ isOpen: false });
+    const [outputModal, setOutputModal] = useState<{ isOpen: boolean; printType?: 'cierre' | 'movimientos'; movimientoId?: number }>({
+        isOpen: false,
+    });
 
     const { movimientosHoy, totalMovimientos, esVistaAdmin = false, usuarioDestino, historicoAperturas, ventasCreditoTotales } = props;
-
-    // ✅ NUEVO: Callback cuando se registra exitosamente un movimiento (puede ser 1 o múltiples)
-    const handleMovimientoRegistrado = (movimiento: any) => {
-        console.log('✅ [Cajas/Index] Movimiento(s) registrado(s):', {
-            movimientosIds: movimiento?.ids,
-            movimientosCount: movimiento?.movimientos_count,
-            tipo: movimiento?.tipo_operacion?.nombre || movimiento?.tipo_operacion?.codigo,
-            montoTotal: movimiento?.monto_total,
-        });
-
-        // ✅ Obtener array de IDs (nuevo formato multi-pago)
-        const movimientosIds = movimiento?.ids || [];
-
-        if (!movimientosIds || movimientosIds.length === 0) {
-            console.error('❌ [Cajas/Index] No se pudo obtener IDs de movimiento(s)');
-            toast.error('Error: No se pudo obtener ID de movimiento');
-            return;
-        }
-
-        // ✅ Usar el primer ID para impresión (todos son del mismo tipo de operación)
-        const primerMovimientoId = movimientosIds[0];
-
-        // ✅ VALIDAR que el ID es válido (número razonable)
-        if (primerMovimientoId > 1000000) {
-            console.error('❌ [Cajas/Index] ID inválido (demasiado grande):', primerMovimientoId);
-            toast.error('Error: ID de movimiento inválido');
-            return;
-        }
-
-        // ✅ Mostrar notificación según cantidad de movimientos
-        const mensaje = movimiento?.movimientos_count > 1
-            ? `${movimiento.movimientos_count} movimientos registrados (Efectivo + Transferencia)`
-            : 'Movimiento registrado';
-        toast.success(mensaje);
-
-        console.log('🖨️ [Cajas/Index] Abriendo OutputSelectionModal para movimiento:', primerMovimientoId);
-
-        // ✅ NUEVO: Abrir OutputSelectionModal para que el usuario seleccione formato
-        setOutputModal({
-            isOpen: true,
-            printType: 'movimientos',
-            movimientoId: primerMovimientoId,
-        });
-    };
 
     // ✅ Usar datos del servidor desde props
     const efectivoEsperadoActual = props.datosResumen?.efectivoEsperado || props.efectivoEsperado;
@@ -136,14 +120,24 @@ export default function Index(props: CajasIndexProps) {
     const titulo = esVistaAdmin ? `Caja de ${usuarioDestino?.name}` : 'Gestión de Cajas';
 
     // ✅ NUEVO: Contar cajas CERRADAS con estado PENDIENTE (listos para consolidar)
-    const cierresPendientes = historicoAperturas?.filter((a: any) =>
-        a.estado === 'Cerrada' && a.estado_cierre === 'PENDIENTE'
-    ).length || 0;
+    const cierresPendientes = historicoAperturas?.filter((a: any) => a.estado === 'Cerrada' && a.estado_cierre === 'PENDIENTE').length || 0;
 
     // ✅ NUEVO: Obtener detalles de cajas CERRADAS PENDIENTE para mostrar en modal
-    const cierresPendientesDetalle = historicoAperturas?.filter((a: any) =>
-        a.estado === 'Cerrada' && a.estado_cierre === 'PENDIENTE'
-    ) || [];
+    const cierresPendientesDetalle: CierrePendiente[] =
+        historicoAperturas?.filter((a: any) => a.estado === 'Cerrada' && a.estado_cierre === 'PENDIENTE') || [];
+    const totalesConsolidar = cierresPendientesDetalle.reduce(
+        (t, c) => ({
+            real: t.real + Number(c.monto_real || 0),
+            esperado: t.esperado + Number(c.monto_esperado || 0),
+            diferencia: t.diferencia + Number(c.diferencia || 0),
+        }),
+        { real: 0, esperado: 0, diferencia: 0 },
+    );
+    const hoyLargo = (() => {
+        const t = new Date().toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long' });
+        return t.charAt(0).toUpperCase() + t.slice(1);
+    })();
+    const [tab, setTab] = useState<(typeof TABS)[number]['value']>('movimientos');
 
     // ✅ NUEVO: Función para consolidar la caja del usuario
     const handleConsolidarCaja = () => {
@@ -171,8 +165,8 @@ export default function Index(props: CajasIndexProps) {
                     setIsConsolidating(false);
 
                     // Obtener el mensaje desde flash (Inertia lo proporciona en page.props.flash)
-                    const successMessage = (page?.props?.flash as any)?.success ||
-                        `✅ Cajas consolidadas exitosamente\n${cierresPendientes} cierre(s) consolidado(s)`;
+                    const successMessage =
+                        (page?.props?.flash as any)?.success || `✅ Cajas consolidadas exitosamente\n${cierresPendientes} cierre(s) consolidado(s)`;
 
                     console.log('Éxito:', successMessage);
                     toast.success(successMessage, {
@@ -200,124 +194,139 @@ export default function Index(props: CajasIndexProps) {
                         duration: 5000,
                         icon: '❌',
                     });
-                }
-            }
+                },
+            },
         );
     };
 
     return (
-        <AppLayout breadcrumbs={[
-                { title: 'Mi caja', href: '/#' },
-            ]}>
+        <AppLayout breadcrumbs={[{ title: 'Mi caja', href: '/#' }]}>
             <Head title={titulo} />
 
-            <div className="px-3 py-2">
-                <div className="space-y-2">
-                    {/* ✅ NUEVO: Banner si es vista admin */}
-                    {esVistaAdmin && (
-                        <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg p-4">
-                            <p className="text-sm text-blue-800 dark:text-blue-300">
-                                👤 Visualizando caja de: <strong>{usuarioDestino?.name}</strong> ({usuarioDestino?.email})
-                            </p>
+            <div className="flex shrink-0 grow flex-col gap-3 bg-slate-100/70 p-3 md:p-4 dark:bg-[#0a0d12]">
+                {/* ===== Estado de la caja (cabecera compacta + KPIs + acciones) ===== */}
+                <CajaEstadoCard
+                    cajaAbiertaHoy={cajaAbiertaHoy}
+                    encabezado={
+                        <>
+                            {esVistaAdmin && (
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                    <UserRound className="h-3.5 w-3.5" />
+                                    <span className="font-medium">{usuarioDestino?.name}</span>
+                                    <span className="hidden opacity-70 sm:inline">· {usuarioDestino?.email}</span>
+                                </span>
+                            )}
+                            <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                                <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+                                Hoy: <span className="font-medium text-slate-700 dark:text-slate-200">{hoyLargo}</span>
+                            </span>
+                        </>
+                    }
+                    totalMovimientos={totalMovimientos}
+                    efectivoEsperado={efectivoEsperadoActual}
+                    datosActualizados={props.datosResumen}
+                    cargandoDatos={false}
+                    ventasCreditoTotales={ventasCreditoTotales}
+                    desgloseIngresos={props.desgloseIngresos}
+                    desgloseEgresos={props.desgloseEgresos}
+                    ventasPorTipoPago={props.ventasPorTipoPago}
+                    desgloseMovimientos={props.desgloseMovimientos}
+                    onAbrirClick={handleAbrirModal}
+                    onCerrarClick={handleAbrirCierreModal}
+                    onConsolidarClick={handleConsolidarCaja}
+                    cierreDatos={cajaAbiertaHoy?.cierre || undefined}
+                    esVistaAdmin={esVistaAdmin}
+                    cierresPendientes={cierresPendientes}
+                    isConsolidating={isConsolidating}
+                />
+
+                {/* ===== Ventas de esta caja en entregas (referencial, no afecta la caja) ===== */}
+                {cajaAbiertaHoy && <EntregasDelDiaCard key={cajaAbiertaHoy.id} aperturaId={cajaAbiertaHoy.id} efectivoEsperado={props.datosResumen?.efectivoEsperado != null ? Number(props.datosResumen.efectivoEsperado) : undefined} />}
+
+                {/* ===== Detalle: movimientos del día / historial ===== */}
+                <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div role="tablist" className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-white p-0.5 dark:border-white/[0.08] dark:bg-[#10151c]">
+                            {TABS.map(({ value, label, Icon, count }) => {
+                                const activo = tab === value;
+                                const n = count === 'movimientos' ? movimientosHoy?.length : historicoAperturas?.length;
+                                return (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={activo}
+                                        onClick={() => setTab(value)}
+                                        className={`inline-flex h-full items-center gap-1.5 rounded px-2.5 text-xs font-medium transition ${
+                                            activo
+                                                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                                                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.04] dark:hover:text-slate-100'
+                                        }`}
+                                    >
+                                        <Icon className="h-3.5 w-3.5" />
+                                        {label}
+                                        {!!n && (
+                                            <span
+                                                className={`rounded px-1 text-[10px] font-semibold tabular-nums ${
+                                                    activo ? 'bg-white/20 dark:bg-slate-900/15' : 'bg-slate-100 text-slate-500 dark:bg-white/[0.06] dark:text-slate-400'
+                                                }`}
+                                            >
+                                                {n}
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
                         </div>
-                    )}
 
-                    {/* <CajaHeader cajaAbiertaHoy={cajaAbiertaHoy} esVistaAdmin={esVistaAdmin} usuarioDestino={usuarioDestino} /> */}
+                        <div className="flex flex-wrap items-center gap-2">
+                            {cajaAbiertaHoy && movimientosHoy && movimientosHoy.length > 0 && (
+                                <button type="button" onClick={() => setOutputModal({ isOpen: true, printType: 'movimientos' })} className={BTN_GHOST}>
+                                    <Printer className="h-3.5 w-3.5 text-slate-400" />
+                                    Imprimir movimientos
+                                </button>
+                            )}
+                            {cajaAbiertaHoy?.cierre && (
+                                <button type="button" onClick={() => setOutputModal({ isOpen: true, printType: 'cierre' })} className={BTN_GHOST}>
+                                    <Lock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                    Imprimir cierre
+                                </button>
+                            )}
+                        </div>
+                    </div>
 
-                    <CajaEstadoCard
-                        cajaAbiertaHoy={cajaAbiertaHoy}
-                        totalMovimientos={totalMovimientos}
-                        efectivoEsperado={efectivoEsperadoActual}
-                        datosActualizados={props.datosResumen}
-                        cargandoDatos={false}
-                        ventasCreditoTotales={ventasCreditoTotales}
-                        desgloseIngresos={props.desgloseIngresos}  // ✅ NUEVO (2026-06-20)
-                        desgloseEgresos={props.desgloseEgresos}   // ✅ NUEVO (2026-06-20)
-                        ventasPorTipoPago={props.ventasPorTipoPago} // ✅ NUEVO: Resumen de ventas por tipo de pago
-                        desgloseMovimientos={props.desgloseMovimientos} // ✅ NUEVO (2026-07-24): Desglose por tipo de pago
-                        onAbrirClick={handleAbrirModal}
-                        onCerrarClick={handleAbrirCierreModal}
-                        onGastoClick={() => setShowMovimientoModal(true)}
-                        onConsolidarClick={handleConsolidarCaja}
-                        cierreDatos={cajaAbiertaHoy?.cierre || undefined}
-                        esVistaAdmin={esVistaAdmin}
-                        cierresPendientes={cierresPendientes}
-                        isConsolidating={isConsolidating}
-                    />
+                    <TabsContent value="movimientos">
+                        <MovimientosDelDiaTable
+                            cajaAbiertaHoy={cajaAbiertaHoy}
+                            movimientosHoy={movimientosHoy}
+                            efectivoEsperado={efectivoEsperadoActual}
+                            ventasPorTipoPago={props.ventasPorTipoPago}
+                            ventasPorEstado={props.ventasPorEstado}
+                            pagosPorTipoPago={props.pagosPorTipoPago}
+                            gastosPorTipoPago={props.gastosPorTipoPago}
+                            ventasTotales={props.ventasTotales}
+                            ventasAnuladas={props.ventasAnuladas}
+                            ventasCredito={props.ventasCredito}
+                            sumatorialCompras={props.sumatorialCompras}
+                            sumatorialDevoluciones={props.datosResumen?.sumatorialDevoluciones || 0}
+                            sumatorialServicio={props.datosResumen?.sumatorialServicio || 0}
+                            detallesPagoDesglosado={props.detallesPagoDesglosado}
+                            totalDetallesPago={props.totalDetallesPago}
+                            cargandoDatos={false}
+                        />
+                    </TabsContent>
 
-                    {/* Tabs: Movimientos del Día vs Historial de Cajas */}
-                    <Tabs defaultValue="movimientos" className="space-y-2">
-                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm">
-                            <div className="px-2 pb-0 flex justify-between items-center">
-                                <TabsList className="bg-transparent border-gray-200 dark:border-gray-700">
-                                    <TabsTrigger value="movimientos" className="dark:text-gray-300 dark:hover:text-gray-100">
-                                        📊 Movimientos del Día
-                                    </TabsTrigger>
-                                    <TabsTrigger value="historial" className="dark:text-gray-300 dark:hover:text-gray-100">
-                                        📋 Historial de Cajas
-                                    </TabsTrigger>
-                                </TabsList>
-
-                                {/* ✅ NUEVO: Botones de impresión */}
-                                <div className="flex gap-2">
-                                    {/* Impresión de movimientos */}
-                                    {cajaAbiertaHoy && movimientosHoy && movimientosHoy.length > 0 && (
-                                        <button
-                                            onClick={() => setOutputModal({ isOpen: true, printType: 'movimientos' })}
-                                            className="px-3 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
-                                        >
-                                            📊 Movimientos
-                                        </button>
-                                    )}
-
-                                    {/* Impresión de cierre */}
-                                    {cajaAbiertaHoy?.cierre && (
-                                        <button
-                                            onClick={() => setOutputModal({ isOpen: true, printType: 'cierre' })}
-                                            className="px-3 py-2 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg transition"
-                                        >
-                                            🔒 Cierre de Caja
-                                        </button>
-                                    )}
-                                </div>
+                    <TabsContent value="historial">
+                        {props.historicoAperturas ? (
+                            <HistorialAperturasTable historicoAperturas={props.historicoAperturas} />
+                        ) : (
+                            <div className={`${CARD} flex flex-col items-center gap-1 py-10 text-center`}>
+                                <History className="h-5 w-5 text-slate-300 dark:text-slate-600" />
+                                <p className="text-xs text-slate-500 dark:text-slate-400">No hay historial de cajas disponible</p>
                             </div>
-                        </div>
-
-                        {/* Tab: Movimientos del Día */}
-                        <TabsContent value="movimientos">
-                            <MovimientosDelDiaTable
-                                cajaAbiertaHoy={cajaAbiertaHoy}
-                                movimientosHoy={movimientosHoy}
-                                efectivoEsperado={efectivoEsperadoActual}
-                                ventasPorTipoPago={props.ventasPorTipoPago}
-                                ventasPorEstado={props.ventasPorEstado}
-                                pagosPorTipoPago={props.pagosPorTipoPago}
-                                gastosPorTipoPago={props.gastosPorTipoPago}
-                                ventasTotales={props.ventasTotales}
-                                ventasAnuladas={props.ventasAnuladas}
-                                ventasCredito={props.ventasCredito}
-                                sumatorialCompras={props.sumatorialCompras}
-                                sumatorialDevoluciones={props.datosResumen?.sumatorialDevoluciones || 0}
-                                sumatorialServicio={props.datosResumen?.sumatorialServicio || 0}
-                                detallesPagoDesglosado={props.detallesPagoDesglosado}
-                                totalDetallesPago={props.totalDetallesPago}
-                                cargandoDatos={false}
-                            />
-                        </TabsContent>
-
-                        {/* Tab: Historial de Aperturas */}
-                        <TabsContent value="historial">
-                            {props.historicoAperturas && (
-                                <HistorialAperturasTable historicoAperturas={props.historicoAperturas} />
-                            )}
-                            {!props.historicoAperturas && (
-                                <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 text-center">
-                                    <p className="text-gray-500 dark:text-gray-400">No hay historial de cajas disponible</p>
-                                </div>
-                            )}
-                        </TabsContent>
-                    </Tabs>
-                </div>
+                        )}
+                    </TabsContent>
+                </Tabs>
             </div>
 
             {/* Modales */}
@@ -335,207 +344,89 @@ export default function Index(props: CajasIndexProps) {
                 montoEsperado={cajaAbiertaHoy ? toNumber(cajaAbiertaHoy.monto_apertura) + toNumber(totalMovimientos) : 0}
             />
 
-            <RegistrarMovimientoModal
-                show={showMovimientoModal}
-                onClose={() => setShowMovimientoModal(false)}
-                tiposOperacion={props.tiposOperacion || []}
-                tiposOperacionClasificados={props.tiposOperacionClasificados || { ENTRADA: [], SALIDA: [], AJUSTE: [] }}
-                tiposPago={props.tiposPago || []}
-                onSuccessWithMovement={handleMovimientoRegistrado} // ✅ NUEVO: Callback para abrir print modal
-            />
-
-            {/* ✅ NUEVO: Diálogo de confirmación para consolidación - Mejorado */}
+            {/* ===== Consolidación de cierres pendientes ===== */}
             <AlertDialog open={showConsolidateDialog} onOpenChange={setShowConsolidateDialog}>
-                <AlertDialogContent className="max-w-2xl max-h-96 overflow-y-auto">
-                    <AlertDialogTitle className="text-xl font-bold">
-                        ✅ Consolidar Cajas de {usuarioDestino?.name}
-                    </AlertDialogTitle>
-
-                    <AlertDialogDescription className="sr-only">
-                        Diálogo de confirmación para consolidar cajas cerradas con estado pendiente
-                    </AlertDialogDescription>
-
-                    <div className="space-y-4">
-                        {/* Información del usuario objetivo y consolidador */}
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg p-3">
-                                <p className="text-xs text-blue-600 dark:text-blue-400 font-semibold mb-1">👤 Caja de Usuario</p>
-                                <p className="text-sm text-blue-800 dark:text-blue-300">
-                                    {usuarioDestino?.name}
-                                </p>
-                                <p className="text-xs text-blue-600 dark:text-blue-400">
-                                    {usuarioDestino?.email}
-                                </p>
-                            </div>
-                            <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-lg p-3">
-                                <p className="text-xs text-purple-600 dark:text-purple-400 font-semibold mb-1">✅ Consolidado por</p>
-                                <p className="text-sm text-purple-800 dark:text-purple-300">
-                                    Admin (Tú)
-                                </p>
-                                <p className="text-xs text-purple-600 dark:text-purple-400">
-                                    {new Date().toLocaleDateString('es-BO')} {new Date().toLocaleTimeString('es-BO')}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Resumen de cierres */}
-                        <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 rounded-lg p-3">
-                            <p className="text-sm font-semibold text-yellow-800 dark:text-yellow-300">
-                                🔒 Cajas Cerradas Pendiente de Consolidación:
-                            </p>
-                            <p className="text-sm text-yellow-700 dark:text-yellow-200 mt-1">
-                                Se aprobarán <strong>{cierresPendientes}</strong> caja(s) cerrada(s) con estado PENDIENTE
-                            </p>
-                        </div>
-
-                        {/* Detalle de cada cierre pendiente - Mejorado */}
-                        {cierresPendientesDetalle.length > 0 && (
-                            <div className="space-y-2">
-                                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-                                    📋 Detalles de cierres pendientes:
-                                </p>
-                                <div className="space-y-2 max-h-52 overflow-y-auto">
-                                    {cierresPendientesDetalle.map((cierre: any, idx: number) => (
-                                        <div
-                                            key={idx}
-                                            className="bg-gray-50 dark:bg-gray-700 rounded p-3 text-xs space-y-2 border-l-4 border-yellow-400"
-                                        >
-                                            {/* Encabezado: Caja y ID */}
-                                            <div className="flex justify-between items-start">
-                                                <div>
-                                                    <span className="font-semibold text-gray-900 dark:text-white">
-                                                        {cierre.caja_nombre}
-                                                    </span>
-                                                    <span className="text-gray-500 dark:text-gray-400 ml-2">
-                                                        (Apertura #{cierre.id})
-                                                    </span>
-                                                </div>
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
-                                                    ⏳ Pendiente
-                                                </span>
-                                            </div>
-
-                                            {/* Fechas de apertura y cierre */}
-                                            <div className="grid grid-cols-2 gap-2 text-gray-600 dark:text-gray-400">
-                                                <div>
-                                                    <span className="font-medium">📅 Abierta:</span> {new Date(cierre.fecha_apertura).toLocaleDateString('es-BO', {
-                                                        month: 'short',
-                                                        day: 'numeric',
-                                                        hour: '2-digit',
-                                                        minute: '2-digit'
-                                                    })}
-                                                </div>
-                                                <div>
-                                                    <span className="font-medium">🕐 Cerrada:</span> {cierre.fecha_cierre ? new Date(cierre.fecha_cierre).toLocaleDateString('es-BO', {
-                                                        month: 'short',
-                                                        day: 'numeric',
-                                                        hour: '2-digit',
-                                                        minute: '2-digit'
-                                                    }) : '-'}
-                                                </div>
-                                            </div>
-
-                                            {/* Montos */}
-                                            <div className="grid grid-cols-3 gap-2">
-                                                <div className="bg-white dark:bg-gray-600 rounded p-1">
-                                                    <p className="text-gray-600 dark:text-gray-300">💰 Real</p>
-                                                    <p className="font-semibold">${Number(cierre.monto_real || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                </div>
-                                                <div className="bg-white dark:bg-gray-600 rounded p-1">
-                                                    <p className="text-gray-600 dark:text-gray-300">📊 Esperado</p>
-                                                    <p className="font-semibold">${Number(cierre.monto_esperado || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                </div>
-                                                <div className={`rounded p-1 ${cierre.diferencia > 0
-                                                    ? 'bg-green-100 dark:bg-green-900'
-                                                    : cierre.diferencia < 0
-                                                        ? 'bg-red-100 dark:bg-red-900'
-                                                        : 'bg-blue-100 dark:bg-blue-900'
-                                                    }`}>
-                                                    <p className="text-gray-600 dark:text-gray-300">Δ Diferencia</p>
-                                                    <p className={`font-semibold ${cierre.diferencia > 0
-                                                        ? 'text-green-700 dark:text-green-300'
-                                                        : cierre.diferencia < 0
-                                                            ? 'text-red-700 dark:text-red-300'
-                                                            : 'text-blue-700 dark:text-blue-300'
-                                                        }`}>
-                                                        {cierre.diferencia > 0 ? '+' : ''}{Number(cierre.diferencia || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            {/* Observaciones si existen */}
-                                            {cierre.observaciones && (
-                                                <div className="bg-white dark:bg-gray-600 rounded p-2 border-l-2 border-blue-400">
-                                                    <p className="text-gray-600 dark:text-gray-300 font-medium">📝 Notas:</p>
-                                                    <p className="text-gray-700 dark:text-gray-200">{cierre.observaciones}</p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Resumen de totales */}
-                        {cierresPendientesDetalle.length > 0 && (
-                            <div className="bg-slate-100 dark:bg-slate-700 rounded-lg p-3">
-                                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                                    📊 Resumen Total
-                                </p>
-                                <div className="grid grid-cols-4 gap-2 text-xs">
-                                    <div className="text-center">
-                                        <p className="text-slate-600 dark:text-slate-400">Cajas</p>
-                                        <p className="font-bold text-slate-900 dark:text-white">{cierresPendientesDetalle.length}</p>
-                                    </div>
-                                    <div className="text-center">
-                                        <p className="text-slate-600 dark:text-slate-400">Total Real</p>
-                                        <p className="font-bold text-slate-900 dark:text-white">
-                                            ${cierresPendientesDetalle.reduce((sum: number, c: any) => sum + Number(c.monto_real || 0), 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                        </p>
-                                    </div>
-                                    <div className="text-center">
-                                        <p className="text-slate-600 dark:text-slate-400">Total Esperado</p>
-                                        <p className="font-bold text-slate-900 dark:text-white">
-                                            ${cierresPendientesDetalle.reduce((sum: number, c: any) => sum + Number(c.monto_esperado || 0), 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                        </p>
-                                    </div>
-                                    <div className="text-center">
-                                        <p className="text-slate-600 dark:text-slate-400">Δ Total</p>
-                                        <p className={`font-bold ${cierresPendientesDetalle.reduce((sum: number, c: any) => sum + Number(c.diferencia || 0), 0) > 0
-                                            ? 'text-green-600'
-                                            : cierresPendientesDetalle.reduce((sum: number, c: any) => sum + Number(c.diferencia || 0), 0) < 0
-                                                ? 'text-red-600'
-                                                : 'text-slate-900 dark:text-white'
-                                            }`}>
-                                            ${cierresPendientesDetalle.reduce((sum: number, c: any) => sum + Number(c.diferencia || 0), 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Advertencia */}
-                        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-lg p-3">
-                            <p className="text-xs font-semibold text-red-800 dark:text-red-300">
-                                ⚠️ Advertencia:
-                            </p>
-                            <p className="text-xs text-red-700 dark:text-red-200 mt-1">
-                                Esta acción aprobará automáticamente todos los cierres pendientes. No se puede deshacer.
-                            </p>
-                        </div>
+                <AlertDialogContent className="flex max-h-[85vh] max-w-3xl flex-col gap-0 overflow-hidden p-0 dark:border-white/[0.07] dark:bg-[#10151c]">
+                    <div className="border-b border-slate-200 px-5 py-4 dark:border-white/[0.07]">
+                        <p className={EYEBROW}>Consolidación</p>
+                        <AlertDialogTitle className="mt-0.5 text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                            Aprobar cierres de {usuarioDestino?.name}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            {usuarioDestino?.email} · aprobado por ti el {new Date().toLocaleDateString('es-BO')} {new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+                        </AlertDialogDescription>
                     </div>
 
-                    <div className="flex justify-end gap-3 pt-4">
-                        <AlertDialogCancel disabled={isConsolidating}>
-                            Cancelar
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={confirmConsolidar}
-                            disabled={isConsolidating}
-                            className="bg-green-600 hover:bg-green-700 disabled:opacity-50"
-                        >
-                            {isConsolidating ? '⏳ Consolidando...' : '✅ Consolidar'}
-                        </AlertDialogAction>
+                    {/* Totales */}
+                    <dl className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 sm:grid-cols-4 dark:border-white/[0.07] dark:bg-white/[0.07]">
+                        {[
+                            { label: 'Cierres', valor: String(cierresPendientes), tono: 'text-slate-900 dark:text-slate-100' },
+                            { label: 'Contado', valor: fmtBs(totalesConsolidar.real), tono: 'text-slate-900 dark:text-slate-100' },
+                            { label: 'Esperado', valor: fmtBs(totalesConsolidar.esperado), tono: 'text-slate-900 dark:text-slate-100' },
+                            { label: 'Diferencia', valor: fmtDif(totalesConsolidar.diferencia), tono: tonoDif(totalesConsolidar.diferencia) },
+                        ].map((k) => (
+                            <div key={k.label} className="bg-white px-5 py-3 dark:bg-[#10151c]">
+                                <dt className="text-[10px] tracking-wide text-slate-400 uppercase dark:text-slate-500">{k.label}</dt>
+                                <dd className={`mt-0.5 text-base font-semibold ${NUM} ${k.tono}`}>{k.valor}</dd>
+                            </div>
+                        ))}
+                    </dl>
+
+                    {/* Detalle */}
+                    <div className="min-h-0 flex-1 overflow-auto">
+                        {cierresPendientesDetalle.length === 0 ? (
+                            <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">No hay cierres pendientes</p>
+                        ) : (
+                            <table className="w-full text-xs tabular-nums">
+                                <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] tracking-wider text-slate-500 uppercase dark:bg-[#0d1218] dark:text-slate-400">
+                                    <tr>
+                                        <th className="px-5 py-2 text-left font-medium">Caja</th>
+                                        <th className="px-3 py-2 text-left font-medium">Abierta</th>
+                                        <th className="px-3 py-2 text-left font-medium">Cerrada</th>
+                                        <th className="px-3 py-2 text-right font-medium">Contado</th>
+                                        <th className="px-3 py-2 text-right font-medium">Esperado</th>
+                                        <th className="px-5 py-2 text-right font-medium">Dif.</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                    {cierresPendientesDetalle.map((c) => (
+                                        <tr key={c.id} className="align-top hover:bg-slate-50 dark:hover:bg-white/[0.02]">
+                                            <td className="px-5 py-2">
+                                                <p className="font-medium text-slate-900 dark:text-slate-100">{c.caja_nombre}</p>
+                                                <p className="text-[11px] text-slate-400">#{c.id}</p>
+                                                {c.observaciones && <p className="mt-0.5 max-w-[220px] text-[11px] text-slate-500 dark:text-slate-400">{c.observaciones}</p>}
+                                            </td>
+                                            <td className="px-3 py-2 whitespace-nowrap text-slate-500 dark:text-slate-400">{fmtFechaCorta(c.fecha_apertura)}</td>
+                                            <td className="px-3 py-2 whitespace-nowrap text-slate-500 dark:text-slate-400">{fmtFechaCorta(c.fecha_cierre)}</td>
+                                            <td className={`px-3 py-2 text-right text-slate-900 dark:text-slate-100 ${NUM}`}>{fmtBs(Number(c.monto_real || 0))}</td>
+                                            <td className={`px-3 py-2 text-right text-slate-500 dark:text-slate-400 ${NUM}`}>{fmtBs(Number(c.monto_esperado || 0))}</td>
+                                            <td className={`px-5 py-2 text-right font-semibold ${NUM} ${tonoDif(Number(c.diferencia || 0))}`}>
+                                                {fmtDif(Number(c.diferencia || 0))}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3 dark:border-white/[0.07]">
+                        <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                            Se aprobarán todos los cierres pendientes. No se puede deshacer.
+                        </p>
+                        <div className="ml-auto flex gap-2">
+                            <AlertDialogCancel disabled={isConsolidating} className="mt-0 h-8 text-xs">
+                                Cancelar
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                                onClick={confirmConsolidar}
+                                disabled={isConsolidating || cierresPendientes === 0}
+                                className="h-8 bg-emerald-600 text-xs hover:bg-emerald-700 disabled:opacity-50 dark:bg-emerald-500 dark:hover:bg-emerald-400"
+                            >
+                                {isConsolidating ? 'Consolidando…' : `Consolidar ${cierresPendientes} cierre(s)`}
+                            </AlertDialogAction>
+                        </div>
                     </div>
                 </AlertDialogContent>
             </AlertDialog>
@@ -548,19 +439,19 @@ export default function Index(props: CajasIndexProps) {
                     documentoId={outputModal.movimientoId || cajaAbiertaHoy.id}
                     tipoDocumento={outputModal.movimientoId ? ('movimiento' as TipoDocumento) : ('caja' as TipoDocumento)}
                     printType={outputModal.printType}
-                    documentoInfo={outputModal.movimientoId ? {
-                        numero: `Movimiento #${outputModal.movimientoId}`,
-                        fecha: new Date().toLocaleDateString('es-ES'),
-                    } : undefined}
+                    documentoInfo={
+                        outputModal.movimientoId
+                            ? {
+                                  numero: `Movimiento #${outputModal.movimientoId}`,
+                                  fecha: new Date().toLocaleDateString('es-ES'),
+                              }
+                            : undefined
+                    }
                 />
             )}
 
             {/* ✅ NUEVO: Toaster para notificaciones */}
-            <Toaster
-                position="top-right"
-                reverseOrder={false}
-                gutter={8}
-            />
+            <Toaster position="top-right" reverseOrder={false} gutter={8} />
         </AppLayout>
     );
 }

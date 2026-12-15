@@ -11,6 +11,7 @@ import type {
   NotificacionBandeja,
 } from '@/application/hooks/use-bandeja-notificaciones';
 import { Button } from '@/presentation/components/ui/button';
+import { esImagenReal } from '@/presentation/components/notificaciones/NotificacionImagenToast';
 
 type Estado = 'todas' | 'no_leidas' | 'leidas';
 
@@ -229,6 +230,15 @@ export default function MisNotificaciones() {
                       </span>
                     </div>
                     {n.mensaje && <p className="mt-0.5 break-words text-xs text-slate-500 dark:text-slate-400">{n.mensaje}</p>}
+                    {esImagenReal(n.imagen_url) && (
+                      <img
+                        src={n.imagen_url}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => (e.currentTarget.style.display = 'none')}
+                        className="mt-2 aspect-[2/1] w-full max-w-sm rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                      />
+                    )}
                   </div>
                   <time className="whitespace-nowrap text-[11px] tabular-nums text-slate-500 dark:text-slate-400" dateTime={n.created_at}>
                     {format(new Date(n.created_at), 'd MMM, HH:mm', { locale: es })}

@@ -1,7 +1,6 @@
 import AppLayout from '@/layouts/app-layout';
 import { ImprimirProformasButton } from '@/presentation/components/impresion/ImprimirProformasButton';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
-import { Button } from '@/presentation/components/ui/button';
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -11,6 +10,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/presentation/components/ui/alert-dialog';
+import { Button } from '@/presentation/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -38,8 +38,8 @@ import {
     X,
     XCircle,
 } from 'lucide-react';
-import { toast } from 'react-toastify';
 import { useMemo, useState } from 'react';
+import { toast } from 'react-toastify';
 
 // DOMAIN LAYER: Importar tipos desde domain
 import type { Proforma } from '@/domain/entities/proformas';
@@ -572,12 +572,9 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
         const f = new Date(valor);
         return Number.isNaN(f.getTime()) ? null : f;
     };
-    const fmtDia = (valor?: string | null) =>
-        aFecha(valor)?.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' }) ?? null;
-    const fmtHora = (valor?: string | null) =>
-        aFecha(valor)?.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) ?? null;
-    const fmtBs = (v: number | string) =>
-        Number(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtDia = (valor?: string | null) => aFecha(valor)?.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' }) ?? null;
+    const fmtHora = (valor?: string | null) => aFecha(valor)?.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) ?? null;
+    const fmtBs = (v: number | string) => Number(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
@@ -587,7 +584,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
     };
 
     const clienteFiltrado =
-        filtroCliente !== 'TODOS' ? (clientes || []).find((c) => String(c.id) === filtroCliente)?.nombre ?? `#${filtroCliente}` : null;
+        filtroCliente !== 'TODOS' ? ((clientes || []).find((c) => String(c.id) === filtroCliente)?.nombre ?? `#${filtroCliente}`) : null;
 
     const quitarFiltroCliente = () => {
         setFiltroCliente('TODOS');
@@ -599,17 +596,51 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
     const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
     const LABEL = 'mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
     const BTN =
-        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
-    const chip = (activo: boolean) =>
-        `inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition ${
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-blue-300';
+    const BTN_PRI =
+        'inline-flex h-8 items-center gap-1.5 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-3 text-xs font-medium text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 dark:from-blue-500 dark:to-indigo-500 dark:hover:from-blue-400 dark:hover:to-indigo-400';
+    const TONO_PILL = {
+        rojo: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30',
+        ambar: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30',
+        cielo: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/30',
+        gris: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600/40',
+    } as const;
+    const ESTADO_DOT: Record<string, string> = {
+        BORRADOR: 'bg-slate-400',
+        PENDIENTE: 'bg-amber-500',
+        APROBADA: 'bg-emerald-500',
+        RECHAZADA: 'bg-rose-500',
+        CONVERTIDA: 'bg-sky-500',
+        VENCIDA: 'bg-orange-500',
+    };
+    const ESTADO_CHIP_ACTIVO: Record<string, string> = {
+        BORRADOR: 'bg-slate-700 text-white dark:bg-slate-200 dark:text-slate-900',
+        PENDIENTE: 'bg-amber-500 text-white dark:bg-amber-500 dark:text-white',
+        APROBADA: 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-white',
+        RECHAZADA: 'bg-rose-600 text-white dark:bg-rose-500 dark:text-white',
+        CONVERTIDA: 'bg-sky-600 text-white dark:bg-sky-500 dark:text-white',
+        VENCIDA: 'bg-orange-500 text-white dark:bg-orange-500 dark:text-white',
+    };
+    const ESTADO_ROW_ACCENT: Record<string, string> = {
+        BORRADOR: 'border-l-slate-300 dark:border-l-slate-600',
+        PENDIENTE: 'border-l-amber-400 dark:border-l-amber-500',
+        APROBADA: 'border-l-emerald-500 dark:border-l-emerald-500',
+        RECHAZADA: 'border-l-rose-400 dark:border-l-rose-500',
+        CONVERTIDA: 'border-l-sky-500 dark:border-l-sky-500',
+        VENCIDA: 'border-l-orange-400 dark:border-l-orange-500',
+    };
+    const chip = (activo: boolean, estado?: string) =>
+        `inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition ${
             activo
-                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                ? estado && ESTADO_CHIP_ACTIVO[estado]
+                    ? ESTADO_CHIP_ACTIVO[estado]
+                    : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 dark:from-blue-500 dark:to-indigo-500'
+                : 'text-slate-600 hover:bg-blue-50/60 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-300'
         }`;
 
     /** Grupo de botones Ayer / Hoy / Mañana. */
     const rapidasFecha = (valor: string, acciones: [() => void, () => void, () => void]) => (
-        <div className="inline-flex h-8 items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-900">
+        <div className="inline-flex h-8 items-center gap-0.5 rounded-md border border-slate-200 bg-blue-50/50 p-0.5 dark:border-slate-700 dark:bg-slate-900">
             {(
                 [
                     ['Ayer', getAyerFormato(), acciones[0]],
@@ -623,8 +654,8 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                     onClick={accion}
                     className={`h-full rounded px-2.5 text-xs font-medium transition ${
                         valor === fecha
-                            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-700'
-                            : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                            ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-200 dark:bg-slate-800 dark:text-blue-300 dark:ring-blue-500/30'
+                            : 'text-slate-500 hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300'
                     }`}
                 >
                     {label}
@@ -649,9 +680,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {anularState?.duplicarDespues ? 'Anular y duplicar proforma' : 'Anular proforma'}
-                        </AlertDialogTitle>
+                        <AlertDialogTitle>{anularState?.duplicarDespues ? 'Anular y duplicar proforma' : 'Anular proforma'}</AlertDialogTitle>
                         <AlertDialogDescription>
                             ¿Anular la proforma <strong>{anularState?.proforma.numero}</strong>? Se liberarán sus reservas de stock.
                             {anularState?.duplicarDespues && (
@@ -670,7 +699,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                             disabled={anulando}
                             rows={3}
                             placeholder="Ej: El cliente desistió, error en precios, etc."
-                            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                            className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/25"
                         />
                     </div>
 
@@ -684,13 +713,21 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                 </AlertDialogContent>
             </AlertDialog>
 
-            <div className="flex flex-col gap-4 p-4 md:p-6">
+            <div className="flex flex-col gap-4 bg-gradient-to-b from-slate-50 via-white to-sky-50/70 p-4 md:p-6 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
                 {/* ===== Encabezado ===== */}
                 <header className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <p className={EYEBROW}>Ventas</p>
-                        <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">Proformas</h1>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">Cotizaciones, aprobaciones y conversión a venta</p>
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm ring-1 shadow-blue-600/30 ring-blue-500/20 ring-inset dark:from-blue-500 dark:to-indigo-500">
+                            <FileText className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-blue-600 uppercase dark:text-blue-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                                Ventas
+                            </p>
+                            <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">Proformas</h1>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">Cotizaciones, aprobaciones y conversión a venta</p>
+                        </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -724,10 +761,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                 }}
                             />
                         )}
-                        <Link
-                            href="/proformas/create"
-                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
-                        >
+                        <Link href="/proformas/create" className={BTN_PRI}>
                             <Plus className="h-3.5 w-3.5" />
                             Nueva proforma
                         </Link>
@@ -736,7 +770,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
 
                 {/* ===== Barra de herramientas ===== */}
                 {/* Sin overflow-hidden: los desplegables (SearchSelect) deben poder sobresalir */}
-                <section className="relative z-10 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                <section className="relative z-10 rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/[0.07] dark:bg-[#10151c]">
                     {/* Fila 1: búsqueda + fechas rápidas + filtros */}
                     <div className="flex flex-wrap items-center gap-2 p-3">
                         <form
@@ -746,12 +780,12 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                 buscar();
                             }}
                         >
-                            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                             <input
                                 placeholder="Buscar por cliente, NIT, teléfono, folio o ID…  (Enter)"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-slate-100 dark:focus:ring-slate-100"
+                                className="h-8 w-full rounded-md border border-slate-200 bg-white pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/25"
                             />
                         </form>
 
@@ -764,36 +798,32 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                             type="button"
                             onClick={() => setShowFilters(!showFilters)}
                             aria-expanded={showFilters}
-                            className={`${BTN} ${showFilters ? 'border-slate-900 dark:border-slate-300' : ''}`}
+                            className={`${BTN} ${showFilters ? 'border-blue-300 bg-blue-50/60 text-blue-700 dark:border-blue-500/40 dark:text-blue-300' : ''}`}
                         >
                             <SlidersHorizontal className="h-3.5 w-3.5" />
                             Filtros
                             {filtrosActivos > 0 && (
-                                <span className="rounded bg-slate-900 px-1.5 text-[10px] font-semibold tabular-nums text-white dark:bg-slate-100 dark:text-slate-900">
+                                <span className="rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-1.5 text-[10px] font-semibold text-white tabular-nums">
                                     {filtrosActivos}
                                 </span>
                             )}
                             <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
                         </button>
 
-                        <button
-                            type="button"
-                            onClick={buscar}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
-                        >
+                        <button type="button" onClick={buscar} className={BTN_PRI}>
                             <Search className="h-3.5 w-3.5" />
                             Buscar
                         </button>
 
                         {clienteFiltrado && (
-                            <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-100 pl-2.5 pr-1 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                                <span className="text-slate-500 dark:text-slate-400">Cliente:</span>
+                            <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-50/70 pr-1 pl-2.5 text-xs text-blue-700 ring-1 ring-blue-200 ring-inset dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/20">
+                                <span className="text-blue-600/80 dark:text-blue-400/80">Cliente:</span>
                                 <span className="max-w-[160px] truncate font-medium">{clienteFiltrado}</span>
                                 <button
                                     type="button"
                                     onClick={quitarFiltroCliente}
                                     aria-label="Quitar filtro de cliente"
-                                    className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700"
+                                    className="inline-flex h-6 w-6 items-center justify-center rounded text-blue-500 hover:bg-blue-100 hover:text-blue-700 dark:hover:bg-blue-500/20 dark:hover:text-blue-200"
                                 >
                                     <X className="h-3 w-3" />
                                 </button>
@@ -813,7 +843,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                     </div>
 
                     {/* Fila 2: pestañas de estado */}
-                    <div className="flex items-center gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 dark:border-slate-800">
+                    <div className="flex items-center gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 dark:border-white/[0.07]">
                         <button type="button" onClick={() => buscarConEstado('TODOS')} className={chip(filtroEstado === 'TODOS')}>
                             Todas
                         </button>
@@ -823,8 +853,11 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                 type="button"
                                 disabled={estadosLoading}
                                 onClick={() => buscarConEstado(o.value)}
-                                className={chip(filtroEstado === o.value)}
+                                className={chip(filtroEstado === o.value, o.value)}
                             >
+                                <span
+                                    className={`h-1.5 w-1.5 rounded-full ${filtroEstado === o.value ? 'bg-current opacity-70' : (ESTADO_DOT[o.value] ?? 'bg-slate-400')}`}
+                                />
                                 {o.label}
                             </button>
                         ))}
@@ -832,7 +865,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
 
                     {/* Panel de filtros avanzados */}
                     {showFilters && (
-                        <div className="grid gap-4 rounded-b-xl border-t border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/30 md:grid-cols-2 xl:grid-cols-4">
+                        <div className="grid gap-4 rounded-b-xl border-t border-slate-200 bg-blue-50/40 p-4 md:grid-cols-2 xl:grid-cols-4 dark:border-white/[0.07] dark:bg-white/[0.02]">
                             {/* Personas */}
                             <div className="space-y-3">
                                 <p className={EYEBROW}>Preventista / creador</p>
@@ -857,11 +890,21 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                 <div className="grid grid-cols-2 gap-2">
                                     <div>
                                         <label className={LABEL}>Desde</label>
-                                        <Input type="date" value={fechaEntregaDesde} onChange={(e) => setFechaEntregaDesde(e.target.value)} className="h-8 text-xs" />
+                                        <Input
+                                            type="date"
+                                            value={fechaEntregaDesde}
+                                            onChange={(e) => setFechaEntregaDesde(e.target.value)}
+                                            className="h-8 text-xs"
+                                        />
                                     </div>
                                     <div>
                                         <label className={LABEL}>Hasta</label>
-                                        <Input type="date" value={fechaEntregaHasta} onChange={(e) => setFechaEntregaHasta(e.target.value)} className="h-8 text-xs" />
+                                        <Input
+                                            type="date"
+                                            value={fechaEntregaHasta}
+                                            onChange={(e) => setFechaEntregaHasta(e.target.value)}
+                                            className="h-8 text-xs"
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -870,7 +913,11 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <p className={EYEBROW}>Vencimiento</p>
-                                    {rapidasFecha(fechaVencimientoDesde, [filtrarVencimientoPorAyer, filtrarVencimientoPorHoy, filtrarVencimientoPorManana])}
+                                    {rapidasFecha(fechaVencimientoDesde, [
+                                        filtrarVencimientoPorAyer,
+                                        filtrarVencimientoPorHoy,
+                                        filtrarVencimientoPorManana,
+                                    ])}
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">
                                     <div>
@@ -903,7 +950,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                         id="soloConvertidas"
                                         checked={soloConvertidas}
                                         onChange={(e) => setSoloConvertidas(e.target.checked)}
-                                        className="h-4 w-4 rounded border-slate-300 accent-slate-900 dark:accent-slate-100"
+                                        className="h-4 w-4 rounded border-slate-300 accent-blue-600 dark:border-slate-600"
                                     />
                                 </label>
                                 <div className="grid grid-cols-2 gap-2">
@@ -931,11 +978,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                             </div>
 
                             <div className="flex justify-end gap-2 md:col-span-2 xl:col-span-4">
-                                <button
-                                    type="button"
-                                    onClick={buscar}
-                                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
-                                >
+                                <button type="button" onClick={buscar} className={BTN_PRI}>
                                     Aplicar filtros
                                 </button>
                             </div>
@@ -944,7 +987,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                 </section>
 
                 {solo_hoy && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-l-4 border-sky-200 border-l-sky-500 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:border-l-sky-500 dark:bg-sky-950/30 dark:text-sky-200">
                         <span>Mostrando solo las proformas creadas hoy. Al buscar o filtrar se consulta todo el historial.</span>
                         <button type="button" className={BTN} onClick={() => router.get('/proformas', { ver_todas: 1 })}>
                             Ver todas
@@ -953,24 +996,27 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                 )}
 
                 {/* ===== Tabla ===== */}
-                <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5 text-xs tabular-nums dark:border-slate-800">
+                <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/[0.07] dark:bg-[#10151c]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-blue-50/60 to-transparent px-4 py-2.5 text-xs tabular-nums dark:border-white/[0.07] dark:from-blue-500/[0.04] dark:to-transparent">
                         <span className="text-slate-500 dark:text-slate-400">
-                            <span className="font-semibold text-slate-900 dark:text-slate-100">{proformas.total ?? filteredProformas.length}</span>{' '}
+                            <span className="font-semibold text-blue-700 dark:text-blue-300">{proformas.total ?? filteredProformas.length}</span>{' '}
                             proforma{(proformas.total ?? filteredProformas.length) !== 1 ? 's' : ''}
                         </span>
                         {filteredProformas.length > 0 && (
                             <span className="text-slate-500 dark:text-slate-400">
                                 Monto en esta página:{' '}
-                                <span className="font-semibold text-slate-900 dark:text-slate-100">Bs {fmtBs(montoPagina)}</span>
+                                <span className="font-semibold text-blue-700 dark:text-blue-300">
+                                    <span className="mr-0.5 font-normal text-blue-500/70 dark:text-blue-400/70">Bs</span>
+                                    {fmtBs(montoPagina)}
+                                </span>
                             </span>
                         )}
                     </div>
 
                     <div className="overflow-x-auto">
                         <table className="w-full text-xs tabular-nums">
-                            <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
-                                <tr className="border-b border-slate-200 dark:border-slate-800">
+                            <thead className="bg-blue-50/80 text-[10px] tracking-wider text-slate-500 uppercase dark:bg-[#0e1620] dark:text-slate-400">
+                                <tr className="border-b border-slate-200 dark:border-white/[0.07]">
                                     <th className="px-4 py-2 text-left font-medium">Folio</th>
                                     <th className="px-4 py-2 text-left font-medium">Cliente</th>
                                     <th className="px-4 py-2 text-left font-medium">Estado</th>
@@ -983,11 +1029,11 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                     <th className="w-10 px-2 py-2" />
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
                                 {filteredProformas.length === 0 ? (
                                     <tr>
                                         <td colSpan={10} className="px-4 py-14 text-center">
-                                            <FileText className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600" />
+                                            <FileText className="mx-auto h-7 w-7 text-blue-500/60 dark:text-blue-400/50" />
                                             <p className="mt-2 text-xs font-medium text-slate-600 dark:text-slate-300">
                                                 {hasActiveFilters
                                                     ? 'No se encontraron proformas con estos filtros'
@@ -996,7 +1042,11 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                                       : 'No hay proformas registradas'}
                                             </p>
                                             {hasActiveFilters && (
-                                                <button type="button" onClick={limpiarFiltros} className="mt-2 text-xs font-medium text-slate-900 underline underline-offset-2 dark:text-slate-100">
+                                                <button
+                                                    type="button"
+                                                    onClick={limpiarFiltros}
+                                                    className="mt-2 text-xs font-medium text-blue-700 underline underline-offset-2 hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200"
+                                                >
                                                     Limpiar filtros
                                                 </button>
                                             )}
@@ -1006,63 +1056,90 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                     filteredProformas.map((proforma) => {
                                         const abierta = ['PENDIENTE', 'APROBADA'].includes(proforma.estado);
                                         const dVence = diasPara(proforma.fecha_vencimiento);
-                                        const venceTono =
-                                            !abierta || dVence === null
-                                                ? 'text-slate-500 dark:text-slate-400'
-                                                : dVence < 0
-                                                  ? 'font-semibold text-rose-600 dark:text-rose-400'
-                                                  : dVence <= 2
-                                                    ? 'font-semibold text-amber-600 dark:text-amber-400'
-                                                    : 'text-slate-700 dark:text-slate-300';
+                                        const vencePill =
+                                            !abierta || dVence === null ? null : dVence < 0 ? TONO_PILL.rojo : dVence <= 2 ? TONO_PILL.ambar : null;
                                         const dEntrega = diasPara(proforma.fecha_entrega_solicitada);
+                                        const entregaPill =
+                                            dEntrega === null
+                                                ? null
+                                                : dEntrega === 0
+                                                  ? TONO_PILL.cielo
+                                                  : dEntrega < 0 && abierta
+                                                    ? TONO_PILL.rojo
+                                                    : dEntrega === 1
+                                                      ? TONO_PILL.ambar
+                                                      : null;
 
                                         return (
-                                            <tr key={proforma.id} className="group transition hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                                <td className="whitespace-nowrap px-4 py-2">
+                                            <tr
+                                                key={proforma.id}
+                                                className={`group border-l-2 transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] ${ESTADO_ROW_ACCENT[proforma.estado] ?? 'border-l-slate-200 dark:border-l-slate-700'}`}
+                                            >
+                                                <td className="px-4 py-2 whitespace-nowrap">
                                                     <Link href={`/proformas/${proforma.id}`} className="block">
-                                                        <span className="font-mono text-[11px] font-medium text-slate-900 group-hover:underline dark:text-slate-100">
+                                                        <span className="font-mono text-[11px] font-medium text-blue-700 group-hover:underline dark:text-blue-300">
                                                             {proforma.numero || `#${proforma.id}`}
                                                         </span>
                                                         <span className="block text-[10px] text-slate-400 dark:text-slate-500">#{proforma.id}</span>
                                                     </Link>
                                                 </td>
                                                 <td className="max-w-[240px] px-4 py-2">
-                                                    <p className="truncate font-medium text-slate-900 dark:text-slate-100">{proforma.cliente?.nombre ?? '—'}</p>
+                                                    <p className="truncate font-medium text-slate-900 dark:text-slate-100">
+                                                        {proforma.cliente?.nombre ?? '—'}
+                                                    </p>
                                                 </td>
-                                                <td className="whitespace-nowrap px-4 py-2">
+                                                <td className="px-4 py-2 whitespace-nowrap">
                                                     <ProformaEstadoBadge estado={proforma.estado} />
                                                 </td>
-                                                <td className="whitespace-nowrap px-4 py-2 text-right font-semibold text-slate-900 dark:text-slate-100">
+                                                <td className="px-4 py-2 text-right font-semibold whitespace-nowrap text-slate-900 dark:text-slate-100">
                                                     <span className="mr-1 text-[10px] font-normal text-slate-400">Bs</span>
                                                     {fmtBs(proforma.total)}
                                                 </td>
                                                 <td className="max-w-[160px] truncate px-4 py-2 text-slate-600 dark:text-slate-400">
                                                     {(proforma.usuario_creador as any)?.name || <span className="text-slate-400">Sin asignar</span>}
                                                 </td>
-                                                <td className="whitespace-nowrap px-4 py-2">
+                                                <td className="px-4 py-2 whitespace-nowrap">
                                                     {fmtDia(proforma.fecha_entrega_solicitada?.slice(0, 10)) ? (
                                                         <span
                                                             className={
-                                                                dEntrega === 0
-                                                                    ? 'inline-flex rounded bg-sky-100 px-1.5 py-0.5 font-semibold text-sky-700 dark:bg-sky-900/40 dark:text-sky-300'
+                                                                entregaPill
+                                                                    ? `inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${entregaPill}`
                                                                     : 'text-slate-700 dark:text-slate-300'
                                                             }
                                                         >
-                                                            {dEntrega === 0 ? 'Hoy' : fmtDia(proforma.fecha_entrega_solicitada?.slice(0, 10))}
+                                                            {dEntrega === 0
+                                                                ? 'Hoy'
+                                                                : dEntrega === 1
+                                                                  ? 'Mañana'
+                                                                  : fmtDia(proforma.fecha_entrega_solicitada?.slice(0, 10))}
                                                         </span>
                                                     ) : (
                                                         <span className="text-slate-300 dark:text-slate-600">—</span>
                                                     )}
                                                 </td>
-                                                <td className={`whitespace-nowrap px-4 py-2 ${venceTono}`}>
-                                                    {fmtDia(proforma.fecha_vencimiento?.slice(0, 10)) ?? <span className="text-slate-300 dark:text-slate-600">—</span>}
-                                                    {abierta && dVence !== null && dVence < 0 && <span className="ml-1 text-[10px]">({Math.abs(dVence)}d)</span>}
+                                                <td className="px-4 py-2 whitespace-nowrap">
+                                                    {dVence !== null && fmtDia(proforma.fecha_vencimiento?.slice(0, 10)) ? (
+                                                        <span
+                                                            className={
+                                                                vencePill
+                                                                    ? `inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${vencePill}`
+                                                                    : 'text-slate-700 dark:text-slate-300'
+                                                            }
+                                                        >
+                                                            {fmtDia(proforma.fecha_vencimiento?.slice(0, 10))}
+                                                            {abierta && dVence < 0 && (
+                                                                <span className="text-[10px] opacity-80">({Math.abs(dVence)}d)</span>
+                                                            )}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-slate-300 dark:text-slate-600">—</span>
+                                                    )}
                                                 </td>
-                                                <td className="whitespace-nowrap px-4 py-2 text-slate-700 dark:text-slate-300">
+                                                <td className="px-4 py-2 whitespace-nowrap text-slate-700 dark:text-slate-300">
                                                     {fmtDia(proforma.created_at)}
                                                     <span className="ml-1 text-[10px] text-slate-400">{fmtHora(proforma.created_at)}</span>
                                                 </td>
-                                                <td className="whitespace-nowrap px-4 py-2 text-slate-500 dark:text-slate-400">
+                                                <td className="px-4 py-2 whitespace-nowrap text-slate-500 dark:text-slate-400">
                                                     {fmtDia(proforma.updated_at)}
                                                     <span className="ml-1 text-[10px] text-slate-400">{fmtHora(proforma.updated_at)}</span>
                                                 </td>
@@ -1072,7 +1149,7 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                                             <button
                                                                 type="button"
                                                                 aria-label={`Acciones de ${proforma.numero}`}
-                                                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                                                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
                                                             >
                                                                 <MoreVertical className="h-4 w-4" />
                                                             </button>
@@ -1156,8 +1233,8 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
 
                     {/* Paginación */}
                     {proformas.last_page > 1 && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-2.5 dark:border-slate-800">
-                            <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-2.5 dark:border-white/[0.07]">
+                            <span className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                                 {proformas.from}–{proformas.to} de {proformas.total}
                             </span>
                             <div className="flex items-center gap-1">
@@ -1169,8 +1246,8 @@ export default function ProformasIndex({ proformas, usuarios = [], clientes = []
                                         disabled={!link.url}
                                         className={`inline-flex h-7 min-w-7 items-center justify-center rounded-md px-2 text-xs tabular-nums transition disabled:opacity-40 ${
                                             link.active
-                                                ? 'bg-slate-900 font-semibold text-white dark:bg-slate-100 dark:text-slate-900'
-                                                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 font-semibold text-white shadow-sm shadow-blue-600/25 dark:from-blue-500 dark:to-indigo-500'
+                                                : 'text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-300'
                                         }`}
                                         dangerouslySetInnerHTML={{ __html: link.label }}
                                     />

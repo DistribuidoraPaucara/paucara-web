@@ -43,6 +43,8 @@ class CierreCaja extends Model
         'apertura_caja_id',
         'fecha',
         'monto_esperado',
+        'monto_transferencias',   // Transf./QR netas del periodo (referencia, van al banco)
+        'monto_total_esperado',   // monto_esperado (efectivo) + monto_transferencias
         'monto_real',
         'diferencia',
         'observaciones',
@@ -60,6 +62,8 @@ class CierreCaja extends Model
             'fecha' => 'datetime',
             'fecha_verificacion' => 'datetime',
             'monto_esperado' => 'decimal:2',
+            'monto_transferencias' => 'decimal:2',
+            'monto_total_esperado' => 'decimal:2',
             'monto_real' => 'decimal:2',
             'diferencia' => 'decimal:2',
             'requiere_reapertura' => 'boolean',

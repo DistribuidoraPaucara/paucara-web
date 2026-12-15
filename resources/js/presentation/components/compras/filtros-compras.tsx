@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { cn } from '@/lib/utils';
 import SearchSelect from '@/presentation/components/ui/search-select';
 import { RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useEffect, useState } from 'react';
 
-import type { FiltrosCompras, DatosParaFiltrosCompras } from '@/domain/entities/compras';
+import type { DatosParaFiltrosCompras, FiltrosCompras } from '@/domain/entities/compras';
 import comprasService from '@/infrastructure/services/compras.service';
 
 interface Props {
@@ -17,9 +17,9 @@ type Rango = 'hoy' | 'semana' | 'mes' | 'mes_anterior' | 'todo';
 
 const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
 const INPUT =
-    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-slate-700';
+    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20';
 const BTN =
-    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-blue-300';
 
 // Fecha yyyy-mm-dd en hora local (toISOString usaría UTC y cambiaría el día)
 const fechaLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -43,9 +43,15 @@ const fechasDe = (rango: Rango): { desde: string; hasta: string } => {
             return { desde: fechaLocal(lunes), hasta: fechaLocal(hoy) };
         }
         case 'mes':
-            return { desde: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), hasta: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0)) };
+            return {
+                desde: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1)),
+                hasta: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0)),
+            };
         case 'mes_anterior':
-            return { desde: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)), hasta: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 0)) };
+            return {
+                desde: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)),
+                hasta: fechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 0)),
+            };
         default:
             return { desde: '', hasta: '' };
     }
@@ -60,7 +66,15 @@ const RANGOS: Array<{ k: Rango; t: string }> = [
 ];
 
 // Control segmentado (estado y período)
-function Segmentado<T extends string>({ opciones, activo, onChange }: { opciones: Array<{ k: T; t: string }>; activo: T | null; onChange: (k: T) => void }) {
+function Segmentado<T extends string>({
+    opciones,
+    activo,
+    onChange,
+}: {
+    opciones: Array<{ k: T; t: string }>;
+    activo: T | null;
+    onChange: (k: T) => void;
+}) {
     return (
         <div className="inline-flex h-9 items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-950">
             {opciones.map((o) => (
@@ -72,8 +86,8 @@ function Segmentado<T extends string>({ opciones, activo, onChange }: { opciones
                     className={cn(
                         'h-full rounded px-2.5 text-xs font-medium whitespace-nowrap transition',
                         activo === o.k
-                            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-700'
-                            : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 dark:from-blue-500 dark:to-indigo-500'
+                            : 'text-slate-500 hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300',
                     )}
                 >
                     {o.t}
@@ -142,7 +156,9 @@ export default function FiltrosCompras({ filtros, datosParaFiltros, className }:
             fecha_hasta: filtrosUrl.fecha_hasta,
         };
         const combinados = { ...actuales, ...cambios, ...conservar };
-        comprasService.search(Object.fromEntries(Object.entries(combinados).filter(([, v]) => v !== '' && v !== null && v !== undefined)) as FiltrosCompras);
+        comprasService.search(
+            Object.fromEntries(Object.entries(combinados).filter(([, v]) => v !== '' && v !== null && v !== undefined)) as FiltrosCompras,
+        );
     };
 
     const limpiarTodo = () => {
@@ -217,21 +233,45 @@ export default function FiltrosCompras({ filtros, datosParaFiltros, className }:
     if (filtrosUrl.id) chips.push({ clave: 'id', texto: `ID ${filtrosUrl.id}`, quitar: () => aplicar({ id: '' }) });
     if (filtrosUrl.q) chips.push({ clave: 'q', texto: `“${filtrosUrl.q}”`, quitar: () => aplicar({ q: '' }) });
     if (filtrosUrl.proveedor_id)
-        chips.push({ clave: 'proveedor_id', texto: `Proveedor: ${nombreDe(datos.proveedores, filtrosUrl.proveedor_id, (p) => p.nombre)}`, quitar: () => aplicar({ proveedor_id: '' }) });
+        chips.push({
+            clave: 'proveedor_id',
+            texto: `Proveedor: ${nombreDe(datos.proveedores, filtrosUrl.proveedor_id, (p) => p.nombre)}`,
+            quitar: () => aplicar({ proveedor_id: '' }),
+        });
     if (filtrosUrl.estado_documento_id)
-        chips.push({ clave: 'estado', texto: `Estado: ${nombreDe(datos.estados, filtrosUrl.estado_documento_id, (e) => e.nombre)}`, quitar: () => aplicar({ estado_documento_id: '' }) });
+        chips.push({
+            clave: 'estado',
+            texto: `Estado: ${nombreDe(datos.estados, filtrosUrl.estado_documento_id, (e) => e.nombre)}`,
+            quitar: () => aplicar({ estado_documento_id: '' }),
+        });
     if (filtrosUrl.tipo_pago_id)
-        chips.push({ clave: 'tipo_pago_id', texto: `Pago: ${nombreDe(datos.tipos_pago, filtrosUrl.tipo_pago_id, (t) => t.nombre)}`, quitar: () => aplicar({ tipo_pago_id: '' }) });
+        chips.push({
+            clave: 'tipo_pago_id',
+            texto: `Pago: ${nombreDe(datos.tipos_pago, filtrosUrl.tipo_pago_id, (t) => t.nombre)}`,
+            quitar: () => aplicar({ tipo_pago_id: '' }),
+        });
     if (filtrosUrl.moneda_id)
-        chips.push({ clave: 'moneda_id', texto: `Moneda: ${nombreDe(datos.monedas, filtrosUrl.moneda_id, (m) => m.codigo)}`, quitar: () => aplicar({ moneda_id: '' }) });
+        chips.push({
+            clave: 'moneda_id',
+            texto: `Moneda: ${nombreDe(datos.monedas, filtrosUrl.moneda_id, (m) => m.codigo)}`,
+            quitar: () => aplicar({ moneda_id: '' }),
+        });
     if (filtrosUrl.usuario_id)
-        chips.push({ clave: 'usuario_id', texto: `Creada por: ${nombreDe(datos.usuarios ?? [], filtrosUrl.usuario_id, (u) => u.name)}`, quitar: () => aplicar({ usuario_id: '' }) });
+        chips.push({
+            clave: 'usuario_id',
+            texto: `Creada por: ${nombreDe(datos.usuarios ?? [], filtrosUrl.usuario_id, (u) => u.name)}`,
+            quitar: () => aplicar({ usuario_id: '' }),
+        });
     if (filtrosUrl.monto_min !== undefined && filtrosUrl.monto_min !== '')
         chips.push({ clave: 'monto_min', texto: `Monto ≥ ${filtrosUrl.monto_min}`, quitar: () => aplicar({ monto_min: '' }) });
     if (filtrosUrl.monto_max !== undefined && filtrosUrl.monto_max !== '')
         chips.push({ clave: 'monto_max', texto: `Monto ≤ ${filtrosUrl.monto_max}`, quitar: () => aplicar({ monto_max: '' }) });
     if (filtrosUrl.con_factura)
-        chips.push({ clave: 'con_factura', texto: filtrosUrl.con_factura === 'si' ? 'Con factura' : 'Sin factura', quitar: () => aplicar({ con_factura: '' }) });
+        chips.push({
+            clave: 'con_factura',
+            texto: filtrosUrl.con_factura === 'si' ? 'Con factura' : 'Sin factura',
+            quitar: () => aplicar({ con_factura: '' }),
+        });
     if (filtrosUrl.fecha_desde || filtrosUrl.fecha_hasta)
         chips.push({
             clave: 'fechas',
@@ -286,17 +326,27 @@ export default function FiltrosCompras({ filtros, datosParaFiltros, className }:
 
                 <Segmentado opciones={RANGOS} activo={rangoActivo} onChange={elegirRango} />
 
-                <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} className={cn(BTN, abierto && 'bg-slate-50 dark:bg-slate-800')}>
+                <button
+                    type="button"
+                    onClick={() => setAbierto((v) => !v)}
+                    aria-expanded={abierto}
+                    className={cn(
+                        BTN,
+                        abierto && 'border-blue-200 bg-blue-50/80 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300',
+                    )}
+                >
                     <SlidersHorizontal className="h-4 w-4" />
                     Filtros
                     {enPanel > 0 && (
-                        <span className="rounded bg-slate-900 px-1.5 text-[11px] font-semibold text-white tabular-nums dark:bg-slate-100 dark:text-slate-900">{enPanel}</span>
+                        <span className="rounded-full bg-blue-600 px-1.5 text-[11px] font-semibold text-white tabular-nums dark:bg-blue-500">
+                            {enPanel}
+                        </span>
                     )}
                 </button>
 
                 <button
                     type="submit"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-sm font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-3 text-sm font-medium text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 dark:from-blue-500 dark:to-indigo-500 dark:hover:from-blue-400 dark:hover:to-indigo-400"
                 >
                     <Search className="h-4 w-4" />
                     Buscar
@@ -305,7 +355,7 @@ export default function FiltrosCompras({ filtros, datosParaFiltros, className }:
 
             {/* Panel de filtros: cada campo se aplica al cambiarlo */}
             {abierto && (
-                <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+                <div className="border-t border-blue-100 bg-blue-50/40 p-3 dark:border-slate-800 dark:bg-slate-950/40">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <Campo etiqueta="Proveedor" htmlFor="proveedor_id">
                             <SearchSelect
@@ -441,20 +491,24 @@ export default function FiltrosCompras({ filtros, datosParaFiltros, className }:
                     {chips.map((c) => (
                         <span
                             key={c.clave}
-                            className="inline-flex items-center gap-1 rounded-md bg-slate-100 py-0.5 pr-0.5 pl-2 text-xs text-slate-700 ring-1 ring-slate-200 ring-inset dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700"
+                            className="inline-flex items-center gap-1 rounded-md bg-blue-50 py-0.5 pr-0.5 pl-2 text-xs text-blue-700 ring-1 ring-blue-200 ring-inset dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/20"
                         >
                             {c.texto}
                             <button
                                 type="button"
                                 onClick={c.quitar}
-                                className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+                                className="rounded p-0.5 text-blue-500/70 hover:bg-blue-100 hover:text-blue-800 dark:text-blue-300/70 dark:hover:bg-blue-500/20 dark:hover:text-blue-200"
                                 aria-label={`Quitar filtro ${c.texto}`}
                             >
                                 <X className="h-3 w-3" />
                             </button>
                         </span>
                     ))}
-                    <button type="button" onClick={limpiarTodo} className="ml-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+                    <button
+                        type="button"
+                        onClick={limpiarTodo}
+                        className="ml-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                    >
                         Limpiar todo
                     </button>
                 </div>

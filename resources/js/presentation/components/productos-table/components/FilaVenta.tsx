@@ -1,6 +1,6 @@
 import { formatCurrencyMinimalDecimals, formatCurrencyWith2Decimals } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/presentation/components/ui/tooltip';
-import { AlertTriangle, Layers } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Layers } from 'lucide-react';
 import type { FilaBaseProps, RangoPrecio } from '../types';
 import { HOVER_FILA, INPUT, claveLinea, esPrecioCosto, fondoFila, formatearPeso, formatearPrecioVenta, nombreDe, preciosDeVenta, stockDeLinea, tipoPrecioMostrado } from '../utils';
 import { avanzarConEnter, CeldaAcciones, CeldaProducto, CeldaStock, InputNumerico } from './celdas';
@@ -15,7 +15,9 @@ interface FilaVentaProps extends FilaBaseProps {
     proformaConvertida: boolean;
 }
 
-const CELDA = 'px-3 py-2 align-middle';
+const CELDA = 'px-2 py-1.5 align-middle';
+// Selector compacto: misma base que los campos, con letra pequeña
+const INPUT_XS = INPUT.replace('!text-sm', '!text-xs');
 
 // Badge de reserva de la línea (proformas)
 function BadgeReserva({ productoId, reservado, pedido, enlace }: { productoId: number | string; reservado: number; pedido: number; enlace: boolean }) {
@@ -25,7 +27,7 @@ function BadgeReserva({ productoId, reservado, pedido, enlace }: { productoId: n
         reservado <= 0
             ? 'text-slate-500 dark:text-slate-400'
             : completa
-              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 ring-inset dark:bg-emerald-900/20 dark:text-emerald-300'
+              ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-600/15 ring-inset dark:bg-blue-500/10 dark:text-blue-300'
               : 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/20 ring-inset dark:bg-amber-900/20 dark:text-amber-300';
     const clase = `mt-1 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${tono}`;
     return enlace ? (
@@ -135,6 +137,8 @@ export default function FilaVenta({
 
     const tipoMostrado = tipoPrecioMostrado(detalle, default_tipo_precio_id);
     const tipoSeleccionado = preciosVenta.find((p) => String(p.tipo_precio_id) === tipoMostrado);
+    // Precio especial: cualquier tipo distinto de "Precio Venta" o un precio manual → se marca en violeta
+    const precioEspecial = tipoMostrado === 'otros' || (!!tipoSeleccionado && !/venta/i.test(tipoSeleccionado.nombre || ''));
 
     return (
         <tr data-fila-producto={claveLinea(detalle)} onKeyDown={avanzarConEnter} className={`text-sm transition-colors ${fondoFila(index)} ${HOVER_FILA}`}>
@@ -160,7 +164,7 @@ export default function FilaVenta({
                     disabled={readOnly}
                     placeholder="0.00"
                     onValor={(n) => onUpdateDetail(index, 'cantidad', n)}
-                    className={`w-20 ${faltante > 0 && !proformaConvertida ? 'border-rose-300 dark:border-rose-700' : ''}`}
+                    className={`w-16 ${faltante > 0 && !proformaConvertida ? 'border-rose-300 dark:border-rose-700' : ''}`}
                 />
             </td>
 
@@ -175,7 +179,7 @@ export default function FilaVenta({
                     onValor={cambiarPrecio}
                     // Salir del campo sin cambiar el precio no cuenta como selección manual
                     onSalir={(n) => Math.abs(n - precio) >= 0.005 && cambiarPrecio(n)}
-                    className={`w-24 ${bajoCosto || sinPrecio ? 'border-rose-300 dark:border-rose-700' : ''}`}
+                    className={`w-20 ${bajoCosto || sinPrecio ? 'border-rose-300 dark:border-rose-700' : ''}`}
                 />
                 {(bajoCosto || sinPrecio) && (
                     <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] font-medium whitespace-nowrap text-rose-600 dark:text-rose-400">
@@ -191,6 +195,10 @@ export default function FilaVenta({
                     {preciosVenta.length <= 1 ? (
                         <span className="truncate text-xs text-slate-500 dark:text-slate-400">{detalle.tipo_precio_nombre || '—'}</span>
                     ) : (
+                        <div className="relative">
+                        {precioEspecial && (
+                            <span className="pointer-events-none absolute top-1/2 left-2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-violet-500" />
+                        )}
                         <select
                             disabled={readOnly}
                             value={tipoMostrado}
@@ -201,7 +209,11 @@ export default function FilaVenta({
                                     ? `${tipoSeleccionado.nombre || 'Tipo'} - ${formatCurrencyWith2Decimals(tipoSeleccionado.precio || 0)}`
                                     : 'Tipo de precio'
                             }
-                            className={`${INPUT} w-52 pr-7 text-xs`}
+                            className={`${INPUT_XS} w-40 cursor-pointer appearance-none pr-7 ${
+                                precioEspecial
+                                    ? 'border-violet-300 bg-violet-50/60 pl-5 text-violet-800 dark:border-violet-500/40 dark:bg-violet-500/10 dark:text-violet-200'
+                                    : ''
+                            }`}
                         >
                             {!tipoMostrado && <option value="">Tipo de precio…</option>}
                             {preciosVenta.map((p) => (
@@ -211,6 +223,8 @@ export default function FilaVenta({
                             ))}
                             <option value="otros">Otro (precio manual)</option>
                         </select>
+                        <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        </div>
                     )}
 
                     {!ocultarRangos && rangos.length > 0 && <TooltipRangos rangos={rangos} cantidad={cantidad} />}
@@ -219,7 +233,7 @@ export default function FilaVenta({
 
             {/* Subtotal */}
             <td className={`${CELDA} text-right`}>
-                <span className="font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                <span className="font-mono font-semibold tracking-tight whitespace-nowrap text-slate-700 tabular-nums dark:text-slate-200">
                     {formatCurrencyMinimalDecimals(detalle.subtotal)}
                 </span>
             </td>
@@ -227,9 +241,10 @@ export default function FilaVenta({
             {/* Peso (ventas con envío) */}
             {mostrarPesoEnvio && (
                 <>
-                    <td className={`${CELDA} text-right text-xs whitespace-nowrap text-slate-500 tabular-nums dark:text-slate-400`}>{formatearPeso(peso)}</td>
-                    <td className={`${CELDA} text-right text-xs font-medium whitespace-nowrap text-slate-700 tabular-nums dark:text-slate-200`}>
-                        {formatearPeso(cantidad * peso)}
+                    {/* Peso total de la línea y, debajo, el unitario */}
+                    <td className={`${CELDA} text-right text-xs whitespace-nowrap tabular-nums`} title={`Peso unitario: ${formatearPeso(peso)}`}>
+                        <div className="font-medium text-slate-700 dark:text-slate-200">{formatearPeso(cantidad * peso)}</div>
+                        <div className="text-[11px] text-slate-400 dark:text-slate-500">{formatearPeso(peso)} c/u</div>
                     </td>
                 </>
             )}

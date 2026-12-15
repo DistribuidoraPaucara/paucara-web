@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\EntregaVentaConfirmacion;
+use App\Models\Venta;
+use App\Services\Reportes\ExpansorCombos;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -44,6 +46,9 @@ class EntregaReporteService
         // Resumen de productos con sumatoria
         $productosResumen = $this->sumarizarProductos($productosAgrupados);
 
+        // Visitas sin entrega registradas por el propio chofer (rechazo total, cliente cerrado, no contactado)
+        $rechazos = $this->obtenerRechazos($chofer, $fechaDesde, $fechaHasta);
+
         return [
             'filtros' => [
                 'chofer_id' => $chofer,
@@ -53,6 +58,60 @@ class EntregaReporteService
             'resumen' => $resumen,
             'productos_resumen' => $productosResumen,
             'productos_por_venta' => $productosAgrupados,
+            'rechazos' => $rechazos,
+        ];
+    }
+
+    private const TIPOS_SIN_ENTREGA = [
+        'RECHAZADO' => 'Rechazo total',
+        'CLIENTE_CERRADO' => 'Cliente cerrado',
+        'NO_CONTACTADO' => 'No contactado',
+    ];
+
+    /**
+     * Rechazos del chofer: ventas cuya última confirmación del chofer en el rango es una visita sin entrega.
+     *
+     * Se excluyen las confirmaciones RECHAZADO que el sistema crea al anular una venta
+     * (VentaController: observaciones "ANULACIÓN DE VENTA…", registradas por quien anula):
+     * no son visitas del chofer. Si el chofer volvió y entregó la misma venta, no cuenta como rechazo.
+     */
+    private function obtenerRechazos(int $chofer, string $fechaDesde, string $fechaHasta): array
+    {
+        $ultimas = EntregaVentaConfirmacion::where('confirmado_por', $chofer)
+            ->whereBetween('confirmado_en', [$fechaDesde . ' 00:00:00', $fechaHasta . ' 23:59:59'])
+            ->where(fn ($q) => $q->whereNull('observaciones_logistica')
+                ->orWhere('observaciones_logistica', 'not like', 'ANULACIÓN DE VENTA%'))
+            ->with('venta.cliente:id,nombre,nit')
+            ->orderByDesc('id')
+            ->get()
+            ->uniqueStrict('venta_id');
+
+        $ventas = $ultimas
+            ->filter(fn ($c) => $c->venta && isset(self::TIPOS_SIN_ENTREGA[$c->tipo_confirmacion]))
+            ->map(fn ($c) => [
+                'venta_id' => $c->venta->id,
+                'numero_venta' => $c->venta->numero,
+                'cliente' => [
+                    'id' => $c->venta->cliente?->id,
+                    'nombre' => $c->venta->cliente?->nombre,
+                    'nit' => $c->venta->cliente?->nit,
+                ],
+                'total_venta' => (float) $c->venta->total,
+                'tipo' => $c->tipo_confirmacion,
+                'tipo_label' => self::TIPOS_SIN_ENTREGA[$c->tipo_confirmacion],
+                'motivo' => $c->motivo_rechazo,
+                'confirmado_en' => $c->confirmado_en,
+            ])
+            ->sortByDesc('confirmado_en')
+            ->values();
+
+        return [
+            'cantidad' => $ventas->count(),
+            'monto' => (float) $ventas->sum('total_venta'),
+            'por_tipo' => $ventas->groupBy('tipo')
+                ->map(fn ($g, $tipo) => ['tipo' => $tipo, 'label' => self::TIPOS_SIN_ENTREGA[$tipo], 'cantidad' => $g->count(), 'monto' => (float) $g->sum('total_venta')])
+                ->values()->all(),
+            'ventas' => $ventas->all(),
         ];
     }
 
@@ -74,6 +133,7 @@ class EntregaReporteService
             ->whereIn('tipo_confirmacion', $estadosValidos)
             ->with([
                 'venta.cliente',
+                'venta.estadoDocumento:id,codigo',
                 'venta.detalles.producto',
                 'entrega',
                 'confirmadoPor',
@@ -82,7 +142,56 @@ class EntregaReporteService
             ->get();
 
         // Tomar solo la última confirmación por venta_id
-        return $confirmaciones->uniqueStrict('venta_id');
+        return $this->resolverVentasAnuladas($confirmaciones->uniqueStrict('venta_id'));
+    }
+
+    /**
+     * Ventas anuladas o canceladas después de la entrega.
+     *
+     * Flujo real: el chofer registra una DEVOLUCION_PARCIAL, luego un administrador anula la venta
+     * y crea una venta de reemplazo (mismo cliente y misma entrega) por lo efectivamente entregado.
+     * El reemplazo casi nunca recibe su propia confirmación, así que:
+     *  - si hay reemplazo: la confirmación del chofer pasa a usar la venta de reemplazo
+     *    (sus productos ya son netos: no se vuelve a restar lo devuelto);
+     *  - si no hay reemplazo: la venta no se entregó en firme y se excluye.
+     * Si el reemplazo también tiene su propia confirmación del chofer, se cuenta una sola vez.
+     */
+    private function resolverVentasAnuladas(Collection $confirmaciones): Collection
+    {
+        $anulados = ['ANULADO', 'CANCELADO'];
+
+        return $confirmaciones
+            ->map(function (EntregaVentaConfirmacion $conf) use ($anulados) {
+                $venta = $conf->venta;
+                if (!$venta || !in_array($venta->estadoDocumento?->codigo, $anulados, true)) {
+                    return $conf;
+                }
+
+                $reemplazo = $venta->entrega_id
+                    ? Venta::where('cliente_id', $venta->cliente_id)
+                        ->where('entrega_id', $venta->entrega_id)
+                        ->where('id', '>', $venta->id)
+                        ->whereDoesntHave('estadoDocumento', fn ($e) => $e->whereIn('codigo', $anulados))
+                        ->with(['cliente', 'detalles.producto'])
+                        ->orderBy('id')
+                        ->first()
+                    : null;
+
+                if (!$reemplazo) {
+                    return null;
+                }
+
+                // Solo en memoria (la confirmación no se guarda)
+                $conf->setRelation('ventaReemplazada', $venta);
+                $conf->setRelation('venta', $reemplazo);
+                $conf->productos_devueltos = [];
+                $conf->monto_devuelto = 0;
+
+                return $conf;
+            })
+            ->filter()
+            ->uniqueStrict(fn ($conf) => $conf->venta->id)
+            ->values();
     }
 
     /**
@@ -154,6 +263,11 @@ class EntregaReporteService
     {
         $productosAgrupados = [];
 
+        // ✅ (2026-12-08) Unidades físicas: los combos se reemplazan por sus componentes
+        $expansor = new ExpansorCombos(
+            $confirmaciones->flatMap(fn ($c) => $c->venta?->detalles?->pluck('producto_id') ?? [])
+        );
+
         foreach ($confirmaciones as $confirmacion) {
             if (!$confirmacion->venta) {
                 continue;
@@ -174,6 +288,13 @@ class EntregaReporteService
                     'tipo_confirmacion' => $confirmacion->tipo_confirmacion,
                     'confirmado_en' => $confirmacion->confirmado_en,
                     'monto_devuelto' => (float) ($confirmacion->monto_devuelto ?? 0),
+                    // Venta anulada que esta venta reemplaza (devolución ya descontada en el reemplazo)
+                    'reemplaza' => $confirmacion->relationLoaded('ventaReemplazada') ? [
+                        'venta_id' => $confirmacion->ventaReemplazada->id,
+                        'numero_venta' => $confirmacion->ventaReemplazada->numero,
+                        'total_venta' => (float) $confirmacion->ventaReemplazada->total,
+                        'monto_devuelto' => (float) ($confirmacion->getOriginal('monto_devuelto') ?? 0),
+                    ] : null,
                     'productos' => [],
                 ];
             }
@@ -197,24 +318,37 @@ class EntregaReporteService
                     continue;
                 }
 
-                if (!isset($productosAgrupados[$ventaId]['productos'][$productoId])) {
-                    $productosAgrupados[$ventaId]['productos'][$productoId] = [
-                        'producto_id' => $productoId,
-                        'nombre' => $detalle->producto?->nombre,
-                        'sku' => $detalle->producto?->sku,
-                        'unidad_medida' => $detalle->producto?->unidad?->nombre ?? 'Unidad',
-                        'cantidad' => 0.00,
-                        'precio_unitario' => (float) $detalle->precio_unitario,
-                        'subtotal' => 0.00,
-                    ];
-                }
-
                 // Calcular cantidad y subtotal NETO (entregado - devuelto)
                 $cantidadNeta = $cantidadEntregada - $cantidadDevuelta;
                 $subtotalNeto = $cantidadNeta * (float) $detalle->precio_unitario;
 
-                $productosAgrupados[$ventaId]['productos'][$productoId]['cantidad'] += $cantidadNeta;
-                $productosAgrupados[$ventaId]['productos'][$productoId]['subtotal'] += $subtotalNeto;
+                foreach ($expansor->expandir($productoId, $cantidadNeta, $subtotalNeto, $detalle->combo_items_seleccionados) as $parte) {
+                    $id = $parte['producto_id'];
+                    $esComponente = $parte['combo_id'] !== null;
+                    $info = $esComponente ? ($expansor->producto($id) ?? []) : [];
+
+                    if (!isset($productosAgrupados[$ventaId]['productos'][$id])) {
+                        $productosAgrupados[$ventaId]['productos'][$id] = [
+                            'producto_id' => $id,
+                            'nombre' => $esComponente ? ($info['nombre'] ?? "Producto #{$id}") : $detalle->producto?->nombre,
+                            'sku' => $esComponente ? ($info['sku'] ?? null) : $detalle->producto?->sku,
+                            'unidad_medida' => $esComponente ? 'Unidad' : ($detalle->producto?->unidad?->nombre ?? 'Unidad'),
+                            'cantidad' => 0.00,
+                            'cantidad_en_combos' => 0.00,
+                            'precio_unitario' => 0.00,
+                            'subtotal' => 0.00,
+                        ];
+                    }
+
+                    $fila = &$productosAgrupados[$ventaId]['productos'][$id];
+                    $fila['cantidad'] += $parte['cantidad'];
+                    $fila['subtotal'] += $parte['subtotal'];
+                    if ($esComponente) {
+                        $fila['cantidad_en_combos'] += $parte['cantidad'];
+                    }
+                    $fila['precio_unitario'] = $fila['cantidad'] > 0 ? round($fila['subtotal'] / $fila['cantidad'], 2) : 0;
+                    unset($fila);
+                }
             }
 
             // Convertir array de productos a valores indexados
@@ -243,11 +377,13 @@ class EntregaReporteService
                         'sku' => $producto['sku'],
                         'unidad_medida' => $producto['unidad_medida'],
                         'cantidad_total' => 0.00,
+                        'cantidad_en_combos' => 0.00,
                         'valor_total' => 0.00,
                     ];
                 }
 
                 $productosResumen[$productoId]['cantidad_total'] += $producto['cantidad'];
+                $productosResumen[$productoId]['cantidad_en_combos'] += $producto['cantidad_en_combos'] ?? 0;
                 $productosResumen[$productoId]['valor_total'] += $producto['subtotal'];
             }
         }

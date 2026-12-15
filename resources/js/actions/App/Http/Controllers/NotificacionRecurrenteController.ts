@@ -79,7 +79,7 @@ indexPublic.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     indexPublic.form = indexPublicForm
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::ejecutarRecurrentes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:519
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:543
  * @route '/api/public/notificaciones/ejecutar-recurrentes'
  */
 export const ejecutarRecurrentes = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ ejecutarRecurrentes.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::ejecutarRecurrentes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:519
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:543
  * @route '/api/public/notificaciones/ejecutar-recurrentes'
  */
 ejecutarRecurrentes.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ ejecutarRecurrentes.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::ejecutarRecurrentes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:519
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:543
  * @route '/api/public/notificaciones/ejecutar-recurrentes'
  */
 ejecutarRecurrentes.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -112,7 +112,7 @@ ejecutarRecurrentes.get = (options?: RouteQueryOptions): RouteDefinition<'get'> 
 })
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::ejecutarRecurrentes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:519
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:543
  * @route '/api/public/notificaciones/ejecutar-recurrentes'
  */
 ejecutarRecurrentes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -122,7 +122,7 @@ ejecutarRecurrentes.head = (options?: RouteQueryOptions): RouteDefinition<'head'
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::ejecutarRecurrentes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:519
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:543
  * @route '/api/public/notificaciones/ejecutar-recurrentes'
  */
     const ejecutarRecurrentesForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -132,7 +132,7 @@ ejecutarRecurrentes.head = (options?: RouteQueryOptions): RouteDefinition<'head'
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::ejecutarRecurrentes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:519
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:543
  * @route '/api/public/notificaciones/ejecutar-recurrentes'
  */
         ejecutarRecurrentesForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -141,7 +141,7 @@ ejecutarRecurrentes.head = (options?: RouteQueryOptions): RouteDefinition<'head'
         })
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::ejecutarRecurrentes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:519
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:543
  * @route '/api/public/notificaciones/ejecutar-recurrentes'
  */
         ejecutarRecurrentesForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -435,7 +435,7 @@ export const store = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::getRoles
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:459
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:464
  * @route '/api/notificaciones/roles/list'
  */
 export const getRoles = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -450,7 +450,7 @@ getRoles.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::getRoles
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:459
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:464
  * @route '/api/notificaciones/roles/list'
  */
 getRoles.url = (options?: RouteQueryOptions) => {
@@ -459,7 +459,7 @@ getRoles.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::getRoles
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:459
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:464
  * @route '/api/notificaciones/roles/list'
  */
 getRoles.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -468,7 +468,7 @@ getRoles.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::getRoles
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:459
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:464
  * @route '/api/notificaciones/roles/list'
  */
 getRoles.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -478,7 +478,7 @@ getRoles.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::getRoles
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:459
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:464
  * @route '/api/notificaciones/roles/list'
  */
     const getRolesForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -488,7 +488,7 @@ getRoles.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::getRoles
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:459
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:464
  * @route '/api/notificaciones/roles/list'
  */
         getRolesForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -497,7 +497,7 @@ getRoles.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::getRoles
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:459
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:464
  * @route '/api/notificaciones/roles/list'
  */
         getRolesForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -713,7 +713,7 @@ export const show = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/api/notificaciones/{notificacion}'
  */
 const update5ec7f86f729e78e97a08fbb4405a3bc1 = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -728,7 +728,7 @@ update5ec7f86f729e78e97a08fbb4405a3bc1.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/api/notificaciones/{notificacion}'
  */
 update5ec7f86f729e78e97a08fbb4405a3bc1.url = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -756,7 +756,7 @@ update5ec7f86f729e78e97a08fbb4405a3bc1.url = (args: { notificacion: string | num
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/api/notificaciones/{notificacion}'
  */
 update5ec7f86f729e78e97a08fbb4405a3bc1.put = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -766,7 +766,7 @@ update5ec7f86f729e78e97a08fbb4405a3bc1.put = (args: { notificacion: string | num
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/api/notificaciones/{notificacion}'
  */
     const update5ec7f86f729e78e97a08fbb4405a3bc1Form = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -781,7 +781,7 @@ update5ec7f86f729e78e97a08fbb4405a3bc1.put = (args: { notificacion: string | num
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/api/notificaciones/{notificacion}'
  */
         update5ec7f86f729e78e97a08fbb4405a3bc1Form.put = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -797,7 +797,7 @@ update5ec7f86f729e78e97a08fbb4405a3bc1.put = (args: { notificacion: string | num
     update5ec7f86f729e78e97a08fbb4405a3bc1.form = update5ec7f86f729e78e97a08fbb4405a3bc1Form
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/notificaciones/{notificacione}'
  */
 const update8aa5fa18e1ca0d501594f82288c514e8 = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -812,7 +812,7 @@ update8aa5fa18e1ca0d501594f82288c514e8.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/notificaciones/{notificacione}'
  */
 update8aa5fa18e1ca0d501594f82288c514e8.url = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -840,7 +840,7 @@ update8aa5fa18e1ca0d501594f82288c514e8.url = (args: { notificacione: string | nu
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/notificaciones/{notificacione}'
  */
 update8aa5fa18e1ca0d501594f82288c514e8.put = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -849,7 +849,7 @@ update8aa5fa18e1ca0d501594f82288c514e8.put = (args: { notificacione: string | nu
 })
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/notificaciones/{notificacione}'
  */
 update8aa5fa18e1ca0d501594f82288c514e8.patch = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -859,7 +859,7 @@ update8aa5fa18e1ca0d501594f82288c514e8.patch = (args: { notificacione: string | 
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/notificaciones/{notificacione}'
  */
     const update8aa5fa18e1ca0d501594f82288c514e8Form = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -874,7 +874,7 @@ update8aa5fa18e1ca0d501594f82288c514e8.patch = (args: { notificacione: string | 
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/notificaciones/{notificacione}'
  */
         update8aa5fa18e1ca0d501594f82288c514e8Form.put = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -888,7 +888,7 @@ update8aa5fa18e1ca0d501594f82288c514e8.patch = (args: { notificacione: string | 
         })
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::update
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:287
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:290
  * @route '/notificaciones/{notificacione}'
  */
         update8aa5fa18e1ca0d501594f82288c514e8Form.patch = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -910,7 +910,7 @@ export const update = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/api/notificaciones/{notificacion}'
  */
 const destroy5ec7f86f729e78e97a08fbb4405a3bc1 = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -925,7 +925,7 @@ destroy5ec7f86f729e78e97a08fbb4405a3bc1.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/api/notificaciones/{notificacion}'
  */
 destroy5ec7f86f729e78e97a08fbb4405a3bc1.url = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -953,7 +953,7 @@ destroy5ec7f86f729e78e97a08fbb4405a3bc1.url = (args: { notificacion: string | nu
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/api/notificaciones/{notificacion}'
  */
 destroy5ec7f86f729e78e97a08fbb4405a3bc1.delete = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -963,7 +963,7 @@ destroy5ec7f86f729e78e97a08fbb4405a3bc1.delete = (args: { notificacion: string |
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/api/notificaciones/{notificacion}'
  */
     const destroy5ec7f86f729e78e97a08fbb4405a3bc1Form = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -978,7 +978,7 @@ destroy5ec7f86f729e78e97a08fbb4405a3bc1.delete = (args: { notificacion: string |
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/api/notificaciones/{notificacion}'
  */
         destroy5ec7f86f729e78e97a08fbb4405a3bc1Form.delete = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -994,7 +994,7 @@ destroy5ec7f86f729e78e97a08fbb4405a3bc1.delete = (args: { notificacion: string |
     destroy5ec7f86f729e78e97a08fbb4405a3bc1.form = destroy5ec7f86f729e78e97a08fbb4405a3bc1Form
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/notificaciones/{notificacione}'
  */
 const destroy8aa5fa18e1ca0d501594f82288c514e8 = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -1009,7 +1009,7 @@ destroy8aa5fa18e1ca0d501594f82288c514e8.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/notificaciones/{notificacione}'
  */
 destroy8aa5fa18e1ca0d501594f82288c514e8.url = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1037,7 +1037,7 @@ destroy8aa5fa18e1ca0d501594f82288c514e8.url = (args: { notificacione: string | n
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/notificaciones/{notificacione}'
  */
 destroy8aa5fa18e1ca0d501594f82288c514e8.delete = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -1047,7 +1047,7 @@ destroy8aa5fa18e1ca0d501594f82288c514e8.delete = (args: { notificacione: string 
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/notificaciones/{notificacione}'
  */
     const destroy8aa5fa18e1ca0d501594f82288c514e8Form = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1062,7 +1062,7 @@ destroy8aa5fa18e1ca0d501594f82288c514e8.delete = (args: { notificacione: string 
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::destroy
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:378
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:383
  * @route '/notificaciones/{notificacione}'
  */
         destroy8aa5fa18e1ca0d501594f82288c514e8Form.delete = (args: { notificacione: string | number } | [notificacione: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1084,7 +1084,7 @@ export const destroy = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/api/notificaciones/{notificacion}/enviar'
  */
 const enviarManual662a6437ff13c9d2a79569ce57de03f4 = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1099,7 +1099,7 @@ enviarManual662a6437ff13c9d2a79569ce57de03f4.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/api/notificaciones/{notificacion}/enviar'
  */
 enviarManual662a6437ff13c9d2a79569ce57de03f4.url = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1127,7 +1127,7 @@ enviarManual662a6437ff13c9d2a79569ce57de03f4.url = (args: { notificacion: string
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/api/notificaciones/{notificacion}/enviar'
  */
 enviarManual662a6437ff13c9d2a79569ce57de03f4.post = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1137,7 +1137,7 @@ enviarManual662a6437ff13c9d2a79569ce57de03f4.post = (args: { notificacion: strin
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/api/notificaciones/{notificacion}/enviar'
  */
     const enviarManual662a6437ff13c9d2a79569ce57de03f4Form = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1147,7 +1147,7 @@ enviarManual662a6437ff13c9d2a79569ce57de03f4.post = (args: { notificacion: strin
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/api/notificaciones/{notificacion}/enviar'
  */
         enviarManual662a6437ff13c9d2a79569ce57de03f4Form.post = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1158,7 +1158,7 @@ enviarManual662a6437ff13c9d2a79569ce57de03f4.post = (args: { notificacion: strin
     enviarManual662a6437ff13c9d2a79569ce57de03f4.form = enviarManual662a6437ff13c9d2a79569ce57de03f4Form
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/notificaciones/{notificacion}/enviar'
  */
 const enviarManual3b1a1576a97e9463165c4263333bf2ae = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1173,7 +1173,7 @@ enviarManual3b1a1576a97e9463165c4263333bf2ae.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/notificaciones/{notificacion}/enviar'
  */
 enviarManual3b1a1576a97e9463165c4263333bf2ae.url = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1201,7 +1201,7 @@ enviarManual3b1a1576a97e9463165c4263333bf2ae.url = (args: { notificacion: string
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/notificaciones/{notificacion}/enviar'
  */
 enviarManual3b1a1576a97e9463165c4263333bf2ae.post = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1211,7 +1211,7 @@ enviarManual3b1a1576a97e9463165c4263333bf2ae.post = (args: { notificacion: strin
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/notificaciones/{notificacion}/enviar'
  */
     const enviarManual3b1a1576a97e9463165c4263333bf2aeForm = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1221,7 +1221,7 @@ enviarManual3b1a1576a97e9463165c4263333bf2ae.post = (args: { notificacion: strin
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::enviarManual
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:493
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:498
  * @route '/notificaciones/{notificacion}/enviar'
  */
         enviarManual3b1a1576a97e9463165c4263333bf2aeForm.post = (args: { notificacion: string | number } | [notificacion: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1238,7 +1238,7 @@ export const enviarManual = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::listarImagenes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:436
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:441
  * @route '/notificaciones/imagenes'
  */
 export const listarImagenes = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1253,7 +1253,7 @@ listarImagenes.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::listarImagenes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:436
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:441
  * @route '/notificaciones/imagenes'
  */
 listarImagenes.url = (options?: RouteQueryOptions) => {
@@ -1262,7 +1262,7 @@ listarImagenes.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::listarImagenes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:436
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:441
  * @route '/notificaciones/imagenes'
  */
 listarImagenes.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1271,7 +1271,7 @@ listarImagenes.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::listarImagenes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:436
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:441
  * @route '/notificaciones/imagenes'
  */
 listarImagenes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -1281,7 +1281,7 @@ listarImagenes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::listarImagenes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:436
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:441
  * @route '/notificaciones/imagenes'
  */
     const listarImagenesForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1291,7 +1291,7 @@ listarImagenes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::listarImagenes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:436
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:441
  * @route '/notificaciones/imagenes'
  */
         listarImagenesForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1300,7 +1300,7 @@ listarImagenes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
         })
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::listarImagenes
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:436
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:441
  * @route '/notificaciones/imagenes'
  */
         listarImagenesForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1316,7 +1316,7 @@ listarImagenes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
     listarImagenes.form = listarImagenesForm
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::subirImagen
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:409
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:414
  * @route '/notificaciones/imagenes'
  */
 export const subirImagen = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1331,7 +1331,7 @@ subirImagen.definition = {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::subirImagen
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:409
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:414
  * @route '/notificaciones/imagenes'
  */
 subirImagen.url = (options?: RouteQueryOptions) => {
@@ -1340,7 +1340,7 @@ subirImagen.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::subirImagen
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:409
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:414
  * @route '/notificaciones/imagenes'
  */
 subirImagen.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1350,7 +1350,7 @@ subirImagen.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::subirImagen
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:409
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:414
  * @route '/notificaciones/imagenes'
  */
     const subirImagenForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1360,7 +1360,7 @@ subirImagen.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\NotificacionRecurrenteController::subirImagen
- * @see app/Http/Controllers/NotificacionRecurrenteController.php:409
+ * @see app/Http/Controllers/NotificacionRecurrenteController.php:414
  * @route '/notificaciones/imagenes'
  */
         subirImagenForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

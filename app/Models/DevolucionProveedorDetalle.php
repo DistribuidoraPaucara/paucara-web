@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DevolucionProveedorDetalle extends Model
 {
@@ -36,5 +38,17 @@ class DevolucionProveedorDetalle extends Model
     public function detallePrestamoProveedor(): BelongsTo
     {
         return $this->belongsTo(PrestamoProveedorDetalle::class, 'prestamo_proveedor_detalle_id');
+    }
+
+    /** Reparto por almacén de esta línea de devolución. */
+    public function devolucionesAlmacenes(): HasMany
+    {
+        return $this->hasMany(DevolucionProveedorDetalleAlmacen::class, 'devolucion_proveedor_detalle_id');
+    }
+
+    /** Prestable de la línea prestada (usado por las notificaciones). */
+    public function prestable(): HasOneThrough
+    {
+        return $this->hasOneThrough(Prestable::class, PrestamoProveedorDetalle::class, 'id', 'id', 'prestamo_proveedor_detalle_id', 'prestable_id');
     }
 }

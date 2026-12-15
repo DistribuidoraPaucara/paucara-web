@@ -56,4 +56,16 @@ class DevolucionEvento extends Model
     {
         return $this->belongsTo(User::class, 'anulada_por');
     }
+
+    /** Alias usado por las notificaciones. */
+    public function registradoPor(): BelongsTo
+    {
+        return $this->creador();
+    }
+
+    /** Alias usado por las notificaciones. */
+    public function anuladoPor(): BelongsTo
+    {
+        return $this->anulador();
+    }
 }

@@ -1,11 +1,11 @@
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal'; // ✅ NUEVO (2026-06-27)
-import { Alert, AlertDescription } from '@/presentation/components/ui/alert';
 import { Button } from '@/presentation/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
 import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
+import { Textarea } from '@/presentation/components/ui/textarea';
 import axios from 'axios';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Banknote, Check, CheckCircle2, Clock, Info, Loader2, Minus, QrCode, Wallet } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 
@@ -49,12 +49,6 @@ export default function RegistrarPagoModal({
     verificarCaja = true,
     tipos_pago = [],
 }: RegistrarPagoModalProps) {
-    console.log('✅ RegistrarPagoModal abierto:', {
-        show,
-        clienteId,
-        cuentaId: cuentaPorCobrar?.id,
-        saldoPendiente: cuentaPorCobrar?.saldo_pendiente,
-    });
     const [formData, setFormData] = useState({
         cuenta_id: '',
         fecha_pago: new Date().toISOString().split('T')[0],
@@ -64,6 +58,7 @@ export default function RegistrarPagoModal({
         montoTransferencia: '',
         numeroReciboEfectivo: '',
         numeroTransferenciaTransferencia: '',
+        numero_recibo: '',
     });
 
     const [loading, setLoading] = useState(false);
@@ -98,6 +93,7 @@ export default function RegistrarPagoModal({
                 montoTransferencia: '',
                 numeroReciboEfectivo: '',
                 numeroTransferenciaTransferencia: '',
+                numero_recibo: '',
             });
             setError('');
         }
@@ -126,18 +122,6 @@ export default function RegistrarPagoModal({
             setCargandoCaja(false);
         }
     };
-
-    // 🔍 Debug: Log de cuenta por cobrar
-    useEffect(() => {
-        if (show) {
-            console.log('RegistrarPagoModal - Cuenta por cobrar:', {
-                cuentaId: cuentaPorCobrar?.id,
-                numeroVenta: cuentaPorCobrar?.numero_venta,
-                saldoPendiente: cuentaPorCobrar?.saldo_pendiente,
-                estado: cuentaPorCobrar?.estado,
-            });
-        }
-    }, [show, cuentaPorCobrar?.id]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
@@ -193,7 +177,7 @@ export default function RegistrarPagoModal({
                     tipo_pago_id: 1, // Efectivo
                     monto: montoEfectivo,
                     fecha_pago: formData.fecha_pago,
-                    numero_recibo: formData.numeroReciboEfectivo || null,
+                    numero_recibo: formData.numero_recibo || formData.numeroReciboEfectivo || null,
                     numero_transferencia: null,
                     numero_cheque: null,
                     observaciones: formData.observaciones || null,
@@ -205,7 +189,7 @@ export default function RegistrarPagoModal({
                     tipo_pago_id: 2, // Transferencia/QR
                     monto: montoTransferencia,
                     fecha_pago: formData.fecha_pago,
-                    numero_recibo: null,
+                    numero_recibo: formData.numero_recibo || null,
                     numero_transferencia: formData.numeroTransferenciaTransferencia || null,
                     numero_cheque: null,
                     observaciones: formData.observaciones || null,
@@ -229,27 +213,32 @@ export default function RegistrarPagoModal({
 
             // ✅ NUEVO: Mostrar información del pago registrado en toast
             if (response.data.success && response.data.data?.pagos && response.data.data.pagos.length > 0) {
-                // Usar el primer pago registrado como referencia
-                const pagoData = response.data.data.pagos[0];
-                // Calcular monto total de todos los pagos
-                const montoTotal = response.data.data.pagos.reduce((sum: number, p: any) => sum + p.monto, 0);
-                const montoPagado = new Intl.NumberFormat('es-BO', {
-                    style: 'currency',
-                    currency: 'BOB',
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                }).format(montoTotal);
-
-                const cuentaData = response.data.data.cuenta;
-                const nuevoSaldo = new Intl.NumberFormat('es-BO', {
-                    style: 'currency',
-                    currency: 'BOB',
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                }).format(cuentaData.saldo_pendiente);
+                // El backend devuelve los montos como texto ("50.00"): convertir antes de sumar
+                const pagos: { monto: number | string; tipo_pago_id: number | string; numero_pago?: string }[] = response.data.data.pagos;
+                const sumar = (filtro?: number) =>
+                    pagos.filter((p) => !filtro || Number(p.tipo_pago_id) === filtro).reduce((s, p) => s + (Number(p.monto) || 0), 0);
+                const montoTotal = sumar();
+                const montoEf = sumar(1);
+                const montoQr = sumar(2);
+                const nuevoSaldo = Number(response.data.data.cuenta?.saldo_pendiente ?? 0) || 0;
+                const saldada = nuevoSaldo <= 0.001;
+                const recibo = formData.numero_recibo || pagos[0]?.numero_pago;
 
                 toast.success(
-                    `✅ Pago de ${montoPagado} registrado correctamente\nNuevo saldo: ${nuevoSaldo}\nRecibo: ${formData.numero_recibo || 'Sin recibo'}`,
+                    <div className="space-y-1 text-sm">
+                        <p className="font-semibold">
+                            {esVenta ? 'Cobro' : 'Pago'} de {formatCurrency(montoTotal)} registrado
+                        </p>
+                        {montoEf > 0 && montoQr > 0 && (
+                            <p className="text-xs text-slate-600">
+                                Efectivo {formatCurrency(montoEf)} · QR {formatCurrency(montoQr)}
+                            </p>
+                        )}
+                        <p className={`text-xs font-medium ${saldada ? 'text-green-700' : 'text-amber-700'}`}>
+                            {saldada ? 'Cuenta saldada' : `Saldo pendiente: ${formatCurrency(nuevoSaldo)}`}
+                        </p>
+                        {recibo && <p className="font-mono text-xs text-slate-500">Recibo {recibo}</p>}
+                    </div>,
                     {
                         position: 'top-right',
                         autoClose: 5000,
@@ -263,7 +252,8 @@ export default function RegistrarPagoModal({
 
             // ✅ NUEVO (2026-06-27): Abrir modal de impresión en lugar de cerrar directamente
             setTimeout(() => {
-                if (response.data.success && response.data.data?.pagos && response.data.data.pagos.length > 0) {
+                // La impresión es de cuentas por cobrar: en compras solo se cierra y refresca
+                if (tipo === 'ventas' && response.data.success && response.data.data?.pagos && response.data.data.pagos.length > 0) {
                     // Usar el primer pago registrado para el modal de impresión
                     setPagoRegistrado(response.data.data.pagos[0]);
                     // Guardar el ID de la cuenta para el modal de impresión (ANTES de cerrar)
@@ -310,214 +300,317 @@ export default function RegistrarPagoModal({
         }).format(value);
     };
 
-    // ✅ NUEVO: Función para formatear días decimales a días y horas
-    const formatearDias = (diasDecimales: number): string => {
-        const dias = Math.floor(diasDecimales);
-        const horasDecimales = (diasDecimales - dias) * 24;
-        const horas = Math.round(horasDecimales);
+    // ── Cálculos en vivo ─────────────────────────────
+    const efectivo = parseFloat(formData.montoEfectivo || '0') || 0;
+    const transferencia = parseFloat(formData.montoTransferencia || '0') || 0;
+    const totalPago = efectivo + transferencia;
+    const saldo = Number(cuentaPorCobrar?.saldo_pendiente ?? 0);
+    const saldoDespues = Math.max(0, saldo - totalPago);
+    const excede = totalPago > saldo + 0.001;
+    const liquida = totalPago > 0 && !excede && saldoDespues <= 0.001;
+    const sinCaja = verificarCaja && !cargandoCaja && cajaInfo !== null && !cajaInfo.tiene_caja_abierta;
+    const esVenta = tipo === 'ventas';
 
-        if (dias === 0) {
-            return `${horas} hora${horas !== 1 ? 's' : ''}`;
-        }
-        if (horas === 0) {
-            return `${dias} día${dias !== 1 ? 's' : ''}`;
-        }
-        return `${dias} día${dias !== 1 ? 's' : ''} y ${horas} hora${horas !== 1 ? 's' : ''}`;
+    const completar = (campo: 'montoEfectivo' | 'montoTransferencia') => {
+        const otro = campo === 'montoEfectivo' ? transferencia : efectivo;
+        const resto = Math.max(0, saldo - otro);
+        setFormData({ ...formData, [campo]: resto > 0 ? resto.toFixed(2) : '' });
+        setError('');
     };
 
-    // ✅ NUEVO: Función para mejorar el mensaje de caja
-    const mejorarMensajeCaja = (mensaje: string, diasAtras?: number): string => {
-        if (!diasAtras) return mensaje;
-        const diasFormateados = formatearDias(diasAtras);
-        return mensaje.replace(/desde hace \d+\.?\d* día\(s\)/, `desde hace ${diasFormateados}`);
+    const NUM = 'font-mono tabular-nums tracking-tight';
+    const seccion = 'text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400';
+    const filaLedger = 'flex items-center justify-between gap-3 py-1.5 text-sm';
+    const CAMPO = 'dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100';
+    const INPUT_MONTO = `h-12 pl-10 pr-24 text-right text-2xl font-semibold md:text-2xl ${NUM} ${CAMPO} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`;
+
+    const original = Number(cuentaPorCobrar?.monto_original ?? 0);
+    const cobradoPrevio = Math.max(0, original - saldo);
+    const vencida = (cuentaPorCobrar?.dias_vencido ?? 0) > 0;
+    const diasVencida = Math.floor(cuentaPorCobrar?.dias_vencido ?? 0);
+    const verbo = esVenta ? 'Cobrar' : 'Pagar';
+
+    const estadoPago =
+        totalPago <= 0
+            ? null
+            : excede
+              ? {
+                    label: 'Excede el saldo',
+                    nota: `Sobra ${formatCurrency(totalPago - saldo)}: ajusta los montos.`,
+                    caja: 'border-red-200 bg-red-50 dark:border-red-500/25 dark:bg-red-500/10',
+                    texto: 'text-red-700 dark:text-red-300',
+                    Icon: AlertTriangle,
+                    valor: totalPago - saldo,
+                }
+              : liquida
+                ? {
+                      label: 'Cuenta saldada',
+                      nota: 'Con este pago la cuenta queda en cero.',
+                      caja: 'border-green-200 bg-green-50 dark:border-green-500/25 dark:bg-green-500/10',
+                      texto: 'text-green-700 dark:text-green-300',
+                      Icon: CheckCircle2,
+                      valor: 0,
+                  }
+                : {
+                      label: 'Abono parcial',
+                      nota: 'Saldo que quedará pendiente.',
+                      caja: 'border-amber-200 bg-amber-50 dark:border-amber-500/25 dark:bg-amber-500/10',
+                      texto: 'text-amber-700 dark:text-amber-300',
+                      Icon: Clock,
+                      valor: saldoDespues,
+                  };
+
+    const campoMonto = (campo: 'montoEfectivo' | 'montoTransferencia') => {
+        const ef = campo === 'montoEfectivo';
+        const tono = ef ? 'text-green-700 dark:text-green-400' : 'text-blue-700 dark:text-blue-300';
+        return (
+            <div className="space-y-1.5">
+                <Label htmlFor={campo} className={`flex items-center gap-1.5 text-sm font-medium ${tono}`}>
+                    {ef ? <Banknote className="h-4 w-4" /> : <QrCode className="h-4 w-4" />}
+                    {ef ? 'Efectivo (Bs)' : 'Transferencia / QR (Bs)'}
+                </Label>
+                <div className="relative">
+                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">Bs</span>
+                    <Input
+                        id={campo}
+                        name={campo}
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        autoFocus={ef}
+                        value={formData[campo]}
+                        onChange={handleChange}
+                        onWheel={(e) => e.currentTarget.blur()}
+                        disabled={loading}
+                        placeholder="0.00"
+                        className={INPUT_MONTO}
+                    />
+                    {saldo > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => completar(campo)}
+                            disabled={loading}
+                            className={`absolute top-1/2 right-2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
+                                ef
+                                    ? 'text-green-700 ring-green-600/20 hover:bg-green-50 dark:text-green-300 dark:ring-green-400/30 dark:hover:bg-green-500/10'
+                                    : 'text-blue-700 ring-blue-600/20 hover:bg-blue-50 dark:text-blue-300 dark:ring-blue-400/30 dark:hover:bg-blue-500/10'
+                            }`}
+                        >
+                            Completar
+                        </button>
+                    )}
+                </div>
+            </div>
+        );
     };
 
     return (
         <>
-            <Dialog open={show} onOpenChange={onHide}>
-                <DialogContent
-                    className="flex max-h-[90vh] max-w-[90vw] max-w-lg flex-col border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
-                    style={{ maxWidth: '95vw', maxHeight: '95vh' }}
-                >
-                    <DialogHeader className="flex-shrink-0 border-b border-gray-200 pb-4 dark:border-gray-800">
-                        <DialogTitle className="text-gray-900 dark:text-white">Registrar Pago Credito {/* Total */}
-                                    {(formData.montoEfectivo || formData.montoTransferencia) && (
-                                        <div className="mt-2 pl-2 border-l border-blue-300 dark:border-blue-600">
-                                            <p className="text-sm font-semibold text-blue-900 dark:text-blue-100">
-                                                Total:{' '}
-                                                {formatCurrency(
-                                                    parseFloat(formData.montoEfectivo || '0') + parseFloat(formData.montoTransferencia || '0'),
-                                                )}
-                                            </p>
-                                            {cuentaPorCobrar && (
-                                                <p className="text-xs text-blue-700 dark:text-blue-300">
-                                                    Saldo: {formatCurrency(cuentaPorCobrar.saldo_pendiente)}
-                                                </p>
-                                            )}
-                                        </div>
-                                    )}</DialogTitle>
-                    </DialogHeader>
-
-                    <div className="flex-1 space-y-4 overflow-y-auto pr-2">
-                        {/* Indicador de verificación de caja */}
-                        {cargandoCaja && (
-                            <Alert className="border-blue-300 bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200">
-                                <AlertDescription className="flex items-center gap-2 text-xs">
-                                    <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-blue-400 border-t-transparent"></span>
-                                    Verificando estado de caja...
-                                </AlertDescription>
-                            </Alert>
-                        )}
-
-                        {/* Indicador de caja no abierta - solo si verificarCaja es true */}
-                        {verificarCaja && !cargandoCaja && cajaInfo && !cajaInfo.tiene_caja_abierta && (
-                            <Alert variant="destructive" className="border-red-500 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200">
-                                <AlertTriangle className="h-4 w-4" />
-                                <AlertDescription className="text-xs">
-                                    🚫 No hay caja abierta. Abre una caja antes de registrar pagos.
-                                </AlertDescription>
-                            </Alert>
-                        )}
-
-                        {/* Indicador de caja abierta (hoy o días anteriores) - solo si verificarCaja es true */}
-                        {/* {verificarCaja && !cargandoCaja && cajaInfo?.tiene_caja_abierta && (
-                        <Alert className={`border text-xs ${cajaInfo.es_de_hoy
-                            ? 'border-green-300 bg-green-50 dark:bg-green-950 text-green-800 dark:text-green-200'
-                            : 'border-yellow-300 bg-yellow-50 dark:bg-yellow-950 text-yellow-800 dark:text-yellow-200'
-                            }`}>
-                            <AlertDescription className="flex items-center gap-2">
-                                <span>{cajaInfo.es_de_hoy ? '✅' : '⚠️'}</span>
-                                <span>
-                                    {mejorarMensajeCaja(cajaInfo.mensaje, cajaInfo.dias_atras)}
-                                    {cajaInfo.caja_nombre && (
-                                        <span className="block text-xs mt-1">
-                                            {cajaInfo.caja_nombre}
-                                            {cajaInfo.usuario_caja && ` • ${cajaInfo.usuario_caja}`}
+            <Dialog open={show} onOpenChange={(abierto) => !abierto && !loading && onHide()}>
+                <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[860px] dark:border-white/[0.07] dark:bg-[#10151c]">
+                    <DialogHeader className="border-b border-slate-200 px-6 py-4 dark:border-white/[0.07]">
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white dark:bg-emerald-500">
+                                <Wallet className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0 text-left">
+                                <DialogTitle className="text-base font-semibold tracking-tight">
+                                    {esVenta ? 'Registrar cobro' : 'Registrar pago'} · {esVenta ? 'Cuenta por cobrar' : 'Cuenta por pagar'}
+                                    {cuentaPorCobrar && <span className="tabular-nums"> #{cuentaPorCobrar.id}</span>}
+                                </DialogTitle>
+                                <DialogDescription className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
+                                    {cuentaPorCobrar?.venta_id ? (
+                                        <span>
+                                            {esVenta ? 'Venta' : 'Compra'}{' '}
+                                            <span className="text-blue-600 tabular-nums dark:text-blue-400">
+                                                {cuentaPorCobrar.numero_venta || `#${cuentaPorCobrar.venta_id}`}
+                                            </span>
+                                        </span>
+                                    ) : null}
+                                    {cuentaPorCobrar && (
+                                        <span className={`inline-flex items-center gap-1 ${vencida ? 'text-red-600 dark:text-red-400' : ''}`}>
+                                            <Clock className="h-3.5 w-3.5" />
+                                            Vence el{' '}
+                                            {new Date(cuentaPorCobrar.fecha_vencimiento).toLocaleDateString('es-BO', {
+                                                weekday: 'short',
+                                                day: 'numeric',
+                                                month: 'short',
+                                            })}
+                                            {vencida && ` · vencida hace ${diasVencida} ${diasVencida === 1 ? 'día' : 'días'}`}
                                         </span>
                                     )}
-                                </span>
-                            </AlertDescription>
-                        </Alert>
-                    )} */}
+                                </DialogDescription>
+                            </div>
+                        </div>
+                    </DialogHeader>
 
-                        {error && (
-                            <Alert variant="destructive" className="border-red-500 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200">
-                                <AlertTriangle className="h-4 w-4" />
-                                <AlertDescription className="text-xs">{error.split('\n')[0]}</AlertDescription>
-                            </Alert>
-                        )}
+                    <form id="form-registrar-pago" onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+                        <div className="grid flex-1 grid-cols-1 overflow-y-auto md:grid-cols-5">
+                            {/* ── Estado de cuenta ── */}
+                            <div className="space-y-4 bg-slate-50/70 px-6 py-5 md:col-span-3 dark:bg-white/[0.02]">
+                                {/* KPIs */}
+                                <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-white/[0.07] dark:bg-white/[0.07]">
+                                    {[
+                                        { label: 'Original', valor: original, acento: 'border-t-blue-500', texto: 'text-blue-700 dark:text-blue-300' },
+                                        {
+                                            label: esVenta ? 'Ya cobrado' : 'Ya pagado',
+                                            valor: cobradoPrevio,
+                                            acento: 'border-t-green-500',
+                                            texto: 'text-green-700 dark:text-green-300',
+                                        },
+                                        {
+                                            label: 'Saldo',
+                                            valor: saldo,
+                                            acento: vencida ? 'border-t-red-500' : 'border-t-amber-500',
+                                            texto: vencida ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300',
+                                        },
+                                    ].map(({ label, valor, acento, texto }) => (
+                                        <div key={label} className={`border-t-2 bg-white p-3 dark:bg-[#10151c] ${valor ? acento : 'border-t-transparent'}`}>
+                                            <p className={seccion}>{label}</p>
+                                            <p className={`mt-1 truncate text-lg font-semibold ${NUM} ${valor ? texto : 'text-slate-300 dark:text-slate-600'}`}>
+                                                {formatCurrency(valor)}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                            {/* ✅ NUEVO: Mostrar información de la cuenta directamente */}
-                            {cuentaPorCobrar && (
-                                <div className="rounded-md border-2 border-green-200 bg-green-50 p-4 text-sm dark:border-green-700 dark:bg-green-950">
-                                    <div className="space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <span className="font-semibold text-green-900 dark:text-green-100">
-                                                {tipo === 'ventas' ? '📋 Cuenta por Cobrar' : '📋 Cuenta por Pagar'}
+                                {/* Cálculo del saldo */}
+                                <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 dark:border-white/[0.07] dark:bg-[#10151c]">
+                                    <p className={`${seccion} flex items-center gap-1.5 py-1 text-amber-700 dark:text-amber-400`}>
+                                        <Wallet className="h-3.5 w-3.5" /> Saldo de la cuenta
+                                    </p>
+                                    <div className={filaLedger}>
+                                        <span className="text-slate-600 dark:text-slate-300">Monto original</span>
+                                        <span className={`text-slate-800 dark:text-slate-100 ${NUM}`}>{formatCurrency(original)}</span>
+                                    </div>
+                                    <div className={filaLedger}>
+                                        <span className="text-slate-600 dark:text-slate-300">{esVenta ? 'Cobros anteriores' : 'Pagos anteriores'}</span>
+                                        <span className={`text-green-700 dark:text-green-400 ${NUM}`}>−{formatCurrency(cobradoPrevio)}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between border-t border-slate-200 py-2 dark:border-white/[0.07]">
+                                        <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Saldo pendiente</span>
+                                        <span className={`font-semibold ${NUM} ${vencida ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300'}`}>
+                                            {formatCurrency(saldo)}
+                                        </span>
+                                    </div>
+
+                                    <p className={`${seccion} mt-1 flex items-center gap-1.5 text-green-700 dark:text-green-400`}>
+                                        <Minus className="h-3 w-3" /> {esVenta ? 'Este cobro' : 'Este pago'}
+                                    </p>
+                                    <div className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                        <div className={filaLedger}>
+                                            <span className="flex items-center gap-1.5 pl-4 text-slate-600 dark:text-slate-300">
+                                                <Banknote className="h-3.5 w-3.5 text-green-600 dark:text-green-400" /> Efectivo
                                             </span>
-                                            <span className="rounded bg-green-200 px-2 py-1 text-xs dark:bg-green-800">#{cuentaPorCobrar.id}</span>
+                                            <span className={`${NUM} ${efectivo ? 'text-green-700 dark:text-green-400' : 'text-slate-300 dark:text-slate-600'}`}>
+                                                −{formatCurrency(efectivo)}
+                                            </span>
                                         </div>
-
-                                        <div className="flex items-center justify-between">
-                                            {cuentaPorCobrar.venta_id && (
-                                                <p className="text-green-800 dark:text-green-200">
-                                                    <strong>Folio Venta:</strong> #{cuentaPorCobrar.venta_id}
-                                                </p>
-                                            )}
-                                            <p className="text-grey-800 dark:text-grey-200">
-                                                <strong>Monto original:</strong> {formatCurrency(cuentaPorCobrar.monto_original)}
-                                            </p>
-                                            <p className="text-yellow-800 dark:text-yellow-200">
-                                                <strong>Saldo pendiente:</strong> {formatCurrency(cuentaPorCobrar.saldo_pendiente)}
-                                            </p>
-
-                                            <p className="text-green-800 dark:text-green-200">
-                                                <strong>Vencimiento:</strong>{' '}
-                                                {new Date(cuentaPorCobrar.fecha_vencimiento).toLocaleDateString('es-BO')}
-                                            </p>
-
-                                            {cuentaPorCobrar.dias_vencido > 0 && (
-                                                <p className="font-semibold text-red-600 dark:text-red-400">
-                                                    ⚠️ <strong>{cuentaPorCobrar.dias_vencido} días vencido</strong>
-                                                </p>
-                                            )}
+                                        <div className={filaLedger}>
+                                            <span className="flex items-center gap-1.5 pl-4 text-slate-600 dark:text-slate-300">
+                                                <QrCode className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" /> Transferencia / QR
+                                            </span>
+                                            <span className={`${NUM} ${transferencia ? 'text-blue-700 dark:text-blue-300' : 'text-slate-300 dark:text-slate-600'}`}>
+                                                −{formatCurrency(transferencia)}
+                                            </span>
                                         </div>
+                                    </div>
+
+                                    <div className="mt-2 flex items-center justify-between border-t-2 border-slate-800 py-2.5 dark:border-slate-300">
+                                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Saldo después</span>
+                                        <span
+                                            className={`text-xl font-semibold ${NUM} ${
+                                                excede
+                                                    ? 'text-red-700 dark:text-red-300'
+                                                    : liquida
+                                                      ? 'text-green-700 dark:text-green-300'
+                                                      : 'text-amber-700 dark:text-amber-300'
+                                            }`}
+                                        >
+                                            {excede ? `−${formatCurrency(totalPago - saldo)}` : formatCurrency(saldoDespues)}
+                                        </span>
                                     </div>
                                 </div>
-                            )}
 
-                            {/* ✅ NUEVO: Montos desglosados por tipo de pago */}
-                            <div className="space-y-3 p-2">
-                                {/* <p className="text-sm font-semibold text-blue-900 dark:text-blue-100">💰 Desglose de Pago</p> */}
-
-                                <div className="flex flex-wrap gap-4 items-center justify-center">
-                                    {/* Efectivo */}
-                                    <div className="space-y-1">
-                                        <Label htmlFor="montoEfectivo" className="text-sm text-gray-700 dark:text-gray-300">
-                                            💵 Efectivo
-                                        </Label>
-                                        <Input
-                                            id="montoEfectivo"
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
-                                            name="montoEfectivo"
-                                            value={formData.montoEfectivo}
-                                            onChange={handleChange}
-                                            disabled={loading}
-                                            placeholder="0.00"
-                                            className="text-sm"
-                                        />
-                                        {/* {formData.montoEfectivo && (
-                                            <Input
-                                                id="numeroReciboEfectivo"
-                                                type="text"
-                                                name="numeroReciboEfectivo"
-                                                value={formData.numeroReciboEfectivo}
-                                                onChange={handleChange}
-                                                disabled={loading}
-                                                placeholder="Nº Recibo (opcional)"
-                                                className="text-sm"
-                                            />
-                                        )} */}
+                                {/* Caja */}
+                                {verificarCaja && (
+                                    <div
+                                        className={`rounded-xl border px-4 py-2.5 text-xs ${
+                                            sinCaja
+                                                ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300'
+                                                : 'border-dashed border-slate-300 text-slate-500 dark:border-white/[0.1] dark:text-slate-400'
+                                        }`}
+                                    >
+                                        {cargandoCaja ? (
+                                            <span className="flex items-center gap-1.5">
+                                                <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" /> Verificando caja…
+                                            </span>
+                                        ) : sinCaja ? (
+                                            <span className="flex items-center gap-1.5 font-medium">
+                                                <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> No hay caja abierta. Abre una caja antes de registrar{' '}
+                                                {esVenta ? 'cobros' : 'pagos'}.
+                                            </span>
+                                        ) : (
+                                            <span className="flex items-center gap-1.5">
+                                                <Info className="h-3.5 w-3.5 shrink-0" />
+                                                El efectivo entra a tu caja abierta{cajaInfo?.caja_nombre ? ` (${cajaInfo.caja_nombre})` : ''}; la
+                                                transferencia/QR se verifica en el banco.
+                                            </span>
+                                        )}
                                     </div>
+                                )}
+                            </div>
 
-                                    {/* Transferencia/QR */}
-                                    <div className="space-y-1">
-                                        <Label htmlFor="montoTransferencia" className="text-sm text-gray-700 dark:text-gray-300">
-                                            🔄 Transferencia / QR
-                                        </Label>
-                                        <Input
-                                            id="montoTransferencia"
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
-                                            name="montoTransferencia"
-                                            value={formData.montoTransferencia}
-                                            onChange={handleChange}
-                                            disabled={loading}
-                                            placeholder="0.00"
-                                            className="text-sm"
-                                        />
-                                        {/* {formData.montoTransferencia && (
-                                            <Input
-                                                id="numeroTransferenciaTransferencia"
-                                                type="text"
-                                                name="numeroTransferenciaTransferencia"
-                                                value={formData.numeroTransferenciaTransferencia}
-                                                onChange={handleChange}
-                                                disabled={loading}
-                                                placeholder="Nº Transferencia (opcional)"
-                                                className="text-sm"
-                                            />
-                                        )} */}
+                            {/* ── Cobro ── */}
+                            <div className="flex flex-col gap-4 border-t border-slate-200 px-6 py-5 md:col-span-2 md:border-t-0 md:border-l dark:border-white/[0.07]">
+                                <div
+                                    className={`rounded-xl border p-4 text-center ${
+                                        vencida
+                                            ? 'border-red-200 bg-red-50/70 dark:border-red-500/25 dark:bg-red-500/10'
+                                            : 'border-amber-200 bg-amber-50/70 dark:border-amber-500/25 dark:bg-amber-500/10'
+                                    }`}
+                                >
+                                    <p
+                                        className={`text-[11px] font-semibold tracking-wider uppercase ${
+                                            vencida ? 'text-red-800/80 dark:text-red-300/80' : 'text-amber-800/80 dark:text-amber-300/80'
+                                        }`}
+                                    >
+                                        {esVenta ? 'Saldo por cobrar' : 'Saldo por pagar'}
+                                    </p>
+                                    <p
+                                        className={`mt-1 text-3xl font-semibold ${NUM} ${
+                                            vencida ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300'
+                                        }`}
+                                    >
+                                        {formatCurrency(saldo)}
+                                    </p>
+                                </div>
+
+                                {campoMonto('montoEfectivo')}
+                                {campoMonto('montoTransferencia')}
+
+                                {/* Resultado en vivo */}
+                                {estadoPago ? (
+                                    <div className={`rounded-xl border p-3 ${estadoPago.caja}`}>
+                                        <div className="flex items-center justify-between">
+                                            <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${estadoPago.texto}`}>
+                                                <estadoPago.Icon className="h-4 w-4" />
+                                                {estadoPago.label}
+                                            </span>
+                                            <span className={`text-lg font-semibold ${NUM} ${estadoPago.texto}`}>{formatCurrency(estadoPago.valor)}</span>
+                                        </div>
+                                        <p className={`mt-0.5 text-xs ${estadoPago.texto} opacity-80`}>{estadoPago.nota}</p>
                                     </div>
-                                    
-                                    {/* Fecha de Pago */}
-                                    <div className="space-y-2">
-                                        <Label htmlFor="fecha_pago" className="text-gray-700 dark:text-gray-300">
-                                            Fecha de Pago
+                                ) : (
+                                    <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 dark:border-white/[0.08]">
+                                        El resultado aparecerá al ingresar un monto
+                                    </div>
+                                )}
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="fecha_pago" className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                            Fecha
                                         </Label>
                                         <Input
                                             id="fecha_pago"
@@ -526,75 +619,77 @@ export default function RegistrarPagoModal({
                                             value={formData.fecha_pago}
                                             onChange={handleChange}
                                             disabled={loading}
+                                            className={CAMPO}
                                         />
                                     </div>
-
-                                    {/* Número de Recibo */}
-                                    <div className="space-y-2">
-                                        <Label htmlFor="numero_recibo" className="text-gray-700 dark:text-gray-300">
-                                            Número de Recibo (Opcional)
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="numero_recibo" className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                            N° recibo
                                         </Label>
                                         <Input
                                             id="numero_recibo"
-                                            type="text"
                                             name="numero_recibo"
                                             value={formData.numero_recibo}
                                             onChange={handleChange}
                                             disabled={loading}
-                                            placeholder="Ej: REC-001"
+                                            placeholder="Opcional"
+                                            className={`font-mono ${CAMPO}`}
                                         />
                                     </div>
                                 </div>
-                            </div>
 
-                            {/* Observaciones */}
-                            <div className="space-y-2">
-                                <Label htmlFor="observaciones" className="text-gray-700 dark:text-gray-300">
-                                    Observaciones (Opcional)
-                                </Label>
-                                <textarea
-                                    id="observaciones"
-                                    name="observaciones"
-                                    value={formData.observaciones}
-                                    onChange={handleChange}
-                                    disabled={loading}
-                                    placeholder="Notas o comentarios del pago"
-                                    className="flex min-h-[60px] w-full rounded-md border border-input bg-white px-3 py-2 text-sm text-gray-900 shadow-sm placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-950 dark:text-white"
-                                />
-                            </div>
-                        </form>
-                    </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="observaciones" className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                        Observaciones
+                                    </Label>
+                                    <Textarea
+                                        id="observaciones"
+                                        name="observaciones"
+                                        value={formData.observaciones}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                        rows={2}
+                                        placeholder={esVenta ? 'Notas del cobro…' : 'Notas del pago…'}
+                                        className={CAMPO}
+                                    />
+                                </div>
 
-                    <DialogFooter className="mt-4 flex flex-shrink-0 justify-end gap-2 border-t border-gray-200 pt-4 dark:border-gray-800">
-                        <Button
-                            variant="outline"
-                            onClick={onHide}
-                            disabled={loading}
-                            className="border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            onClick={handleSubmit}
-                            disabled={
-                                loading ||
-                                !formData.cuenta_id ||
-                                cargandoCaja ||
-                                (verificarCaja && !cajaInfo?.tiene_caja_abierta)
-                            }
-                            className="bg-blue-600 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-700 dark:hover:bg-blue-800"
-                            title={verificarCaja && !cajaInfo?.tiene_caja_abierta ? 'Abre una caja para registrar pagos' : ''}
-                        >
-                            {loading ? (
-                                <>
-                                    <span className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-                                    Registrando...
-                                </>
-                            ) : (
-                                'Registrar Pago'
-                            )}
-                        </Button>
-                    </DialogFooter>
+                                {error && (
+                                    <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
+                                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                        {error.split('\n')[0]}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-white px-6 py-3 dark:border-white/[0.07] dark:bg-[#10151c]">
+                            <p className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
+                                Al registrar podrás <strong>imprimir el comprobante</strong>.
+                            </p>
+                            <div className="ml-auto flex gap-2">
+                                <Button type="button" variant="outline" onClick={onHide} disabled={loading}>
+                                    Cancelar
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={
+                                        loading ||
+                                        !formData.cuenta_id ||
+                                        cargandoCaja ||
+                                        (verificarCaja && !cajaInfo?.tiene_caja_abierta) ||
+                                        totalPago <= 0 ||
+                                        excede
+                                    }
+                                    title={verificarCaja && !cajaInfo?.tiene_caja_abierta ? `Abre una caja para registrar ${esVenta ? 'cobros' : 'pagos'}` : ''}
+                                    className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400"
+                                >
+                                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                                    {loading ? 'Registrando…' : totalPago > 0 ? `${verbo} ${formatCurrency(totalPago)}` : verbo}
+                                </Button>
+                            </div>
+                        </div>
+                    </form>
                 </DialogContent>
             </Dialog>
 

@@ -114,6 +114,10 @@ export interface AperturaHistorico {
     observaciones_apertura: string;
     fecha_cierre: string | null;
     monto_esperado: number | string | null;
+    /** Transferencias/QR netas del periodo (referencia, van al banco) */
+    monto_transferencias?: number | string | null;
+    /** Efectivo esperado + transferencias/QR */
+    monto_total_esperado?: number | string | null;
     monto_real: number | string | null;
     diferencia: number | string | null;
     observaciones_cierre: string | null;

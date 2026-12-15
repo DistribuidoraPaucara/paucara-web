@@ -8,10 +8,23 @@ import {
 } from '@/presentation/components/ui/dropdown-menu';
 import ActualizarEstadoLogisticoModal from '@/presentation/components/ventas/ActualizarEstadoLogisticoModal';
 import { ConfirmacionesModal } from '@/presentation/components/ventas/ConfirmacionesModal';
-import RegistrarConfirmacionModal from '@/presentation/components/ventas/RegistrarConfirmacionModal';
 import QuitarVentaDeEntregaModal from '@/presentation/components/ventas/QuitarVentaDeEntregaModal';
+import RegistrarConfirmacionModal from '@/presentation/components/ventas/RegistrarConfirmacionModal';
 import { Link } from '@inertiajs/react';
-import { ChevronRight, Eye, History, MinusCircle, MoreHorizontal, Navigation, Plus, RefreshCw, ShoppingCart } from 'lucide-react';
+import {
+    ChevronDown,
+    ChevronRight,
+    ChevronUp,
+    ChevronsUpDown,
+    Eye,
+    History,
+    MinusCircle,
+    MoreHorizontal,
+    Navigation,
+    Plus,
+    RefreshCw,
+    ShoppingCart,
+} from 'lucide-react';
 import React, { useState, type ReactNode } from 'react';
 import { ReasignarVentaModal } from './ReasignarVentaModal';
 
@@ -64,6 +77,14 @@ const TONO_UNIDADES: Record<EstadoEntregaVenta, string> = {
     POR_REVISAR: 'text-violet-600 dark:text-violet-400',
 };
 
+const BARRA_UNIDADES: Record<EstadoEntregaVenta, string> = {
+    ENTREGADO: 'bg-emerald-500',
+    PARCIAL: 'bg-amber-500',
+    NO_ENTREGADO: 'bg-rose-500',
+    PENDIENTE: 'bg-slate-300 dark:bg-slate-600',
+    POR_REVISAR: 'bg-violet-500',
+};
+
 const NOMBRE_ESTADO_UNIDADES: Record<EstadoEntregaVenta, string> = {
     ENTREGADO: 'Entregado completo',
     PARCIAL: 'Devolución parcial',
@@ -100,6 +121,16 @@ const TIPO_CONFIRMACION: Record<string, { tono: Tono; nombre: string }> = {
 
 const tipoConfirmacion = (codigo?: string | null) =>
     TIPO_CONFIRMACION[codigo ?? ''] ?? { tono: 'slate' as Tono, nombre: (codigo ?? 'N/A').replace(/_/g, ' ').toLowerCase() };
+
+// Punto de color por medio de pago: efectivo (esmeralda), QR/transferencia (azul), crédito (violeta)
+const puntoPago = (nombre?: string | null) => {
+    const n = (nombre ?? '').toUpperCase();
+    if (n.includes('EFECTIVO')) return 'bg-emerald-500';
+    if (/QR|TRANSF/.test(n)) return 'bg-blue-500';
+    if (n.includes('CREDIT') || n.includes('CRÉDIT')) return 'bg-violet-500';
+    return 'bg-slate-400';
+};
+const NUM = 'font-mono tracking-tight tabular-nums';
 
 const bs = (n: number) => `Bs ${Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -219,8 +250,12 @@ function DetalleConfirmacion({ confirmacion }: { confirmacion: any }) {
                                 {devueltos.map((prod, idx) => (
                                     <tr key={idx}>
                                         <td className="py-1.5 text-slate-800 dark:text-slate-200">{prod.producto_nombre}</td>
-                                        <td className="py-1.5 text-right font-medium text-amber-700 tabular-nums dark:text-amber-400">-{prod.cantidad}</td>
-                                        <td className="py-1.5 text-right text-slate-600 tabular-nums dark:text-slate-400">{bs(prod.precio_unitario)}</td>
+                                        <td className="py-1.5 text-right font-medium text-amber-700 tabular-nums dark:text-amber-400">
+                                            -{prod.cantidad}
+                                        </td>
+                                        <td className="py-1.5 text-right text-slate-600 tabular-nums dark:text-slate-400">
+                                            {bs(prod.precio_unitario)}
+                                        </td>
                                         <td className="py-1.5 text-right text-slate-800 tabular-nums dark:text-slate-200">{bs(prod.subtotal)}</td>
                                     </tr>
                                 ))}
@@ -270,6 +305,8 @@ function DetalleConfirmacion({ confirmacion }: { confirmacion: any }) {
     );
 }
 
+type CampoOrden = 'id' | 'cliente' | 'monto' | 'estado' | 'logistica' | 'confirmacion' | 'cobrado' | 'unidades' | 'peso';
+
 export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaSectionProps) {
     const [expandedVentaId, setExpandedVentaId] = useState<number | null>(null);
     const [reasignarModalOpen, setReasignarModalOpen] = useState(false);
@@ -281,13 +318,14 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
     const [ventaActualizarEstado, setVentaActualizarEstado] = useState<VentaEntrega | null>(null);
     const [showQuitarVentaModal, setShowQuitarVentaModal] = useState(false);
     const [ventaAQuitar, setVentaAQuitar] = useState<VentaEntrega | null>(null);
+    // Orden de la tabla (en el navegador: las ventas ya están cargadas)
+    const [orden, setOrden] = useState<{ campo: CampoOrden; dir: 'asc' | 'desc' } | null>(null);
 
     // Última confirmación de una venta
     const obtenerConfirmacionVenta = (ventaId: number) => entrega?.confirmacionesVentas?.find((c: any) => c.venta_id === ventaId) ?? null;
 
     // Todas las confirmaciones de una venta
-    const obtenerTodasConfirmacionesVenta = (ventaId: number) =>
-        entrega?.confirmacionesVentas?.filter((c: any) => c.venta_id === ventaId) ?? [];
+    const obtenerTodasConfirmacionesVenta = (ventaId: number) => entrega?.confirmacionesVentas?.filter((c: any) => c.venta_id === ventaId) ?? [];
 
     if (!ventas || ventas.length === 0) {
         return (
@@ -298,37 +336,123 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
     }
 
     const cantidadExcluidas = entrega?.totales?.cantidad_excluidas ?? 0;
+    const ventasVigentes = ventas.filter((v) => v.es_vigente !== false);
+    const montoTotal = ventasVigentes.reduce((s, v) => s + (Number(v.subtotal) || 0), 0);
+    const pesoTotal = ventasVigentes.reduce((s, v) => s + (Number(v.peso_total_estimado) || 0), 0);
+    const unidadesVendidas = ventasVigentes.reduce((s, v) => s + (Number(v.unidades?.vendidas) || 0), 0);
+    const unidadesEntregadas = ventasVigentes.reduce((s, v) => s + (Number(v.unidades?.entregadas) || 0), 0);
+
+    // Valor de cada venta para ordenar
+    const valorOrden = (v: VentaEntrega, campo: CampoOrden): string | number => {
+        switch (campo) {
+            case 'id':
+                return Number(v.id);
+            case 'cliente':
+                return (v.cliente?.nombre || '').toLowerCase();
+            case 'monto':
+                return Number(v.subtotal) || 0;
+            case 'estado':
+                return (v.estado_documento?.nombre || '').toLowerCase();
+            case 'logistica':
+                return (v.estado_logistica?.nombre || v.estado_logistica?.codigo || '').toLowerCase();
+            case 'confirmacion': {
+                const c = obtenerConfirmacionVenta(Number(v.id));
+                return c ? tipoConfirmacion(c.tipo_confirmacion).nombre.toLowerCase() : '';
+            }
+            case 'cobrado':
+                return (v.cobro ?? []).reduce((s, p) => s + (Number(p.monto) || 0), 0);
+            case 'unidades':
+                return v.unidades?.vendidas ? v.unidades.entregadas / v.unidades.vendidas : -1;
+            case 'peso':
+                return Number(v.peso_total_estimado) || 0;
+        }
+    };
+
+    const ventasOrdenadas = orden
+        ? [...ventas].sort((a, b) => {
+              const va = valorOrden(a, orden.campo);
+              const vb = valorOrden(b, orden.campo);
+              const r = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), 'es');
+              return (orden.dir === 'asc' ? r : -r) || Number(a.id) - Number(b.id);
+          })
+        : ventas;
+
+    // Primer clic: ascendente (texto) o descendente (números); segundo: invierte; tercero: orden original
+    const ordenarPor = (campo: CampoOrden, numerico: boolean) => {
+        const inicial: 'asc' | 'desc' = numerico ? 'desc' : 'asc';
+        if (!orden || orden.campo !== campo) setOrden({ campo, dir: inicial });
+        else if (orden.dir === inicial) setOrden({ campo, dir: inicial === 'asc' ? 'desc' : 'asc' });
+        else setOrden(null);
+    };
+
+    const thOrden = (campo: CampoOrden, etiqueta: string, opciones: { derecha?: boolean; numerico?: boolean; title?: string } = {}) => {
+        const activo = orden?.campo === campo;
+        const Icono = !activo ? ChevronsUpDown : orden.dir === 'asc' ? ChevronUp : ChevronDown;
+        return (
+            <th
+                className={`${TH} ${opciones.derecha ? 'text-right' : ''}`}
+                title={opciones.title}
+                aria-sort={activo ? (orden.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+            >
+                <button
+                    type="button"
+                    onClick={() => ordenarPor(campo, Boolean(opciones.numerico))}
+                    className={`inline-flex items-center gap-1 uppercase transition hover:text-blue-700 dark:hover:text-blue-300 ${activo ? 'text-blue-700 dark:text-blue-300' : ''}`}
+                >
+                    {etiqueta}
+                    <Icono className={`h-3 w-3 ${activo ? '' : 'opacity-40'}`} />
+                </button>
+            </th>
+        );
+    };
+
+    // Columna de acciones fija a la derecha (siempre visible)
+    const STICKY = 'sticky right-0 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.25)]';
 
     return (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-xl border border-t-2 border-slate-200 border-t-blue-500 bg-white dark:border-slate-800 dark:border-t-blue-500 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-blue-100 bg-blue-50/40 px-3 py-2 text-xs dark:border-slate-800 dark:bg-white/[0.02]">
+                <span className="text-slate-600 dark:text-slate-300">
+                    <span className="font-semibold text-blue-700 tabular-nums dark:text-blue-300">{ventasVigentes.length}</span> ventas
+                </span>
+                <span className="text-slate-500 dark:text-slate-400">
+                    Monto <span className={`font-semibold text-emerald-700 dark:text-emerald-300 ${NUM}`}>{bs(montoTotal)}</span>
+                </span>
+                <span className="text-slate-500 dark:text-slate-400">
+                    Peso{' '}
+                    <span className={`font-semibold text-indigo-700 dark:text-indigo-300 ${NUM}`}>
+                        {pesoTotal.toLocaleString('es-BO', { maximumFractionDigits: 2 })} kg
+                    </span>
+                </span>
+                <span className="text-slate-500 dark:text-slate-400">
+                    Unidades <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">{unidadesEntregadas}</span>
+                    <span className="text-slate-400"> / {unidadesVendidas}</span>
+                </span>
+            </div>
             {cantidadExcluidas > 0 && (
-                <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-[13px] text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
-                    {cantidadExcluidas} {cantidadExcluidas === 1 ? 'venta anulada o cancelada no suma' : 'ventas anuladas o canceladas no suman'} en los
-                    totales (se muestran atenuadas).
+                <div className="border-b border-amber-100 bg-amber-50/60 px-4 py-2 text-[13px] text-amber-800 dark:border-slate-800 dark:bg-amber-950/20 dark:text-amber-200">
+                    {cantidadExcluidas} {cantidadExcluidas === 1 ? 'venta anulada o cancelada no suma' : 'ventas anuladas o canceladas no suman'} en
+                    los totales (se muestran atenuadas).
                 </div>
             )}
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+                    <thead className="border-b border-blue-100 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]">
                         <tr>
                             <th className="w-8 px-2 py-2.5" />
-                            <th className={TH}>Venta</th>
-                            <th className={TH}>Cliente</th>
-                            <th className={`${TH} text-right`}>Monto</th>
-                            <th className={TH}>Estado</th>
-                            <th className={TH}>Logística</th>
-                            <th className={TH}>Confirmación</th>
-                            <th className={TH}>Cobrado</th>
-                            <th className={`${TH} text-right`} title="Unidades entregadas / vendidas">
-                                Unid.
-                            </th>
-                            <th className={`${TH} text-right`}>Peso</th>
-                            <th className="w-10 px-2 py-2.5" />
+                            {thOrden('id', 'Venta', { numerico: true })}
+                            {thOrden('cliente', 'Cliente')}
+                            {thOrden('monto', 'Monto', { derecha: true, numerico: true })}
+                            {thOrden('logistica', 'Estado', { title: 'Estado de la venta, estado logístico y confirmación de entrega' })}
+                            {thOrden('cobrado', 'Cobrado', { numerico: true })}
+                            {thOrden('unidades', 'Unid.', { derecha: true, numerico: true, title: 'Unidades entregadas / vendidas' })}
+                            {thOrden('peso', 'Peso', { derecha: true, numerico: true })}
+                            <th className={`${TH} ${STICKY} z-10 bg-blue-50 text-right dark:bg-[#0e1620]`}>Acciones</th>
                         </tr>
                     </thead>
 
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {ventas.map((venta) => {
+                        {ventasOrdenadas.map((venta) => {
                             const ventaId = Number(venta.id);
                             const isExpanded = expandedVentaId === ventaId;
                             const ventaTotal = Number(venta.subtotal) || 0;
@@ -346,7 +470,7 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                             return (
                                 <React.Fragment key={`venta-${venta.id}`}>
                                     <tr
-                                        className={`transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${isExpanded ? 'bg-slate-50/70 dark:bg-slate-800/40' : ''} ${excluida ? 'opacity-55' : ''}`}
+                                        className={`group transition-colors hover:bg-blue-50/50 dark:hover:bg-slate-800/40 ${isExpanded ? 'bg-blue-50/60 dark:bg-slate-800/40' : ''} ${excluida ? 'opacity-55' : ''} ${faltante > 0 && !excluida ? 'shadow-[inset_3px_0_0_0_#fb7185]' : ''}`}
                                     >
                                         <td className="px-2 py-2.5 align-top">
                                             <button
@@ -362,7 +486,7 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                                         <td className={TD}>
                                             <Link
                                                 href={`/ventas/${venta.id}`}
-                                                className="font-medium text-slate-900 hover:underline dark:text-slate-100"
+                                                className="font-medium text-blue-700 hover:underline dark:text-blue-300"
                                             >
                                                 #{venta.id}
                                             </Link>
@@ -377,46 +501,71 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                                         </td>
                                         <td className={`${TD} text-right whitespace-nowrap`}>
                                             <p
-                                                className={`font-medium tabular-nums ${excluida ? 'text-slate-500 line-through' : 'text-slate-900 dark:text-slate-100'}`}
+                                                className={`font-medium ${NUM} ${excluida ? 'text-slate-500 line-through' : 'text-slate-900 dark:text-slate-100'}`}
                                             >
                                                 {bs(ventaTotal)}
                                             </p>
-                                            <p className="text-[12px] text-slate-500 dark:text-slate-400">{venta.tipo_pago?.nombre || '—'}</p>
+                                            <p className="inline-flex items-center gap-1 text-[12px] text-slate-500 dark:text-slate-400">
+                                                <span className={`h-1.5 w-1.5 rounded-full ${puntoPago(venta.tipo_pago?.nombre)}`} />
+                                                {venta.tipo_pago?.nombre || '—'}
+                                            </p>
                                         </td>
                                         <td className={TD}>
-                                            <Pill tono={docEstado.tono}>{docEstado.nombre}</Pill>
-                                        </td>
-                                        <td className={TD}>
-                                            {logistica ? (
-                                                <Pill tono={tonoLogistica(logistica.codigo)} title={logistica.nombre}>
-                                                    {logistica.nombre || logistica.codigo}
+                                            {/* Estado de la venta · logística · confirmación en una sola línea */}
+                                            <div className="flex items-center gap-1 whitespace-nowrap">
+                                                <Pill tono={docEstado.tono} title={`Venta: ${docEstado.nombre}`}>
+                                                    {docEstado.nombre}
                                                 </Pill>
-                                            ) : (
-                                                <Pill tono="sky">Programado</Pill>
-                                            )}
-                                        </td>
-                                        <td className={TD}>
-                                            {confirmacion ? (
-                                                <Pill tono={tipoConfirmacion(confirmacion.tipo_confirmacion).tono}>
-                                                    {tipoConfirmacion(confirmacion.tipo_confirmacion).nombre}
-                                                </Pill>
-                                            ) : (
-                                                <span className="text-[13px] text-slate-400 dark:text-slate-500">Sin confirmar</span>
-                                            )}
+                                                <ChevronRight className="h-3 w-3 shrink-0 text-slate-300 dark:text-slate-600" />
+                                                {logistica ? (
+                                                    <Pill
+                                                        tono={tonoLogistica(logistica.codigo)}
+                                                        title={`Logística: ${logistica.nombre || logistica.codigo}`}
+                                                    >
+                                                        {logistica.nombre || logistica.codigo}
+                                                    </Pill>
+                                                ) : (
+                                                    <Pill tono="sky" title="Logística: Programado">
+                                                        Programado
+                                                    </Pill>
+                                                )}
+                                                <ChevronRight className="h-3 w-3 shrink-0 text-slate-300 dark:text-slate-600" />
+                                                {confirmacion ? (
+                                                    <Pill
+                                                        tono={tipoConfirmacion(confirmacion.tipo_confirmacion).tono}
+                                                        title={`Confirmación: ${tipoConfirmacion(confirmacion.tipo_confirmacion).nombre}`}
+                                                    >
+                                                        {tipoConfirmacion(confirmacion.tipo_confirmacion).nombre}
+                                                    </Pill>
+                                                ) : (
+                                                    <span
+                                                        title="Confirmación: sin confirmar"
+                                                        className="inline-flex items-center rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-[12px] text-slate-500 dark:border-slate-600 dark:text-slate-400"
+                                                    >
+                                                        Sin confirmar
+                                                    </span>
+                                                )}
+                                            </div>
                                         </td>
                                         <td className={`${TD} text-[13px]`}>
                                             {tieneCobro ? (
                                                 <div className="space-y-0.5">
                                                     {venta.cobro?.map((pago) => (
-                                                        <div key={`${venta.id}-${pago.tipo_pago_id ?? pago.tipo_pago}`} className="whitespace-nowrap">
-                                                            <span className="text-slate-500 dark:text-slate-400">{pago.tipo_pago}</span>{' '}
-                                                            <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">
+                                                        <div
+                                                            key={`${venta.id}-${pago.tipo_pago_id ?? pago.tipo_pago}`}
+                                                            className="flex items-center gap-1.5 whitespace-nowrap"
+                                                        >
+                                                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${puntoPago(pago.tipo_pago)}`} />
+                                                            <span className="text-slate-500 dark:text-slate-400">{pago.tipo_pago}</span>
+                                                            <span
+                                                                className={`font-medium ${NUM} ${faltante > 0 ? 'text-slate-900 dark:text-slate-100' : 'text-emerald-700 dark:text-emerald-300'}`}
+                                                            >
                                                                 {bs(pago.monto)}
                                                             </span>
                                                         </div>
                                                     ))}
                                                     {faltante > 0 && (
-                                                        <div className="font-medium whitespace-nowrap text-rose-600 tabular-nums dark:text-rose-400">
+                                                        <div className={`font-medium whitespace-nowrap text-rose-600 dark:text-rose-400 ${NUM}`}>
                                                             Falta {bs(faltante)}
                                                         </div>
                                                     )}
@@ -427,91 +576,130 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                                         </td>
                                         <td className={`${TD} text-right whitespace-nowrap tabular-nums`}>
                                             {!excluida && venta.unidades ? (
-                                                <span
-                                                    className={`font-medium ${TONO_UNIDADES[venta.unidades.estado]}`}
-                                                    title={NOMBRE_ESTADO_UNIDADES[venta.unidades.estado]}
-                                                >
-                                                    {venta.unidades.entregadas} / {venta.unidades.vendidas}
-                                                </span>
+                                                <div title={NOMBRE_ESTADO_UNIDADES[venta.unidades.estado]}>
+                                                    <span className={`font-medium ${NUM} ${TONO_UNIDADES[venta.unidades.estado]}`}>
+                                                        {venta.unidades.entregadas} / {venta.unidades.vendidas}
+                                                    </span>
+                                                    {/* Avance de lo entregado */}
+                                                    <div className="mt-1 ml-auto h-1 w-12 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                                        <div
+                                                            className={`h-full rounded-full ${BARRA_UNIDADES[venta.unidades.estado]}`}
+                                                            style={{
+                                                                width: `${venta.unidades.vendidas ? Math.min(100, (venta.unidades.entregadas / venta.unidades.vendidas) * 100) : 0}%`,
+                                                            }}
+                                                        />
+                                                    </div>
+                                                </div>
                                             ) : (
                                                 <span className="text-slate-400 dark:text-slate-500">—</span>
                                             )}
                                         </td>
-                                        <td className={`${TD} text-right whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-300`}>
+                                        <td className={`${TD} text-right whitespace-nowrap text-slate-600 dark:text-slate-300 ${NUM}`}>
                                             {pesoVenta.toLocaleString('es-BO', { maximumFractionDigits: 2 })} kg
                                         </td>
-                                        <td className="px-2 py-2 align-top">
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
+                                        <td
+                                            className={`${STICKY} px-2 py-2 align-top group-hover:bg-[#f3f7fe] dark:group-hover:bg-[#182131] ${
+                                                isExpanded ? 'bg-[#f1f6fe] dark:bg-[#182131]' : 'bg-white dark:bg-slate-900'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                                                {!excluida && (
                                                     <button
                                                         type="button"
-                                                        className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                                                        title="Acciones"
-                                                    >
-                                                        <MoreHorizontal className="h-4 w-4" />
-                                                    </button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end" className="w-64">
-                                                    <DropdownMenuItem asChild className="cursor-pointer gap-2">
-                                                        <Link href={`/ventas/${venta.id}`}>
-                                                            <Eye className="h-4 w-4" /> Ver venta
-                                                        </Link>
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuItem
-                                                        onClick={() => {
-                                                            setVentaSeleccionadaModal(venta);
-                                                            setShowConfirmacionesModal(true);
-                                                        }}
-                                                        className="cursor-pointer gap-2"
-                                                    >
-                                                        <History className="h-4 w-4" /> Historial de confirmaciones
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuItem
                                                         onClick={() => {
                                                             setVentaSeleccionadaModal(venta);
                                                             setShowRegistrarConfirmacionModal(true);
                                                         }}
-                                                        className="cursor-pointer gap-2"
+                                                        title={confirmacion ? 'Registrar otra confirmación' : 'Confirmar entrega'}
+                                                        className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition ${
+                                                            confirmacion
+                                                                ? 'border border-slate-200 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-emerald-500/10'
+                                                                : 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400'
+                                                        }`}
                                                     >
-                                                        <Plus className="h-4 w-4" /> Nueva confirmación
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuSeparator />
-                                                    <DropdownMenuItem
-                                                        onClick={() => {
-                                                            setVentaActualizarEstado(venta);
-                                                            setShowActualizarEstadoModal(true);
-                                                        }}
-                                                        className="cursor-pointer gap-2"
-                                                    >
-                                                        <RefreshCw className="h-4 w-4" /> Cambiar estado logístico
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuItem
-                                                        onClick={() => {
-                                                            setVentaAReasignar(venta);
-                                                            setReasignarModalOpen(true);
-                                                        }}
-                                                        className="cursor-pointer gap-2"
-                                                    >
-                                                        <Navigation className="h-4 w-4" /> Reasignar a otra entrega
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuSeparator />
-                                                    <DropdownMenuItem
-                                                        onClick={() => {
-                                                            setVentaAQuitar(venta);
-                                                            setShowQuitarVentaModal(true);
-                                                        }}
-                                                        className="cursor-pointer gap-2 text-rose-600 focus:text-rose-600 dark:text-rose-400"
-                                                    >
-                                                        <MinusCircle className="h-4 w-4" /> Quitar de la entrega
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
+                                                        <Plus className="h-3.5 w-3.5" />
+                                                        <span className="hidden xl:inline">Confirmar</span>
+                                                    </button>
+                                                )}
+                                                <Link
+                                                    href={`/ventas/${venta.id}`}
+                                                    title="Ver venta"
+                                                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-blue-600 transition hover:bg-blue-50 dark:border-slate-700 dark:text-blue-400 dark:hover:bg-blue-500/10"
+                                                >
+                                                    <Eye className="h-3.5 w-3.5" />
+                                                </Link>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <button
+                                                            type="button"
+                                                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
+                                                            title="Más acciones"
+                                                        >
+                                                            <MoreHorizontal className="h-4 w-4" />
+                                                        </button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" className="w-64">
+                                                        <DropdownMenuItem asChild className="cursor-pointer gap-2">
+                                                            <Link href={`/ventas/${venta.id}`}>
+                                                                <Eye className="h-4 w-4" /> Ver venta
+                                                            </Link>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setVentaSeleccionadaModal(venta);
+                                                                setShowConfirmacionesModal(true);
+                                                            }}
+                                                            className="cursor-pointer gap-2"
+                                                        >
+                                                            <History className="h-4 w-4" /> Historial de confirmaciones
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setVentaSeleccionadaModal(venta);
+                                                                setShowRegistrarConfirmacionModal(true);
+                                                            }}
+                                                            className="cursor-pointer gap-2"
+                                                        >
+                                                            <Plus className="h-4 w-4" /> Nueva confirmación
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setVentaActualizarEstado(venta);
+                                                                setShowActualizarEstadoModal(true);
+                                                            }}
+                                                            className="cursor-pointer gap-2"
+                                                        >
+                                                            <RefreshCw className="h-4 w-4" /> Cambiar estado logístico
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setVentaAReasignar(venta);
+                                                                setReasignarModalOpen(true);
+                                                            }}
+                                                            className="cursor-pointer gap-2"
+                                                        >
+                                                            <Navigation className="h-4 w-4" /> Reasignar a otra entrega
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setVentaAQuitar(venta);
+                                                                setShowQuitarVentaModal(true);
+                                                            }}
+                                                            className="cursor-pointer gap-2 text-rose-600 focus:text-rose-600 dark:text-rose-400"
+                                                        >
+                                                            <MinusCircle className="h-4 w-4" /> Quitar de la entrega
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </div>
                                         </td>
                                     </tr>
 
                                     {isExpanded && (
-                                        <tr className="bg-slate-50/70 dark:bg-slate-800/30">
-                                            <td colSpan={11} className="px-4 pt-1 pb-4 pl-10">
+                                        <tr className="bg-blue-50/40 dark:bg-slate-800/30">
+                                            <td colSpan={9} className="px-4 pt-1 pb-4 pl-10">
                                                 <DetalleConfirmacion confirmacion={confirmacion} />
                                             </td>
                                         </tr>
@@ -553,7 +741,12 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                     ventaId={Number(ventaSeleccionadaModal.id)}
                     ventaNumero={ventaSeleccionadaModal.numero || ''}
                     entregaId={entrega?.id != null ? Number(entrega.id) : undefined}
-                    politicaPago={ventaSeleccionadaModal.tipo_pago?.codigo || ''}
+                    politicaPago={
+                        ventaSeleccionadaModal.tipo_pago?.codigo?.toUpperCase() === 'CREDITO' ||
+                        (ventaSeleccionadaModal as { politica_pago?: string }).politica_pago === 'CREDITO'
+                            ? 'CREDITO'
+                            : ventaSeleccionadaModal.tipo_pago?.codigo || ''
+                    }
                     detalles={(ventaSeleccionadaModal.detalles ?? []).map((d) => ({
                         id: Number(d.id),
                         cantidad: Number(d.cantidad) || 0,

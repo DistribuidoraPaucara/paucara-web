@@ -37,7 +37,15 @@ interface ChartWrapperProps {
     hideLegend?: boolean;
     /** Contenido debajo del gráfico (p. ej. tabla de detalle). */
     footer?: ReactNode;
+    /** Color de la línea superior de la tarjeta */
+    acento?: keyof typeof ACENTO;
 }
+
+const ACENTO = {
+    blue: 'border-t-2 border-t-blue-500 dark:border-t-blue-500',
+    sky: 'border-t-2 border-t-sky-500 dark:border-t-sky-500',
+    indigo: 'border-t-2 border-t-indigo-500 dark:border-t-indigo-500',
+} as const;
 
 const CONTENEDOR =
     'rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900';
@@ -51,7 +59,9 @@ export function ChartWrapper({
     height = 300,
     hideLegend = false,
     footer,
+    acento,
 }: ChartWrapperProps) {
+    const borde = acento ? ACENTO[acento] : '';
     const defaultOptions = {
         responsive: true,
         maintainAspectRatio: false,
@@ -119,7 +129,7 @@ export function ChartWrapper({
 
     if (loading) {
         return (
-            <div className={`${CONTENEDOR} ${className}`}>
+            <div className={`${CONTENEDOR} ${borde} ${className}`}>
                 <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {title}
                 </h3>
@@ -133,7 +143,7 @@ export function ChartWrapper({
     }
 
     return (
-        <div className={`${CONTENEDOR} ${className}`}>
+        <div className={`${CONTENEDOR} ${borde} ${className}`}>
             <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {title}
             </h3>

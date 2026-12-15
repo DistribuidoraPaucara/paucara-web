@@ -1,21 +1,18 @@
-import { useState, useEffect } from 'react';
-import { Head, router } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
+import { Head, router } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 
 // Hooks
+import { useNotifications } from '@/application/contexts/notifications-context';
 import { useProformaFilters } from '@/application/hooks/use-proforma-filters';
 import { useProformaModals } from '@/application/hooks/use-proforma-modals';
-import { useNotifications } from '@/application/contexts/notifications-context';
 
 // Componentes
-import { ProformasSection } from './components/ProformasSection';
+import { ProformasSection, type Panorama } from './components/ProformasSection';
 import { ProformaRechazoModal } from './components/modals/ProformaRechazoModal';
 
 // Domain entities (centralized type definitions)
-import type {
-    ProformaAppExterna,
-    DashboardLogisticaProps,
-} from '@/domain/entities/logistica';
+import type { DashboardLogisticaProps, ProformaAppExterna } from '@/domain/entities/logistica';
 
 // Utilidades centralizadas
 import { MOTIVOS_RECHAZO_PROFORMA } from '@/lib/proformas.utils';
@@ -37,9 +34,11 @@ interface DashboardProps extends DashboardLogisticaProps {
         total_entregas: number;
         estados_disponibles: Array<{ id: number; nombre: string; codigo: string }>;
     } | null;
+    /** Panorama de proformas abiertas (KPIs, gráfico de 14 días, alertas) */
+    panorama?: Panorama | null;
 }
 
-export default function LogisticaDashboard({ proformasRecientes, localidades, usuariosAprobadores, estadosLogistica }: DashboardProps) {
+export default function LogisticaDashboard({ proformasRecientes, localidades, usuariosAprobadores, estadosLogistica, panorama }: DashboardProps) {
     const [proformas, setProformas] = useState<ProformaAppExterna[]>(proformasRecientes.data);
 
     // Hooks de filtros
@@ -108,7 +107,7 @@ export default function LogisticaDashboard({ proformasRecientes, localidades, us
     // Ver proforma
     const handleVerProforma = (proforma: ProformaAppExterna) => {
         // ✅ ACTUALIZADO: Usar router.visit() para navegar en la misma página (no abre nueva pestaña)
-        router.visit(`/proformas/${proforma.id}`); 
+        router.visit(`/proformas/${proforma.id}`);
     };
 
     // ✅ NUEVO: Editar proforma
@@ -121,12 +120,11 @@ export default function LogisticaDashboard({ proformasRecientes, localidades, us
         abrirModalRechazo(proforma);
     };
 
-
     return (
         <AppLayout breadcrumbs={[{ title: 'Pedidos', href: '/logistica/dashboard' }]}>
             <Head title="Pedidos" />
 
-            <div className="flex min-h-full flex-1 flex-col bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
+            <div className="flex min-h-full flex-1 flex-col bg-gradient-to-b from-slate-100/80 via-slate-50 to-sky-50/70 p-4 md:p-6 dark:from-[#0a0d12] dark:via-[#0a0d12] dark:to-[#0c1522]">
                 {/* Sección de Proformas */}
                 <ProformasSection
                     proformas={proformas}
@@ -177,6 +175,7 @@ export default function LogisticaDashboard({ proformasRecientes, localidades, us
                     onEditarProforma={handleEditarProforma}
                     onRechazarProforma={handleRechazarProforma}
                     estaVencida={estaVencida}
+                    panorama={panorama}
                 />
 
                 {/* Modal de Rechazo */}

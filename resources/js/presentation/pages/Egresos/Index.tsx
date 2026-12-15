@@ -1,281 +1,485 @@
 ﻿import { useAuth } from '@/application/hooks/use-auth';
 import type { Pagination } from '@/domain/entities/shared';
-import { Input } from '@/presentation/components/ui/input';
-import { Button } from '@/presentation/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
-import { Head, router, usePage } from '@inertiajs/react';
-import { Plus, Search, X, Printer } from 'lucide-react';
-import { useState } from 'react';
-import { OutputSelectionModal, type TipoDocumento } from '@/presentation/components/impresion/OutputSelectionModal';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { CalendarRange, ChevronLeft, ChevronRight, Clock, Eye, Plus, Printer, Receipt, Search, TrendingDown, X } from 'lucide-react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 
 interface Egreso {
     id: number;
     numero: string;
-    tipo_operacion: { id: number; nombre: string; codigo: string };
-    estado_documento: { id: number; nombre: string; codigo: string; color?: string };
-    usuario: { id: number; name: string };
+    tipo_operacion: { id: number; nombre: string; codigo: string } | null;
+    estado_documento: { id: number; nombre: string; codigo: string; color?: string } | null;
+    usuario: { id: number; name: string } | null;
     fecha: string;
-    descripcion: string;
-    total: number;
-    estado_pago: string;
+    descripcion: string | null;
+    total: number | string;
+    monto_pendiente?: number | string | null;
+    estado_pago: string | null;
     created_at: string;
 }
 
-interface TipoOperacion { id: number; nombre: string }
-interface Usuario { id: number; name: string }
+interface Opcion {
+    id: number;
+    nombre?: string;
+    name?: string;
+}
+
+interface Filtros {
+    numero: string;
+    tipo_operacion_id: string;
+    usuario_id: string;
+    estado_pago: string;
+    fecha_desde: string;
+    fecha_hasta: string;
+}
 
 interface PageProps extends InertiaPageProps {
     egresos: Pagination<Egreso>;
-    tipos_operacion: TipoOperacion[];
-    usuarios: Usuario[];
+    tipos_operacion: Opcion[];
+    usuarios: Opcion[];
+    filtros?: Partial<Record<keyof Filtros, string | null>>;
+    resumen?: { cantidad: number; anulados?: number; total: number; pendiente: number };
+}
+
+const NUM = 'font-mono tabular-nums tracking-tight';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-white/[0.07] dark:bg-[#10151c]';
+const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const TH = 'px-3 py-2 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const CAMPO =
+    'h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100 dark:focus:ring-white/10';
+
+const bs = (n: number | string | null | undefined) =>
+    `Bs ${Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const fecha = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
+const hoyISO = () => new Date().toISOString().slice(0, 10);
+const inicioMesISO = () => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+};
+
+const ESTADOS_PAGO: Record<string, { texto: string; clase: string }> = {
+    PAGADA: {
+        texto: 'Pagada',
+        clase: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/25',
+    },
+    PENDIENTE: {
+        texto: 'Pendiente',
+        clase: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/25',
+    },
+};
+
+function Pill({ clase, children }: { clase: string; children: ReactNode }) {
+    return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${clase}`}>{children}</span>;
 }
 
 export default function EgresosIndex() {
     const { props } = usePage<PageProps>();
     const { can } = useAuth();
-    const { egresos, tipos_operacion, usuarios } = props;
+    const { egresos, tipos_operacion, usuarios, resumen } = props;
 
-    const [filters, setFilters] = useState({
-        numero: '',
-        tipo_operacion_id: '',
-        usuario_id: '',
-    });
+    const inicial: Filtros = {
+        numero: props.filtros?.numero ?? '',
+        tipo_operacion_id: props.filtros?.tipo_operacion_id ?? '',
+        usuario_id: props.filtros?.usuario_id ?? '',
+        estado_pago: props.filtros?.estado_pago ?? '',
+        fecha_desde: props.filtros?.fecha_desde ?? '',
+        fecha_hasta: props.filtros?.fecha_hasta ?? '',
+    };
+    const [filtros, setFiltros] = useState<Filtros>(inicial);
+    const [imprimir, setImprimir] = useState<Egreso | null>(null);
 
-    const [printModal, setPrintModal] = useState<{ isOpen: boolean; egresoId?: number; egresoNumero?: string }>({ isOpen: false });
-
-    const handleFilterChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        const { name, value } = e.target;
-        setFilters(prev => ({ ...prev, [name]: value }));
+    const aplicar = (f: Filtros) => {
+        const params = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '' && v != null));
+        router.get('/egresos', params, { preserveState: true, preserveScroll: true, replace: true });
+    };
+    const set = (campo: keyof Filtros, valor: string, aplicarYa = false) => {
+        const nuevo = { ...filtros, [campo]: valor };
+        setFiltros(nuevo);
+        if (aplicarYa) aplicar(nuevo);
+    };
+    const buscar = (e: FormEvent) => {
+        e.preventDefault();
+        aplicar(filtros);
+    };
+    const limpiar = () => {
+        const vacio: Filtros = { numero: '', tipo_operacion_id: '', usuario_id: '', estado_pago: '', fecha_desde: '', fecha_hasta: '' };
+        setFiltros(vacio);
+        aplicar(vacio);
+    };
+    const rango = (desde: string, hasta: string) => {
+        const nuevo = { ...filtros, fecha_desde: desde, fecha_hasta: hasta };
+        setFiltros(nuevo);
+        aplicar(nuevo);
     };
 
-    const handleBuscar = () => {
-        const params = new URLSearchParams();
-        if (filters.numero) params.append('numero', filters.numero);
-        if (filters.tipo_operacion_id) params.append('tipo_operacion_id', filters.tipo_operacion_id);
-        if (filters.usuario_id) params.append('usuario_id', filters.usuario_id);
-
-        router.get('/egresos', Object.fromEntries(params));
-    };
-
-    const handleLimpiar = () => {
-        setFilters({ numero: '', tipo_operacion_id: '', usuario_id: '' });
-        router.get('/egresos');
-    };
-
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') handleBuscar();
-    };
+    const hayFiltros = Object.values(inicial).some((v) => v !== '');
+    const esHoy = inicial.fecha_desde === hoyISO() && inicial.fecha_hasta === hoyISO();
+    const esMes = inicial.fecha_desde === inicioMesISO() && inicial.fecha_hasta === hoyISO();
+    const lista = egresos.data ?? [];
+    const kpis = [
+        {
+            label: 'Total egresos',
+            valor: bs(resumen?.total ?? 0),
+            sub:
+                `${resumen?.cantidad ?? egresos.total} registro${(resumen?.cantidad ?? egresos.total) === 1 ? '' : 's'}` +
+                (resumen?.anulados
+                    ? ` · ${resumen.anulados} anulado${resumen.anulados === 1 ? '' : 's'} no suma${resumen.anulados === 1 ? '' : 'n'}`
+                    : ''),
+            borde: 'border-t-rose-500',
+            color: 'text-rose-600 dark:text-rose-400',
+        },
+        {
+            label: 'Pendiente de pago',
+            valor: bs(resumen?.pendiente ?? 0),
+            sub: 'monto aún no pagado',
+            borde: 'border-t-amber-500',
+            color: 'text-amber-600 dark:text-amber-400',
+        },
+        {
+            label: 'Pagado',
+            valor: bs((resumen?.total ?? 0) - (resumen?.pendiente ?? 0)),
+            sub: hayFiltros ? 'según los filtros' : 'todos los egresos',
+            borde: 'border-t-emerald-500',
+            color: 'text-emerald-600 dark:text-emerald-400',
+        },
+    ];
 
     return (
         <AppLayout breadcrumbs={[{ title: 'Egresos', href: '/egresos' }]}>
             <Head title="Egresos" />
-            <div className="space-y-4 p-4">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold dark:text-white">Egresos</h1>
-                        <p className="mt-1 text-gray-500 dark:text-gray-400">Gestión de egresos y gastos</p>
+            <div className="flex flex-col gap-3 p-3 md:p-4">
+                {/* Encabezado + KPIs */}
+                <section className={`${CARD} overflow-hidden`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-white/[0.07]">
+                        <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300">
+                                <TrendingDown className="h-4.5 w-4.5" />
+                            </span>
+                            <div>
+                                <h1 className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100">Egresos</h1>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">Gastos y pagos registrados fuera de la caja diaria</p>
+                            </div>
+                        </div>
+                        {can('egresos.create') && (
+                            <Link
+                                href="/egresos/create"
+                                className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700"
+                            >
+                                <Plus className="h-4 w-4" /> Nuevo egreso
+                            </Link>
+                        )}
                     </div>
-                    {can('egresos.create') && (
-                        <Button onClick={() => router.visit('/egresos/create')} className="gap-2">
-                            <Plus className="h-4 w-4" /> Nuevo Egreso
-                        </Button>
+                    <dl className="grid grid-cols-1 gap-px bg-slate-200 sm:grid-cols-3 dark:bg-white/[0.07]">
+                        {kpis.map((k) => (
+                            <div key={k.label} className={`border-t-2 bg-white px-4 py-3 dark:bg-[#10151c] ${k.borde}`}>
+                                <dt className={EYEBROW}>{k.label}</dt>
+                                <dd className={`mt-1 text-xl font-semibold ${NUM} ${k.color}`}>{k.valor}</dd>
+                                <dd className="text-[11px] text-slate-500 dark:text-slate-400">{k.sub}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </section>
+
+                {/* Filtros */}
+                <form onSubmit={buscar} className={`${CARD} flex flex-wrap items-end gap-2 px-3 py-2.5`}>
+                    <div className="relative min-w-[200px] flex-1">
+                        <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                            type="search"
+                            value={filtros.numero}
+                            onChange={(e) => set('numero', e.target.value)}
+                            placeholder="Buscar por número o folio…"
+                            className={`${CAMPO} w-full pl-8`}
+                        />
+                    </div>
+                    <select
+                        value={filtros.tipo_operacion_id}
+                        onChange={(e) => set('tipo_operacion_id', e.target.value, true)}
+                        className={CAMPO}
+                        aria-label="Tipo de operación"
+                    >
+                        <option value="">Todos los tipos</option>
+                        {tipos_operacion.map((t) => (
+                            <option key={t.id} value={t.id}>
+                                {t.nombre}
+                            </option>
+                        ))}
+                    </select>
+                    {usuarios.length > 0 && (
+                        <select
+                            value={filtros.usuario_id}
+                            onChange={(e) => set('usuario_id', e.target.value, true)}
+                            className={CAMPO}
+                            aria-label="Usuario"
+                        >
+                            <option value="">Todos los usuarios</option>
+                            {usuarios.map((u) => (
+                                <option key={u.id} value={u.id}>
+                                    {u.name}
+                                </option>
+                            ))}
+                        </select>
                     )}
-                </div>
-
-                {/* Buscador */}
-                <div className="rounded-lg border bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                    <div className="flex items-center gap-2">
-                        <Search className="h-5 w-5 text-gray-400" />
-                        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Filtros</h3>
+                    <select
+                        value={filtros.estado_pago}
+                        onChange={(e) => set('estado_pago', e.target.value, true)}
+                        className={CAMPO}
+                        aria-label="Estado de pago"
+                    >
+                        <option value="">Todos los estados</option>
+                        <option value="PAGADA">Pagadas</option>
+                        <option value="PENDIENTE">Pendientes</option>
+                        <option value="ANULADO">Anulados</option>
+                    </select>
+                    <div className="flex items-center gap-1">
+                        <CalendarRange className="h-4 w-4 text-slate-400" />
+                        <input
+                            type="date"
+                            value={filtros.fecha_desde}
+                            onChange={(e) => set('fecha_desde', e.target.value, true)}
+                            className={CAMPO}
+                            aria-label="Desde"
+                        />
+                        <span className="text-xs text-slate-400">–</span>
+                        <input
+                            type="date"
+                            value={filtros.fecha_hasta}
+                            onChange={(e) => set('fecha_hasta', e.target.value, true)}
+                            className={CAMPO}
+                            aria-label="Hasta"
+                        />
                     </div>
-
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-4 items-end">
-                        {/* Búsqueda por Número */}
-                        <div>
-                            <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                                Número / ID
-                            </label>
-                            <Input
-                                type="text"
-                                name="numero"
-                                value={filters.numero}
-                                onChange={handleFilterChange}
-                                onKeyDown={handleKeyDown}
-                                placeholder="Ej: EGRE20260725-0005"
-                                className="dark:bg-slate-800 dark:border-slate-600 dark:text-white text-sm"
-                            />
-                        </div>
-
-                        {/* Filtro por Tipo de Operación */}
-                        <div>
-                            <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                                Tipo de Operación
-                            </label>
-                            <select
-                                name="tipo_operacion_id"
-                                value={filters.tipo_operacion_id}
-                                onChange={handleFilterChange}
-                                className="w-full rounded border px-2 py-2 text-sm dark:bg-slate-800 dark:border-slate-600 dark:text-white"
+                    <div className="flex items-center gap-1">
+                        {[
+                            { label: 'Hoy', activo: esHoy, fn: () => rango(hoyISO(), hoyISO()) },
+                            { label: 'Este mes', activo: esMes, fn: () => rango(inicioMesISO(), hoyISO()) },
+                        ].map((r) => (
+                            <button
+                                key={r.label}
+                                type="button"
+                                onClick={r.fn}
+                                className={`h-9 rounded-lg border px-2.5 text-xs font-medium transition ${
+                                    r.activo
+                                        ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                                        : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-white/[0.05]'
+                                }`}
                             >
-                                <option value="">Todos</option>
-                                {tipos_operacion.map(t => (
-                                    <option key={t.id} value={t.id}>{t.nombre}</option>
-                                ))}
-                            </select>
-                        </div>
-
-                        {/* Filtro por Usuario */}
-                        <div>
-                            <label className="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">
-                                Usuario Creador
-                            </label>
-                            <select
-                                name="usuario_id"
-                                value={filters.usuario_id}
-                                onChange={handleFilterChange}
-                                className="w-full rounded border px-2 py-2 text-sm dark:bg-slate-800 dark:border-slate-600 dark:text-white"
-                            >
-                                <option value="">Todos</option>
-                                {usuarios.map(u => (
-                                    <option key={u.id} value={u.id}>{u.name}</option>
-                                ))}
-                            </select>
-                        </div>
-
-                        {/* Botones de Acción */}
-                        <div className="flex items-end gap-2">
-                            <Button
-                                onClick={handleBuscar}
-                                className="w-full"
-                                size="sm"
-                            >
-                                <Search className="h-4 w-4 mr-1" /> Buscar
-                            </Button>
-                            <Button
-                                onClick={handleLimpiar}
-                                variant="outline"
-                                size="sm"
-                                className="dark:border-slate-600 dark:text-white"
-                            >
-                                <X className="h-4 w-4" />
-                            </Button>
-                        </div>
+                                {r.label}
+                            </button>
+                        ))}
                     </div>
-                </div>
+                    <button
+                        type="submit"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-sm font-medium text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                    >
+                        <Search className="h-4 w-4" /> Buscar
+                    </button>
+                    {hayFiltros && (
+                        <button
+                            type="button"
+                            onClick={limpiar}
+                            className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/[0.05]"
+                        >
+                            <X className="h-4 w-4" /> Limpiar
+                        </button>
+                    )}
+                </form>
 
                 {/* Tabla */}
-                <div className="overflow-hidden rounded-lg border bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                    <table className="w-full">
-                        <thead className="border-b bg-gray-50 dark:border-slate-700 dark:bg-slate-800">
-                            <tr>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-gray-100">Folio</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-gray-100">Número</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-gray-100">Fecha</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-gray-100">Tipo Operación</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-gray-100">Descripción</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-gray-100">Usuario</th>
-                                <th className="px-2 py-2 text-right text-sm font-semibold text-gray-900 dark:text-gray-100">Total</th>
-                                <th className="px-2 py-2 text-left text-sm font-semibold text-gray-900 dark:text-gray-100">Estado</th>
-                                <th className="px-2 py-2 text-center text-sm font-semibold text-gray-900 dark:text-gray-100">-</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {egresos.data?.length ? (
-                                egresos.data.map((egreso) => (
-                                    <tr key={egreso.id} className="border-b hover:bg-gray-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                                        <td className="px-2 py-2 text-xs font-medium text-gray-900 dark:text-gray-100">#{egreso.id}</td>
-                                        <td className="px-2 py-2 text-xs font-medium text-gray-900 dark:text-gray-100">{egreso.numero}</td>
-                                        <td className="px-2 py-2 text-xs text-gray-700 dark:text-gray-300">
-                                            {new Date(egreso.fecha).toLocaleDateString('es-ES')}
-                                        </td>
-                                        <td className="px-2 py-2 text-xs text-gray-700 dark:text-gray-300">{egreso.tipo_operacion.nombre}</td>
-                                        <td className="px-2 py-2 text-xs text-gray-600 dark:text-gray-400">{egreso.descripcion || '-'}</td>
-                                        <td className="px-2 py-2 text-xs text-gray-700 dark:text-gray-300">{egreso.usuario.name}</td>
-                                        <td className="px-2 py-2 text-right text-xs font-semibold text-gray-900 dark:text-gray-100">
-                                            Bs. {parseFloat(String(egreso.total)).toFixed(2)}
-                                        </td>
-                                        <td className="px-2 py-2 text-xs">
-                                            <span
-                                                className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                                    egreso.estado_documento.codigo === 'APROBADO'
-                                                        ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
-                                                        : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-                                                }`}
-                                            >
-                                                {egreso.estado_documento.nombre}
-                                            </span>
-                                        </td>
-                                        <td className="px-2 py-2 text-xs text-center flex gap-1 justify-center">
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => router.visit(`/egresos/${egreso.id}`)}
-                                                className="bg-transparent text-xs hover:bg-gray-100 dark:hover:bg-slate-700 dark:text-white transition-colors duration-200"
-                                            >
-                                                Ver
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => setPrintModal({ isOpen: true, egresoId: egreso.id, egresoNumero: egreso.numero })}
-                                                className="bg-transparent text-xs hover:bg-blue-100 dark:hover:bg-blue-900 dark:text-blue-400 transition-colors duration-200"
-                                                title="Imprimir egreso"
-                                            >
-                                                <Printer className="h-4 w-4" />
-                                            </Button>
-                                        </td>
+                <section className={`${CARD} overflow-hidden`}>
+                    {lista.length ? (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="border-b border-slate-200 bg-slate-50 dark:border-white/[0.07] dark:bg-white/[0.02]">
+                                    <tr>
+                                        <th className={`${TH} text-left`}>Egreso</th>
+                                        <th className={`${TH} text-left`}>Fecha</th>
+                                        <th className={`${TH} text-left`}>Tipo</th>
+                                        <th className={`${TH} hidden text-left lg:table-cell`}>Descripción</th>
+                                        <th className={`${TH} hidden text-left md:table-cell`}>Registró</th>
+                                        <th className={`${TH} text-right`}>Total</th>
+                                        <th className={`${TH} text-left`}>Estado</th>
+                                        <th className={`${TH} sticky right-0 bg-slate-50 text-right dark:bg-[#121820]`}>Acciones</th>
                                     </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan={9} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                                        No hay egresos registrados
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-
-                {/* Paginación */}
-                {egresos.links && (
-                    <div className="flex items-center justify-between rounded-lg border bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                        <div className="text-sm text-gray-600 dark:text-gray-400">
-                            Mostrando {egresos.from} a {egresos.to} de {egresos.total} egresos
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                    {lista.map((e) => {
+                                        const anulado = e.estado_documento?.codigo === 'ANULADO';
+                                        const pago = ESTADOS_PAGO[e.estado_pago ?? ''];
+                                        const pendiente = Number(e.monto_pendiente || 0);
+                                        return (
+                                            <tr
+                                                key={e.id}
+                                                className={`group hover:bg-slate-50 dark:hover:bg-white/[0.03] ${anulado ? 'opacity-60' : ''}`}
+                                            >
+                                                <td className="px-3 py-2">
+                                                    <Link
+                                                        href={`/egresos/${e.id}`}
+                                                        className="font-medium text-slate-900 hover:underline dark:text-slate-100"
+                                                    >
+                                                        {e.numero}
+                                                    </Link>
+                                                    <div className={`text-[11px] text-slate-400 ${NUM}`}>#{e.id}</div>
+                                                </td>
+                                                <td className={`px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-300 ${NUM}`}>
+                                                    {fecha(e.fecha)}
+                                                </td>
+                                                <td className="px-3 py-2 text-slate-700 dark:text-slate-200">{e.tipo_operacion?.nombre ?? '—'}</td>
+                                                <td
+                                                    className="hidden max-w-[280px] truncate px-3 py-2 text-slate-500 lg:table-cell dark:text-slate-400"
+                                                    title={e.descripcion ?? ''}
+                                                >
+                                                    {e.descripcion || '—'}
+                                                </td>
+                                                <td className="hidden px-3 py-2 text-slate-600 md:table-cell dark:text-slate-300">
+                                                    {e.usuario?.name ?? '—'}
+                                                </td>
+                                                <td className={`px-3 py-2 text-right whitespace-nowrap ${NUM}`}>
+                                                    <span
+                                                        className={`font-semibold ${anulado ? 'text-slate-400 line-through' : 'text-rose-600 dark:text-rose-400'}`}
+                                                    >
+                                                        {bs(e.total)}
+                                                    </span>
+                                                    {pendiente > 0 && !anulado && (
+                                                        <div className="text-[11px] text-amber-600 dark:text-amber-400">debe {bs(pendiente)}</div>
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-2">
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {anulado ? (
+                                                            <Pill clase="bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/[0.05] dark:text-slate-400 dark:ring-white/10">
+                                                                Anulado
+                                                            </Pill>
+                                                        ) : pago ? (
+                                                            <Pill clase={pago.clase}>{pago.texto}</Pill>
+                                                        ) : (
+                                                            <Pill clase="bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/[0.05] dark:text-slate-300 dark:ring-white/10">
+                                                                {e.estado_documento?.nombre ?? '—'}
+                                                            </Pill>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="sticky right-0 bg-white px-3 py-2 group-hover:bg-slate-50 dark:bg-[#10151c] dark:group-hover:bg-[#141a22]">
+                                                    <div className="flex justify-end gap-1">
+                                                        <Link
+                                                            href={`/egresos/${e.id}`}
+                                                            title="Ver detalle"
+                                                            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-100"
+                                                        >
+                                                            <Eye className="h-4 w-4" />
+                                                        </Link>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setImprimir(e)}
+                                                            title="Imprimir"
+                                                            className="rounded-md p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
+                                                        >
+                                                            <Printer className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
                         </div>
-                        <div className="flex gap-2">
-                            {egresos.links.map((link, idx) => (
+                    ) : (
+                        <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
+                            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-400 dark:bg-white/[0.05]">
+                                {hayFiltros ? <Search className="h-6 w-6" /> : <Receipt className="h-6 w-6" />}
+                            </span>
+                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                {hayFiltros ? 'Ningún egreso coincide con los filtros' : 'Todavía no hay egresos registrados'}
+                            </p>
+                            <p className="max-w-sm text-xs text-slate-500 dark:text-slate-400">
+                                {hayFiltros
+                                    ? 'Prueba con otro rango de fechas o quita algún filtro.'
+                                    : 'Registra aquí los gastos y pagos de la empresa (servicios, sueldos, compras menores) para llevar su control.'}
+                            </p>
+                            {hayFiltros ? (
                                 <button
-                                    key={idx}
-                                    onClick={() => link.url && router.get(link.url)}
-                                    disabled={!link.url}
-                                    className={`px-3 py-1 rounded text-sm transition-colors ${
-                                        link.active
-                                            ? 'bg-blue-500 text-white dark:bg-blue-600'
-                                            : link.url
-                                            ? 'bg-gray-100 text-gray-900 hover:bg-gray-200 dark:bg-slate-800 dark:text-gray-100 dark:hover:bg-slate-700'
-                                            : 'bg-gray-50 text-gray-400 cursor-not-allowed dark:bg-slate-800 dark:text-gray-600'
-                                    }`}
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                />
-                            ))}
+                                    type="button"
+                                    onClick={limpiar}
+                                    className="mt-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                                >
+                                    Quitar filtros
+                                </button>
+                            ) : (
+                                can('egresos.create') && (
+                                    <Link
+                                        href="/egresos/create"
+                                        className="mt-2 inline-flex items-center gap-2 rounded-lg bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+                                    >
+                                        <Plus className="h-4 w-4" /> Registrar el primer egreso
+                                    </Link>
+                                )
+                            )}
                         </div>
-                    </div>
+                    )}
+
+                    {/* Paginación */}
+                    {egresos.last_page > 1 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs dark:border-white/[0.07]">
+                            <span className="text-slate-500 dark:text-slate-400">
+                                <span className={NUM}>
+                                    {egresos.from}–{egresos.to}
+                                </span>{' '}
+                                de <span className={NUM}>{egresos.total}</span>
+                            </span>
+                            <div className="flex items-center gap-1">
+                                {(egresos.links ?? []).map((l, i) => {
+                                    const esPrev = i === 0;
+                                    const esNext = i === (egresos.links?.length ?? 0) - 1;
+                                    return (
+                                        <button
+                                            key={i}
+                                            type="button"
+                                            disabled={!l.url}
+                                            onClick={() => l.url && router.get(l.url, {}, { preserveScroll: true, preserveState: true })}
+                                            className={`flex h-7 min-w-7 items-center justify-center rounded-md px-2 ${NUM} transition ${
+                                                l.active
+                                                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                                                    : l.url
+                                                      ? 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
+                                                      : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+                                            }`}
+                                        >
+                                            {esPrev ? <ChevronLeft className="h-4 w-4" /> : esNext ? <ChevronRight className="h-4 w-4" /> : l.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+                </section>
+
+                {resumen && resumen.pendiente > 0 && !inicial.estado_pago && (
+                    <button
+                        type="button"
+                        onClick={() => set('estado_pago', 'PENDIENTE', true)}
+                        className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-amber-700 hover:underline dark:text-amber-300"
+                    >
+                        <Clock className="h-3.5 w-3.5" /> Ver solo los pendientes de pago
+                    </button>
                 )}
             </div>
 
-            {/* ✅ Modal de selección de formato/acción para impresión */}
-            {printModal.egresoId && (
+            {imprimir && (
                 <OutputSelectionModal
-                    isOpen={printModal.isOpen}
-                    onClose={() => setPrintModal({ isOpen: false })}
-                    documentoId={printModal.egresoId}
+                    isOpen={!!imprimir}
+                    onClose={() => setImprimir(null)}
+                    documentoId={imprimir.id}
                     tipoDocumento="egreso"
-                    documentoInfo={{
-                        numero: printModal.egresoNumero || `Egreso #${printModal.egresoId}`,
-                        fecha: new Date().toLocaleDateString('es-BO'),
-                    }}
+                    documentoInfo={{ numero: imprimir.numero, fecha: imprimir.fecha, monto: Number(imprimir.total) }}
                 />
             )}
         </AppLayout>

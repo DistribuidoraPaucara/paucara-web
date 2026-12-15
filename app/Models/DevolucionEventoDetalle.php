@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DevolucionEventoDetalle extends Model
@@ -38,5 +39,11 @@ class DevolucionEventoDetalle extends Model
     public function devolucionesAlmacenes(): HasMany
     {
         return $this->hasMany(DevolucionEventoDetalleAlmacen::class, 'devolucion_evento_detalle_id');
+    }
+
+    /** Prestable de la línea prestada (usado por las notificaciones). */
+    public function prestable(): HasOneThrough
+    {
+        return $this->hasOneThrough(Prestable::class, PrestamoEventoDetalle::class, 'id', 'id', 'prestamo_evento_detalle_id', 'prestable_id');
     }
 }

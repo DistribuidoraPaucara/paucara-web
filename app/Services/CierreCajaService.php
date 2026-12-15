@@ -162,7 +162,13 @@ class CierreCajaService
                 ->where('tipo_operacion_caja.codigo', 'VENTA')  // ✅ SOLO VENTA (no CREDITO)
                 ->where('estados_documento.codigo', self::ESTADO_APROBADO)
                 ->whereBetween('movimientos_caja.fecha', [$this->fechaInicio, $this->fechaFin])
-                ->sum('ventas.total');
+                // ✅ CORREGIDO (2026-12-12): una venta con pago mixto tiene un movimiento por medio;
+                // sumar ventas.total por fila la contaba dos veces. Se suma una vez por venta.
+                ->where('movimientos_caja.monto', '<>', 0)  // movimientos en 0 de ventas a crédito (proforma) no son venta al contado
+                ->select('ventas.id', 'ventas.total')
+                ->distinct()
+                ->get()
+                ->sum(fn($v) => (float) $v->total);
 
             Log::info('💰 [calcularTotalVentas]:', [
                 'apertura_id' => $aperturaCaja->id,
@@ -303,7 +309,11 @@ class CierreCajaService
                 'total' => $montosDetalles + $montosAntiguos,
             ]);
 
-            return (float) ($montosDetalles + $montosAntiguos);
+            // ✅ CORREGIDO (2026-12-12): detalles_pago_venta guarda lo RECIBIDO (sin escalar);
+            // el cambio devuelto se resta del efectivo para obtener lo VENDIDO.
+            $vueltos = in_array('EFECTIVO', $tiposPago, true) ? $this->vueltosDeVentas($ventasIds) : 0;
+
+            return (float) ($montosDetalles + $montosAntiguos - $vueltos);
         } catch (\Exception $e) {
             Log::error('❌ [calcularVentasPorTipoPagoEspecifico]:', [
                 'tipos_pago' => $tiposPago,
@@ -343,7 +353,7 @@ class CierreCajaService
      *
      * Excluye:
      * - ANULACION: Ventas anuladas (transacción que nunca pasó) ❌
-     * - VUELTO: Cambio dado al cliente (informativo solamente) ❌
+     * - (VUELTO sí se incluye: es efectivo que sale como cambio — 2026-12-12)
      *
      * ✅ NOTA: Este es el dinero que REALMENTE afecta el efectivo en caja
      * ✅ BENEFICIO: Nuevos tipos de operación se incluyen automáticamente sin cambiar código
@@ -351,11 +361,11 @@ class CierreCajaService
     private function calcularSalidasReales($movimientos): float
     {
         try {
-            // ✅ REFACTORIZADO: Usar dirección dinámicamente, EXCLUIR solo ANULACION y VUELTO
+            // ✅ REFACTORIZADO: Usar dirección dinámicamente, EXCLUIR solo ANULACION (VUELTO incluido)
             $salidas = abs((float) $this->obtenerMovimientosPorDireccion($movimientos, 'SALIDA')
                 ->filter(fn($m) =>
                     $this->esPagoValido($m) &&
-                    !in_array($m->tipoOperacion?->codigo, ['ANULACION', 'VUELTO'])
+                    !in_array($m->tipoOperacion?->codigo, ['ANULACION'])
                 )
                 ->sum('monto'));
 
@@ -363,13 +373,13 @@ class CierreCajaService
             $desglose = $this->obtenerMovimientosPorDireccion($movimientos, 'SALIDA')
                 ->filter(fn($m) =>
                     $this->esPagoValido($m) &&
-                    !in_array($m->tipoOperacion?->codigo, ['ANULACION', 'VUELTO'])
+                    !in_array($m->tipoOperacion?->codigo, ['ANULACION'])
                 )
                 ->groupBy(fn($m) => $m->tipoOperacion?->codigo)
                 ->map(fn($grupo) => abs((float) $grupo->sum('monto')))
                 ->toArray();
 
-            Log::info('💸 [calcularSalidasReales] (dirección=SALIDA, excluye ANULACION/VUELTO):', [
+            Log::info('💸 [calcularSalidasReales] (dirección=SALIDA, excluye ANULACION):', [
                 'total' => $salidas,
                 'desglose' => $desglose,
             ]);
@@ -503,14 +513,12 @@ class CierreCajaService
      */
     private function calcularTotalEgresos($movimientos): float
     {
-        // ✅ ACTUALIZADO (2026-05-04): Excluir VUELTO de los egresos
-        // Los vueltos NO son gastos, son cambio dado al cliente
         // Se restan correctamente en calcularEfectivoEsperado()
         return abs((float) $movimientos
             ->filter(fn($m) =>
                 $m->tipoOperacion?->direccion === 'SALIDA' &&
                 $this->esPagoValido($m) &&
-                !in_array($m->tipoOperacion?->codigo, ['ANULACION', 'VUELTO'])  // Excluye ANULACION y VUELTO
+                !in_array($m->tipoOperacion?->codigo, ['ANULACION', 'VUELTO'])  // VUELTO no es egreso: se descuenta de las ventas en efectivo
             )
             ->sum('monto'));
     }
@@ -539,7 +547,11 @@ class CierreCajaService
                 // ✅ CORREGIDO: Para VENTA/CREDITO, sumar desde venta.total (evita doble conteo)
                 // Para otros tipos, sumar desde movimientos.monto
                 'total' => (float) abs($this->calcularTotalIngresoPorTipo($grupo)),
-                'cantidad' => $grupo->count(),
+                // ✅ CORREGIDO (2026-12-12): VENTA/CREDITO cuentan ventas (no movimientos: pago mixto = 2 filas,
+                // y hay movimientos en 0 sin venta de proformas a crédito)
+                'cantidad' => in_array($grupo->first()?->tipoOperacion?->codigo, ['VENTA', 'CREDITO'])
+                    ? $grupo->whereNotNull('venta_id')->pluck('venta_id')->unique()->count()
+                    : $grupo->count(),
             ])
             ->toArray();
 
@@ -572,7 +584,7 @@ class CierreCajaService
     /**
      * ✅ NUEVO (2026-06-20): Obtener desglose dinámico de EGRESOS (SALIDA)
      * Agrupa por tipo_operacion.codigo automáticamente
-     * Excluye ANULACION y VUELTO (transacciones especiales)
+     * Excluye ANULACION (el VUELTO se lista como salida de efectivo)
      * Retorna ARRAY indexado (no objeto) para que el frontend pueda iterar con .map()
      *
      * @param AperturaCaja $aperturaCaja
@@ -585,6 +597,7 @@ class CierreCajaService
 
         $movimientos = $this->obtenerMovimientos($aperturaCaja);
 
+        // VUELTO no se lista: las entradas VENTA se muestran por ventas.total (ya neto del cambio)
         $desglose = $this->obtenerMovimientosPorDireccion($movimientos, 'SALIDA')
             ->filter(fn($m) =>
                 $this->esPagoValido($m) &&
@@ -926,7 +939,7 @@ class CierreCajaService
         $desgloseEgresos = $this->obtenerMovimientosPorDireccion($movimientos, 'SALIDA')
             ->filter(fn($m) =>
                 $this->esPagoValido($m) &&
-                !in_array($m->tipoOperacion?->codigo, ['ANULACION', 'VUELTO'])
+                !in_array($m->tipoOperacion?->codigo, ['ANULACION'])
             )
             ->groupBy(fn($m) => $m->tipoOperacion?->codigo)
             ->map(fn($grupo) => abs((float) $grupo->sum('monto')))
@@ -969,19 +982,26 @@ class CierreCajaService
             ->filter(fn($m) => $m->tipoOperacion?->codigo === 'ANULACION')
             ->sum('monto'));
 
-        // ✅ Vueltos (cambio dado al cliente - INFORMATIVO SOLAMENTE)
+        // ✅ Vueltos (cambio dado al cliente). ✅ CORREGIDO (2026-12-12): los pagos de venta se registran
+        // SIN ESCALAR (VENTA +lo recibido), así que el VUELTO (SALIDA, efectivo) SÍ resta del efectivo esperado.
         $vueltos = $this->calcularVueltos($aperturaCaja);
 
         // ✅ REFACTORIZADO (2026-06-27): Totales usando SUMA DINÁMICA de dirección
-        // Suma TODOS los movimientos SALIDA (excepto ANULACION y VUELTO) sin hardcodear códigos
+        // Suma TODOS los movimientos SALIDA (excepto ANULACION) sin hardcodear códigos
         $totalEgresos = array_sum($desgloseEgresos);
 
         // Suma TODOS los movimientos ENTRADA dinámicamente (incluye DEVOLUCION-INGRESO, SERVICIO, etc.)
         $totalIngresos = array_sum($desgloseIngresos);
 
-        // ✅ ACTUALIZADO (2026-06-27): Vueltos NO se restan (informativo solamente)
+        // ✅ CORREGIDO (2026-12-12): los vueltos se restan como cualquier SALIDA (ya incluidos en $totalEgresos)
         // La fórmula es: Apertura + Ingresos(dinámico por dirección) - Egresos(dinámico por dirección)
-        $efectivoEsperado = $montoApertura + $totalIngresos - $totalEgresos;
+        $totalGeneral = $montoApertura + $totalIngresos - $totalEgresos;
+
+        // ✅ NUEVO (2026-12-09): Separar EFECTIVO de TRANSFERENCIA/QR (y otros medios no físicos).
+        // Lo que entra o sale por QR no está en el cajón: se verifica en el banco, no se cuenta.
+        // El efectivo esperado (lo que se cuenta al cerrar) es SOLO efectivo.
+        $separacion = $this->separarEfectivoNoEfectivo($movimientos, (float) $montoApertura);
+        $efectivoEsperado = $separacion['efectivo']['total'];
 
         // ✅ REFACTORIZADO (2026-06-27): Logs detallados con suma DINÁMICA por dirección
         Log::info('═══════════════════════════════════════════════════════════');
@@ -1006,13 +1026,13 @@ class CierreCajaService
         Log::info('    - Devoluciones: Bs. ' . number_format($devoluciones, 2));
         Log::info('───────────────────────────────────────────────────────────');
         Log::info('📋 DATOS INFORMATIVOS (no afectan totales):');
-        Log::info('  - Vueltos (Cambios): Bs. ' . number_format($vueltos, 2) . ' [INFORMATIVO]');
+        Log::info('  - Vueltos (Cambios): Bs. ' . number_format($vueltos, 2) . ' [ya incluido en SALIDA]');
         Log::info('  - Anulaciones: Bs. ' . number_format($anulaciones, 2) . ' [REFERENCIAL]');
         Log::info('───────────────────────────────────────────────────────────');
         Log::info('✅ FÓRMULA: Apertura + Σ(dirección=ENTRADA) - Σ(dirección=SALIDA)');
         Log::info('✅ CÁLCULO: ' . number_format($montoApertura, 2) . ' + ' . number_format($totalIngresos, 2) . ' - ' . number_format($totalEgresos, 2));
         Log::info('═══════════════════════════════════════════════════════════');
-        Log::info('💵 EFECTIVO ESPERADO EN CAJA: Bs. ' . number_format($efectivoEsperado, 2));
+        Log::info('💵 EFECTIVO ESPERADO EN CAJA (solo efectivo): Bs. ' . number_format($efectivoEsperado, 2) . ' | Total general (todos los medios): Bs. ' . number_format($totalGeneral, 2));
         Log::info('═══════════════════════════════════════════════════════════');
         Log::info('✅ NOTA (2026-06-27): SUMA COMPLETAMENTE DINÁMICA - incluye TODOS los tipos de operación');
         Log::info('✅ NOTA (2026-06-27): DEVOLUCION-INGRESO y nuevos tipos se incluyen SIN cambios de código');
@@ -1033,10 +1053,146 @@ class CierreCajaService
             'anulaciones' => $anulaciones,
             'total_ingresos' => $totalIngresos,  // ✅ ACTUALIZADO (2026-06-27): Suma dinámica de ENTRADA
             'total_egresos' => $totalEgresos,   // ✅ ACTUALIZADO (2026-06-27): Suma dinámica de SALIDA
-            // ✅ ACTUALIZADO (2026-06-27): efectivoEsperado = Apertura + Σ(ENTRADA) - Σ(SALIDA)
-            // Suma DINÁMICAMENTE todos los tipos de operación sin hardcodear códigos
-            // Incluye automáticamente: DEVOLUCION-INGRESO, DEVOLUCION-SALIDA, y nuevos tipos
+            // ✅ ACTUALIZADO (2026-12-09): 'total' = SOLO EFECTIVO (lo que debe haber físicamente en caja).
+            // 'total_general' = Apertura + Σ(ENTRADA) - Σ(SALIDA) de todos los medios (cálculo anterior).
             'total' => $efectivoEsperado,
+            'total_general' => $totalGeneral,
+            'efectivo' => $separacion['efectivo'],
+            'no_efectivo' => $separacion['no_efectivo'],
+        ];
+    }
+
+    /**
+     * ✅ NUEVO (2026-12-09): Efectivo esperado en caja con UNA sola consulta (para el header,
+     * que se calcula en cada request). Mismas reglas que separarEfectivoNoEfectivo():
+     * movimientos de la caja desde la apertura, ENTRADA/SALIDA, pago no anulado,
+     * sin ANULACION (VUELTO resta) en salidas, tipo de pago EFECTIVO o nulo.
+     */
+    public function calcularEfectivoEsperadoRapido(AperturaCaja $aperturaCaja): float
+    {
+        $fin = $aperturaCaja->cierre?->created_at ?? now();
+        $tablaPagos = (new \App\Models\Pago())->getTable();
+
+        $neto = (float) DB::table('movimientos_caja as m')
+            ->join('tipo_operacion_caja as t', 't.id', '=', 'm.tipo_operacion_id')
+            ->leftJoin('tipos_pago as tp', 'tp.id', '=', 'm.tipo_pago_id')
+            ->leftJoin("{$tablaPagos} as p", 'p.id', '=', 'm.pago_id')
+            ->where('m.caja_id', $aperturaCaja->caja_id)
+            ->whereBetween('m.fecha', [$aperturaCaja->fecha, $fin])
+            ->where(fn($q) => $q->whereNull('tp.codigo')->orWhere('tp.codigo', 'EFECTIVO'))
+            ->where(fn($q) => $q->whereNull('p.estado')->orWhere('p.estado', '<>', 'ANULADO'))
+            ->where(fn($q) => $q
+                ->where('t.direccion', 'ENTRADA')
+                ->orWhere(fn($q2) => $q2->where('t.direccion', 'SALIDA')->whereNotIn('t.codigo', ['ANULACION'])))
+            ->selectRaw("COALESCE(SUM(CASE WHEN t.direccion = 'ENTRADA' THEN ABS(m.monto) ELSE -ABS(m.monto) END), 0) AS neto")
+            ->value('neto');
+
+        return round((float) ($aperturaCaja->monto_apertura ?? 0) + $neto, 2);
+    }
+
+    /**
+     * ✅ NUEVO (2026-12-12): Neto cobrado por medios que NO son efectivo ni crédito
+     * (TRANSFERENCIA/QR, TARJETA…) en una sola consulta, para el indicador del header.
+     * Mismas reglas que calcularEfectivoEsperadoRapido (sin ANULACION, pagos anulados fuera).
+     */
+    public function calcularNoEfectivoRapido(AperturaCaja $aperturaCaja): float
+    {
+        $fin = $aperturaCaja->cierre?->created_at ?? now();
+        $tablaPagos = (new \App\Models\Pago())->getTable();
+
+        $neto = (float) DB::table('movimientos_caja as m')
+            ->join('tipo_operacion_caja as t', 't.id', '=', 'm.tipo_operacion_id')
+            ->join('tipos_pago as tp', 'tp.id', '=', 'm.tipo_pago_id')
+            ->leftJoin("{$tablaPagos} as p", 'p.id', '=', 'm.pago_id')
+            ->where('m.caja_id', $aperturaCaja->caja_id)
+            ->whereBetween('m.fecha', [$aperturaCaja->fecha, $fin])
+            ->whereNotIn('tp.codigo', ['EFECTIVO', 'CREDITO'])
+            ->where(fn($q) => $q->whereNull('p.estado')->orWhere('p.estado', '<>', 'ANULADO'))
+            ->where(fn($q) => $q
+                ->where('t.direccion', 'ENTRADA')
+                ->orWhere(fn($q2) => $q2->where('t.direccion', 'SALIDA')->whereNotIn('t.codigo', ['ANULACION'])))
+            ->selectRaw("COALESCE(SUM(CASE WHEN t.direccion = 'ENTRADA' THEN ABS(m.monto) ELSE -ABS(m.monto) END), 0) AS neto")
+            ->value('neto');
+
+        return round($neto, 2);
+    }
+
+    /**
+     * ✅ NUEVO (2026-12-09): Separa los movimientos en EFECTIVO y NO EFECTIVO (TRANSFERENCIA/QR, TARJETA…)
+     * según movimientos_caja.tipo_pago. Cada pago de una venta genera su propio movimiento con su
+     * tipo de pago (CreateCajaMovementFromDetallePagoVenta), por lo que la clasificación es exacta.
+     * Movimientos sin tipo de pago se consideran efectivo (registros antiguos).
+     * Mismas reglas que el cálculo general: ENTRADA/SALIDA válidas, sin ANULACION (VUELTO resta).
+     */
+    private function separarEfectivoNoEfectivo($movimientos, float $montoApertura): array
+    {
+        $esEfectivo = fn($m) => in_array($m->tipoPago?->codigo, [null, 'EFECTIVO'], true);
+
+        // ✅ CORREGIDO (2026-12-12): el VUELTO (cambio, siempre efectivo) se descuenta de las ENTRADAS
+        // de venta, no se lista como egreso: VENTA +100 y VUELTO -35 → Venta 65 (lo vendido).
+        $esVuelto = fn($m) => $m->tipoOperacion?->codigo === 'VUELTO';
+        $montoNeto = fn($m) => $esVuelto($m) ? -abs((float) $m->monto) : abs((float) $m->monto);
+
+        $entradas = $this->obtenerMovimientosPorDireccion($movimientos, 'ENTRADA')
+            ->filter(fn($m) => $this->esPagoValido($m))
+            ->concat($movimientos->filter($esVuelto));
+        $salidas = $this->obtenerMovimientosPorDireccion($movimientos, 'SALIDA')
+            ->filter(fn($m) => $this->esPagoValido($m) && !in_array($m->tipoOperacion?->codigo, ['ANULACION', 'VUELTO']));
+
+        $porTipoOperacion = fn($coleccion) => $coleccion
+            ->groupBy(fn($m) => $esVuelto($m) ? 'VENTA' : ($m->tipoOperacion?->codigo ?? 'DESCONOCIDO'))
+            ->map(function ($g, $codigo) use ($esVuelto, $montoNeto) {
+                $ref = $g->first(fn($m) => !$esVuelto($m)) ?? $g->first();
+                return [
+                    'codigo'   => $codigo,
+                    'nombre'   => $codigo === 'VENTA' ? 'Venta' : ($ref?->tipoOperacion?->nombre ?? 'Tipo desconocido'),
+                    'total'    => round(abs((float) $g->sum($montoNeto)), 2),
+                    'cantidad' => $g->reject($esVuelto)->count(),
+                ];
+            })
+            ->values()
+            ->toArray();
+
+        $entEf = $entradas->filter($esEfectivo);
+        $salEf = $salidas->filter($esEfectivo);
+        $entNo = $entradas->reject($esEfectivo);
+        $salNo = $salidas->reject($esEfectivo);
+
+        $ingEf = round((float) $entEf->sum($montoNeto), 2);
+        $egrEf = round(abs((float) $salEf->sum('monto')), 2);
+        $ingNo = round((float) $entNo->sum($montoNeto), 2);
+        $egrNo = round(abs((float) $salNo->sum('monto')), 2);
+
+        $porMedio = $entNo->concat($salNo)
+            ->groupBy(fn($m) => $m->tipoPago?->codigo)
+            ->map(fn($g) => [
+                'codigo'   => $g->first()?->tipoPago?->codigo,
+                'nombre'   => $g->first()?->tipoPago?->nombre,
+                'ingresos' => round(abs((float) $g->filter(fn($m) => $m->tipoOperacion?->direccion === 'ENTRADA')->sum('monto')), 2),
+                'egresos'  => round(abs((float) $g->filter(fn($m) => $m->tipoOperacion?->direccion === 'SALIDA')->sum('monto')), 2),
+                'cantidad' => $g->count(),
+            ])
+            ->values()
+            ->toArray();
+
+        return [
+            'efectivo' => [
+                'apertura'         => $montoApertura,
+                'ingresos'         => $ingEf,
+                'egresos'          => $egrEf,
+                'total'            => round($montoApertura + $ingEf - $egrEf, 2),
+                'ingresos_por_tipo' => $porTipoOperacion($entEf),
+                'egresos_por_tipo'  => $porTipoOperacion($salEf),
+            ],
+            'no_efectivo' => [
+                'ingresos'          => $ingNo,
+                'egresos'           => $egrNo,
+                'neto'              => round($ingNo - $egrNo, 2),
+                'cantidad'          => $entNo->count() + $salNo->count(),
+                'por_medio'         => $porMedio,
+                'ingresos_por_tipo' => $porTipoOperacion($entNo),
+                'egresos_por_tipo'  => $porTipoOperacion($salNo),
+            ],
         ];
     }
 
@@ -1303,12 +1459,17 @@ class CierreCajaService
                 ->join('tipo_operacion_caja', 'movimientos_caja.tipo_operacion_id', '=', 'tipo_operacion_caja.id')
                 ->join('estados_documento', 'ventas.estado_documento_id', '=', 'estados_documento.id')
                 ->where('movimientos_caja.caja_id', $aperturaCaja->caja_id)
-                ->where('tipo_operacion_caja.codigo', 'VENTA')
+                // ✅ CORREGIDO (2026-12-09): al anular, el movimiento VENTA pasa a ANULADO-VENTA;
+                // filtrar solo por VENTA siempre daba 0. Se cuenta cada venta una sola vez
+                // (una venta con pago mixto tiene un movimiento por cada medio de pago).
+                ->whereIn('tipo_operacion_caja.codigo', ['VENTA', 'ANULADO-VENTA'])
                 ->where('estados_documento.codigo', self::ESTADO_ANULADO)
                 ->whereBetween('movimientos_caja.fecha', [$this->fechaInicio, $this->fechaFin])
                 ->select('ventas.numero', 'ventas.total', 'movimientos_caja.fecha', 'estados_documento.nombre')
                 ->orderBy('ventas.numero')
-                ->get();
+                ->get()
+                ->unique('numero')
+                ->values();
 
             $resultado = (float) $ventasAnuladasDetalle->sum('total');
 
@@ -1452,6 +1613,23 @@ class CierreCajaService
      *
      * Obtiene TODAS las ventas de esta caja en el período y suma sus detalles_pago_venta
      */
+    /**
+     * ✅ NUEVO (2026-12-12): Cambio (VUELTO) devuelto en las ventas indicadas.
+     * Los pagos se registran por lo RECIBIDO; restar esto da lo VENDIDO.
+     */
+    private function vueltosDeVentas(array $ventasIds): float
+    {
+        if (empty($ventasIds)) {
+            return 0;
+        }
+
+        return (float) DB::table('movimientos_caja')
+            ->join('tipo_operacion_caja', 'movimientos_caja.tipo_operacion_id', '=', 'tipo_operacion_caja.id')
+            ->whereIn('movimientos_caja.venta_id', $ventasIds)
+            ->where('tipo_operacion_caja.codigo', 'VUELTO')
+            ->sum(DB::raw('ABS(movimientos_caja.monto)'));
+    }
+
     private function calcularDetallesPagosVentaPorTipo(AperturaCaja $aperturaCaja): array
     {
         try {
@@ -1542,6 +1720,16 @@ class CierreCajaService
                         // Agregar al total existente
                         $resultado[$pago->nombre]['cantidad'] += (int) $pago->cantidad;
                         $resultado[$pago->nombre]['total'] += (float) $pago->total;
+                    }
+                }
+            }
+
+            // ✅ CORREGIDO (2026-12-12): restar el cambio devuelto del EFECTIVO (lo recibido → lo vendido)
+            $vueltos = $this->vueltosDeVentas($ventasIds);
+            if ($vueltos > 0) {
+                foreach ($resultado as $nombre => $datos) {
+                    if (($datos['codigo'] ?? null) === 'EFECTIVO') {
+                        $resultado[$nombre]['total'] = round($datos['total'] - $vueltos, 2);
                     }
                 }
             }

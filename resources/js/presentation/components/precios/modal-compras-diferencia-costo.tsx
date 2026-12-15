@@ -10,6 +10,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { formatCurrency } from '@/lib/compras.utils';
 import { decimalesDePrecio, formatearCosto, TOLERANCIA_COSTO } from '@/lib/precios.utils';
 import { NotificationService } from '@/infrastructure/services/notification.service';
@@ -40,6 +41,27 @@ interface ModalComprasDiferenciaCostoProps {
     /** Se llama tras guardar, con todos los precios que cambiaron */
     onPreciosGuardados?: (cambios: Array<{ id: number; precio: number }>) => void;
 }
+
+// Fuera del componente para que no se remonte en cada render (los inputs perderían el foco)
+const Overlay: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({ onClose, children }) => (
+    <div className="fixed inset-0 z-[100] overflow-y-auto" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px]" onClick={onClose} />
+        <div className="flex min-h-full items-center justify-center p-4">{children}</div>
+    </div>
+);
+
+const BotonCerrarX: React.FC<{ onClose: () => void }> = ({ onClose }) => (
+    <button
+        type="button"
+        onClick={onClose}
+        aria-label="Cerrar"
+        className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+    >
+        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+        </svg>
+    </button>
+);
 
 export const ModalComprasDiferenciaCostoComponent: React.FC<ModalComprasDiferenciaCostoProps> = ({
     isOpen,
@@ -224,238 +246,279 @@ export const ModalComprasDiferenciaCostoComponent: React.FC<ModalComprasDiferenc
         return null;
     }
 
+    // Mismo lenguaje visual que Crear compra: tarjeta con acento superior de color, slate y cifras en mono
+    const CARD =
+        'relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-t-2 border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900';
+    const CELDA_INPUT =
+        'block h-8 rounded-md border border-slate-200 bg-white px-2 text-right font-mono text-sm text-slate-900 tabular-nums outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20';
+    const KPI_LABEL = 'text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400';
+    const BTN_SECUNDARIO =
+        'inline-flex h-9 items-center rounded-md border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+
     // Mostrar error si ocurrió
     if (errorCascada) {
-        return (
-            <div className="fixed inset-0 z-50 overflow-y-auto">
-                <div className="fixed inset-0 bg-black bg-opacity-50 transition-opacity" onClick={onClose}></div>
-                <div className="flex min-h-screen items-center justify-center p-4">
-                    <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-lg shadow-xl p-6 border border-red-300 dark:border-red-800">
-                        <div className="flex items-start gap-4">
-                            <div className="text-4xl">⚠️</div>
-                            <div className="flex-1">
-                                <h3 className="font-bold text-lg text-gray-900 dark:text-slate-50 mb-2">
-                                    Error al calcular cascada
-                                </h3>
-                                <p className="text-gray-600 dark:text-slate-400 mb-4">
-                                    {errorCascada.mensaje}
-                                </p>
-                                <button
-                                    onClick={onClose}
-                                    className="px-4 py-2 bg-gray-200 dark:bg-slate-700 text-gray-900 dark:text-slate-50 rounded-lg hover:bg-gray-300 dark:hover:bg-slate-600 font-medium transition-colors"
-                                >
-                                    Cerrar
-                                </button>
-                            </div>
+        return createPortal(
+            <Overlay onClose={onClose}>
+                <div className={`${CARD} max-w-lg border-t-rose-500 dark:border-t-rose-500`}>
+                    <div className="flex items-start justify-between gap-4 px-5 py-4">
+                        <div>
+                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">Error al calcular cascada</h3>
+                            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{errorCascada.mensaje}</p>
                         </div>
+                        <BotonCerrarX onClose={onClose} />
+                    </div>
+                    <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/60">
+                        <button type="button" onClick={onClose} className={BTN_SECUNDARIO}>
+                            Cerrar
+                        </button>
                     </div>
                 </div>
-            </div>
+            </Overlay>,
+            document.body
         );
     }
 
-    return (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-            {/* Backdrop */}
-            <div
-                className="fixed inset-0 bg-black bg-opacity-50 transition-opacity"
-                onClick={onClose}
-            ></div>
+    // Resumen del costo (franja bento)
+    const costoActual = Number(precioActual || 0);
+    const costoNuevo = Number(precioCostoNuevo ?? costoActual);
+    const variacion = costoNuevo - costoActual;
+    const variacionPct = costoActual > 0 ? (variacion / costoActual) * 100 : 0;
+    const hayVariacion = Math.abs(variacion) > TOLERANCIA_COSTO;
 
-            {/* Modal */}
-            <div className="flex min-h-screen items-center justify-center p-4">
-                <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-lg shadow-xl dark:shadow-slate-900/50 border border-gray-200 dark:border-slate-700 overflow-hidden">
-                    {/* Header */}
-                    <div className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-950/30 dark:to-cyan-950/30 border-b border-blue-200 dark:border-blue-800/50 px-6 py-4">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="text-2xl">💰</div>
-                                <div>
-                                    <h2 className="text-xl font-bold text-gray-900 dark:text-slate-50">
-                                        Actualizar Precios
-                                    </h2>
-                                    <p className="text-sm text-gray-600 dark:text-slate-400">
-                                        {producto.nombre} (SKU: {producto.sku || 'N/A'})
-                                    </p>
-                                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-2 font-mono">
-                                        Costo actual: {formatearCosto(precioActual || 0)}
-                                        {precioCostoNuevo && precioCostoNuevo !== precioActual && (
-                                            <span className="ml-3 text-blue-600 dark:text-blue-400 font-semibold">
-                                                → Nuevo: {formatearCosto(precioCostoNuevo)}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                            <button
-                                onClick={onClose}
-                                className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 transition-colors"
-                            >
-                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
+    // Orden por tipo de precio sin perder el índice original (el hook trabaja por índice)
+    const filas = preciosPropuestos
+        .map((precio, index) => ({ precio, index }))
+        .sort((a, b) => a.precio.tipo_precio_id - b.precio.tipo_precio_id);
+
+    const esCambio = (p: (typeof preciosPropuestos)[number]) =>
+        Math.abs(p.precio_propuesto - p.precio_actual) > (p.tipo_codigo === 'COSTO' ? TOLERANCIA_COSTO : 0.01);
+    const totalCambios = preciosPropuestos.filter(esCambio).length;
+    const cargando = cargandoPreciosApi || preciosPropuestos.length === 0;
+
+    return createPortal(
+        <Overlay onClose={onClose}>
+            <div className={`${CARD} max-w-4xl border-t-blue-500 dark:border-t-blue-500`}>
+                {/* Header */}
+                <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+                    <div className="min-w-0">
+                        <p className={KPI_LABEL}>Actualizar precios</p>
+                        <h2 className="truncate text-base font-semibold text-slate-900 dark:text-slate-50">{producto.nombre}</h2>
+                        <p className="font-mono text-xs text-slate-500 dark:text-slate-400">SKU {producto.sku || 'N/A'}</p>
                     </div>
+                    <BotonCerrarX onClose={onClose} />
+                </div>
 
-                    {/* Content */}
-                    <div className="p-6 max-h-96 overflow-y-auto">
-                        {cargandoPreciosApi || preciosPropuestos.length === 0 ? (
-                            <div className="py-8 text-center">
-                                <div className="mb-4 text-4xl">⏳</div>
-                                <p className="text-gray-600 dark:text-slate-400">
-                                    {cargandoPreciosApi ? 'Cargando precios del producto...' : 'Cargando cascada de precios...'}
-                                </p>
-                            </div>
-                        ) : (
-                            <>
-                                <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-slate-700">
-                                    <table className="min-w-full text-sm">
-                                        <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-slate-800 dark:text-slate-400">
-                                            <tr>
-                                                <th scope="col" className="px-3 py-2 text-left font-medium">Tipo de precio</th>
-                                                <th scope="col" className="px-3 py-2 text-right font-medium">Precio actual</th>
-                                                <th scope="col" className="px-3 py-2 text-right font-medium">Ganancia actual</th>
-                                                <th scope="col" className="px-3 py-2 text-right font-medium">Precio propuesto</th>
-                                                <th scope="col" className="px-3 py-2 text-right font-medium">Ganancia (%)</th>
-                                                <th scope="col" className="px-3 py-2 text-right font-medium">Diferencia</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
-                                            {preciosPropuestos
-                                                .sort((a, b) => a.tipo_precio_id - b.tipo_precio_id)
-                                                .map((precio, index) => {
-                                                    const diferencia = precio.precio_propuesto - precio.precio_actual;
-                                                    const esCosto = precio.tipo_codigo === 'COSTO';
-                                                    const decimales = decimalesDePrecio(precio.tipo_codigo);
-                                                    const formato = esCosto ? formatearCosto : formatCurrency;
-                                                    const hayCambio = Math.abs(diferencia) > (esCosto ? TOLERANCIA_COSTO : 0.01);
-
-                                                    return (
-                                                        <tr key={precio.id} data-precio-card className={hayCambio ? 'bg-blue-50/60 dark:bg-blue-950/20' : ''}>
-                                                            <td className="px-3 py-2 whitespace-nowrap">
-                                                                <span
-                                                                    className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium text-white"
-                                                                    style={{ backgroundColor: precio.tipo_color || '#999999' }}
-                                                                >
-                                                                    {precio.tipo_nombre}
-                                                                </span>
-                                                                <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{precio.tipo_codigo}</span>
-                                                            </td>
-                                                            <td className="px-3 py-2 text-right font-mono whitespace-nowrap text-gray-900 tabular-nums dark:text-white">
-                                                                {formato(precio.precio_actual)}
-                                                            </td>
-                                                            <td className="px-3 py-2 text-right font-mono whitespace-nowrap text-gray-600 tabular-nums dark:text-gray-300">
-                                                                {precio.porcentaje_ganancia_actual.toFixed(1)}%
-                                                            </td>
-                                                            <td className="px-3 py-2 text-right">
-                                                                <input
-                                                                    type="number"
-                                                                    step={esCosto ? '0.0001' : '0.01'}
-                                                                    min="0"
-                                                                    data-precio-input
-                                                                    aria-label={`Precio propuesto ${precio.tipo_nombre}`}
-                                                                    value={inputsEditando[index]?.precio !== undefined ? inputsEditando[index].precio : precio.precio_propuesto.toFixed(decimales)}
-                                                                    onChange={(e) => {
-                                                                        setInputsEditando(prev => ({
-                                                                            ...prev,
-                                                                            [index]: { ...prev[index], precio: e.target.value }
-                                                                        }));
-                                                                    }}
-                                                                    onKeyDown={(e) => handleKeyDownPrecio(e, index)}
-                                                                    onBlur={(e) => {
-                                                                        const valor = e.target.value ? Number(e.target.value) : 0;
-                                                                        handleCambioPrecioPropuesto(index, valor);
-                                                                        setInputsEditando(prev => ({
-                                                                            ...prev,
-                                                                            [index]: { ...prev[index], precio: undefined }
-                                                                        }));
-                                                                    }}
-                                                                    className="w-28 rounded border border-blue-300 bg-white px-2 py-1 text-right font-semibold text-gray-900 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-blue-700 dark:bg-slate-800 dark:text-white"
-                                                                />
-                                                            </td>
-                                                            <td className="px-3 py-2 text-right">
-                                                                <input
-                                                                    type="number"
-                                                                    step="0.01"
-                                                                    data-ganancia-input
-                                                                    aria-label={`Ganancia propuesta ${precio.tipo_nombre}`}
-                                                                    value={inputsEditando[index]?.ganancia !== undefined ? inputsEditando[index].ganancia : precio.porcentaje_ganancia_propuesto.toFixed(2)}
-                                                                    onChange={(e) => {
-                                                                        setInputsEditando(prev => ({
-                                                                            ...prev,
-                                                                            [index]: { ...prev[index], ganancia: e.target.value }
-                                                                        }));
-                                                                    }}
-                                                                    onKeyDown={(e) => handleKeyDownGanancia(e, index)}
-                                                                    onBlur={(e) => {
-                                                                        const valor = e.target.value ? Number(e.target.value) : 0;
-                                                                        handleCambioGananciaPropuesta(index, valor);
-                                                                        setInputsEditando(prev => ({
-                                                                            ...prev,
-                                                                            [index]: { ...prev[index], ganancia: undefined }
-                                                                        }));
-                                                                    }}
-                                                                    className="w-24 rounded border border-blue-300 bg-white px-2 py-1 text-right text-gray-900 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-blue-700 dark:bg-slate-800 dark:text-white"
-                                                                />
-                                                            </td>
-                                                            <td className="px-3 py-2 text-right text-xs font-semibold whitespace-nowrap">
-                                                                {hayCambio ? (
-                                                                    <span className={diferencia > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-                                                                        {diferencia > 0 ? '↑' : '↓'} {formato(Math.abs(diferencia))}
-                                                                    </span>
-                                                                ) : (
-                                                                    <span className="text-gray-400">—</span>
-                                                                )}
-                                                            </td>
-                                                        </tr>
-                                                    );
-                                                })}
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                {/* Campo de motivo */}
-                                <div className="mt-4 border-t border-gray-200 dark:border-slate-700 pt-4">
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                        Motivo de la actualización
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={motivoActualizacion}
-                                        onChange={(e) => setMotivoActualizacion(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                        placeholder="Ej: Cambio de costo en compra"
-                                    />
-                                </div>
-                            </>
-                        )}
+                {/* Franja bento: resumen del costo */}
+                <div className="grid shrink-0 grid-cols-2 divide-slate-200 border-b border-slate-200 bg-slate-50/60 sm:grid-cols-4 sm:divide-x dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/40">
+                    <div className="px-5 py-2.5">
+                        <p className={KPI_LABEL}>Costo actual</p>
+                        <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                            {formatearCosto(costoActual)}
+                        </p>
                     </div>
-
-                    {/* Footer */}
-                    <div className="bg-gray-50 dark:bg-slate-800/30 border-t border-gray-200 dark:border-slate-700 px-6 py-4 flex justify-between">
-                        <button
-                            onClick={onClose}
-                            className="px-4 py-2 bg-gray-200 dark:bg-slate-700 text-gray-800 dark:text-slate-200 rounded-lg hover:bg-gray-300 dark:hover:bg-slate-600 font-medium transition-colors"
+                    <div className="px-5 py-2.5">
+                        <p className={KPI_LABEL}>Costo compra</p>
+                        <p className="font-mono text-sm font-semibold text-blue-600 tabular-nums dark:text-blue-400">
+                            {formatearCosto(costoNuevo)}
+                        </p>
+                    </div>
+                    <div className="px-5 py-2.5">
+                        <p className={KPI_LABEL}>Variación</p>
+                        <p
+                            className={`font-mono text-sm font-semibold tabular-nums ${
+                                !hayVariacion
+                                    ? 'text-slate-500 dark:text-slate-400'
+                                    : variacion > 0
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-rose-600 dark:text-rose-400'
+                            }`}
                         >
+                            {hayVariacion ? `${variacion > 0 ? '↑' : '↓'} ${formatearCosto(Math.abs(variacion))}` : 'Sin cambio'}
+                            {hayVariacion && costoActual > 0 && (
+                                <span className="ml-1.5 text-xs font-medium">
+                                    ({variacion > 0 ? '+' : ''}
+                                    {variacionPct.toFixed(1)}%)
+                                </span>
+                            )}
+                        </p>
+                    </div>
+                    <div className="px-5 py-2.5">
+                        <p className={KPI_LABEL}>Precios a cambiar</p>
+                        <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                            {totalCambios}
+                            <span className="font-normal text-slate-400"> / {preciosPropuestos.length}</span>
+                        </p>
+                    </div>
+                </div>
+
+                {/* Tabla de precios */}
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                    {cargando ? (
+                        <div className="space-y-2 p-5" aria-live="polite">
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                                {cargandoPreciosApi ? 'Cargando precios del producto…' : 'Cargando cascada de precios…'}
+                            </p>
+                            {Array.from({ length: 5 }).map((_, i) => (
+                                <div key={i} className="h-8 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
+                            ))}
+                        </div>
+                    ) : (
+                        <table className="min-w-full text-sm">
+                            <thead className="sticky top-0 z-10 bg-white text-[11px] uppercase tracking-wide text-slate-500 shadow-[inset_0_-1px_0] shadow-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:shadow-slate-800">
+                                <tr>
+                                    <th scope="col" className="px-5 py-2 text-left font-medium">Tipo de precio</th>
+                                    <th scope="col" className="px-3 py-2 text-right font-medium">Actual</th>
+                                    <th scope="col" className="px-3 py-2 text-right font-medium">Gan. actual</th>
+                                    <th scope="col" className="px-3 py-2 text-right font-medium">Propuesto</th>
+                                    <th scope="col" className="px-3 py-2 text-right font-medium">Gan. %</th>
+                                    <th scope="col" className="px-5 py-2 text-right font-medium">Diferencia</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {filas.map(({ precio, index }) => {
+                                    const diferencia = precio.precio_propuesto - precio.precio_actual;
+                                    const esCosto = precio.tipo_codigo === 'COSTO';
+                                    const decimales = decimalesDePrecio(precio.tipo_codigo);
+                                    const formato = esCosto ? formatearCosto : formatCurrency;
+                                    const hayCambio = esCambio(precio);
+
+                                    return (
+                                        <tr
+                                            key={precio.id}
+                                            data-precio-card
+                                            className={`transition-colors ${
+                                                hayCambio
+                                                    ? 'bg-blue-50/70 shadow-[inset_2px_0_0] shadow-blue-500 dark:bg-blue-950/20'
+                                                    : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                                            }`}
+                                        >
+                                            <td className="px-5 py-1.5 whitespace-nowrap">
+                                                <span className="inline-flex items-center gap-2">
+                                                    <span
+                                                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                                        style={{ backgroundColor: precio.tipo_color || '#94a3b8' }}
+                                                    />
+                                                    <span className="font-medium text-slate-800 dark:text-slate-100">{precio.tipo_nombre}</span>
+                                                    <span className="font-mono text-[11px] text-slate-400">{precio.tipo_codigo}</span>
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-1.5 text-right font-mono whitespace-nowrap text-slate-700 tabular-nums dark:text-slate-300">
+                                                {formato(precio.precio_actual)}
+                                            </td>
+                                            <td className="px-3 py-1.5 text-right font-mono whitespace-nowrap text-slate-500 tabular-nums dark:text-slate-400">
+                                                {precio.porcentaje_ganancia_actual.toFixed(1)}%
+                                            </td>
+                                            <td className="px-3 py-1.5">
+                                                <input
+                                                    type="number"
+                                                    step={esCosto ? '0.0001' : '0.01'}
+                                                    min="0"
+                                                    data-precio-input
+                                                    aria-label={`Precio propuesto ${precio.tipo_nombre}`}
+                                                    value={inputsEditando[index]?.precio !== undefined ? inputsEditando[index].precio : precio.precio_propuesto.toFixed(decimales)}
+                                                    onChange={(e) => {
+                                                        setInputsEditando(prev => ({
+                                                            ...prev,
+                                                            [index]: { ...prev[index], precio: e.target.value }
+                                                        }));
+                                                    }}
+                                                    onKeyDown={(e) => handleKeyDownPrecio(e, index)}
+                                                    onBlur={(e) => {
+                                                        const valor = e.target.value ? Number(e.target.value) : 0;
+                                                        handleCambioPrecioPropuesto(index, valor);
+                                                        setInputsEditando(prev => ({
+                                                            ...prev,
+                                                            [index]: { ...prev[index], precio: undefined }
+                                                        }));
+                                                    }}
+                                                    className={`${CELDA_INPUT} ml-auto w-28 font-semibold`}
+                                                />
+                                            </td>
+                                            <td className="px-3 py-1.5">
+                                                <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    data-ganancia-input
+                                                    aria-label={`Ganancia propuesta ${precio.tipo_nombre}`}
+                                                    value={inputsEditando[index]?.ganancia !== undefined ? inputsEditando[index].ganancia : precio.porcentaje_ganancia_propuesto.toFixed(2)}
+                                                    onChange={(e) => {
+                                                        setInputsEditando(prev => ({
+                                                            ...prev,
+                                                            [index]: { ...prev[index], ganancia: e.target.value }
+                                                        }));
+                                                    }}
+                                                    onKeyDown={(e) => handleKeyDownGanancia(e, index)}
+                                                    onBlur={(e) => {
+                                                        const valor = e.target.value ? Number(e.target.value) : 0;
+                                                        handleCambioGananciaPropuesta(index, valor);
+                                                        setInputsEditando(prev => ({
+                                                            ...prev,
+                                                            [index]: { ...prev[index], ganancia: undefined }
+                                                        }));
+                                                    }}
+                                                    className={`${CELDA_INPUT} ml-auto w-20`}
+                                                />
+                                            </td>
+                                            <td className="px-5 py-1.5 text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums">
+                                                {hayCambio ? (
+                                                    <span className={diferencia > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                                                        {diferencia > 0 ? '↑' : '↓'} {formato(Math.abs(diferencia))}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-slate-300 dark:text-slate-600">—</span>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+
+                {/* Footer: motivo + acciones */}
+                <div className="flex shrink-0 flex-col gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:flex-row sm:items-end dark:border-slate-800 dark:bg-slate-900/60">
+                    <div className="min-w-0 flex-1">
+                        <label htmlFor="motivo-actualizacion-precios" className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                            Motivo de la actualización
+                        </label>
+                        <input
+                            id="motivo-actualizacion-precios"
+                            type="text"
+                            value={motivoActualizacion}
+                            onChange={(e) => setMotivoActualizacion(e.target.value)}
+                            placeholder="Ej: Cambio de costo en compra"
+                            className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
+                        />
+                    </div>
+                    <div className="flex shrink-0 items-center justify-end gap-2">
+                        <button type="button" onClick={onClose} className={BTN_SECUNDARIO}>
                             Cerrar
                         </button>
-
                         {preciosPropuestos.length > 0 && onActualizarPrecios && (
                             <button
+                                type="button"
                                 onClick={handleGuardarPrecios}
                                 disabled={guardando}
-                                className="px-6 py-2 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                className="inline-flex h-9 items-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                             >
-                                {guardando && (
-                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                {guardando ? (
+                                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                ) : (
+                                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                    </svg>
                                 )}
-                                {guardando ? 'Actualizando...' : '💾 Guardar Cambios'}
+                                {guardando ? 'Guardando…' : 'Guardar cambios'}
+                                {!guardando && totalCambios > 0 && (
+                                    <span className="rounded bg-white/20 px-1.5 font-mono text-xs tabular-nums">{totalCambios}</span>
+                                )}
                             </button>
                         )}
                     </div>
                 </div>
             </div>
-        </div>
+        </Overlay>,
+        document.body
     );
 };

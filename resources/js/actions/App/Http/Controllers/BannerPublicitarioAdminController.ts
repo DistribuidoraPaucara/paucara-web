@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::index
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:16
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:20
  * @route '/admin/banners-publicitarios'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::index
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:16
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:20
  * @route '/admin/banners-publicitarios'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::index
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:16
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:20
  * @route '/admin/banners-publicitarios'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::index
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:16
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:20
  * @route '/admin/banners-publicitarios'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::index
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:16
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:20
  * @route '/admin/banners-publicitarios'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::index
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:16
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:20
  * @route '/admin/banners-publicitarios'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::index
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:16
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:20
  * @route '/admin/banners-publicitarios'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::store
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:107
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:114
  * @route '/admin/banners-publicitarios'
  */
 export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -94,7 +94,7 @@ store.definition = {
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::store
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:107
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:114
  * @route '/admin/banners-publicitarios'
  */
 store.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ store.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::store
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:107
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:114
  * @route '/admin/banners-publicitarios'
  */
 store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -113,7 +113,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::store
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:107
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:114
  * @route '/admin/banners-publicitarios'
  */
     const storeForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -123,7 +123,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::store
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:107
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:114
  * @route '/admin/banners-publicitarios'
  */
         storeForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -133,8 +133,63 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     
     store.form = storeForm
 /**
+* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:271
+ * @route '/admin/banners-publicitarios/actualizar-orden'
+ */
+export const actualizarOrden = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: actualizarOrden.url(options),
+    method: 'post',
+})
+
+actualizarOrden.definition = {
+    methods: ["post"],
+    url: '/admin/banners-publicitarios/actualizar-orden',
+} satisfies RouteDefinition<["post"]>
+
+/**
+* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:271
+ * @route '/admin/banners-publicitarios/actualizar-orden'
+ */
+actualizarOrden.url = (options?: RouteQueryOptions) => {
+    return actualizarOrden.definition.url + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:271
+ * @route '/admin/banners-publicitarios/actualizar-orden'
+ */
+actualizarOrden.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: actualizarOrden.url(options),
+    method: 'post',
+})
+
+    /**
+* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:271
+ * @route '/admin/banners-publicitarios/actualizar-orden'
+ */
+    const actualizarOrdenForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+        action: actualizarOrden.url(options),
+        method: 'post',
+    })
+
+            /**
+* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:271
+ * @route '/admin/banners-publicitarios/actualizar-orden'
+ */
+        actualizarOrdenForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+            action: actualizarOrden.url(options),
+            method: 'post',
+        })
+    
+    actualizarOrden.form = actualizarOrdenForm
+/**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::update
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:166
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:179
  * @route '/admin/banners-publicitarios/{banner}'
  */
 export const update = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -149,7 +204,7 @@ update.definition = {
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::update
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:166
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:179
  * @route '/admin/banners-publicitarios/{banner}'
  */
 update.url = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -182,7 +237,7 @@ update.url = (args: { banner: number | { id: number } } | [banner: number | { id
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::update
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:166
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:179
  * @route '/admin/banners-publicitarios/{banner}'
  */
 update.post = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -192,7 +247,7 @@ update.post = (args: { banner: number | { id: number } } | [banner: number | { i
 
     /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::update
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:166
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:179
  * @route '/admin/banners-publicitarios/{banner}'
  */
     const updateForm = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -202,7 +257,7 @@ update.post = (args: { banner: number | { id: number } } | [banner: number | { i
 
             /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::update
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:166
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:179
  * @route '/admin/banners-publicitarios/{banner}'
  */
         updateForm.post = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -213,7 +268,7 @@ update.post = (args: { banner: number | { id: number } } | [banner: number | { i
     update.form = updateForm
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::toggleActivo
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:222
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:241
  * @route '/admin/banners-publicitarios/{banner}/toggle'
  */
 export const toggleActivo = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -228,7 +283,7 @@ toggleActivo.definition = {
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::toggleActivo
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:222
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:241
  * @route '/admin/banners-publicitarios/{banner}/toggle'
  */
 toggleActivo.url = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -261,7 +316,7 @@ toggleActivo.url = (args: { banner: number | { id: number } } | [banner: number 
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::toggleActivo
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:222
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:241
  * @route '/admin/banners-publicitarios/{banner}/toggle'
  */
 toggleActivo.patch = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -271,7 +326,7 @@ toggleActivo.patch = (args: { banner: number | { id: number } } | [banner: numbe
 
     /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::toggleActivo
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:222
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:241
  * @route '/admin/banners-publicitarios/{banner}/toggle'
  */
     const toggleActivoForm = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -286,7 +341,7 @@ toggleActivo.patch = (args: { banner: number | { id: number } } | [banner: numbe
 
             /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::toggleActivo
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:222
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:241
  * @route '/admin/banners-publicitarios/{banner}/toggle'
  */
         toggleActivoForm.patch = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -302,7 +357,7 @@ toggleActivo.patch = (args: { banner: number | { id: number } } | [banner: numbe
     toggleActivo.form = toggleActivoForm
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::destroy
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:274
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:298
  * @route '/admin/banners-publicitarios/{banner}'
  */
 export const destroy = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -317,7 +372,7 @@ destroy.definition = {
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::destroy
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:274
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:298
  * @route '/admin/banners-publicitarios/{banner}'
  */
 destroy.url = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -350,7 +405,7 @@ destroy.url = (args: { banner: number | { id: number } } | [banner: number | { i
 
 /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::destroy
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:274
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:298
  * @route '/admin/banners-publicitarios/{banner}'
  */
 destroy.delete = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -360,7 +415,7 @@ destroy.delete = (args: { banner: number | { id: number } } | [banner: number | 
 
     /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::destroy
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:274
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:298
  * @route '/admin/banners-publicitarios/{banner}'
  */
     const destroyForm = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -375,7 +430,7 @@ destroy.delete = (args: { banner: number | { id: number } } | [banner: number | 
 
             /**
 * @see \App\Http\Controllers\BannerPublicitarioAdminController::destroy
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:274
+ * @see app/Http/Controllers/BannerPublicitarioAdminController.php:298
  * @route '/admin/banners-publicitarios/{banner}'
  */
         destroyForm.delete = (args: { banner: number | { id: number } } | [banner: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -389,61 +444,6 @@ destroy.delete = (args: { banner: number | { id: number } } | [banner: number | 
         })
     
     destroy.form = destroyForm
-/**
-* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:247
- * @route '/admin/banners-publicitarios/actualizar-orden'
- */
-export const actualizarOrden = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
-    url: actualizarOrden.url(options),
-    method: 'post',
-})
-
-actualizarOrden.definition = {
-    methods: ["post"],
-    url: '/admin/banners-publicitarios/actualizar-orden',
-} satisfies RouteDefinition<["post"]>
-
-/**
-* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:247
- * @route '/admin/banners-publicitarios/actualizar-orden'
- */
-actualizarOrden.url = (options?: RouteQueryOptions) => {
-    return actualizarOrden.definition.url + queryParams(options)
-}
-
-/**
-* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:247
- * @route '/admin/banners-publicitarios/actualizar-orden'
- */
-actualizarOrden.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
-    url: actualizarOrden.url(options),
-    method: 'post',
-})
-
-    /**
-* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:247
- * @route '/admin/banners-publicitarios/actualizar-orden'
- */
-    const actualizarOrdenForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
-        action: actualizarOrden.url(options),
-        method: 'post',
-    })
-
-            /**
-* @see \App\Http\Controllers\BannerPublicitarioAdminController::actualizarOrden
- * @see app/Http/Controllers/BannerPublicitarioAdminController.php:247
- * @route '/admin/banners-publicitarios/actualizar-orden'
- */
-        actualizarOrdenForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
-            action: actualizarOrden.url(options),
-            method: 'post',
-        })
-    
-    actualizarOrden.form = actualizarOrdenForm
-const BannerPublicitarioAdminController = { index, store, update, toggleActivo, destroy, actualizarOrden }
+const BannerPublicitarioAdminController = { index, store, actualizarOrden, update, toggleActivo, destroy }
 
 export default BannerPublicitarioAdminController

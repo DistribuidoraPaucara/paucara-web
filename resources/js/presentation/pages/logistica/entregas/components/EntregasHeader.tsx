@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Plus, Truck } from 'lucide-react';
 
 interface Props {
     view: 'simple' | 'dashboard';
@@ -7,27 +7,25 @@ interface Props {
 }
 
 /**
- * Encabezado de la página de entregas
+ * Encabezado compacto de la página de entregas (una sola línea)
  */
 export function EntregasHeader({ view }: Props) {
     return (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-                <p className="text-[13px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">Logística · Entregas</p>
-                <h1 className="mt-0.5 text-[22px] font-semibold text-slate-900 dark:text-slate-50">
-                    {view === 'simple' ? 'Entregas' : 'Resumen de entregas'}
-                </h1>
-                <p className="mt-0.5 text-[14px] text-slate-500 dark:text-slate-400">
-                    {view === 'simple'
-                        ? 'Cargas armadas con sus ventas, vehículo, chofer y estado de despacho.'
-                        : 'Estadísticas de entregas y rendimiento.'}
-                </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/30 dark:from-blue-500 dark:to-indigo-500">
+                    <Truck className="h-4 w-4" />
+                </span>
+                <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-50">{view === 'simple' ? 'Entregas' : 'Resumen de entregas'}</h1>
+                <span className="hidden truncate text-[13px] text-slate-500 md:inline dark:text-slate-400">
+                    · {view === 'simple' ? 'Cargas con sus ventas, vehículo, chofer y estado' : 'Estadísticas y rendimiento'}
+                </span>
             </div>
             <Link
                 href="/logistica/entregas/create"
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-[14px] font-medium text-white transition-colors hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[13px] font-medium text-white shadow-sm shadow-blue-600/25 transition-colors hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400"
             >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 Nueva entrega
             </Link>
         </div>

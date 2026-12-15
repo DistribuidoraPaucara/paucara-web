@@ -51,13 +51,13 @@ export default function EntregaSearchSelector({
 
             // ✅ NUEVO (2026-08-26): Auto-seleccionar si hay un único resultado
             if (resultados.length === 1) {
-                console.log('✅ [EntregaSearchSelector] Auto-seleccionando único resultado:', resultados[0]);
                 setSelectedEntrega(resultados[0]);
                 onValueChange(resultados[0].id);
                 setSearchTerm('');
                 setEntregas([]);
                 setIsOpen(false);
-            } else if (resultados.length > 1) {
+            } else {
+                // Varios resultados: lista para elegir; ninguno: aviso "sin resultados"
                 setIsOpen(true);
             }
         } catch (error) {
@@ -84,21 +84,29 @@ export default function EntregaSearchSelector({
     };
 
     return (
-        <div className="space-y-3">
-            {/* Buscador */}
+        <div className="space-y-2">
+            {/* Buscador (botones type="button": dentro de un formulario no deben enviarlo) */}
             <div className="flex gap-1">
                 <input
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && buscarEntregas()}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            buscarEntregas();
+                        }
+                    }}
                     placeholder={placeholder}
-                    className="flex-1 rounded-lg border border-gray-300 bg-white px-2 py-2 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-green-500 focus:outline-none dark:border-gray-600 dark:bg-zinc-800 dark:text-white dark:placeholder-gray-400"
+                    className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400"
                 />
                 <button
+                    type="button"
                     onClick={buscarEntregas}
                     disabled={isLoading}
-                    className="flex items-center gap-2 rounded-lg bg-green-600 px-2 py-2 text-white transition-colors hover:bg-green-700 disabled:bg-green-400"
+                    title="Buscar entrega"
+                    aria-label="Buscar entrega"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white transition-colors hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
                 >
                     {isLoading ? <Loader className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                 </button>
@@ -106,35 +114,40 @@ export default function EntregaSearchSelector({
 
             {/* Entrega seleccionada */}
             {selectedEntrega && (
-                <div className="flex items-center justify-between rounded-lg border border-green-200 bg-green-50 p-2 dark:border-green-800 dark:bg-green-900/20">
-                    <div className="flex items-center gap-2">
-                        <span className="font-small text-xs text-green-900 dark:text-green-200">
-                            #{selectedEntrega.id} - {selectedEntrega.estado || 'N/A'}
-                        </span>
-                        <span className="text-xs text-green-700 dark:text-green-300">
-                            {selectedEntrega.chofer?.name || 'Sin chofer'} / {selectedEntrega.vehiculo?.placa || 'Sin vehículo'}
+                <div className="flex items-center justify-between gap-2 rounded-md bg-blue-50 px-2.5 py-1.5 ring-1 ring-blue-200 ring-inset dark:bg-blue-950/40 dark:ring-blue-900">
+                    <div className="min-w-0 text-xs">
+                        <span className="font-mono font-semibold text-blue-700 dark:text-blue-300">#{selectedEntrega.id}</span>
+                        <span className="ml-1.5 text-slate-600 dark:text-slate-300">{selectedEntrega.estado || 'N/A'}</span>
+                        <span className="block truncate text-slate-500 dark:text-slate-400">
+                            {selectedEntrega.chofer?.name || 'Sin chofer'} · {selectedEntrega.vehiculo?.placa || 'Sin vehículo'}
                         </span>
                     </div>
-                    <button onClick={handleClear} className="text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300">
-                        <X className="h-4 w-4" />
+                    <button
+                        type="button"
+                        onClick={handleClear}
+                        title="Quitar entrega"
+                        aria-label="Quitar entrega"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-100 dark:text-blue-300 dark:hover:bg-blue-900/50"
+                    >
+                        <X className="h-3.5 w-3.5" />
                     </button>
                 </div>
             )}
 
             {/* Resultados de búsqueda */}
             {isOpen && entregas.length > 0 && (
-                <div className="max-h-60 overflow-y-auto rounded-lg border border-gray-300 bg-white dark:border-gray-600 dark:bg-zinc-800">
+                <div className="max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-md border border-blue-200 bg-white dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900">
                     {entregas.map((entrega) => (
                         <button
+                            type="button"
                             key={entrega.id}
                             onClick={() => handleSelectEntrega(entrega)}
-                            className="flex w-full items-center gap-2 border-b px-2 py-2 text-left transition-colors last:border-b-0 hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-zinc-700"
+                            className="flex w-full items-center gap-2 px-2.5 py-2 text-left text-xs transition-colors hover:bg-blue-50/70 dark:hover:bg-blue-950/30"
                         >
-                            <span className="text-xs text-gray-900 dark:text-white">
-                                #{entrega.id} -{entrega.estado || 'N/A'}
-                            </span>
-                            <span className="text-xs text-gray-600 dark:text-gray-400">
-                                {entrega.chofer?.name || 'Sin chofer'} / {entrega.vehiculo?.placa || 'Sin vehículo'}
+                            <span className="font-mono font-semibold text-blue-700 dark:text-blue-300">#{entrega.id}</span>
+                            <span className="text-slate-700 dark:text-slate-200">{entrega.estado || 'N/A'}</span>
+                            <span className="ml-auto truncate text-slate-500 dark:text-slate-400">
+                                {entrega.chofer?.name || 'Sin chofer'} · {entrega.vehiculo?.placa || 'Sin vehículo'}
                             </span>
                         </button>
                     ))}
@@ -143,17 +156,10 @@ export default function EntregaSearchSelector({
 
             {/* Sin resultados */}
             {isOpen && entregas.length === 0 && searchTerm && !isLoading && (
-                <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-600 dark:bg-amber-900/20 dark:text-amber-400">
-                    ℹ️ No se encontraron entregas con esa búsqueda
-                </div>
-            )}
-
-            {/* Mensaje de ayuda */}
-            {/* {!selectedEntrega && (
-                <p className="text-xs text-gray-600 dark:text-gray-400">
-                    💡 Ingresa el número de entrega, chofer, vehículo o estado y presiona "Buscar"
+                <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+                    No se encontraron entregas con esa búsqueda
                 </p>
-            )} */}
+            )}
         </div>
     );
 }

@@ -224,6 +224,7 @@ class ApiProformaController extends Controller
             // ✅ NUEVO (2026-02-20): Instanciar servicios de stock para validar combos
             $comboStockService = app(ComboStockService::class);
             $stockService      = app(StockService::class);
+            $precioPromocion   = app(\App\Services\Venta\PrecioPromocionService::class);
             $almacenId         = auth()->user()->almacen_id ?? 1; // Usar almacén del usuario autenticado
 
             foreach ($requestData['productos'] as $item) {
@@ -242,6 +243,14 @@ class ApiProformaController extends Controller
                 // ✅ NUEVO: CALCULAR PRECIO EN BACKEND, considerando rangos de cantidad
                 // El precio NO viene del cliente, se calcula en backend por seguridad
                 $precioUnitario = $producto->obtenerPrecioConRango($cantidad, $empresaId);
+
+                // Promoción vigente (notificación o banner): se cobra si es más barata
+                $promoAplicada = $precioPromocion->aplicar($producto->id, (float) $precioUnitario);
+                if ($promoAplicada['promocion']) {
+                    $precioUnitario             = $promoAplicada['precio'];
+                    $item['tipo_precio_id']     = $promoAplicada['promocion']['tipo_precio_id'];
+                    $item['tipo_precio_nombre'] = $promoAplicada['promocion']['tipo_precio_nombre'];
+                }
 
                 if (! $precioUnitario || $precioUnitario <= 0) {
                     throw new \Exception("El producto {$producto->nombre} no tiene precio definido para esta cantidad");
@@ -964,6 +973,8 @@ class ApiProformaController extends Controller
             $productosValidados = [];
             $stockInsuficiente  = [];
 
+            $precioPromocion    = app(\App\Services\Venta\PrecioPromocionService::class);
+
             if ($request->filled('productos')) {
                 foreach ($requestData['productos'] as $item) {
                     $producto = Producto::with('stock')->findOrFail($item['producto_id']);
@@ -971,6 +982,14 @@ class ApiProformaController extends Controller
 
                     // Calcular precio con rangos
                     $precioUnitario = $producto->obtenerPrecioConRango($cantidad, $empresaId);
+
+                    // Promoción vigente (notificación o banner): se cobra si es más barata
+                    $promoAplicada = $precioPromocion->aplicar($producto->id, (float) $precioUnitario);
+                    if ($promoAplicada['promocion']) {
+                        $precioUnitario             = $promoAplicada['precio'];
+                        $item['tipo_precio_id']     = $promoAplicada['promocion']['tipo_precio_id'];
+                        $item['tipo_precio_nombre'] = $promoAplicada['promocion']['tipo_precio_nombre'];
+                    }
 
                     if (! $precioUnitario || $precioUnitario <= 0) {
                         throw new \Exception("El producto {$producto->nombre} no tiene precio definido para esta cantidad");
@@ -3625,37 +3644,12 @@ class ApiProformaController extends Controller
                     ]);
                 }
 
-                // ✅ NUEVO: Registrar movimiento de caja para pagos inmediatos (anticipados) y créditos
-                // Se registra para políticas: ANTICIPADO_100, MEDIO_MEDIO, CREDITO
-                if (in_array($politica, ['ANTICIPADO_100', 'MEDIO_MEDIO', 'CREDITO'])) {
-                    // 📊 LOG: Llamada a registrarMovimientoCajaParaPago
-                    Log::info('📋 [convertirAVenta] Registrando movimiento en caja', [
-                        'venta_id'      => $venta->id,
-                        'venta_numero'  => $venta->numero,
-                        'proforma_id'   => $proforma->id,
-                        'politica_pago' => $politica,
-                        'monto_pagado'  => $montoPagado,
-                        'total_venta'   => $venta->total,
-                    ]);
-
-                    $this->registrarMovimientoCajaParaPago(
-                        $venta,
-                        $proforma,
-                        $politica,
-                        $montoPagado,
-                        request()->user()
-                    );
-
-                    Log::info('✅ [convertirAVenta] Movimiento en caja registrado exitosamente', [
-                        'venta_id'      => $venta->id,
-                        'politica_pago' => $politica,
-                    ]);
-                } else {
-                    Log::info('⏭️ [convertirAVenta] No se registra en caja (política no requiere)', [
-                        'venta_id'      => $venta->id,
-                        'politica_pago' => $politica,
-                    ]);
-                }
+                // ✅ CORREGIDO (2026-12-12): ya NO se crea aquí un MovimientoCaja VENTA.
+                // - Contado: registrarPagoAutomatico() crea el DetallePagoVenta y el listener
+                //   CreateCajaMovementFromDetallePagoVenta registra el movimiento (con tipo_pago y venta_id).
+                //   Crearlo también aquí lo duplicaba.
+                // - Crédito: no entra dinero; antes se creaba un movimiento VENTA en 0 sin venta ni
+                //   tipo de pago que ensuciaba los totales y conteos de la caja.
 
                 // ✅ NUEVO: Registrar pago en tabla pagos SOLO para políticas de pago inmediato
                 // Se registra SOLO para: ANTICIPADO_100, MEDIO_MEDIO
@@ -5068,319 +5062,6 @@ class ApiProformaController extends Controller
     // ==========================================
     // MÉTODOS PRIVADOS: REGISTRO DE CAJAS
     // ==========================================
-
-    /**
-     * Registrar movimiento de caja para pagos inmediatos
-     *
-     * Registra los pagos/anticipos en la caja del usuario cuando se convierte
-     * una proforma a venta con políticas que requieren pago inmediato:
-     * - ANTICIPADO_100: 100% al contado
-     * - MEDIO_MEDIO: 50% anticipo + 50% contra entrega
-     *
-     * @param \App\Models\Venta $venta Venta recién creada
-     * @param \App\Models\Proforma $proforma Proforma original
-     * @param string $politica Política de pago (ANTICIPADO_100, MEDIO_MEDIO, etc.)
-     * @param float $montoPagado Monto pagado en la conversión
-     * @param \App\Models\User $usuario Usuario que realiza la conversión
-     *
-     * @return void
-     */
-    private function registrarMovimientoCajaParaPago(
-        \App\Models\Venta $venta,
-        \App\Models\Proforma $proforma,
-        string $politica,
-        float $montoPagado,
-        \App\Models\User $usuario
-    ): void {
-        // 📊 LOG: INICIO DEL REGISTRO EN CAJA
-        Log::info('🏪 [registrarMovimientoCajaParaPago] INICIANDO REGISTRO EN CAJA', [
-            'venta_id'       => $venta->id,
-            'venta_numero'   => $venta->numero,
-            'proforma_id'    => $proforma->id,
-            'usuario_id'     => $usuario->id,
-            'usuario_nombre' => $usuario->name,
-            'politica'       => $politica,
-            'monto_pagado'   => $montoPagado,
-        ]);
-
-        // ✅ Solo registrar para políticas que requieren registro en caja
-        // Incluye: pagos anticipados (100%, 50%) y créditos
-        $politicasARegistrar = ['ANTICIPADO_100', 'MEDIO_MEDIO', 'CREDITO'];
-        if (! in_array($politica, $politicasARegistrar)) {
-            Log::info('⏭️ [registrarMovimientoCajaParaPago] Política no requiere registro', [
-                'venta_id' => $venta->id,
-                'politica' => $politica,
-            ]);
-            return;
-        }
-
-        // ✅ Para políticas de pago inmediato, validar que hay monto
-        // Para crédito, puede ser 0
-        if ($politica !== 'CREDITO' && $montoPagado <= 0) {
-            Log::info('⏭️ [registrarMovimientoCajaParaPago] Sin monto a pagar, no registra movimiento', [
-                'venta_id'     => $venta->id,
-                'proforma_id'  => $proforma->id,
-                'monto_pagado' => $montoPagado,
-                'politica'     => $politica,
-                'detalle'      => 'Para política ' . $politica . ' se requiere monto positivo',
-            ]);
-            return;
-        }
-
-        try {
-            // ✅ MEJORADO: Buscar caja abierta IGUAL QUE EL MIDDLEWARE
-            // 1️⃣ Buscar caja abierta de HOY
-            Log::info('🔍 [registrarMovimientoCajaParaPago] Buscando caja abierta de HOY', [
-                'usuario_id'     => $usuario->id,
-                'fecha_busqueda' => today(),
-            ]);
-
-            $cajaAbierta = \App\Models\AperturaCaja::where('user_id', $usuario->id)
-                ->delDia()
-                ->abiertas()
-                ->with('caja')
-                ->latest()
-                ->first();
-
-            if ($cajaAbierta) {
-                Log::info('✅ [registrarMovimientoCajaParaPago] Caja de HOY encontrada', [
-                    'apertura_caja_id' => $cajaAbierta->id,
-                    'caja_id'          => $cajaAbierta->caja_id,
-                    'caja_nombre'      => $cajaAbierta->caja?->nombre,
-                    'fecha_apertura'   => $cajaAbierta->fecha,
-                ]);
-            }
-
-            // 2️⃣ Si no hay caja de hoy, buscar la más reciente (posiblemente de ayer)
-            if (! $cajaAbierta) {
-                Log::info('🔍 [registrarMovimientoCajaParaPago] No hay caja de HOY, buscando más reciente', [
-                    'usuario_id' => $usuario->id,
-                ]);
-
-                $cajaAbierta = \App\Models\AperturaCaja::where('user_id', $usuario->id)
-                    ->abiertas()
-                    ->with('caja')
-                    ->latest('fecha')
-                    ->first();
-
-                // ✅ Registrar advertencia si es caja de día anterior
-                if ($cajaAbierta && $cajaAbierta->fecha < today()) {
-                    Log::warning('⚠️ [registrarMovimientoCajaParaPago] USANDO CAJA DE DÍA ANTERIOR', [
-                        'usuario_id'       => $usuario->id,
-                        'usuario_nombre'   => $usuario->name,
-                        'apertura_caja_id' => $cajaAbierta->id,
-                        'apertura_fecha'   => $cajaAbierta->fecha,
-                        'dias_atras'       => $cajaAbierta->fecha->diffInDays(today()),
-                        'caja_id'          => $cajaAbierta->caja_id,
-                        'caja_nombre'      => $cajaAbierta->caja?->nombre,
-                        'venta_id'         => $venta->id,
-                        'venta_numero'     => $venta->numero,
-                        'politica'         => $politica,
-                        'advertencia'      => 'Se está usando una caja abierta de un día anterior',
-                    ]);
-                } elseif ($cajaAbierta) {
-                    Log::info('ℹ️ [registrarMovimientoCajaParaPago] Caja más reciente encontrada (mismo día)', [
-                        'apertura_caja_id' => $cajaAbierta->id,
-                        'caja_id'          => $cajaAbierta->caja_id,
-                        'caja_nombre'      => $cajaAbierta->caja?->nombre,
-                        'fecha_apertura'   => $cajaAbierta->fecha,
-                    ]);
-                }
-            }
-
-            if (! $cajaAbierta) {
-                Log::error('❌ [registrarMovimientoCajaParaPago] ERROR CRÍTICO: No hay caja abierta', [
-                    'usuario_id'       => $usuario->id,
-                    'usuario_nombre'   => $usuario->name,
-                    'usuario_roles'    => $usuario->getRoleNames()->toArray(),
-                    'usuario_empleado' => $usuario->empleado?->id,
-                    'venta_id'         => $venta->id,
-                    'venta_numero'     => $venta->numero,
-                    'proforma_id'      => $proforma->id,
-                    'proforma_numero'  => $proforma->numero,
-                    'politica'         => $politica,
-                    'monto'            => $montoPagado,
-                    'detalle_error'    => 'No hay apertura de caja abierta para este usuario, ni hoy ni en días anteriores sin cerrar',
-                ]);
-
-                // ✅ REGISTRAR EN AUDITORÍA: Intento fallido
-                \App\Models\AuditoriaCaja::create([
-                    'user_id'             => $usuario->id,
-                    'caja_id'             => null,
-                    'apertura_caja_id'    => null,
-                    'accion'              => 'INTENTO_PAGO_SIN_CAJA',
-                    'operacion_intentada' => 'POST /api/proformas/{id}/convertir-venta',
-                    'operacion_tipo'      => 'VENTA',
-                    'exitosa'             => false,
-                    'detalle_operacion'   => [
-                        'venta_id'     => $venta->id,
-                        'proforma_id'  => $proforma->id,
-                        'politica'     => $politica,
-                        'monto_pagado' => $montoPagado,
-                        'motivo'       => 'Usuario no tiene caja abierta HOY',
-                    ],
-                    'codigo_http'         => 422,
-                    'mensaje_error'       => 'Usuario no tiene caja abierta para registrar pago',
-                    'ip_address'          => request()->ip(),
-                    'user_agent'          => request()->userAgent(),
-                ]);
-
-                return;
-            }
-
-            // Obtener el tipo de operación VENTA
-            $tipoOperacion = \App\Models\TipoOperacionCaja::where('codigo', 'VENTA')->first();
-
-            if (! $tipoOperacion) {
-                Log::error('❌ [registrarMovimientoCajaParaPago] Tipo operación VENTA no existe', [
-                    'venta_id' => $venta->id,
-                ]);
-
-                // ✅ REGISTRAR EN AUDITORÍA: Error de configuración
-                \App\Models\AuditoriaCaja::create([
-                    'user_id'             => $usuario->id,
-                    'caja_id'             => $cajaAbierta->caja_id,
-                    'apertura_caja_id'    => $cajaAbierta->id,
-                    'accion'              => 'ERROR_OPERACION_NO_EXISTE',
-                    'operacion_intentada' => 'POST /api/proformas/{id}/convertir-venta',
-                    'operacion_tipo'      => 'VENTA',
-                    'exitosa'             => false,
-                    'detalle_operacion'   => [
-                        'venta_id'    => $venta->id,
-                        'proforma_id' => $proforma->id,
-                        'motivo'      => 'TipoOperacionCaja VENTA no existe en la BD',
-                    ],
-                    'codigo_http'         => 500,
-                    'mensaje_error'       => 'Tipo operación VENTA no encontrado',
-                    'ip_address'          => request()->ip(),
-                    'user_agent'          => request()->userAgent(),
-                ]);
-
-                return;
-            }
-
-            // Determinar descripción según la política
-            $descripcionPolitica = match ($politica) {
-                'ANTICIPADO_100' => '100% ANTICIPADO',
-                'MEDIO_MEDIO'    => '50% ANTICIPO',
-                'CREDITO'        => 'VENTA A CRÉDITO',
-                default          => 'ANTICIPO'
-            };
-
-            // 📝 LOG: Preparando movimiento en caja
-            Log::info('📝 [registrarMovimientoCajaParaPago] Preparando movimiento en caja', [
-                'venta_numero'         => $venta->numero,
-                'caja_id'              => $cajaAbierta->caja_id,
-                'caja_nombre'          => $cajaAbierta->caja?->nombre,
-                'usuario_id'           => $usuario->id,
-                'tipo_operacion_id'    => $tipoOperacion->id,
-                'monto'                => $montoPagado,
-                'descripcion_politica' => $descripcionPolitica,
-            ]);
-
-            // ✅ Crear movimiento de caja
-            $movimiento = \App\Models\MovimientoCaja::create([
-                'caja_id'           => $cajaAbierta->caja_id,
-                'user_id'           => $usuario->id,
-                'tipo_operacion_id' => $tipoOperacion->id,
-                'numero_documento'  => $venta->numero,
-                'monto'             => $montoPagado,
-                'fecha'             => now(),
-                'observaciones'     => "Venta #{$venta->numero} ({$descripcionPolitica}) - Convertida desde proforma #{$proforma->numero}",
-            ]);
-
-            // 💾 LOG: Movimiento creado
-            Log::info('💾 [registrarMovimientoCajaParaPago] Movimiento creado en BD', [
-                'movimiento_id' => $movimiento->id,
-                'venta_numero'  => $venta->numero,
-                'monto'         => $movimiento->monto,
-                'caja_id'       => $movimiento->caja_id,
-            ]);
-
-            // ✅ REGISTRAR EN AUDITORÍA: Éxito
-            \App\Models\AuditoriaCaja::create([
-                'user_id'             => $usuario->id,
-                'caja_id'             => $cajaAbierta->caja_id,
-                'apertura_caja_id'    => $cajaAbierta->id,
-                'accion'              => 'PAGO_REGISTRADO',
-                'operacion_intentada' => 'POST /api/proformas/{id}/convertir-venta',
-                'operacion_tipo'      => 'VENTA',
-                'exitosa'             => true,
-                'detalle_operacion'   => [
-                    'venta_id'             => $venta->id,
-                    'proforma_id'          => $proforma->id,
-                    'movimiento_caja_id'   => $movimiento->id,
-                    'caja_numero'          => $cajaAbierta->caja?->nombre,
-                    'politica'             => $politica,
-                    'monto_pagado'         => $montoPagado,
-                    'descripcion_politica' => $descripcionPolitica,
-                ],
-                'codigo_http'         => 201,
-                'ip_address'          => request()->ip(),
-                'user_agent'          => request()->userAgent(),
-            ]);
-
-            Log::info('✅ [registrarMovimientoCajaParaPago] MOVIMIENTO EN CAJA REGISTRADO EXITOSAMENTE', [
-                'venta_id'             => $venta->id,
-                'venta_numero'         => $venta->numero,
-                'proforma_id'          => $proforma->id,
-                'proforma_numero'      => $proforma->numero,
-                'caja_id'              => $cajaAbierta->caja_id,
-                'caja_nombre'          => $cajaAbierta->caja?->nombre,
-                'apertura_caja_id'     => $cajaAbierta->id,
-                'usuario_id'           => $usuario->id,
-                'usuario_nombre'       => $usuario->name,
-                'monto_registrado'     => $montoPagado,
-                'politica_pago'        => $politica,
-                'descripcion_politica' => $descripcionPolitica,
-                'movimiento_id'        => $movimiento->id,
-                'fecha_movimiento'     => $movimiento->fecha,
-            ]);
-
-        } catch (\Exception $e) {
-            // No bloquear la conversión si falla el registro en cajas
-            Log::error('❌ [registrarMovimientoCajaParaPago] Error al registrar movimiento de caja', [
-                'venta_id'       => $venta->id,
-                'proforma_id'    => $proforma->id,
-                'usuario_id'     => $usuario->id,
-                'usuario_nombre' => $usuario->name,
-                'monto'          => $montoPagado,
-                'politica'       => $politica,
-                'error'          => $e->getMessage(),
-                'trace'          => $e->getTraceAsString(),
-            ]);
-
-            // ✅ REGISTRAR EN AUDITORÍA: Error al registrar
-            try {
-                \App\Models\AuditoriaCaja::create([
-                    'user_id'             => $usuario->id,
-                    'caja_id'             => null,
-                    'apertura_caja_id'    => null,
-                    'accion'              => 'ERROR_REGISTRO_PAGO',
-                    'operacion_intentada' => 'POST /api/proformas/{id}/convertir-venta',
-                    'operacion_tipo'      => 'VENTA',
-                    'exitosa'             => false,
-                    'detalle_operacion'   => [
-                        'venta_id'     => $venta->id,
-                        'proforma_id'  => $proforma->id,
-                        'politica'     => $politica,
-                        'monto_pagado' => $montoPagado,
-                    ],
-                    'codigo_http'         => 500,
-                    'mensaje_error'       => $e->getMessage(),
-                    'ip_address'          => request()->ip(),
-                    'user_agent'          => request()->userAgent(),
-                ]);
-            } catch (\Exception $auditError) {
-                Log::error('❌ [registrarMovimientoCajaParaPago] Error al registrar auditoría', [
-                    'error_audit' => $auditError->getMessage(),
-                ]);
-            }
-
-            // ⚠️ Importante: No relanzamos la excepción para no bloquear la conversión
-            // El movimiento de caja es importante pero la venta ya está creada
-        }
-    }
 
     /**
      * ✅ Registrar pago en tabla pagos para TODAS las políticas de pago

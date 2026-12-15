@@ -85,6 +85,8 @@ class NotificationPresenter
             'titulo'     => $titulo,
             'mensaje'    => $mensaje,
             'url'        => self::url($n, $d),
+            // Imagen de avisos/promociones (notificaciones recurrentes)
+            'imagen_url' => isset($d['imagen_url']) && is_string($d['imagen_url']) ? $d['imagen_url'] : null,
             // Ids para que la app móvil navegue a su propia pantalla
             'proforma_id' => $n->proforma_id,
             'venta_id'    => $n->venta_id ?: (isset($d['venta_id']) ? (int) $d['venta_id'] : null),
@@ -158,6 +160,10 @@ class NotificationPresenter
         }
         if ($n->proforma_id) {
             return "/proformas/{$n->proforma_id}";
+        }
+        // Promoción de un producto: su ficha, solo para quien puede verla
+        if (! empty($d['producto_id']) && auth()->user()?->can('productos.manage')) {
+            return "/productos/{$d['producto_id']}";
         }
 
         return null;

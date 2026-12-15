@@ -191,92 +191,128 @@ class FormatHelper
      * Ejemplo:
      * FormatHelper::numeroALetras(150.50, 'Bolivianos')  // "Ciento cincuenta Bolivianos con 50 centavos"
      * FormatHelper::numeroALetras(100)                   // "Cien"
+     * FormatHelper::numeroALetras(21)                    // "Veintiuno"
      */
     public static function numeroALetras($numero, string $moneda = ''): string
     {
-        $numero = round($numero, 2);
-        $partes = explode('.', (string)$numero);
-        $entero = (int)$partes[0];
-        $decimales = isset($partes[1]) ? (int)substr($partes[1], 0, 2) : 0;
-
-        $unidades = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
-        $decenas = ['', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
-        $adolecentes = ['diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve'];
-        $centenas = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
-
-        $resultado = '';
-
-        if ($entero == 0) {
-            $resultado = 'cero';
-        } elseif ($entero < 10) {
-            $resultado = $unidades[$entero];
-        } elseif ($entero < 20) {
-            $resultado = $adolecentes[$entero - 10];
-        } elseif ($entero < 100) {
-            $decena = intdiv($entero, 10);
-            $unidad = $entero % 10;
-            $resultado = $decenas[$decena];
-            if ($unidad > 0) {
-                $resultado .= ' y ' . $unidades[$unidad];
-            }
-        } elseif ($entero < 1000) {
-            $centena = intdiv($entero, 100);
-            $resto = $entero % 100;
-            $resultado = $centenas[$centena];
-            if ($resto > 0) {
-                if ($resto < 10) {
-                    $resultado .= ' ' . $unidades[$resto];
-                } elseif ($resto < 20) {
-                    $resultado .= ' ' . $adolecentes[$resto - 10];
-                } else {
-                    $dec = intdiv($resto, 10);
-                    $uni = $resto % 10;
-                    $resultado .= ' ' . $decenas[$dec];
-                    if ($uni > 0) {
-                        $resultado .= ' y ' . $unidades[$uni];
-                    }
-                }
-            }
-        } elseif ($entero < 1000000) {
-            $miles = intdiv($entero, 1000);
-            $resto = $entero % 1000;
-
-            if ($miles == 1) {
-                $resultado = 'mil';
-            } else {
-                $resultado = self::numeroALetras($miles) . ' mil';
-            }
-
-            if ($resto > 0) {
-                $resultado .= ' ' . self::numeroALetras($resto);
-            }
-        } else {
-            $millones = intdiv($entero, 1000000);
-            $resto = $entero % 1000000;
-
-            if ($millones == 1) {
-                $resultado = 'un millón';
-            } else {
-                $resultado = self::numeroALetras($millones) . ' millones';
-            }
-
-            if ($resto > 0) {
-                $resultado .= ' ' . self::numeroALetras($resto);
-            }
-        }
-
-        $resultado = ucfirst($resultado);
+        [$entero, $decimales] = self::separarCentavos($numero);
+        $resultado = self::capitalizar(self::enteroALetras($entero));
 
         if ($moneda) {
-            if ($decimales > 0) {
-                $resultado .= " $moneda con " . str_pad((string)$decimales, 2, '0', STR_PAD_LEFT) . " centavos";
-            } else {
-                $resultado .= " $moneda";
-            }
-        } elseif ($decimales > 0) {
-            $resultado .= " con " . str_pad((string)$decimales, 2, '0', STR_PAD_LEFT) . " centavos";
+            $resultado .= " $moneda";
+        }
+        if ($decimales > 0) {
+            $resultado .= ' con ' . str_pad((string) $decimales, 2, '0', STR_PAD_LEFT) . ' centavos';
         }
 
         return $resultado;
+    }
+
+    /**
+     * Monto en letras al estilo de factura/recibo boliviano.
+     *
+     * FormatHelper::montoEnLetras(1580)          // "Mil quinientos ochenta 00/100 Bolivianos"
+     * FormatHelper::montoEnLetras(21021.5)       // "Veintiún mil veintiuno 50/100 Bolivianos"
+     */
+    public static function montoEnLetras($monto, string $moneda = 'Bolivianos'): string
+    {
+        [$entero, $decimales] = self::separarCentavos($monto);
+
+        return self::capitalizar(self::enteroALetras($entero))
+            . ' ' . str_pad((string) $decimales, 2, '0', STR_PAD_LEFT) . '/100'
+            . ($moneda !== '' ? " $moneda" : '');
+    }
+
+    /** @return array{0:int,1:int} [parte entera, centavos] sin errores de coma flotante */
+    private static function separarCentavos($numero): array
+    {
+        $centavos = (int) round(abs((float) $numero) * 100);
+
+        return [intdiv($centavos, 100), $centavos % 100];
+    }
+
+    private static function capitalizar(string $texto): string
+    {
+        return mb_strtoupper(mb_substr($texto, 0, 1)) . mb_substr($texto, 1);
+    }
+
+    /** Entero completo en letras (minúsculas). */
+    private static function enteroALetras(int $n): string
+    {
+        if ($n === 0) {
+            return 'cero';
+        }
+
+        $millones = intdiv($n, 1000000);
+        $resto    = $n % 1000000;
+        $partes   = [];
+
+        if ($millones > 0) {
+            $partes[] = $millones === 1 ? 'un millón' : self::milesALetras($millones, true) . ' millones';
+        }
+        if ($resto > 0) {
+            $partes[] = self::milesALetras($resto, false);
+        }
+
+        return implode(' ', $partes);
+    }
+
+    /** 1..999 999. $apocope: "uno" → "un" cuando sigue un sustantivo (veintiún mil, treinta y un millones). */
+    private static function milesALetras(int $n, bool $apocope): string
+    {
+        $miles  = intdiv($n, 1000);
+        $resto  = $n % 1000;
+        $partes = [];
+
+        if ($miles > 0) {
+            $partes[] = $miles === 1 ? 'mil' : self::centenasALetras($miles, true) . ' mil';
+        }
+        if ($resto > 0) {
+            $partes[] = self::centenasALetras($resto, $apocope);
+        }
+
+        return implode(' ', $partes);
+    }
+
+    /** 1..999 */
+    private static function centenasALetras(int $n, bool $apocope): string
+    {
+        if ($n === 100) {
+            return 'cien';
+        }
+
+        $centenas = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+        $c = intdiv($n, 100);
+        $r = $n % 100;
+
+        return trim($centenas[$c] . ' ' . ($r > 0 ? self::decenasALetras($r, $apocope) : ''));
+    }
+
+    /** 1..99 */
+    private static function decenasALetras(int $n, bool $apocope): string
+    {
+        $unidades = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
+            'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve',
+            'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
+        $decenas = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+
+        if ($n < 30) {
+            if ($apocope && $n === 1) {
+                return 'un';
+            }
+            if ($apocope && $n === 21) {
+                return 'veintiún';
+            }
+
+            return $unidades[$n];
+        }
+
+        $d = intdiv($n, 10);
+        $u = $n % 10;
+        if ($u === 0) {
+            return $decenas[$d];
+        }
+
+        return $decenas[$d] . ' y ' . ($apocope && $u === 1 ? 'un' : $unidades[$u]);
     }
 }

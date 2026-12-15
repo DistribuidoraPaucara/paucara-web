@@ -237,6 +237,8 @@ class VentaController extends Controller
                 // El usuario pidió explícitamente ver todas las fechas: no aplicar el filtro de HOY por defecto
                 'todas_fechas'        => $request->boolean('todas_fechas') ? 1 : null,
                 'preventista_id'      => $request->input('preventista_id'), // ✅ NUEVO (2026-03-01): Filtro por preventista
+                // 'caja' = ventas registradas en mi caja abierta · 'usuario' = ventas hechas por mí
+                'mis_ventas'          => in_array($request->input('mis_ventas'), ['caja', 'usuario'], true) ? $request->input('mis_ventas') : null,
                 'fecha_desde'         => $request->input('fecha_desde'),
                 'fecha_hasta'         => $request->input('fecha_hasta'),
                 'numero'              => $request->input('numero'),
@@ -271,6 +273,7 @@ class VentaController extends Controller
                 || !empty($filtros['estado_pago'])
                 || !empty($filtros['estado_logistico'])
                 || !empty($filtros['busqueda_cliente'])
+                || ($filtros['mis_ventas'] ?? null) === 'caja' // la caja puede venir abierta de días anteriores
                 || !empty($filtros['estado_documento_id']);
 
             if (!$hayFiltroActivo && empty($filtros['todas_fechas']) && empty($filtros['fecha_desde']) && empty($filtros['fecha_hasta'])) {
@@ -322,12 +325,27 @@ class VentaController extends Controller
                 }
             }
 
+            // Filtro "Mi caja / Mis ventas": caja abierta del usuario autenticado
+            $aperturaMia = auth()->check()
+                ? \App\Models\AperturaCaja::with('caja:id,nombre')
+                    ->where('user_id', auth()->id())
+                    ->whereDoesntHave('cierre')
+                    ->latest('id')
+                    ->first()
+                : null;
+            $filtrosListado = $filtros;
+            if (($filtros['mis_ventas'] ?? null) === 'caja') {
+                $filtrosListado['apertura_caja_id'] = $aperturaMia?->id ?? -1; // sin caja abierta: ninguna venta
+            } elseif (($filtros['mis_ventas'] ?? null) === 'usuario') {
+                $filtrosListado['vendedor_id'] = auth()->id();
+            }
+
             // Delegar al Service
             // ✅ ACTUALIZADO (2026-08-23): por defecto 50 registros (más rápido)
             // ✅ NUEVO (2026-08-23): Reducir carga inicial para performance máxima
             $ventasPaginadas = $this->ventaService->listar(
                 perPage: $request->input('per_page', 50),
-                filtros: array_filter($filtros), // Solo filtros no vacíos
+                filtros: array_filter($filtrosListado), // Solo filtros no vacíos
                 sortBy: $sortBy,
                 sortOrder: $sortOrder
             );
@@ -420,6 +438,19 @@ class VentaController extends Controller
                             'monto_pendiente'         => (float) ($firstConfirmacion->monto_pendiente ?? 0),
                             'confirmado_en'           => $firstConfirmacion->confirmado_en ?? null,
                             'created_at'              => $firstConfirmacion->created_at ?? null,
+                        ];
+                    })(),
+                    // Dinero registrado por el chofer en la última confirmación (efectivo / transferencia / otros)
+                    'montosEntregados'           => (function () use ($venta) {
+                        $ultima = $venta->confirmaciones?->sortByDesc('id')->first();
+                        if (! $ultima) {
+                            return null;
+                        }
+
+                        return $ultima->montosPorMedio() + [
+                            'tipo_confirmacion' => $ultima->tipo_confirmacion,
+                            'tipo_entrega'      => $ultima->tipo_entrega,
+                            'confirmado_en'     => optional($ultima->confirmado_en ?? $ultima->created_at)->format('d/m/Y H:i'),
                         ];
                     })(),
                     // ✅ NUEVO: Array completo de confirmaciones con relaciones (para modal en tabla)
@@ -520,6 +551,11 @@ class VentaController extends Controller
                     'tipos_pago'        => TipoPago::activos()->select('id', 'nombre', 'codigo')->get(),
                     'preventistas'      => User::role('preventista')->select('id', 'name')->orderBy('name')->get(),
                 ],
+                'miCaja'           => $aperturaMia ? [
+                    'apertura_id' => $aperturaMia->id,
+                    'nombre'      => $aperturaMia->caja?->nombre,
+                    'desde'       => \Carbon\Carbon::parse($aperturaMia->fecha)->format('d/m H:i'),
+                ] : null,
             ]);
 
         } catch (\Exception $e) {
@@ -1756,7 +1792,7 @@ class VentaController extends Controller
                         $cxc = $venta->cuentaPorCobrar;
                         // ✅ NUEVO: Cambiar estado de CxC a 'anulado' cuando se anula la venta
                         $cxc->update([
-                            'estado'        => 'anulado',
+                            'estado'        => 'ANULADO',
                             'observaciones' => ($cxc->observaciones ?? '') . "\n[ANULADO] Venta #{$venta->numero} anulada el " . now()->toDateTimeString(),
                         ]);
 

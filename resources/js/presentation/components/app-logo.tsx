@@ -1,73 +1,50 @@
+import AppLogoIcon from '@/presentation/components/app-logo-icon';
 import { usePage } from '@inertiajs/react';
-import { useMemo } from 'react';
+import { useState } from 'react';
 
+interface EmpresaUsuario {
+    nombre_comercial?: string | null;
+    razon_social?: string | null;
+    logo_principal?: string | null;
+    logo_compacto?: string | null;
+    logo_footer?: string | null;
+}
+
+interface PropsCompartidas {
+    site?: { nombre?: string | null; imagen?: string | null } | null;
+    auth?: { user?: { empresa?: EmpresaUsuario | null } | null };
+    [key: string]: unknown;
+}
+
+/**
+ * Logo y nombre del menú lateral (y del header superior).
+ * Misma fuente que el login: primero Configuración del sitio; si no tiene,
+ * la empresa del usuario; y por último las variables de entorno.
+ */
 export default function AppLogo() {
-    const { auth } = usePage().props as any;
+    const { site, auth } = usePage().props as PropsCompartidas;
+    const empresa = auth?.user?.empresa;
+    const [imagenRota, setImagenRota] = useState(false);
 
-    // ✅ DEBUG: Ver qué llega del backend
-    // console.log('🔍 [AppLogo] Auth completo:', auth);
-    // console.log('🔍 [AppLogo] Usuario:', auth?.user);
-    // console.log('🔍 [AppLogo] Empresa:', auth?.user?.empresa);
-
-    // ✅ MEJORADO (2026-04-16): Obtener empresa del usuario dinámicamente
-    // El logo y nombre cambian según la empresa a la que pertenece el usuario
-    const empresa = useMemo(() => {
-        if (auth?.user?.empresa) {
-            const nombreEmpresa = auth.user.empresa.nombre_comercial || auth.user.empresa.razon_social || 'Sin empresa';
-
-            // 🔍 Estrategia de fallback para obtener logo
-            let logoUsado = '';
-            let logoFuente = '';
-
-            if (auth.user.empresa.logo_principal) {
-                logoUsado = auth.user.empresa.logo_principal;
-                logoFuente = 'logo_principal (BD)';
-            } else if (auth.user.empresa.logo_compacto) {
-                logoUsado = auth.user.empresa.logo_compacto;
-                logoFuente = 'logo_compacto (BD)';
-            } else if (auth.user.empresa.logo_footer) {
-                logoUsado = auth.user.empresa.logo_footer;
-                logoFuente = 'logo_footer (BD)';
-            } else {
-                logoUsado = import.meta.env.VITE_LOGO_SVG || '/logo.svg';
-                logoFuente = 'variable entorno (FALLBACK)';
-            }
-
-            const empresaData = {
-                nombre: nombreEmpresa,
-                logo: logoUsado
-            };
-
-            /* console.log('✅ [AppLogo] Empresa encontrada:', {
-                ...empresaData,
-                fuente_logo: logoFuente,
-                logos_disponibles: {
-                    logo_principal: !!auth.user.empresa.logo_principal,
-                    logo_compacto: !!auth.user.empresa.logo_compacto,
-                    logo_footer: !!auth.user.empresa.logo_footer
-                }
-            }); */
-
-            return empresaData;
-        }
-
-        // Fallback a variables de entorno si no hay empresa
-        const fallback = {
-            nombre: import.meta.env.VITE_LOGO_ALT || 'Distribuidora Paucara',
-            logo: import.meta.env.VITE_LOGO_SVG || '/logo.svg'
-        };
-        /* console.log('⚠️ [AppLogo] Usando fallback (sin empresa):', fallback); */
-        return fallback;
-    }, [auth?.user?.empresa]);
+    const nombre = site?.nombre || empresa?.nombre_comercial || empresa?.razon_social || import.meta.env.VITE_LOGO_ALT || 'Distribuidora Paucara';
+    const logo =
+        site?.imagen || empresa?.logo_compacto || empresa?.logo_principal || empresa?.logo_footer || import.meta.env.VITE_LOGO_SVG || '/logo.svg';
 
     return (
         <>
-            <div className="flex aspect-square size-8 items-center justify-center rounded-xs bg-sidebar-primary text-sidebar-primary-foreground">
-                <img src={empresa.logo} alt={empresa.nombre} className="h-12 w-auto object-contain" />
-            </div>
-            <div className="grid text-sm">
-                <span className="truncate leading-tight font-semibold">{empresa.nombre}</span>
-            </div>
+            {/* Marco con el degradado de marca y fondo blanco: el logo entra completo, sin recortes */}
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-red-500 via-red-600 to-orange-400 p-px shadow-sm shadow-red-500/20">
+                <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[7px] bg-white p-0.5">
+                    {logo && !imagenRota ? (
+                        <img src={logo} alt={nombre} className="max-h-full max-w-full object-contain" onError={() => setImagenRota(true)} />
+                    ) : (
+                        <AppLogoIcon className="h-4 w-4 fill-current text-red-600" />
+                    )}
+                </span>
+            </span>
+            <span className="grid min-w-0 flex-1 text-left">
+                <span className="truncate text-sm leading-tight font-semibold">{nombre}</span>
+            </span>
         </>
     );
 }

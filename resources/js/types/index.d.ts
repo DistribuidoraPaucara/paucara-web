@@ -24,6 +24,10 @@ export interface NavItem {
     icon?: LucideIcon | null;
     isActive?: boolean;
     children?: NavItem[];
+    /** Categoría del módulo (agrupa el menú lateral) */
+    categoria?: string | null;
+    /** Color del módulo, si se configuró */
+    color?: string | null;
 }
 
 export interface SharedData {

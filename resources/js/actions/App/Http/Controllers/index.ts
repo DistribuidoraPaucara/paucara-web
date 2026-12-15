@@ -61,6 +61,7 @@ import AlmacenPrestableController from './AlmacenPrestableController'
 import SectorController from './SectorController'
 import ConfiguracionGlobalController from './ConfiguracionGlobalController'
 import EmpresaController from './EmpresaController'
+import ProductoDetalleController from './ProductoDetalleController'
 import CodigoBarraController from './CodigoBarraController'
 import ReporteCodigosBarraController from './ReporteCodigosBarraController'
 import ReporteController from './ReporteController'
@@ -114,6 +115,8 @@ import AnalisisAbcController from './AnalisisAbcController'
 import ImpresionStockController from './ImpresionStockController'
 import ImpresionVentasController from './ImpresionVentasController'
 import EgresosController from './EgresosController'
+import IngresosController from './IngresosController'
+import ProductoPromocionController from './ProductoPromocionController'
 import Settings from './Settings'
 const Controllers = {
     Api,
@@ -179,6 +182,7 @@ AlmacenPrestableController,
 SectorController,
 ConfiguracionGlobalController,
 EmpresaController,
+ProductoDetalleController,
 CodigoBarraController,
 ReporteCodigosBarraController,
 ReporteController,
@@ -232,6 +236,8 @@ AnalisisAbcController,
 ImpresionStockController,
 ImpresionVentasController,
 EgresosController,
+IngresosController,
+ProductoPromocionController,
 Settings,
 }
 

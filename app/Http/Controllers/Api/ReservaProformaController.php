@@ -145,6 +145,7 @@ class ReservaProformaController extends Controller
             match ($campo) {
                 'fecha_expiracion' => $query->orderBy('fecha_expiracion', $direccion),
                 'fecha_reserva' => $query->orderBy('fecha_reserva', $direccion),
+                'creada' => $query->orderBy('created_at', $direccion),
                 'cantidad' => $query->orderBy('cantidad_reservada', $direccion),
                 'proforma' => $query->orderByRaw("(SELECT numero FROM proformas WHERE id = proforma_id) $direccion"),
                 default => $query->orderBy('fecha_expiracion', 'asc'),
@@ -154,11 +155,15 @@ class ReservaProformaController extends Controller
             $perPage = $request->input('per_page', 50);
             $reservas = $query->paginate($perPage);
 
+            // Precio con que se cotizó cada producto en su proforma
+            $precios = $this->preciosEnProforma($reservas->getCollection());
+
             // Formatear respuesta
-            $reservasFormateadas = $reservas->map(function ($reserva) {
+            $reservasFormateadas = $reservas->map(function ($reserva) use ($precios) {
                 $ahora = now();
                 $estaExpirada = $reserva->estado === 'ACTIVA' && $reserva->fecha_expiracion < $ahora;
-                $diasParaExpirar = $reserva->fecha_expiracion ? $reserva->fecha_expiracion->diffInDays($ahora) : null;
+                $diasParaExpirar = $this->diasParaExpirar($reserva->fecha_expiracion, $ahora);
+                $precio = $precios[$reserva->proforma_id . '-' . $reserva->stockProducto?->producto_id] ?? null;
 
                 return [
                     'id' => $reserva->id,
@@ -169,7 +174,7 @@ class ReservaProformaController extends Controller
                     'cliente_id' => $reserva->proforma?->cliente_id,
                     'cliente_nombre' => $reserva->proforma?->cliente?->nombre,
                     'cliente_nit' => $reserva->proforma?->cliente?->nit,
-                    'usuario_nombre' => $reserva->proforma?->usuario?->name,
+                    'usuario_nombre' => $reserva->proforma?->usuarioCreador?->name,
                     'stock_producto_id' => $reserva->stock_producto_id,
                     'producto_id' => $reserva->stockProducto?->producto_id,
                     'producto_nombre' => $reserva->stockProducto?->producto?->nombre,
@@ -184,8 +189,9 @@ class ReservaProformaController extends Controller
                     'stock_total' => (float) $reserva->stockProducto?->cantidad,
                     'stock_disponible' => (float) $reserva->stockProducto?->cantidad_disponible,
                     'stock_reservado' => (float) $reserva->stockProducto?->cantidad_reservada,
-                    'precio_venta' => (float) $reserva->stockProducto?->producto?->precio_venta ?? 0,
-                    'valor_reservado' => (float) $reserva->cantidad_reservada * ((float) $reserva->stockProducto?->producto?->precio_venta ?? 0),
+                    // Precio unitario de la proforma (null si el producto no figura como línea, p. ej. componente de un combo)
+                    'precio_venta' => $precio,
+                    'valor_reservado' => $precio !== null ? round((float) $reserva->cantidad_reservada * $precio, 2) : null,
                     'estado' => $reserva->estado,
                     'fecha_reserva' => $reserva->fecha_reserva?->toIso8601String(),
                     'fecha_expiracion' => $reserva->fecha_expiracion?->toIso8601String(),
@@ -208,6 +214,8 @@ class ReservaProformaController extends Controller
                     'to' => $reservas->lastItem(),
                 ],
                 'summary' => $this->calcularResumen($reservas),
+                // Totales globales de reservas activas (no dependen de filtros ni de la página)
+                'indicadores' => $this->indicadores(),
             ]);
         } catch (\Exception $e) {
             Log::error('Error obteniendo reservas proforma:', [
@@ -230,12 +238,12 @@ class ReservaProformaController extends Controller
     {
         try {
             $reserva = ReservaProforma::with([
-                'proforma:id,numero,cliente_id,usuario_id,total,estado,created_at',
+                'proforma:id,numero,cliente_id,usuario_creador_id,total,estado_proforma_id,created_at',
                 'proforma.cliente:id,nombre,nit,email',
-                'proforma.usuario:id,name',
+                'proforma.usuarioCreador:id,name',
                 'proforma.detalles',
-                'stockProducto:id,producto_id,almacen_id,cantidad,cantidad_disponible,cantidad_reservada,precio_venta',
-                'stockProducto.producto:id,nombre,codigo,sku',
+                'stockProducto:id,producto_id,almacen_id,cantidad,cantidad_disponible,cantidad_reservada',
+                'stockProducto.producto:id,nombre,sku',
                 'stockProducto.almacen:id,nombre',
             ])->find($id);
 
@@ -266,8 +274,8 @@ class ReservaProformaController extends Controller
                             'email' => $reserva->proforma->cliente->email,
                         ],
                         'usuario' => [
-                            'id' => $reserva->proforma->usuario->id,
-                            'nombre' => $reserva->proforma->usuario->name,
+                            'id' => $reserva->proforma->usuarioCreador?->id,
+                            'nombre' => $reserva->proforma->usuarioCreador?->name,
                         ],
                         'detalles' => $reserva->proforma->detalles,
                     ],
@@ -285,13 +293,13 @@ class ReservaProformaController extends Controller
                     'stock_actual' => (float) $reserva->stockProducto->cantidad,
                     'stock_disponible' => (float) $reserva->stockProducto->cantidad_disponible,
                     'stock_reservado' => (float) $reserva->stockProducto->cantidad_reservada,
-                    'precio_venta' => (float) $reserva->stockProducto->precio_venta,
-                    'valor_total' => (float) $reserva->cantidad_reservada * ((float) $reserva->stockProducto->precio_venta ?? 0),
+                    'precio_venta' => $precio = ($this->preciosEnProforma(collect([$reserva]))[$reserva->proforma_id . '-' . $reserva->stockProducto->producto_id] ?? null),
+                    'valor_total' => $precio !== null ? round((float) $reserva->cantidad_reservada * $precio, 2) : null,
                     'estado' => $reserva->estado,
                     'fecha_reserva' => $reserva->fecha_reserva?->toIso8601String(),
                     'fecha_expiracion' => $reserva->fecha_expiracion?->toIso8601String(),
                     'esta_expirada' => $estaExpirada,
-                    'dias_para_expirar' => $reserva->fecha_expiracion ? $reserva->fecha_expiracion->diffInDays($ahora) : null,
+                    'dias_para_expirar' => $this->diasParaExpirar($reserva->fecha_expiracion, $ahora),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -360,6 +368,61 @@ class ReservaProformaController extends Controller
     /**
      * Calcular resumen de reservas
      */
+    /**
+     * Indicadores del encabezado: reservas activas, vencidas sin liberar,
+     * las que vencen en 24 h y lo que tienen comprometido del stock.
+     */
+    /**
+     * Precio unitario de cada producto en su proforma, clave "proformaId-productoId".
+     * Si un producto aparece en varias líneas se toma el mayor precio.
+     */
+    private function preciosEnProforma($reservas): array
+    {
+        $ids = collect($reservas)->pluck('proforma_id')->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        return \App\Models\DetalleProforma::query()
+            ->whereIn('proforma_id', $ids)
+            ->selectRaw('proforma_id, producto_id, MAX(precio_unitario) AS precio')
+            ->groupBy('proforma_id', 'producto_id')
+            ->get()
+            ->mapWithKeys(fn ($d) => [$d->proforma_id . '-' . $d->producto_id => (float) $d->precio])
+            ->all();
+    }
+
+    /**
+     * Días enteros que faltan para el vencimiento (negativo si ya venció).
+     * Carbon 3 devuelve un decimal con signo: se redondea hacia abajo para no anunciar "1 día" cuando quedan horas.
+     */
+    private function diasParaExpirar($fechaExpiracion, $ahora): ?int
+    {
+        if (! $fechaExpiracion) {
+            return null;
+        }
+
+        return (int) floor($ahora->diffInDays($fechaExpiracion, false));
+    }
+
+    private function indicadores(): array
+    {
+        $ahora = now();
+        $activas = fn () => ReservaProforma::query()->where('estado', 'ACTIVA');
+
+        return [
+            'activas' => $activas()->count(),
+            'vencidas' => $activas()->where('fecha_expiracion', '<', $ahora)->count(),
+            'vencen_24h' => $activas()->whereBetween('fecha_expiracion', [$ahora, $ahora->copy()->addDay()])->count(),
+            'unidades' => (float) $activas()->sum('cantidad_reservada'),
+            'proformas' => $activas()->distinct()->count('proforma_id'),
+            'productos' => $activas()
+                ->join('stock_productos', 'stock_productos.id', '=', 'reservas_proforma.stock_producto_id')
+                ->distinct()
+                ->count('stock_productos.producto_id'),
+        ];
+    }
+
     private function calcularResumen($reservas)
     {
         $ahora = now();
@@ -391,11 +454,16 @@ class ReservaProformaController extends Controller
                 ->filter(fn ($r) => $r->estado === 'ACTIVA' && $r->fecha_expiracion < $ahora)
                 ->count(),
             'proximo_a_expirar' => $reservas->getCollection()
-                ->filter(fn ($r) => $r->estado === 'ACTIVA' && $r->fecha_expiracion >= $ahora && $r->fecha_expiracion < $ahora->addDay())
+                // copy(): addDay() modificaba $ahora en cada vuelta del filtro
+                ->filter(fn ($r) => $r->estado === 'ACTIVA' && $r->fecha_expiracion >= $ahora && $r->fecha_expiracion < $ahora->copy()->addDay())
                 ->count(),
-            'valor_total_reservado' => $reservas->getCollection()
-                ->filter(fn ($r) => $r->estado === 'ACTIVA')
-                ->sum(fn ($r) => $r->cantidad_reservada * ($r->stockProducto?->precio_venta ?? 0)),
+            'valor_total_reservado' => (function () use ($reservas) {
+                $precios = $this->preciosEnProforma($reservas->getCollection());
+
+                return round($reservas->getCollection()
+                    ->filter(fn ($r) => $r->estado === 'ACTIVA')
+                    ->sum(fn ($r) => $r->cantidad_reservada * ($precios[$r->proforma_id . '-' . $r->stockProducto?->producto_id] ?? 0)), 2);
+            })(),
             'productos_con_reservas' => $productosConReservas,  // ✅ NUEVO: Lista para el selector
         ];
     }

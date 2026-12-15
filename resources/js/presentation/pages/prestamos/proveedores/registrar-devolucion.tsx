@@ -10,6 +10,19 @@ interface Props {
     prestamoId: number;
 }
 
+/** Lo que arma el formulario genérico (solo los campos que usa proveedor). */
+interface PayloadGenerico {
+    fecha_devolucion: string;
+    monto_cobrado_daño_total: number;
+    observaciones: string;
+    detalles: {
+        prestamo_proveedor_detalle_id: number;
+        cantidad_devuelta: number;
+        cantidad_dañada_total: number;
+        devolucion_almacenes?: { almacenes_prestables_id: number; cantidad_devuelta: number; cantidad_dañada_total: number }[];
+    }[];
+}
+
 /** Devolver al proveedor lo recibido en préstamo. */
 export default function RegistrarDevolucionProveedor({ prestamoId }: Props) {
     const [prestamo, setPrestamo] = useState<PrestamoCliente | null>(null);
@@ -31,18 +44,25 @@ export default function RegistrarDevolucionProveedor({ prestamoId }: Props) {
         };
     }, [prestamoId]);
 
-    // El backend de proveedor descuenta del almacén de cabecera: solo recibe estos campos.
-    // cantidad_devuelta = buen estado; cantidad_dañada_total va aparte.
-    const registrarDevolucion = (id: number, payload: any) =>
+    // cantidad_devuelta = buen estado; cantidad_dañada_total va aparte. Solo se envían los artículos que vuelven,
+    // con su reparto por almacén (el servidor lo respeta si cuadra; si no, reparte FIFO).
+    const registrarDevolucion = (id: number, payload: PayloadGenerico) =>
         prestamoProveedorService.registrarDevolucion(id, {
             fecha_devolucion: payload.fecha_devolucion,
             monto_cobrado_daño_total: payload.monto_cobrado_daño_total,
             observaciones: payload.observaciones,
-            detalles: payload.detalles.map((d: any) => ({
-                prestamo_proveedor_detalle_id: d.prestamo_proveedor_detalle_id,
-                cantidad_devuelta: d.cantidad_devuelta,
-                cantidad_dañada_total: d.cantidad_dañada_total,
-            })),
+            detalles: payload.detalles
+                .filter((d) => Number(d.cantidad_devuelta || 0) + Number(d.cantidad_dañada_total || 0) > 0)
+                .map((d) => ({
+                    prestamo_proveedor_detalle_id: d.prestamo_proveedor_detalle_id,
+                    cantidad_devuelta: d.cantidad_devuelta,
+                    cantidad_dañada_total: d.cantidad_dañada_total,
+                    devolucion_almacenes: (d.devolucion_almacenes || []).map((a) => ({
+                        almacenes_prestables_id: a.almacenes_prestables_id,
+                        cantidad_devuelta: a.cantidad_devuelta,
+                        cantidad_dañada_total: a.cantidad_dañada_total,
+                    })),
+                })),
         });
 
     if (loading) {

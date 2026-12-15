@@ -9,7 +9,7 @@ import ToastContainer from '@/presentation/components/ui/toast-container';
 import { useToast } from '@/presentation/hooks/useToast';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { AlertCircle, ArrowLeft, Loader2, MapPin } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CalendarClock, Loader2, MapPin, Package, Receipt, Truck, User, type LucideIcon } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { UbicacionMapModal } from './components/UbicacionMapModal';
 
@@ -36,6 +36,8 @@ interface PrestamoItem {
     almacenes?: Array<{ almacenes_prestables_id: number; cantidad: number }>;
     prestable?: Prestable;
     isAutomaticEmbase?: boolean;
+    /** Agregado al elegir una venta: se reemplaza si se cambia de venta y se quita al limpiarla. */
+    deVenta?: boolean;
 }
 
 interface Ubicacion {
@@ -57,11 +59,40 @@ const breadcrumbs: BreadcrumbItem[] = [
 const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
 const LABEL = 'mb-1 block text-[13px] font-medium text-slate-600 dark:text-slate-300';
 const INPUT =
-    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark]';
+    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark]';
 const BTN_SEC =
-    'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
 const BTN_PRI =
-    'inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
+    'inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-blue-500 dark:hover:bg-blue-400';
+
+type Tono = 'blue' | 'rose' | 'amber' | 'violet' | 'emerald';
+const TONO_ICONO: Record<Tono, string> = {
+    blue: 'bg-blue-50 text-blue-600 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30',
+    rose: 'bg-rose-50 text-rose-600 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30',
+    amber: 'bg-amber-50 text-amber-600 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30',
+    violet: 'bg-violet-50 text-violet-600 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30',
+    emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30',
+};
+const TONO_BORDE: Record<Tono, string> = {
+    blue: 'border-t-blue-500',
+    rose: 'border-t-rose-500',
+    amber: 'border-t-amber-500',
+    violet: 'border-t-violet-500',
+    emerald: 'border-t-emerald-500',
+};
+
+/**
+ * El servidor solo presta envases vacíos: valida y descuenta `cantidad_sin_liquido`
+ * (PrestamoClienteController::store). En este formulario ese es el stock que se muestra
+ * y se valida, para no aceptar cantidades que el servidor luego rechaza.
+ */
+const conStockPrestable = (p: Prestable): Prestable => ({
+    ...p,
+    stocks: p.stocks?.map((s) => {
+        const sinLiquido = (s as { cantidad_sin_liquido?: number | null }).cantidad_sin_liquido;
+        return sinLiquido == null ? s : { ...s, cantidad_disponible: Number(sinLiquido) };
+    }),
+});
 
 /** Fecha local YYYY-MM-DD (sin pasar por UTC). */
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -76,13 +107,34 @@ const diasEntre = (a: string, b: string) => {
     return Math.round((new Date(y2, m2 - 1, d2).getTime() - new Date(y1, m1 - 1, d1).getTime()) / 86400000);
 };
 
-function Seccion({ titulo, descripcion, children, accion }: { titulo: string; descripcion?: string; children: ReactNode; accion?: ReactNode }) {
+function Seccion({
+    titulo,
+    descripcion,
+    children,
+    accion,
+    icono: Icono,
+    tono = 'blue',
+}: {
+    titulo: string;
+    descripcion?: string;
+    children: ReactNode;
+    accion?: ReactNode;
+    icono?: LucideIcon;
+    tono?: Tono;
+}) {
     return (
-        <section className={CARD}>
+        <section className={`${CARD} border-t-2 ${TONO_BORDE[tono]}`}>
             <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                <div>
-                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{titulo}</h2>
-                    {descripcion && <p className="text-[13px] text-slate-500 dark:text-slate-400">{descripcion}</p>}
+                <div className="flex items-start gap-2.5">
+                    {Icono && (
+                        <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ${TONO_ICONO[tono]}`}>
+                            <Icono className="h-4 w-4" />
+                        </span>
+                    )}
+                    <div>
+                        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{titulo}</h2>
+                        {descripcion && <p className="text-[13px] text-slate-500 dark:text-slate-400">{descripcion}</p>}
+                    </div>
                 </div>
                 {accion}
             </header>
@@ -91,8 +143,10 @@ function Seccion({ titulo, descripcion, children, accion }: { titulo: string; de
     );
 }
 
-export default function CrearPrestamoCliente({ clientes, choferes, almacenes, vehiculos, prestables, localidades }: Props) {
+export default function CrearPrestamoCliente({ clientes, choferes, almacenes, vehiculos, prestables: prestablesProp, localidades }: Props) {
     const { toasts, removeToast, error: toastError, warning: toastWarning, success: toastSuccess } = useToast();
+    const prestables = useMemo(() => prestablesProp.map(conStockPrestable), [prestablesProp]);
+    const buscarPrestable = (id: unknown) => prestables.find((p) => Number(p.id) === Number(id));
 
     const hoy = ymd(new Date());
     const [formData, setFormData] = useState({
@@ -137,7 +191,10 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
         const t = q.trim().toLowerCase();
         return t ? lista.filter((x) => campos(x).some((c) => c?.toLowerCase().includes(t))) : lista;
     };
-    const clientesFiltered = useMemo(() => filtrar(clientes, clientesSearch, (c) => [c.nombre, c.razon_social, c.telefono]), [clientes, clientesSearch]);
+    const clientesFiltered = useMemo(
+        () => filtrar(clientes, clientesSearch, (c) => [c.nombre, c.razon_social, c.telefono]),
+        [clientes, clientesSearch],
+    );
     const almacenesFiltered = useMemo(() => filtrar(almacenes, almacenesSearch, (a) => [a.nombre]), [almacenes, almacenesSearch]);
     const vehiculosFiltered = useMemo(() => filtrar(vehiculos, vehiculosSearch, (v) => [v.placa, v.marca, v.modelo]), [vehiculos, vehiculosSearch]);
     const choferesFiltered = useMemo(() => filtrar(choferes, choferesSearch, (c) => [c.nombre]), [choferes, choferesSearch]);
@@ -195,7 +252,9 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
         ref.timer = setTimeout(async () => {
             const seq = ++ref.seq;
             try {
-                const response = await fetch(`/api/ventas/con-prestables/search?q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
+                const response = await fetch(`/api/ventas/con-prestables/search?q=${encodeURIComponent(query)}`, {
+                    headers: { Accept: 'application/json' },
+                });
                 const data = await response.json();
                 if (seq === ref.seq) setVentasResults(data.data || []);
             } catch {
@@ -207,11 +266,11 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
     };
 
     const handleSelectVenta = async (venta: any): Promise<boolean> => {
-        setVentaSeleccionada(venta);
         setVentasSearch('');
         setVentasResults([]);
         try {
             const response = await fetch(`/api/ventas/${venta.id}`, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
             const ventaData = data.data || data;
             const clienteId = ventaData.cliente_id;
@@ -220,53 +279,62 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
             // Dirección de la venta, o la principal del cliente si la venta no tiene
             let dir = ventaData.direccion_cliente;
             if (!dir && Array.isArray(ventaData.cliente?.direcciones)) dir = ventaData.cliente.direcciones.find((d: any) => d.es_principal);
-            if (dir) {
-                const localidadId = dir.localidad_id || dir.localidad?.id;
-                if (localidadId) {
-                    setUbicacion({
-                        localidad_id: localidadId,
-                        direccion: dir.observaciones || '',
-                        observaciones: dir.observaciones,
-                        latitud: dir.latitud,
-                        longitud: dir.longitud,
-                        direccion_cliente_id: dir.id,
-                        es_ubicacion_manual: false,
-                    });
-                }
+            const localidadDir = dir ? dir.localidad_id || dir.localidad?.id : undefined;
+            if (dir && localidadDir) {
+                const texto = String(dir.direccion || dir.observaciones || '').slice(0, 255);
+                setUbicacion({
+                    localidad_id: localidadDir,
+                    direccion: texto,
+                    observaciones: texto || null,
+                    latitud: dir.latitud,
+                    longitud: dir.longitud,
+                    direccion_cliente_id: dir.id,
+                    es_ubicacion_manual: false,
+                });
             }
 
-            // Prestables de los productos: canastilla × cantidad y sus embases × cantidad × capacidad
-            const nuevos: PrestamoItem[] = [];
+            // Prestables de los productos: canastilla × cantidad y sus embases × cantidad × capacidad.
+            // Se agrupan por prestable para no repetir filas si varios productos usan la misma canastilla.
+            const porPrestable = new Map<number, PrestamoItem>();
+            const sumar = (id: number, cantidad: number, prestable: Prestable, automatico: boolean) => {
+                const actual = porPrestable.get(id);
+                if (actual) actual.cantidad += cantidad;
+                else
+                    porPrestable.set(id, {
+                        prestable_id: id,
+                        cantidad,
+                        almacenes_ids: [],
+                        prestable,
+                        isAutomaticEmbase: automatico || undefined,
+                        deVenta: true,
+                    });
+            };
             const canastillasUsadas = new Map<number, number>();
             (ventaData.detalles || []).forEach((detalle: any) => {
-                const producto = detalle.producto;
-                const cantidad = detalle.cantidad || 0;
-                const lista: any[] = Array.isArray(producto?.prestables) ? producto.prestables : [];
-                if (!lista.length || cantidad <= 0) return;
+                const cantidad = Number(detalle.cantidad) || 0;
+                const lista: any[] = Array.isArray(detalle.producto?.prestables) ? detalle.producto.prestables : [];
                 const canastilla = lista.find((p) => p.tipo === 'CANASTILLA');
-                if (!canastilla) return;
+                if (!canastilla || cantidad <= 0) return;
                 const canastillaId = Number(canastilla.id || canastilla.prestable_id);
-                const capacidad = canastilla.capacidad || 0;
+                // Preferir el prestable del catálogo: trae stock y la relación canastilla → embase
+                const canastillaCat = buscarPrestable(canastillaId) ?? canastilla;
                 canastillasUsadas.set(canastillaId, (canastillasUsadas.get(canastillaId) || 0) + cantidad);
-                nuevos.push({ prestable_id: canastillaId, cantidad, almacenes_ids: [], prestable: canastilla });
+                sumar(canastillaId, cantidad, canastillaCat, false);
                 lista
                     .filter((p) => p.tipo === 'EMBASES')
-                    .forEach((embase) =>
-                        nuevos.push({
-                            prestable_id: Number(embase.id || embase.prestable_id),
-                            cantidad: cantidad * capacidad,
-                            almacenes_ids: [],
-                            prestable: embase,
-                            isAutomaticEmbase: true,
-                        }),
-                    );
+                    .forEach((embase) => {
+                        const embaseId = Number(embase.id || embase.prestable_id);
+                        sumar(embaseId, cantidad * (Number(canastillaCat.capacidad) || 0), buscarPrestable(embaseId) ?? embase, true);
+                    });
             });
+            const nuevos = [...porPrestable.values()];
 
             setVentaSeleccionada(ventaData);
             setCanastillasUsadasEnVenta(canastillasUsadas);
             setFormData((prev) => ({
                 ...prev,
-                venta_id: venta.id,
+                venta_id: Number(ventaData.id ?? venta.id),
+                es_venta: true,
                 cliente_id: clienteId,
                 telefono_cliente_1: telefonoCliente,
                 direccion_cliente_id: ventaData.direccion_cliente_id,
@@ -274,10 +342,10 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
             }));
             setClienteSeleccionado(clientes.find((c) => c.id === clienteId) || ventaData.cliente || null);
 
-            if (nuevos.length > 0) {
-                setPrestablesAgregados((prev) => [...prev, ...nuevos]);
-                toastSuccess(`Se agregaron ${nuevos.length} prestables desde la venta`);
-            }
+            // Reemplazar lo que vino de una venta anterior; lo agregado a mano se conserva
+            setPrestablesAgregados((prev) => [...prev.filter((p) => !p.deVenta), ...nuevos]);
+            if (nuevos.length > 0) toastSuccess(`Se agregaron ${nuevos.length} prestables desde la venta`);
+            else toastWarning('La venta no tiene productos con prestables');
             return true;
         } catch {
             toastError('No se pudieron cargar los datos de la venta');
@@ -289,7 +357,9 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
         setVentaSeleccionada(null);
         setVentasSearch('');
         setCanastillasUsadasEnVenta(new Map());
-        actualizar({ venta_id: undefined, direccion_cliente_id: undefined });
+        setPrestablesAgregados((prev) => prev.filter((p) => !p.deVenta));
+        if (ubicacion?.direccion_cliente_id) setUbicacion(null);
+        actualizar({ venta_id: undefined, es_venta: false, direccion_cliente_id: undefined });
     };
 
     const handleSelectCliente = (cliente: any) => {
@@ -303,7 +373,13 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
     };
 
     /* ── Ubicación ── */
-    const handleUbicacionSeleccionada = (u: { latitud: number; longitud: number; localidad_id?: number; direccion?: string; es_ubicacion_manual?: boolean }) => {
+    const handleUbicacionSeleccionada = (u: {
+        latitud: number;
+        longitud: number;
+        localidad_id?: number;
+        direccion?: string;
+        es_ubicacion_manual?: boolean;
+    }) => {
         // El texto que se escribe en el mapa es la referencia/observación de la dirección
         setUbicacion({
             localidad_id: u.localidad_id,
@@ -321,7 +397,12 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
         const prestable = prestables.find((p) => Number(p.id) === prestable_id);
         const ids =
             prestable?.tipo === 'CANASTILLA'
-                ? [prestable_id, ...prestables.filter((p) => p.tipo === 'EMBASES' && (p as any).prestable_relacionado_id === prestable_id).map((e) => Number(e.id))]
+                ? [
+                      prestable_id,
+                      ...prestables
+                          .filter((p) => p.tipo === 'EMBASES' && Number((p as any).prestable_relacionado_id) === prestable_id)
+                          .map((e) => Number(e.id)),
+                  ]
                 : [prestable_id];
         setPrestablesAgregados((prev) => prev.filter((p) => !ids.includes(p.prestable_id)));
     };
@@ -340,7 +421,11 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
             return prev.map((item, idx) => {
                 if (idx === itemIndex) return conCantidad(item, nueva);
                 // Al cambiar una canastilla se recalculan solo sus embases automáticos
-                if (prestable?.tipo === 'CANASTILLA' && item.isAutomaticEmbase === true && (item.prestable as any)?.prestable_relacionado_id === prestable.id) {
+                if (
+                    prestable?.tipo === 'CANASTILLA' &&
+                    item.isAutomaticEmbase === true &&
+                    Number((item.prestable as any)?.prestable_relacionado_id) === Number(prestable.id)
+                ) {
                     return conCantidad(item, nueva * (prestable.capacidad || 0));
                 }
                 return item;
@@ -355,7 +440,7 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
             const response = await fetch(`/api/prestables/${item.prestable_id}`, { headers: { Accept: 'application/json' } });
             if (response.ok) {
                 const data = await response.json();
-                paraEditar = { ...item, prestable: data.data || data };
+                paraEditar = { ...item, prestable: conStockPrestable(data.data || data) };
             } else {
                 toastWarning('No se pudo refrescar el stock; se usan los datos cargados');
             }
@@ -380,7 +465,12 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
         ];
         if (prestable.tipo === 'CANASTILLA') {
             prestables
-                .filter((p) => p.tipo === 'EMBASES' && (p as any).prestable_relacionado_id === Number(prestable.id) && getStockDisponibleTotal(p) > 0)
+                .filter(
+                    (p) =>
+                        p.tipo === 'EMBASES' &&
+                        Number((p as any).prestable_relacionado_id) === Number(prestable.id) &&
+                        getStockDisponibleTotal(p) > 0,
+                )
                 .forEach((embase) => {
                     const cant = prestable.capacidad || 0;
                     nuevos.push({
@@ -408,7 +498,11 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
 
         if (!formData.cliente_id) return fallar('Selecciona un cliente');
         if (formData.es_venta && !formData.venta_id) return fallar('Selecciona una venta');
+        if (!formData.almacenes_prestables_id) return fallar('Elige el almacén de despacho');
         if (prestablesAgregados.length === 0) return fallar('Agrega al menos un prestable');
+        if (prestablesAgregados.some((i) => !(i.cantidad > 0))) return fallar('Hay prestables con cantidad 0');
+        const dias = diasEntre(formData.fecha_prestamo, formData.fecha_esperada_devolucion);
+        if (dias === null || dias < 0) return fallar('La fecha de devolución no puede ser anterior al préstamo');
 
         for (const item of prestablesAgregados) {
             const prestable = prestables.find((p) => Number(p.id) === item.prestable_id);
@@ -427,11 +521,14 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                 const disponible = stock ? Number(stock.cantidad_disponible || 0) : 0;
                 if (a.cantidad > disponible) {
                     const nombre = almacenes.find((x) => x.id === a.almacenes_prestables_id)?.nombre || `Almacén #${a.almacenes_prestables_id}`;
-                    return fallar(`${prestable.nombre} en ${nombre}: stock insuficiente (disponible ${disponible}, solicitado ${a.cantidad})`);
+                    return fallar(
+                        `${prestable.nombre} en ${nombre}: sin stock vacío suficiente (disponible ${disponible}, solicitado ${a.cantidad})`,
+                    );
                 }
                 suma += a.cantidad;
             }
-            if (suma !== item.cantidad) return fallar(`${prestable.nombre}: el reparto entre almacenes (${suma}) no coincide con la cantidad (${item.cantidad})`);
+            if (suma !== item.cantidad)
+                return fallar(`${prestable.nombre}: el reparto entre almacenes (${suma}) no coincide con la cantidad (${item.cantidad})`);
         }
 
         setLoading(true);
@@ -501,7 +598,15 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
     }, [prestablesAgregados, prestables]);
 
     const plazo = diasEntre(formData.fecha_prestamo, formData.fecha_esperada_devolucion);
-    const motivoBloqueo = !formData.cliente_id ? 'Falta elegir el cliente.' : prestablesAgregados.length === 0 ? 'Agrega al menos un prestable.' : null;
+    const motivoBloqueo = !formData.cliente_id
+        ? 'Falta elegir el cliente.'
+        : !formData.almacenes_prestables_id
+          ? 'Falta elegir el almacén de despacho.'
+          : prestablesAgregados.length === 0
+            ? 'Agrega al menos un prestable.'
+            : plazo !== null && plazo < 0
+              ? 'Corrige la fecha de devolución.'
+              : null;
     const nombreLocalidad = ubicacion?.localidad_id ? localidades.find((l) => l.id === ubicacion.localidad_id)?.nombre : null;
 
     return (
@@ -509,21 +614,40 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
             <Head title="Nuevo préstamo a cliente" />
             <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
                 {/* Encabezado */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-3">
                     <Link
                         href="/prestamos/clientes"
                         title="Volver a préstamos a clientes"
-                        className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        className="rounded-md p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
                     >
                         <ArrowLeft className="h-4 w-4" />
                     </Link>
-                    <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">Nuevo préstamo a cliente</h1>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm dark:bg-blue-500">
+                        <Package className="h-5 w-5" />
+                    </span>
+                    <div>
+                        <p className="text-[11px] font-medium tracking-wider text-blue-600 uppercase dark:text-blue-400">Préstamos</p>
+                        <h1 className="text-lg leading-tight font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                            Nuevo préstamo a cliente
+                        </h1>
+                    </div>
+                    {ventaSeleccionada?.id && (
+                        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-1 text-[12px] font-medium text-violet-700 ring-1 ring-violet-200 ring-inset dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30">
+                            <Receipt className="h-3.5 w-3.5" />
+                            Desde venta #{ventaSeleccionada.id}
+                        </span>
+                    )}
                 </div>
 
                 <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
                     {/* ── Columna principal ── */}
                     <div className="min-w-0 space-y-4">
-                        <Seccion titulo="Cliente" descripcion="Si eliges una venta se completan el cliente, la ubicación y los prestables.">
+                        <Seccion
+                            icono={User}
+                            tono="rose"
+                            titulo="Cliente"
+                            descripcion="Si eliges una venta se completan el cliente, la ubicación y los prestables."
+                        >
                             <div className="grid gap-3 md:grid-cols-2">
                                 <DynamicSearchSelect
                                     label="Venta (opcional)"
@@ -538,7 +662,10 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                     renderItem={(venta) => (
                                         <div>
                                             <p className="font-medium">
-                                                #{venta.id} {venta.numero && <span className="font-mono text-[12px] font-normal text-slate-500">{venta.numero}</span>}
+                                                #{venta.id}{' '}
+                                                {venta.numero && (
+                                                    <span className="font-mono text-[12px] font-normal text-slate-500">{venta.numero}</span>
+                                                )}
                                             </p>
                                             <p className="text-[12px] text-slate-500">{venta.cliente?.nombre}</p>
                                         </div>
@@ -564,7 +691,9 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                         <div>
                                             <p className="font-medium">{cliente.nombre}</p>
                                             {(cliente.razon_social || cliente.telefono) && (
-                                                <p className="text-[12px] text-slate-500">{[cliente.razon_social, cliente.telefono].filter(Boolean).join(' · ')}</p>
+                                                <p className="text-[12px] text-slate-500">
+                                                    {[cliente.razon_social, cliente.telefono].filter(Boolean).join(' · ')}
+                                                </p>
                                             )}
                                         </div>
                                     )}
@@ -602,16 +731,26 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                             </div>
 
                             {/* Ubicación */}
-                            <div className="mt-3 flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 dark:border-slate-800">
-                                <MapPin className={`h-4 w-4 shrink-0 ${ubicacion ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
+                            <div
+                                className={`mt-3 flex items-center gap-3 rounded-lg border px-3 py-2.5 ${ubicacion ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/30 dark:bg-emerald-500/5' : 'border-dashed border-slate-300 dark:border-slate-700'}`}
+                            >
+                                <span
+                                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ${ubicacion ? TONO_ICONO.emerald : 'bg-slate-50 text-slate-400 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700'}`}
+                                >
+                                    <MapPin className="h-4 w-4" />
+                                </span>
                                 <div className="min-w-0 flex-1 text-[13px]">
                                     {ubicacion ? (
                                         <>
                                             <p className="truncate font-medium text-slate-800 dark:text-slate-200">
                                                 {nombreLocalidad || 'Ubicación en mapa'}
-                                                {ubicacion.direccion_cliente_id && <span className="ml-1.5 font-normal text-slate-500">· dirección del cliente</span>}
+                                                {ubicacion.direccion_cliente_id && (
+                                                    <span className="ml-1.5 font-normal text-slate-500">· dirección del cliente</span>
+                                                )}
                                             </p>
-                                            {ubicacion.observaciones && <p className="truncate text-slate-500 dark:text-slate-400">{ubicacion.observaciones}</p>}
+                                            {ubicacion.observaciones && (
+                                                <p className="truncate text-slate-500 dark:text-slate-400">{ubicacion.observaciones}</p>
+                                            )}
                                         </>
                                     ) : (
                                         <p className="text-slate-500 dark:text-slate-400">Sin ubicación de entrega (opcional)</p>
@@ -632,7 +771,12 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                             </div>
                         </Seccion>
 
-                        <Seccion titulo="Prestables" descripcion="Al agregar una canastilla se suman sus embases según la capacidad.">
+                        <Seccion
+                            icono={Package}
+                            tono="amber"
+                            titulo="Prestables"
+                            descripcion="Al agregar una canastilla se suman sus embases según la capacidad. El stock mostrado es el vacío (sin líquido), que es lo que se puede prestar."
+                        >
                             <PrestablesSelectionTable
                                 label=""
                                 prestables={prestables}
@@ -652,7 +796,7 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
 
                     {/* ── Columna lateral ── */}
                     <aside className="space-y-4 lg:sticky lg:top-4">
-                        <Seccion titulo="Despacho">
+                        <Seccion icono={Truck} tono="blue" titulo="Despacho">
                             <div className="space-y-3">
                                 <DynamicSearchSelect
                                     label="Almacén *"
@@ -719,7 +863,9 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                     renderItem={(v) => (
                                         <div>
                                             <p className="font-mono font-medium">{v.placa}</p>
-                                            {(v.marca || v.modelo) && <p className="text-[12px] text-slate-500">{[v.marca, v.modelo].filter(Boolean).join(' ')}</p>}
+                                            {(v.marca || v.modelo) && (
+                                                <p className="text-[12px] text-slate-500">{[v.marca, v.modelo].filter(Boolean).join(' ')}</p>
+                                            )}
                                         </div>
                                     )}
                                     getItemId={(v) => v.id}
@@ -728,7 +874,7 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                             </div>
                         </Seccion>
 
-                        <Seccion titulo="Plazo y garantía">
+                        <Seccion icono={CalendarClock} tono="violet" titulo="Plazo y garantía">
                             <div className="space-y-3">
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
@@ -760,8 +906,15 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                     </div>
                                 </div>
                                 {plazo !== null && (
-                                    <p className={`text-[12px] ${plazo < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                                        {plazo < 0 ? 'La devolución es anterior al préstamo.' : `Plazo de ${plazo} día${plazo === 1 ? '' : 's'}.`}
+                                    <p
+                                        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium ring-1 ring-inset ${
+                                            plazo < 0
+                                                ? 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30'
+                                                : 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30'
+                                        }`}
+                                    >
+                                        <span className={`h-1.5 w-1.5 rounded-full ${plazo < 0 ? 'bg-rose-500' : 'bg-violet-500'}`} />
+                                        {plazo < 0 ? 'La devolución es anterior al préstamo' : `Plazo de ${plazo} día${plazo === 1 ? '' : 's'}`}
                                     </p>
                                 )}
                                 <div>
@@ -769,7 +922,9 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                         Garantía
                                     </label>
                                     <div className="relative">
-                                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[13px] text-slate-400">Bs</span>
+                                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[13px] text-slate-400">
+                                            Bs
+                                        </span>
                                         <input
                                             id="garantia"
                                             type="text"
@@ -795,13 +950,37 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                         <div className={`${CARD} overflow-hidden`}>
                             <div className="grid grid-cols-3 gap-px bg-slate-200 dark:bg-slate-800">
                                 {[
-                                    { label: 'Canastillas', valor: resumen.canastillas },
-                                    { label: 'Embases', valor: resumen.embases },
-                                    { label: 'Otros', valor: resumen.otros },
+                                    {
+                                        label: 'Canastillas',
+                                        valor: resumen.canastillas,
+                                        borde: 'border-t-amber-500',
+                                        texto: 'text-amber-700 dark:text-amber-300',
+                                    },
+                                    {
+                                        label: 'Embases',
+                                        valor: resumen.embases,
+                                        borde: 'border-t-violet-500',
+                                        texto: 'text-violet-700 dark:text-violet-300',
+                                    },
+                                    {
+                                        label: 'Otros',
+                                        valor: resumen.otros,
+                                        borde: 'border-t-slate-400',
+                                        texto: 'text-slate-900 dark:text-slate-100',
+                                    },
                                 ].map((d) => (
-                                    <div key={d.label} className="bg-white px-3 py-2.5 dark:bg-slate-900">
-                                        <p className="text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">{d.label}</p>
-                                        <p className="mt-0.5 text-[15px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">{d.valor.toLocaleString('es-BO')}</p>
+                                    <div
+                                        key={d.label}
+                                        className={`border-t-2 bg-white px-3 py-2.5 dark:bg-slate-900 ${d.valor > 0 ? d.borde : 'border-t-transparent'}`}
+                                    >
+                                        <p className="text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                                            {d.label}
+                                        </p>
+                                        <p
+                                            className={`mt-0.5 font-mono text-[15px] font-semibold tracking-tight tabular-nums ${d.valor > 0 ? d.texto : 'text-slate-400 dark:text-slate-500'}`}
+                                        >
+                                            {d.valor.toLocaleString('es-BO')}
+                                        </p>
                                     </div>
                                 ))}
                             </div>
@@ -812,7 +991,12 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                         {error}
                                     </p>
                                 )}
-                                {motivoBloqueo && <p className="text-[13px] text-slate-500 dark:text-slate-400">{motivoBloqueo}</p>}
+                                {motivoBloqueo && (
+                                    <p className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                                        {motivoBloqueo}
+                                    </p>
+                                )}
                                 <button type="submit" className={BTN_PRI} disabled={loading || prestablesAgregados.length === 0}>
                                     {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                                     {loading ? 'Creando…' : 'Crear préstamo'}
@@ -834,10 +1018,13 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                     const esCanastilla = prestableActual?.tipo === 'CANASTILLA';
                     const capacidadCanastilla = prestableActual?.capacidad || 0;
                     const embaseRelacionado = esCanastilla
-                        ? prestables.find((p) => p.tipo === 'EMBASES' && (p as any).prestable_relacionado_id === prestableActual?.id)
+                        ? prestables.find((p) => p.tipo === 'EMBASES' && Number((p as any).prestable_relacionado_id) === Number(prestableActual?.id))
                         : undefined;
                     const embaseStockDisponible =
-                        embaseRelacionado?.stocks?.map((s) => ({ almacenes_prestables_id: Number(s.almacenes_prestables_id), cantidad_disponible: s.cantidad_disponible })) || [];
+                        embaseRelacionado?.stocks?.map((s) => ({
+                            almacenes_prestables_id: Number(s.almacenes_prestables_id),
+                            cantidad_disponible: s.cantidad_disponible,
+                        })) || [];
                     const cerrar = () => {
                         setMostrarModalAlmacenes(false);
                         setPrestamoItemEnEdicion(null);
@@ -858,7 +1045,9 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                             almacenes_ids: almacenesCanastilla.map((a) => a.almacenes_prestables_id),
                                         };
                                         if (esCanastilla && almacenesEmbase && embaseRelacionado) {
-                                            const i = nuevos.findIndex((it) => it.prestable_id === embaseRelacionado.id && it.isAutomaticEmbase === true);
+                                            const i = nuevos.findIndex(
+                                                (it) => it.prestable_id === Number(embaseRelacionado.id) && it.isAutomaticEmbase === true,
+                                            );
                                             if (i !== -1) {
                                                 nuevos[i] = {
                                                     ...nuevos[i],
@@ -877,7 +1066,10 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                             cantidadTotal={prestamoItemEnEdicion.cantidad}
                             almacenes={almacenes}
                             stockDisponible={
-                                prestableActual?.stocks?.map((s) => ({ almacenes_prestables_id: Number(s.almacenes_prestables_id), cantidad_disponible: s.cantidad_disponible })) || []
+                                prestableActual?.stocks?.map((s) => ({
+                                    almacenes_prestables_id: Number(s.almacenes_prestables_id),
+                                    cantidad_disponible: s.cantidad_disponible,
+                                })) || []
                             }
                             almacenesActuales={prestamoItemEnEdicion.almacenes || []}
                             esCanastilla={esCanastilla}

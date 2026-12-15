@@ -16,6 +16,7 @@ import {
     ChevronRight,
     DollarSign,
     FileText,
+    LayoutDashboard,
     Filter,
     Loader2,
     Package,
@@ -139,6 +140,20 @@ const PALETA_CANALES = ['#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#f43f5e', '
 
 const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
 const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+const NUM = 'font-mono tracking-tight tabular-nums';
+
+/**
+ * Color de cada KPI (el mismo significado que en el resto del sistema):
+ * ventas azul, compras naranja (egreso), caja verde, inventario índigo (productos), clientes violeta, proformas cian.
+ */
+const TONO_KPI = {
+    blue: { franja: 'shadow-[inset_0_2px_0_0_#3b82f6]', fondo: 'to-blue-50/60', icono: 'bg-blue-50 text-blue-600 ring-blue-600/15 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25', valor: 'text-blue-700 dark:text-blue-300' },
+    orange: { franja: 'shadow-[inset_0_2px_0_0_#f97316]', fondo: 'to-orange-50/60', icono: 'bg-orange-50 text-orange-600 ring-orange-600/15 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-400/25', valor: 'text-orange-700 dark:text-orange-300' },
+    emerald: { franja: 'shadow-[inset_0_2px_0_0_#10b981]', fondo: 'to-emerald-50/60', icono: 'bg-emerald-50 text-emerald-600 ring-emerald-600/15 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25', valor: 'text-emerald-700 dark:text-emerald-300' },
+    indigo: { franja: 'shadow-[inset_0_2px_0_0_#6366f1]', fondo: 'to-indigo-50/60', icono: 'bg-indigo-50 text-indigo-600 ring-indigo-600/15 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/25', valor: 'text-indigo-700 dark:text-indigo-300' },
+    violet: { franja: 'shadow-[inset_0_2px_0_0_#8b5cf6]', fondo: 'to-violet-50/60', icono: 'bg-violet-50 text-violet-600 ring-violet-600/15 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-400/25', valor: 'text-violet-700 dark:text-violet-300' },
+    cyan: { franja: 'shadow-[inset_0_2px_0_0_#06b6d4]', fondo: 'to-cyan-50/60', icono: 'bg-cyan-50 text-cyan-600 ring-cyan-600/15 dark:bg-cyan-500/15 dark:text-cyan-300 dark:ring-cyan-400/25', valor: 'text-cyan-700 dark:text-cyan-300' },
+} as const;
 const BTN_GHOST =
     'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
 
@@ -169,21 +184,25 @@ interface KpiProps {
     delta?: ReactNode;
     stats: Array<{ label: string; valor: string; tono?: string }>;
     loading?: boolean;
+    tono: keyof typeof TONO_KPI;
 }
 
-function Kpi({ label, icon: Icon, valor, delta, stats, loading }: KpiProps) {
+function Kpi({ label, icon: Icon, valor, delta, stats, loading, tono }: KpiProps) {
+    const t = TONO_KPI[tono];
     return (
-        <div className="flex flex-col justify-between gap-3 bg-white p-4 dark:bg-slate-900">
+        <div className={`flex flex-col justify-between gap-3 bg-gradient-to-b from-white p-4 dark:from-slate-900 dark:to-slate-900 ${t.fondo} ${t.franja}`}>
             <div className="flex items-center justify-between">
                 <p className={EYEBROW}>{label}</p>
-                <Icon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+                <span className={`flex h-6 w-6 items-center justify-center rounded-md ring-1 ring-inset ${t.icono}`}>
+                    <Icon className="h-3.5 w-3.5" />
+                </span>
             </div>
 
             {loading ? (
                 <div className="h-7 w-28 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
             ) : (
                 <div className="flex flex-wrap items-baseline gap-2">
-                    <p className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-slate-100">{valor}</p>
+                    <p className={`text-xl font-semibold ${NUM} ${t.valor}`}>{valor}</p>
                     {delta}
                 </div>
             )}
@@ -192,7 +211,7 @@ function Kpi({ label, icon: Icon, valor, delta, stats, loading }: KpiProps) {
                 {stats.map((s) => (
                     <div key={s.label} className="min-w-0">
                         <dt className="truncate text-[10px] uppercase tracking-wide text-slate-400 dark:text-slate-500">{s.label}</dt>
-                        <dd className={`truncate text-xs font-medium tabular-nums ${s.tono ?? 'text-slate-700 dark:text-slate-300'}`}>{s.valor}</dd>
+                        <dd className={`truncate text-xs font-medium ${NUM} ${s.tono ?? 'text-slate-700 dark:text-slate-300'}`}>{s.valor}</dd>
                     </div>
                 ))}
             </dl>
@@ -321,13 +340,13 @@ export function DashboardView({
 
             <div className="flex h-full flex-1 flex-col gap-5 overflow-x-auto p-4 md:p-6">
                 {/* ===== Encabezado ===== */}
-                <header className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <p className={EYEBROW}>Resumen</p>
-                        <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-                            {titulo || tituloPorDefecto}
-                        </h1>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{descripcion || descripcionPorDefecto}</p>
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/30 dark:from-blue-500 dark:to-indigo-500">
+                            <LayoutDashboard className="h-4 w-4" />
+                        </span>
+                        <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">{titulo || tituloPorDefecto}</h1>
+                        <span className="hidden truncate text-[13px] text-slate-500 md:inline dark:text-slate-400">· {descripcion || descripcionPorDefecto}</span>
                     </div>
                     <div className="flex items-center gap-3">
                         {loading && (
@@ -347,23 +366,23 @@ export function DashboardView({
                         subtitulo="Préstamos, cuentas por cobrar, lotes, proformas y entregas · selecciona un día para ver su agenda"
                         acciones={
                             <>
-                                <div className="inline-flex h-8 items-center overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+                                <div className="inline-flex h-8 items-center overflow-hidden rounded-md border border-blue-200 bg-white dark:border-blue-500/30 dark:bg-slate-900">
                                     <button
                                         type="button"
                                         aria-label="Mes anterior"
                                         onClick={() => setMesCalendario((mes) => desplazarMes(mes, -1))}
-                                        className="flex h-full w-8 items-center justify-center text-slate-500 transition hover:bg-slate-50 dark:hover:bg-slate-800"
+                                        className="flex h-full w-8 items-center justify-center text-blue-600 transition hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/10"
                                     >
                                         <ChevronLeft className="h-4 w-4" />
                                     </button>
-                                    <span className="min-w-[130px] border-x border-slate-200 px-2 text-center text-xs font-medium capitalize text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                                    <span className="min-w-[130px] border-x border-blue-200 bg-blue-50/60 px-2 text-center text-xs font-semibold capitalize text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
                                         {etiquetaMes(mesCalendario)}
                                     </span>
                                     <button
                                         type="button"
                                         aria-label="Mes siguiente"
                                         onClick={() => setMesCalendario((mes) => desplazarMes(mes, 1))}
-                                        className="flex h-full w-8 items-center justify-center text-slate-500 transition hover:bg-slate-50 dark:hover:bg-slate-800"
+                                        className="flex h-full w-8 items-center justify-center text-blue-600 transition hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/10"
                                     >
                                         <ChevronRight className="h-4 w-4" />
                                     </button>
@@ -377,7 +396,7 @@ export function DashboardView({
                                     type="button"
                                     onClick={() => setFiltrosExpandidos((v) => !v)}
                                     aria-expanded={filtrosExpandidos}
-                                    className={`${BTN_GHOST} ${filtrosExpandidos ? 'border-slate-900 dark:border-slate-300' : ''}`}
+                                    className={`${BTN_GHOST} ${filtrosExpandidos ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-300' : ''}`}
                                 >
                                     <Filter className="h-3.5 w-3.5" />
                                     Filtros
@@ -405,6 +424,7 @@ export function DashboardView({
                 <section className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
                     <Kpi
                         label="Ventas"
+                        tono="blue"
                         icon={DollarSign}
                         loading={loading}
                         valor={fmtBs(ventas.total)}
@@ -416,6 +436,7 @@ export function DashboardView({
                     />
                     <Kpi
                         label="Compras"
+                        tono="orange"
                         icon={ShoppingCart}
                         loading={loading}
                         valor={fmtBs(compras.total)}
@@ -427,6 +448,7 @@ export function DashboardView({
                     />
                     <Kpi
                         label="Caja · saldo"
+                        tono="emerald"
                         icon={Wallet}
                         loading={loading}
                         valor={fmtBs(caja.saldo)}
@@ -437,6 +459,7 @@ export function DashboardView({
                     />
                     <Kpi
                         label="Inventario · valor"
+                        tono="indigo"
                         icon={Package}
                         loading={loading}
                         valor={fmtBs(inventario.valor_inventario)}
@@ -451,26 +474,28 @@ export function DashboardView({
                     />
                     <Kpi
                         label="Clientes"
+                        tono="violet"
                         icon={Users}
                         loading={loading}
                         valor={fmtNum(clientes.total)}
                         stats={[
-                            { label: 'Nuevos', valor: fmtNum(clientes.nuevos) },
+                            { label: 'Nuevos', valor: fmtNum(clientes.nuevos), tono: num(clientes.nuevos) > 0 ? 'text-emerald-700 dark:text-emerald-400' : undefined },
                             { label: 'Activos', valor: fmtNum(clientes.activos) },
                         ]}
                     />
                     <Kpi
                         label="Proformas"
+                        tono="cyan"
                         icon={FileText}
                         loading={loading}
                         valor={fmtNum(proformas.total)}
                         delta={
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            <span className="rounded bg-cyan-50 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-300">
                                 {fmtPct(proformas.tasa_aprobacion)} aprob.
                             </span>
                         }
                         stats={[
-                            { label: 'Aprobadas', valor: fmtNum(proformas.aprobadas) },
+                            { label: 'Aprobadas', valor: fmtNum(proformas.aprobadas), tono: 'text-emerald-700 dark:text-emerald-400' },
                             { label: 'Pendientes', valor: fmtNum(proformas.pendientes), tono: 'text-amber-700 dark:text-amber-400' },
                         ]}
                     />
@@ -484,6 +509,7 @@ export function DashboardView({
                         data={safeGraficoVentas}
                         loading={loading}
                         height={260}
+                        acento="blue"
                         className="lg:col-span-8"
                     />
 
@@ -494,6 +520,7 @@ export function DashboardView({
                         loading={loading}
                         height={150}
                         hideLegend
+                        acento="sky"
                         className="lg:col-span-4"
                         footer={
                             canales.length === 0 ? (
@@ -521,7 +548,7 @@ export function DashboardView({
                                                     </span>
                                                 </td>
                                                 <td className="py-1.5 text-right text-slate-500 dark:text-slate-400">{fmtNum(d.total)}</td>
-                                                <td className="py-1.5 text-right font-medium text-slate-900 dark:text-slate-100">{fmtBs(d.monto, 0)}</td>
+                                                <td className={`py-1.5 text-right font-medium text-emerald-700 dark:text-emerald-300 ${NUM}`}>{fmtBs(d.monto, 0)}</td>
                                                 <td className="py-1.5 text-right text-slate-500 dark:text-slate-400">
                                                     {montoCanales > 0 ? fmtPct((d.monto / montoCanales) * 100) : '—'}
                                                 </td>
@@ -536,7 +563,7 @@ export function DashboardView({
                     <ProductosMasVendidos productos={safeProductosMasVendidos} loading={loading} className="lg:col-span-4" />
 
                     {/* Cuentas por cobrar vencidas */}
-                    <div className={`${CARD} flex flex-col overflow-hidden lg:col-span-8`}>
+                    <div className={`${CARD} flex flex-col overflow-hidden border-t-2 border-t-rose-500 lg:col-span-8 dark:border-t-rose-500`}>
                         <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
                             <div className="flex min-w-0 items-center gap-2.5">
                                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400">
@@ -551,7 +578,7 @@ export function DashboardView({
                             </div>
                             <div className="text-right">
                                 <p className={EYEBROW}>Monto vencido</p>
-                                <p className="text-sm font-semibold tabular-nums text-rose-700 dark:text-rose-300">{fmtBs(totalMontoVencido)}</p>
+                                <p className={`text-sm font-semibold text-rose-700 dark:text-rose-300 ${NUM}`}>{fmtBs(totalMontoVencido)}</p>
                             </div>
                         </div>
 
@@ -563,7 +590,7 @@ export function DashboardView({
                             <>
                                 <div className="max-h-[320px] flex-1 overflow-auto">
                                     <table className="w-full text-xs tabular-nums">
-                                        <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                                        <thead className="sticky top-0 z-10 bg-rose-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-[#1a1218] dark:text-slate-400">
                                             <tr>
                                                 <th className="px-4 py-2 text-left font-medium">Cliente</th>
                                                 <th className="px-4 py-2 text-left font-medium">Referencia</th>
@@ -574,13 +601,22 @@ export function DashboardView({
                                         </thead>
                                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                             {cuentasVencidas.map((c) => (
-                                                <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                                <tr
+                                                    key={c.id}
+                                                    className={`hover:bg-rose-50/40 dark:hover:bg-slate-800/50 ${
+                                                        c.dias_vencido > 30
+                                                            ? 'shadow-[inset_3px_0_0_0_#f43f5e]'
+                                                            : c.dias_vencido > 15
+                                                              ? 'shadow-[inset_3px_0_0_0_#f97316]'
+                                                              : 'shadow-[inset_3px_0_0_0_#f59e0b]'
+                                                    }`}
+                                                >
                                                     <td className="max-w-[200px] truncate px-4 py-1.5 font-medium text-slate-900 dark:text-slate-100">
                                                         {c.cliente_nombre}
                                                     </td>
-                                                    <td className="px-4 py-1.5 text-slate-500 dark:text-slate-400">{c.referencia_documento}</td>
+                                                    <td className="px-4 py-1.5 font-mono text-blue-600 dark:text-blue-400">{c.referencia_documento}</td>
                                                     <td className="px-4 py-1.5 text-slate-500 dark:text-slate-400">{c.fecha_vencimiento}</td>
-                                                    <td className="px-4 py-1.5 text-right font-semibold text-slate-900 dark:text-slate-100">
+                                                    <td className={`px-4 py-1.5 text-right font-semibold text-rose-700 dark:text-rose-300 ${NUM}`}>
                                                         {fmtBs(c.saldo_pendiente)}
                                                     </td>
                                                     <td className="px-4 py-1.5 text-right">

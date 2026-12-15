@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
-import { Checkbox } from '@/presentation/components/ui/checkbox';
-import { Trash2, Plus, Clock, Wand2 } from 'lucide-react';
 import type { HorarioNotificacion } from '@/infrastructure/services/notificaciones.service';
+import { Button } from '@/presentation/components/ui/button';
+import { Checkbox } from '@/presentation/components/ui/checkbox';
+import { Input } from '@/presentation/components/ui/input';
+import { Clock, Plus, Trash2, Wand2 } from 'lucide-react';
+import { useState } from 'react';
 
 export type Horario = HorarioNotificacion;
 
@@ -29,8 +29,7 @@ const aMinutos = (hora: string) => {
     return h * 60 + m;
 };
 
-const aHora = (minutos: number) =>
-    `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+const aHora = (minutos: number) => `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 
 /**
  * Valida la lista de horarios. Devuelve el mensaje de error o null si es válida.
@@ -77,9 +76,7 @@ export function HorariosNotificacionInput({
 
     // Agrega horas sin duplicar y deja la lista ordenada
     const agregarHoras = (horas: string[]) => {
-        const nuevas = horas
-            .filter((hora) => !horasExistentes.has(hora))
-            .map((hora) => ({ hora, activo: true }));
+        const nuevas = horas.filter((hora) => !horasExistentes.has(hora)).map((hora) => ({ hora, activo: true }));
         if (nuevas.length > 0) onChange(ordenar([...horarios, ...nuevas]));
     };
 
@@ -119,13 +116,7 @@ export function HorariosNotificacionInput({
                     Horarios de envío <span className="text-red-600 dark:text-red-400">*</span>
                 </label>
                 <div className="flex flex-wrap gap-2">
-                    <Button
-                        type="button"
-                        onClick={() => setMostrarGenerador(!mostrarGenerador)}
-                        variant="outline"
-                        size="sm"
-                        className="gap-2"
-                    >
+                    <Button type="button" onClick={() => setMostrarGenerador(!mostrarGenerador)} variant="outline" size="sm" className="gap-2">
                         <Wand2 className="h-4 w-4" />
                         Generar serie
                     </Button>
@@ -165,7 +156,7 @@ export function HorariosNotificacionInput({
                             type="time"
                             value={generador.desde}
                             onChange={(e) => setGenerador({ ...generador, desde: e.target.value })}
-                            className="w-32"
+                            className="h-9 min-w-[8.5rem] font-mono text-sm tabular-nums [color-scheme:light] dark:[color-scheme:dark]"
                         />
                     </div>
                     <div>
@@ -174,7 +165,7 @@ export function HorariosNotificacionInput({
                             type="time"
                             value={generador.hasta}
                             onChange={(e) => setGenerador({ ...generador, hasta: e.target.value })}
-                            className="w-32"
+                            className="h-9 min-w-[8.5rem] font-mono text-sm tabular-nums [color-scheme:light] dark:[color-scheme:dark]"
                         />
                     </div>
                     <div>
@@ -212,23 +203,19 @@ export function HorariosNotificacionInput({
                             >
                                 {todosActivos ? 'Desactivar todos' : 'Activar todos'}
                             </button>
-                            <button
-                                type="button"
-                                className="text-red-600 dark:text-red-400 hover:underline dark:text-red-400"
-                                onClick={() => onChange([])}
-                            >
+                            <button type="button" className="text-red-600 hover:underline dark:text-red-400" onClick={() => onChange([])}>
                                 Quitar todos
                             </button>
                         </div>
                     </div>
 
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
                         {horarios.map((horario, index) => {
                             const esDuplicada = duplicadas.has(horario.hora);
                             return (
                                 <div
                                     key={horario.id ?? `nuevo-${index}`}
-                                    className={`flex items-center gap-2 rounded-md border p-2 ${
+                                    className={`flex items-center gap-2 rounded-md border px-2 py-1.5 ${
                                         esDuplicada
                                             ? 'border-red-400 bg-red-50 dark:border-red-500/60 dark:bg-red-900/20'
                                             : horario.activo
@@ -241,15 +228,16 @@ export function HorariosNotificacionInput({
                                         checked={horario.activo}
                                         onCheckedChange={(checked) => actualizarHorario(index, { activo: checked === true })}
                                         aria-label="Horario activo"
+                                        className="shrink-0"
                                     />
-                                    <div className="flex-1">
+                                    <div className="min-w-0 flex-1">
                                         <Input
                                             type="time"
                                             value={horario.hora}
                                             onChange={(e) => actualizarHorario(index, { hora: e.target.value })}
                                             // Reordenar al terminar de editar para no mover la fila mientras se escribe
                                             onBlur={() => onChange(ordenar(horarios))}
-                                            className="h-8"
+                                            className="h-9 w-full min-w-[8.5rem] font-mono text-sm tabular-nums [color-scheme:light] dark:[color-scheme:dark]"
                                         />
                                         {esDuplicada && <p className="mt-1 text-xs text-red-600 dark:text-red-400">Hora repetida</p>}
                                         {horario.ultimo_envio && (
@@ -262,9 +250,9 @@ export function HorariosNotificacionInput({
                                     <Button
                                         type="button"
                                         variant="ghost"
-                                        size="sm"
+                                        size="icon"
                                         onClick={() => eliminarHorario(index)}
-                                        className="text-red-600 dark:text-red-400 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-900/30 dark:hover:text-red-300"
+                                        className="h-8 w-8 shrink-0 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-900/30 dark:hover:text-red-300"
                                         title="Eliminar horario"
                                     >
                                         <Trash2 className="h-4 w-4" />
@@ -280,9 +268,11 @@ export function HorariosNotificacionInput({
 
             {activos.length > 0 && (
                 <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-900/20 dark:text-sky-200">
-                    📌 Se enviará <strong>{activos.length} {activos.length === 1 ? 'vez' : 'veces'}</strong>{' '}
-                    {describirCuando(frecuencia, diasSemana, diaMes, fechaInicio)} a las{' '}
-                    <strong>{activos.map((h) => h.hora).join(', ')}</strong>
+                    📌 Se enviará{' '}
+                    <strong>
+                        {activos.length} {activos.length === 1 ? 'vez' : 'veces'}
+                    </strong>{' '}
+                    {describirCuando(frecuencia, diasSemana, diaMes, fechaInicio)} a las <strong>{activos.map((h) => h.hora).join(', ')}</strong>
                 </div>
             )}
         </div>

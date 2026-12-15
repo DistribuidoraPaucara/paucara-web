@@ -28,7 +28,7 @@ class CuentaPorCobrarController extends Controller
         $query = $this->aplicarOrden(clone $base, $request);
 
         // Resumen de lo filtrado (no global): se muestra arriba de la tabla
-        $pendientesFiltro = fn () => (clone $base)->where('estado', '!=', 'PAGADO')->where('saldo_pendiente', '>', 0);
+        $pendientesFiltro = fn () => (clone $base)->whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")->where('saldo_pendiente', '>', 0);
         // Antigüedad del saldo pendiente por tramos de días vencido (solo lectura, sobre lo filtrado)
         // PostgreSQL: la resta de fechas (date - date) devuelve días enteros
         $tramoSql = "CASE
@@ -71,13 +71,13 @@ class CuentaPorCobrarController extends Controller
 
         // Estadísticas
         $estadisticas = [
-            'monto_total_pendiente' => CuentaPorCobrar::where('estado', '!=', 'PAGADO')
-                ->where('saldo_pendiente', '>', 0)->sum('saldo_pendiente'),  // ✅ Excluir pagadas
-            'cuentas_vencidas'      => CuentaPorCobrar::where('estado', '!=', 'PAGADO')
-                ->where('saldo_pendiente', '>', 0)  // ✅ Excluir pagadas
+            'monto_total_pendiente' => CuentaPorCobrar::whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
+                ->where('saldo_pendiente', '>', 0)->sum('saldo_pendiente'),  // Excluir pagadas y anuladas
+            'cuentas_vencidas'      => CuentaPorCobrar::whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
+                ->where('saldo_pendiente', '>', 0)  // Excluir pagadas y anuladas
                 ->whereDate('fecha_vencimiento', '<', today())->count(),
-            'monto_total_vencido'   => CuentaPorCobrar::where('estado', '!=', 'PAGADO')
-                ->where('saldo_pendiente', '>', 0)  // ✅ Excluir pagadas
+            'monto_total_vencido'   => CuentaPorCobrar::whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
+                ->where('saldo_pendiente', '>', 0)  // Excluir pagadas y anuladas
                 ->whereDate('fecha_vencimiento', '<', today())->sum('saldo_pendiente'),
             'total_mes'             => CuentaPorCobrar::whereMonth('created_at', now()->month)
                 ->whereYear('created_at', now()->year)->sum('monto_original'),
@@ -150,17 +150,38 @@ class CuentaPorCobrarController extends Controller
     }
 
     /** Columnas por las que se puede ordenar la lista y el reporte */
-    private const CAMPOS_ORDENABLES = ['id', 'fecha_vencimiento', 'created_at', 'monto_original', 'saldo_pendiente', 'estado'];
+    private const CAMPOS_ORDENABLES = ['id', 'venta_id', 'cliente', 'fecha_vencimiento', 'created_at', 'monto_original', 'saldo_pendiente', 'estado'];
 
     /**
      * ✅ NUEVO: Orden compartido por la lista y el reporte. Solo acepta columnas de la lista blanca.
+     * Desempate por id para que la paginación sea estable cuando hay valores repetidos.
      */
     private function aplicarOrden($query, Request $request)
     {
         $campo = in_array($request->get('sort'), self::CAMPOS_ORDENABLES, true) ? $request->get('sort') : 'id';
         $direccion = strtolower((string) $request->get('order')) === 'asc' ? 'asc' : 'desc';
+        $tabla = 'cuentas_por_cobrar';
 
-        return $query->orderBy($campo, $direccion);
+        if ($campo === 'cliente') {
+            // Nombre del cliente (directo); sin distinguir mayúsculas
+            $query->orderBy(
+                \App\Models\Cliente::query()
+                    ->selectRaw('LOWER(nombre)')
+                    ->whereColumn('clientes.id', "{$tabla}.cliente_id")
+                    ->limit(1),
+                $direccion
+            );
+        } elseif ($campo === 'venta_id') {
+            // Créditos manuales (sin venta) siempre al final
+            $query->orderByRaw("{$tabla}.venta_id IS NULL")->orderBy("{$tabla}.venta_id", $direccion);
+        } elseif ($campo === 'estado') {
+            // Hay estados guardados en minúscula ("anulado"): ordenar sin distinguir mayúsculas
+            $query->orderByRaw("UPPER({$tabla}.estado) " . $direccion);
+        } else {
+            $query->orderBy("{$tabla}.{$campo}", $direccion);
+        }
+
+        return $campo === 'id' ? $query : $query->orderBy("{$tabla}.id", $direccion);
     }
 
     /**
@@ -216,7 +237,7 @@ class CuentaPorCobrarController extends Controller
             })
             ->when($request->solo_vencidas, function ($q) {
                 $q->whereDate('fecha_vencimiento', '<', today())
-                    ->where('estado', '!=', 'PAGADO')
+                    ->whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
                     ->where('saldo_pendiente', '>', 0);  // ✅ NUEVO: Excluir cuentas completamente pagadas
             });
     }
@@ -1038,17 +1059,23 @@ class CuentaPorCobrarController extends Controller
                 })
                 ->when($request->filled('solo_vencidas') && $request->boolean('solo_vencidas'), function ($q) {
                     $q->whereDate('fecha_vencimiento', '<', today())
-                        ->where('estado', '!=', 'PAGADO')
+                        ->whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
                         ->where('saldo_pendiente', '>', 0);  // ✅ NUEVO: Excluir cuentas completamente pagadas
                 });
 
             // Ordenamiento
-            $sortBy = $request->input('sort_by', 'id');
-            $sortOrder = $request->input('sort_order', 'desc');
+            // Solo columnas permitidas y dirección asc/desc (evita errores 500 con valores arbitrarios)
+            $sortBy = in_array($request->input('sort_by'), ['id', 'fecha_vencimiento', 'created_at', 'monto_original', 'saldo_pendiente', 'estado'], true)
+                ? $request->input('sort_by')
+                : 'id';
+            $sortOrder = strtolower((string) $request->input('sort_order')) === 'asc' ? 'asc' : 'desc';
             $query->orderBy($sortBy, $sortOrder);
+            if ($sortBy !== 'id') {
+                $query->orderBy('id', $sortOrder);
+            }
 
-            // Paginación
-            $perPage = $request->input('per_page', 20);
+            // Paginación (máximo 200 por página)
+            $perPage = max(1, min((int) $request->input('per_page', 20), 200));
             $cuentas = $query->paginate($perPage);
 
             // ✅ NUEVO: Recalcular dias_vencido dinámicamente para cada cuenta
@@ -1060,17 +1087,17 @@ class CuentaPorCobrarController extends Controller
             // Estadísticas
             $estadisticas = [
                 'total' => CuentaPorCobrar::count(),
-                'pendientes' => CuentaPorCobrar::where('estado', '!=', 'PAGADO')
-                    ->where('saldo_pendiente', '>', 0)->count(),  // ✅ Excluir pagadas
-                'monto_total_pendiente' => CuentaPorCobrar::where('estado', '!=', 'PAGADO')
-                    ->where('saldo_pendiente', '>', 0)  // ✅ Excluir pagadas
+                'pendientes' => CuentaPorCobrar::whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
+                    ->where('saldo_pendiente', '>', 0)->count(),  // Excluir pagadas y anuladas
+                'monto_total_pendiente' => CuentaPorCobrar::whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
+                    ->where('saldo_pendiente', '>', 0)  // Excluir pagadas y anuladas
                     ->sum(DB::raw('CAST(saldo_pendiente AS DECIMAL(10, 2))')),
-                'cuentas_vencidas' => CuentaPorCobrar::where('estado', '!=', 'PAGADO')
-                    ->where('saldo_pendiente', '>', 0)  // ✅ Excluir pagadas
+                'cuentas_vencidas' => CuentaPorCobrar::whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
+                    ->where('saldo_pendiente', '>', 0)  // Excluir pagadas y anuladas
                     ->whereDate('fecha_vencimiento', '<', today())
                     ->count(),
-                'monto_total_vencido' => CuentaPorCobrar::where('estado', '!=', 'PAGADO')
-                    ->where('saldo_pendiente', '>', 0)  // ✅ Excluir pagadas
+                'monto_total_vencido' => CuentaPorCobrar::whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
+                    ->where('saldo_pendiente', '>', 0)  // Excluir pagadas y anuladas
                     ->whereDate('fecha_vencimiento', '<', today())
                     ->sum(DB::raw('CAST(saldo_pendiente AS DECIMAL(10, 2))')),
             ];

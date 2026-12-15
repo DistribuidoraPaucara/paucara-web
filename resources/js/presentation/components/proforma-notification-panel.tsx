@@ -14,6 +14,7 @@ import {
 } from '@/presentation/components/ui/dropdown-menu';
 import { Bell, BellRing, CheckCheck, AlertTriangle, ChevronRight } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { esImagenReal } from '@/presentation/components/notificaciones/NotificacionImagenToast';
 import { es } from 'date-fns/locale';
 
 type Pestana = 'todas' | CategoriaNotificacion;
@@ -174,6 +175,15 @@ export default function ProformaNotificationPanel() {
                     {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: es })}
                   </p>
                 </div>
+                {esImagenReal(n.imagen_url) && (
+                  <img
+                    src={n.imagen_url}
+                    alt=""
+                    loading="lazy"
+                    onError={(e) => (e.currentTarget.style.display = 'none')}
+                    className="h-12 w-16 shrink-0 rounded-md border border-slate-200 object-cover dark:border-slate-700"
+                  />
+                )}
               </button>
             ))
           )}

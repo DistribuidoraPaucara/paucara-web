@@ -4,15 +4,16 @@ type ProductoDetalle = NonNullable<DetalleProducto['producto']>;
 type PrecioProducto = NonNullable<ProductoDetalle['precios']>[number];
 
 // Estilos compartidos por las filas
+// !text-sm: app-mobile-fix.css fuerza 16px en inputs (CSS sin capa, gana a las utilidades)
 export const INPUT =
-    'h-8 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-slate-700 dark:disabled:bg-slate-800/50';
+    'h-8 rounded-md border border-slate-200 bg-white px-2 !text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 dark:disabled:bg-slate-800/50';
 export const BTN_ACCION =
     'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200';
 
 // Filas alternadas (cebra): las impares llevan un gris tenue; el hover es un tono más fuerte
 export const fondoFila = (index: number) =>
     index % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/30' : 'bg-white dark:bg-slate-900';
-export const HOVER_FILA = 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60';
+export const HOVER_FILA = 'hover:bg-blue-50/70 dark:hover:bg-blue-950/30';
 
 // Fechas YYYY-MM-DD para inputs type="date"
 export const normalizarFechaInput = (fecha: string | null | undefined): string => {

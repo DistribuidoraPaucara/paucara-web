@@ -674,6 +674,8 @@ class VentaService
                 $filtros['excluir_tipo_pago_id'] ?? null,
                 $filtros['todas_fechas'] ?? null, // Pedido explícito de todas las fechas: paginar con total, sin tope de 200
                 $filtros['preventista_id'] ?? null,
+                $filtros['apertura_caja_id'] ?? null,
+                $filtros['vendedor_id'] ?? null,
                 $filtros['fecha_desde'] ?? null,
                 $filtros['fecha_hasta'] ?? null,
                 $filtros['numero'] ?? null,
@@ -740,6 +742,18 @@ class VentaService
                 )
                 ->when($filtros['preventista_id'] ?? null, fn($q, $preventistaId) =>
                     $q->where('preventista_id', $preventistaId)  // ✅ NUEVO (2026-03-01): Filtro por preventista
+                )
+                // Ventas registradas en una apertura de caja (movimiento de VENTA o CRÉDITO)
+                ->when($filtros['apertura_caja_id'] ?? null, fn($q, $aperturaId) =>
+                    $q->whereIn('id', \App\Models\MovimientoCaja::query()
+                        ->select('venta_id')
+                        ->where('apertura_caja_id', (int) $aperturaId)
+                        ->whereNotNull('venta_id')
+                        ->whereHas('tipoOperacion', fn($t) => $t->whereIn('codigo', ['VENTA', 'CREDITO'])))
+                )
+                // Ventas hechas por un usuario ("Mis ventas")
+                ->when($filtros['vendedor_id'] ?? null, fn($q, $vendedorId) =>
+                    $q->where('usuario_id', (int) $vendedorId)
                 )
                 ->when($filtros['fecha_desde'] ?? null, fn($q, $fecha) =>
                     $q->where('created_at', '>=', $fecha . ' 00:00:00')

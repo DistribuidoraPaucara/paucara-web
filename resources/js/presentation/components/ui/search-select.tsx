@@ -177,10 +177,10 @@ export default function SearchSelect({
           ${disabled
             ? 'bg-muted text-muted-foreground/70 cursor-not-allowed border-border'
             : isOpen
-              ? 'border-ring ring-2 ring-ring/30'
+              ? 'border-blue-500 ring-2 ring-blue-500/20 dark:border-blue-400'
               : error
                 ? 'border-destructive hover:border-destructive'
-                : 'border-input hover:border-ring bg-background'
+                : 'border-input hover:border-blue-300 bg-background dark:hover:border-blue-800'
           }
           ${label ? 'pt-3' : ''}
         `}
@@ -190,7 +190,7 @@ export default function SearchSelect({
           <label
             htmlFor={id}
             className={`absolute left-3 transition-all duration-200 pointer-events-none ${selectedOption || isOpen
-                ? 'top-[-6px] text-xs font-medium text-primary'
+                ? 'top-[-6px] text-xs font-medium text-blue-600 dark:text-blue-400'
                 : 'top-1/2 -translate-y-1/2 text-sm text-muted-foreground'
               }`}
           >
@@ -231,7 +231,7 @@ export default function SearchSelect({
       {/* Dropdown */}
       {isOpen && (
         <>
-          <div className="absolute z-50 w-full mt-0.5 bg-popover text-popover-foreground border border-border rounded-md shadow-lg">
+          <div className="absolute z-50 w-full mt-0.5 bg-popover text-popover-foreground border border-blue-200 rounded-lg shadow-lg dark:border-slate-700">
             {/* Search Input with Close Button */}
             <div className="p-1.5 border-b border-border flex gap-1.5 items-center">
               <Input
@@ -287,7 +287,7 @@ export default function SearchSelect({
                     cursor-pointer transition-colors duration-150
                     ${option.disabled
                         ? 'opacity-50 cursor-not-allowed'
-                        : 'hover:bg-muted'
+                        : 'hover:bg-blue-50/70 dark:hover:bg-blue-950/30'
                       }
                   `}
                     onClick={() => handleSelect(option)}
@@ -306,7 +306,7 @@ export default function SearchSelect({
 
       {/* Error Message */}
       {error && (
-        <p className="mt-0.5 text-xs text-red-600">
+        <p className="mt-0.5 text-xs text-rose-600 dark:text-rose-400">
           {error}
         </p>
       )}

@@ -1,12 +1,42 @@
-import React, { Fragment, useState } from 'react';
-import { useForm } from '@inertiajs/react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
+import { OutputSelectionModal, type TipoDocumento } from '@/presentation/components/impresion/OutputSelectionModal';
 import { Button } from '@/presentation/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
 import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
 import { Textarea } from '@/presentation/components/ui/textarea';
+import { useForm } from '@inertiajs/react';
+import { ArrowLeftRight, Banknote, CheckCircle2, Clock, Info, Loader2, Lock, Minus, Plus, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import React, { Fragment, useState } from 'react';
 import toast from 'react-hot-toast';
-import { OutputSelectionModal, type TipoDocumento } from '@/presentation/components/impresion/OutputSelectionModal';
+
+// Fecha local YYYY-MM-DD (toISOString usa UTC y en Bolivia adelanta un día después de las 20:00)
+const hoyLocal = () => new Date().toLocaleDateString('en-CA');
+
+interface LineaTipo {
+    codigo: string;
+    nombre: string;
+    total: number;
+    cantidad: number;
+}
+
+interface SeparacionEfectivo {
+    apertura: number;
+    ingresos: number;
+    egresos: number;
+    total: number;
+    ingresos_por_tipo: LineaTipo[];
+    egresos_por_tipo: LineaTipo[];
+}
+
+interface SeparacionNoEfectivo {
+    ingresos: number;
+    egresos: number;
+    neto: number;
+    cantidad: number;
+    por_medio: Array<{ codigo: string; nombre: string; ingresos: number; egresos: number; cantidad: number }>;
+    ingresos_por_tipo: LineaTipo[];
+    egresos_por_tipo: LineaTipo[];
+}
 
 interface AperturaCaja {
     id: number;
@@ -33,9 +63,9 @@ interface DatosCierre {
     sumatoria_ventas_anuladas: number;
     sumatoria_gastos: number;
     monto_pagos_creditos: number;
-    movimientos_agrupados: Array<{ tipo: string; total: number; cantidad: number }>;  // ← ACTUALIZADO
+    movimientos_agrupados: Array<{ tipo: string; total: number; cantidad: number }>; // ← ACTUALIZADO
     movimientos_por_tipo_pago: Record<string, { cantidad: number; total: number }>;
-    detalles_pagos_venta_por_tipo?: Record<string, { codigo: string; cantidad: number; total: number }>;  // ✅ NUEVO: Pagos desde detalles_pago_venta
+    detalles_pagos_venta_por_tipo?: Record<string, { codigo: string; cantidad: number; total: number }>; // ✅ NUEVO: Pagos desde detalles_pago_venta
     ventas_por_tipo_pago: Record<string, { cantidad: number; total: number }>;
     ventas_por_estado: Array<{ estado: string; count: number; total: number }>;
     pagos_credito_por_tipo_pago: Array<{ tipo: string; cantidad: number; total: number }>;
@@ -45,7 +75,10 @@ interface DatosCierre {
         ventas_efectivo: number;
         pagos_credito: number;
         gastos: number;
-        total: number;
+        total: number; // ✅ 2026-12-09: SOLO efectivo (lo que se cuenta)
+        total_general?: number; // apertura + ingresos - egresos de todos los medios
+        efectivo?: SeparacionEfectivo;
+        no_efectivo?: SeparacionNoEfectivo;
     };
     rango_ventas_ids: { minId: number | null; maxId: number | null; totalVentas: number };
     rango_creditos: { minId: number | null; maxId: number | null; totalCreditos: number; montoCreditos: number };
@@ -62,18 +95,21 @@ interface Props {
 }
 
 export default function CierreCajaModal({ show, onClose, cajaAbierta, montoEsperado }: Props) {
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, errors, reset } = useForm({
         monto_real: '',
         observaciones: '',
-        fecha_cierre: new Date().toISOString().split('T')[0]
+        fecha_cierre: hoyLocal(),
     });
 
     const [outputModal, setOutputModal] = useState<{ isOpen: boolean; aperturaId?: number }>({ isOpen: false });
     const [datosCierre, setDatosCierre] = useState<DatosCierre | null>(null);
     const [cargandoDatos, setCargandoDatos] = useState(false);
+    const [enviando, setEnviando] = useState(false); // evita doble envío (el POST usa fetch, no useForm)
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (enviando) return;
+        setEnviando(true);
 
         try {
             console.log('📤 [CierreCajaModal] Enviando petición POST /cajas/cerrar');
@@ -115,6 +151,8 @@ export default function CierreCajaModal({ show, onClose, cajaAbierta, montoEsper
         } catch (error) {
             console.error('❌ [CierreCajaModal] Error en petición:', error);
             toast.error('Error al cerrar la caja. Intenta nuevamente.');
+        } finally {
+            setEnviando(false);
         }
     };
 
@@ -122,7 +160,7 @@ export default function CierreCajaModal({ show, onClose, cajaAbierta, montoEsper
         return new Intl.NumberFormat('es-BO', {
             style: 'currency',
             currency: 'BOB',
-            minimumFractionDigits: 2
+            minimumFractionDigits: 2,
         }).format(amount);
     };
 
@@ -136,11 +174,11 @@ export default function CierreCajaModal({ show, onClose, cajaAbierta, montoEsper
             console.log('🔵 [CierreCajaModal] Iniciando petición a /cajas/' + cajaAbierta.id + '/datos-cierre');
 
             fetch(`/cajas/${cajaAbierta.id}/datos-cierre`)
-                .then(res => {
+                .then((res) => {
                     console.log('🟦 [CierreCajaModal] Response status:', res.status);
                     return res.json();
                 })
-                .then(result => {
+                .then((result) => {
                     console.log('🟩 [CierreCajaModal] Respuesta completa del backend:', result);
                     console.log('📊 [CierreCajaModal] Datos desglosados:', {
                         apertura_id: result.data?.apertura_id,
@@ -161,7 +199,7 @@ export default function CierreCajaModal({ show, onClose, cajaAbierta, montoEsper
                         setDatosCierre(result.data);
                     }
                 })
-                .catch(err => {
+                .catch((err) => {
                     console.error('❌ [CierreCajaModal] Error cargando datos de cierre:', err);
                 })
                 .finally(() => {
@@ -190,8 +228,11 @@ export default function CierreCajaModal({ show, onClose, cajaAbierta, montoEsper
     const egresos = desgloseEgresos.reduce((sum: number, egreso: any) => sum + (egreso.total || 0), 0);
     const apertura = datosCierre?.apertura || cajaAbierta?.monto_apertura || 0;
 
-    // ✅ REFACTORIZADO (2026-06-20): Total Esperado = Apertura + Ingresos (dinámicos) - Egresos (dinámicos)
-    const totalEsperadoMejorado = apertura + ingresos - egresos;
+    // ✅ ACTUALIZADO (2026-12-09): el monto a contar es SOLO EFECTIVO (calculado en CierreCajaService).
+    // Las transferencias/QR no están en el cajón: se muestran aparte para verificarlas en el banco.
+    const sepEfectivo = datosCierre?.efectivo_esperado?.efectivo;
+    const sepNoEfectivo = datosCierre?.efectivo_esperado?.no_efectivo;
+    const totalEsperadoMejorado = sepEfectivo ? sepEfectivo.total : apertura + ingresos - egresos;
 
     // Mantener referencias a valores individuales para compatibilidad con templates
     const ventasTotales = datosCierre?.sumatoria_ventas_total || 0;
@@ -221,10 +262,10 @@ export default function CierreCajaModal({ show, onClose, cajaAbierta, montoEsper
 
     const rangoVentas = datosCierre?.rango_ventas_ids
         ? {
-            minId: datosCierre.rango_ventas_ids.minId,
-            maxId: datosCierre.rango_ventas_ids.maxId,
-            totalVentas: datosCierre.rango_ventas_ids.totalVentas,
-        }
+              minId: datosCierre.rango_ventas_ids.minId,
+              maxId: datosCierre.rango_ventas_ids.maxId,
+              totalVentas: datosCierre.rango_ventas_ids.totalVentas,
+          }
         : null;
 
     // 🔍 DEBUG: Logs en consola para verificar los datos
@@ -243,309 +284,452 @@ export default function CierreCajaModal({ show, onClose, cajaAbierta, montoEsper
     // Guard check: only render if cajaAbierta exists (after hooks are declared)
     if (!cajaAbierta) return null;
 
+    const NUM = 'font-mono tabular-nums tracking-tight';
+    const lineasIngresoEf: LineaTipo[] = sepEfectivo ? sepEfectivo.ingresos_por_tipo : desgloseIngresos;
+    const lineasEgresoEf: LineaTipo[] = sepEfectivo ? sepEfectivo.egresos_por_tipo : desgloseEgresos;
+    const qrNeto = sepNoEfectivo?.neto ?? 0;
+    const hayNoEfectivo = !!sepNoEfectivo && sepNoEfectivo.cantidad > 0;
+    const hayMonto = data.monto_real !== '';
+    const cuadra = hayMonto && Math.abs(diferencia) < 0.005;
+    // Observación sugerida según el resultado del conteo
+    const generarObservacion = (): string => {
+        const contado = parseFloat(data.monto_real) || 0;
+        const lineas: string[] = [];
+        if (!hayMonto) {
+            lineas.push('Cierre sin conteo registrado.');
+        } else if (cuadra) {
+            lineas.push('Cierre cuadrado: el efectivo contado coincide con el esperado.');
+        } else if (diferencia > 0 && hayNoEfectivo && Math.abs(diferencia - qrNeto) < 0.01) {
+            lineas.push(
+                `Sobrante de ${formatCurrency(diferencia)}, igual a lo cobrado por Transf./QR: el conteo parece incluir el QR. Revisar el conteo de efectivo.`,
+            );
+        } else if (diferencia > 0) {
+            lineas.push(`Sobrante de efectivo de ${formatCurrency(diferencia)}. Motivo: `);
+        } else {
+            lineas.push(`Faltante de efectivo de ${formatCurrency(Math.abs(diferencia))}. Motivo: `);
+        }
+        const resumen = [`Efectivo esperado ${formatCurrency(totalEsperadoMejorado)}`];
+        if (hayMonto) resumen.push(`contado ${formatCurrency(contado)}`);
+        if (hayNoEfectivo) {
+            resumen.push(`Transf./QR (banco) ${formatCurrency(qrNeto)}`);
+            resumen.push(`total esperado ${formatCurrency(totalEsperadoMejorado + qrNeto)}`);
+        }
+        lineas.push(resumen.join(' · ') + '.');
+        return lineas.join('\n');
+    };
+    const aplicarObservacion = () => {
+        const sugerida = generarObservacion();
+        const actual = (data.observaciones || '').trim();
+        setData('observaciones', actual ? `${actual}\n${sugerida}` : sugerida);
+    };
+
+    const estadoDif = !hayMonto
+        ? null
+        : cuadra
+          ? {
+                label: 'Cuadra',
+                nota: 'No hay diferencias.',
+                caja: 'border-green-200 bg-green-50 dark:border-green-500/25 dark:bg-green-500/10',
+                texto: 'text-green-700 dark:text-green-300',
+                Icon: CheckCircle2,
+                signo: '',
+            }
+          : diferencia > 0
+            ? {
+                  label: 'Sobrante',
+                  nota:
+                      hayNoEfectivo && Math.abs(diferencia - qrNeto) < 0.01
+                          ? 'Es justo lo cobrado por transferencia/QR: no lo sumes al efectivo.'
+                          : 'Hay más efectivo del esperado.',
+                  caja: 'border-blue-200 bg-blue-50 dark:border-blue-500/25 dark:bg-blue-500/10',
+                  texto: 'text-blue-700 dark:text-blue-300',
+                  Icon: TrendingUp,
+                  signo: '+',
+              }
+            : {
+                  label: 'Faltante',
+                  nota: 'Hay menos efectivo del esperado.',
+                  caja: 'border-red-200 bg-red-50 dark:border-red-500/25 dark:bg-red-500/10',
+                  texto: 'text-red-700 dark:text-red-300',
+                  Icon: TrendingDown,
+                  signo: '−',
+              };
+
+    const filaLedger = 'flex items-center justify-between gap-3 py-1.5 text-sm';
+    const seccion = 'text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400';
+
     return (
         <Fragment>
-            <Dialog open={show && !outputModal.isOpen} onOpenChange={onClose}>
-                <DialogContent className="sm:max-w-[800px] flex flex-col max-h-[90vh]">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center">
-                            🔒 Cerrar Caja del Día
-                        </DialogTitle>
-                        <DialogDescription>
-                            Cuenta el dinero físico en caja y registra el cierre del día.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    {cargandoDatos && (
-                        <div className="flex items-center justify-center py-12">
-                            <div className="text-center">
-                                <svg className="animate-spin h-8 w-8 text-blue-600 dark:text-blue-400 mx-auto mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                </svg>
-                                <p className="text-gray-600 dark:text-gray-400">Cargando datos de cierre...</p>
+            <Dialog open={show && !outputModal.isOpen} onOpenChange={(o) => !o && !enviando && onClose()}>
+                <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[920px] dark:border-white/[0.07] dark:bg-[#10151c]">
+                    <DialogHeader className="border-b border-slate-200 px-6 py-4 dark:border-white/[0.07]">
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white dark:bg-rose-500">
+                                <Lock className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0 text-left">
+                                <DialogTitle className="text-base font-semibold tracking-tight">Cerrar caja · {cajaAbierta.caja.nombre}</DialogTitle>
+                                <DialogDescription className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
+                                    <span className="inline-flex items-center gap-1">
+                                        <Clock className="h-3.5 w-3.5" />
+                                        Abierta el{' '}
+                                        {new Date(cajaAbierta.fecha).toLocaleDateString('es-BO', {
+                                            weekday: 'short',
+                                            day: 'numeric',
+                                            month: 'short',
+                                        })}{' '}
+                                        ·{' '}
+                                        <span className="tabular-nums">
+                                            {new Date(cajaAbierta.fecha).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+                                        </span>
+                                    </span>
+                                    {rangoVentas?.minId && (
+                                        <span className="text-slate-400">
+                                            · Ventas{' '}
+                                            <span className="tabular-nums">
+                                                #{rangoVentas.minId}–#{rangoVentas.maxId}
+                                            </span>{' '}
+                                            ({rangoVentas.totalVentas})
+                                        </span>
+                                    )}
+                                </DialogDescription>
                             </div>
                         </div>
-                    )}
+                    </DialogHeader>
 
-                    {!cargandoDatos && (
-                        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-                            <div className="space-y-4 overflow-y-auto flex-1 px-6">
-                                {/* Información de la caja */}
-                                <div className="bg-gray-50 dark:bg-gray-700 p-3 rounded-lg border border-gray-200 dark:border-gray-600">
-                                    <h4 className="font-semibold text-sm text-gray-900 dark:text-gray-100 mb-2">
-                                        {cajaAbierta.caja.nombre}
-                                    </h4>
-                                    <div className="space-y-2 text-sm">
-                                        <div>
-                                            <span className="text-xs text-gray-600 dark:text-gray-400">Apertura:</span>
-                                            <p className="text-gray-900 dark:text-gray-100">
-                                                {new Date(cajaAbierta.fecha).toLocaleDateString('es-BO', {
-                                                    year: 'numeric',
-                                                    month: '2-digit',
-                                                    day: '2-digit'
-                                                })} {new Date(cajaAbierta.fecha).toLocaleTimeString('es-BO', {
-                                                    hour: '2-digit',
-                                                    minute: '2-digit'
-                                                })}
-                                            </p>
-                                        </div>
-                                        <div className="border-t border-gray-300 dark:border-gray-500 pt-2">
-                                            <span className="text-xs text-gray-600 dark:text-gray-400">Cierre:</span>
-                                            <input
-                                                type="date"
-                                                value={data.fecha_cierre}
-                                                onChange={(e) => setData('fecha_cierre', e.target.value)}
-                                                max={new Date().toISOString().split('T')[0]}
-                                                className="w-full mt-1 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-600 text-gray-900 dark:text-gray-100"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Totales de Ingresos y Egresos */}
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                    <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg border border-green-200 dark:border-green-700">
-                                        <p className="text-xs text-green-600 dark:text-green-400 mb-2">⬆️ Total Ingresos</p>
-                                        <p className="text-2xl font-bold text-green-700 dark:text-green-300">
-                                            {formatCurrency(ingresos)}
-                                        </p>
-                                    </div>
-                                    <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg border border-red-200 dark:border-red-700">
-                                        <p className="text-xs text-red-600 dark:text-red-400 mb-2">⬇️ Total Egresos</p>
-                                        <p className="text-2xl font-bold text-red-700 dark:text-red-300">
-                                            {formatCurrency(egresos)}
-                                        </p>
-                                    </div>
-                                    <div className={`p-4 rounded-lg border ${(ingresos - egresos) >= 0
-                                        ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-700'
-                                        : 'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-700'
-                                        }`}>
-                                        <p className={`text-xs mb-2 ${(ingresos - egresos) >= 0
-                                            ? 'text-emerald-600 dark:text-emerald-400'
-                                            : 'text-orange-600 dark:text-orange-400'
-                                            }`}>💰 Total Neto</p>
-                                        <p className={`text-2xl font-bold ${(ingresos - egresos) >= 0
-                                            ? 'text-emerald-700 dark:text-emerald-300'
-                                            : 'text-orange-700 dark:text-orange-300'
-                                            }`}>
-                                            {formatCurrency(ingresos - egresos)}
-                                        </p>
-                                    </div>
-                                </div>
-                                {/* Resumen financiero - ✅ MEJORADO: Usa efectivo real en lugar de todas las operaciones */}
-                                <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-4 rounded-lg border border-gray-200 dark:border-gray-600">
-                                    <div className="flex justify-between items-center mb-3">
-                                        <h4 className="font-semibold text-teal-900 dark:text-teal-300">
-                                            📊 Resumen
-                                        </h4>
-                                        {rangoVentas && (
-                                            <div className="text-xs bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded border border-blue-200 dark:border-blue-700 text-blue-700 dark:text-blue-300 whitespace-nowrap">
-                                                IDs: #{rangoVentas.minId} → #{rangoVentas.maxId} ({rangoVentas.totalVentas})
+                    {cargandoDatos ? (
+                        <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500 dark:text-slate-400">
+                            <Loader2 className="h-5 w-5 animate-spin text-blue-600 dark:text-blue-400" />
+                            Calculando datos de cierre…
+                        </div>
+                    ) : (
+                        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+                            <div className="grid flex-1 grid-cols-1 overflow-y-auto md:grid-cols-5">
+                                {/* ── Resumen (estado de cuenta) ── */}
+                                <div className="space-y-4 bg-slate-50/70 px-6 py-5 md:col-span-3 dark:bg-white/[0.02]">
+                                    {/* KPIs */}
+                                    <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-white/[0.07] dark:bg-white/[0.07]">
+                                        {[
+                                            {
+                                                label: 'Ingresos',
+                                                valor: ingresos,
+                                                acento: 'border-t-green-500',
+                                                texto: 'text-green-700 dark:text-green-300',
+                                            },
+                                            { label: 'Egresos', valor: egresos, acento: 'border-t-red-500', texto: 'text-red-700 dark:text-red-300' },
+                                            {
+                                                label: 'Transf. / QR',
+                                                valor: qrNeto,
+                                                acento: 'border-t-blue-500',
+                                                texto: 'text-blue-700 dark:text-blue-300',
+                                            },
+                                        ].map(({ label, valor, acento, texto }) => (
+                                            <div
+                                                key={label}
+                                                className={`border-t-2 bg-white p-3 dark:bg-[#10151c] ${valor ? acento : 'border-t-transparent'}`}
+                                            >
+                                                <p className={seccion}>{label}</p>
+                                                <p
+                                                    className={`mt-1 truncate text-lg font-semibold ${NUM} ${valor ? texto : 'text-slate-300 dark:text-slate-600'}`}
+                                                >
+                                                    {formatCurrency(valor)}
+                                                </p>
                                             </div>
-                                        )}
-                                    </div>
-                                    {/* ENTRADAS - Verde */}
-                                    <div className="flex justify-between px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded border border-green-200 dark:border-green-700">
-                                        <span className="text-green-700 dark:text-green-300">⬆️ Monto Inicial:</span>
-                                        <span className="font-medium text-green-900 dark:text-green-100">{formatCurrency(cajaAbierta.monto_apertura)}</span>
+                                        ))}
                                     </div>
 
-                                    {/* ✅ ACTUALIZADO (2026-05-03): Desglose de Ventas por Tipo de Pago desde detalles_pago_venta */}
-                                    <div className="bg-green-50 dark:bg-green-900/20 rounded border border-green-200 dark:border-green-700 p-3 space-y-2">
-                                        <div className="flex justify-between font-semibold">
-                                            <span className="text-green-700 dark:text-green-300">⬆️ Dinero Pagado por Tipo:</span>
-                                            <span className="text-green-900 dark:text-green-100">
-                                                {/* ✅ ACTUALIZADO (2026-05-03): SOLO sumar EFECTIVO + TRANSFERENCIA (CRÉDITO tiene su propio card) */}
-                                                {formatCurrency(
-                                                    Object.entries(datosCierre?.detalles_pagos_venta_por_tipo || {})
-                                                        .filter(([tipo]) =>
-                                                            tipo === 'Efectivo' || tipo === 'EFECTIVO' ||
-                                                            tipo === 'Transferencia / QR' || tipo === 'TRANSFERENCIA/QR'
-                                                        )
-                                                        .reduce((sum, [_, datos]: [string, any]) => sum + (datos.total || 0), 0)
-                                                )}
+                                    {/* Cálculo del efectivo */}
+                                    <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 dark:border-white/[0.07] dark:bg-[#10151c]">
+                                        <p className={`${seccion} flex items-center gap-1.5 py-1 text-green-700 dark:text-green-400`}>
+                                            <Banknote className="h-3.5 w-3.5" /> Efectivo en caja
+                                        </p>
+                                        <div className={filaLedger}>
+                                            <span className="text-slate-600 dark:text-slate-300">Monto inicial</span>
+                                            <span className={`text-slate-800 dark:text-slate-100 ${NUM}`}>{formatCurrency(apertura)}</span>
+                                        </div>
+
+                                        <p className={`${seccion} mt-2 flex items-center gap-1.5 text-green-700 dark:text-green-400`}>
+                                            <Plus className="h-3 w-3" /> Ingresos
+                                        </p>
+                                        <div className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                            {lineasIngresoEf.length > 0 ? (
+                                                lineasIngresoEf.map((ing: LineaTipo, i: number) => (
+                                                    <div key={i} className={filaLedger}>
+                                                        <span className="pl-4 text-slate-600 dark:text-slate-300">
+                                                            {ing.nombre}
+                                                            {ing.cantidad ? (
+                                                                <span className="ml-1 text-xs text-slate-400 tabular-nums">({ing.cantidad})</span>
+                                                            ) : null}
+                                                        </span>
+                                                        <span className={`text-green-700 dark:text-green-400 ${NUM}`}>
+                                                            {formatCurrency(ing.total || 0)}
+                                                        </span>
+                                                    </div>
+                                                ))
+                                            ) : (
+                                                <p className="py-1.5 pl-4 text-sm text-slate-400">Sin ingresos</p>
+                                            )}
+                                        </div>
+
+                                        <p className={`${seccion} mt-2 flex items-center gap-1.5 text-red-700 dark:text-red-400`}>
+                                            <Minus className="h-3 w-3" /> Egresos
+                                        </p>
+                                        <div className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                            {lineasEgresoEf.length > 0 ? (
+                                                lineasEgresoEf.map((eg: LineaTipo, i: number) => (
+                                                    <div key={i} className={filaLedger}>
+                                                        <span className="pl-4 text-slate-600 dark:text-slate-300">
+                                                            {eg.nombre}
+                                                            {eg.cantidad ? (
+                                                                <span className="ml-1 text-xs text-slate-400 tabular-nums">({eg.cantidad})</span>
+                                                            ) : null}
+                                                        </span>
+                                                        <span className={`text-red-700 dark:text-red-400 ${NUM}`}>
+                                                            −{formatCurrency(eg.total || 0)}
+                                                        </span>
+                                                    </div>
+                                                ))
+                                            ) : (
+                                                <p className="py-1.5 pl-4 text-sm text-slate-400">Sin egresos</p>
+                                            )}
+                                        </div>
+
+                                        <div className="mt-2 flex items-center justify-between border-t-2 border-slate-800 py-2.5 dark:border-slate-300">
+                                            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Efectivo esperado</span>
+                                            <span className={`text-xl font-semibold text-amber-700 dark:text-amber-300 ${NUM}`}>
+                                                {formatCurrency(totalEsperadoMejorado)}
                                             </span>
                                         </div>
-                                        {datosCierre?.detalles_pagos_venta_por_tipo && Object.entries(datosCierre.detalles_pagos_venta_por_tipo).length > 0 ? (
-                                            <div className="space-y-1 pl-4 border-l-2 border-green-300 dark:border-green-700">
-                                                {/* ✅ ACTUALIZADO (2026-05-03): SOLO mostrar EFECTIVO + TRANSFERENCIA (CRÉDITO tiene su propio card) */}
-                                                {Object.entries(datosCierre.detalles_pagos_venta_por_tipo)
-                                                    .filter(([tipo]) =>
-                                                        tipo === 'Efectivo' || tipo === 'EFECTIVO' ||
-                                                        tipo === 'Transferencia / QR' || tipo === 'TRANSFERENCIA/QR'
-                                                    )
-                                                    .map(([tipo, datos]: [string, any]) => (
-                                                    <div key={tipo} className="flex justify-between text-sm">
-                                                        <span className="text-green-600 dark:text-green-400">{tipo}</span>
-                                                        <span className="text-green-700 dark:text-green-300">
-                                                            {formatCurrency(datos.total)} ({datos.cantidad})
+                                    </div>
+
+                                    {/* Transferencias / QR: no se cuentan, se verifican en el banco */}
+                                    {hayNoEfectivo && sepNoEfectivo && (
+                                        <div className="rounded-xl border border-blue-200 bg-blue-50/50 px-4 py-2 dark:border-blue-500/25 dark:bg-blue-500/[0.06]">
+                                            <div className="flex items-center justify-between py-1">
+                                                <p className={`${seccion} flex items-center gap-1.5 text-blue-700 dark:text-blue-300`}>
+                                                    <ArrowLeftRight className="h-3.5 w-3.5" /> Transferencias / QR
+                                                </p>
+                                                <span className="text-[11px] text-blue-700/80 dark:text-blue-300/80">
+                                                    verificar en el banco · no se cuenta
+                                                </span>
+                                            </div>
+                                            <div className="divide-y divide-blue-100 dark:divide-white/[0.05]">
+                                                {sepNoEfectivo.ingresos_por_tipo.map((l, i) => (
+                                                    <div key={`i${i}`} className={filaLedger}>
+                                                        <span className="text-slate-600 dark:text-slate-300">
+                                                            {l.nombre} <span className="text-xs text-slate-400 tabular-nums">({l.cantidad})</span>
                                                         </span>
+                                                        <span className={`text-green-700 dark:text-green-400 ${NUM}`}>{formatCurrency(l.total)}</span>
+                                                    </div>
+                                                ))}
+                                                {sepNoEfectivo.egresos_por_tipo.map((l, i) => (
+                                                    <div key={`e${i}`} className={filaLedger}>
+                                                        <span className="text-slate-600 dark:text-slate-300">
+                                                            {l.nombre} <span className="text-xs text-slate-400 tabular-nums">({l.cantidad})</span>
+                                                        </span>
+                                                        <span className={`text-red-700 dark:text-red-400 ${NUM}`}>−{formatCurrency(l.total)}</span>
                                                     </div>
                                                 ))}
                                             </div>
-                                        ) : null}
-                                    </div>
-                                    <div className="flex justify-between px-3 py-2 bg-blue-50 dark:bg-blue-900/20 rounded border border-blue-200 dark:border-blue-700">
-                                        <span className="text-blue-700 dark:text-blue-300">ℹ️ Ventas a Crédito:</span>
-                                        <span className="font-medium text-blue-900 dark:text-blue-100">
-                                            {formatCurrency(ventasCredito)}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-between px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded border border-green-200 dark:border-green-700">
-                                        <span className="text-green-700 dark:text-green-300">⬆️ CxC Efectivo <small>(Pagos Creditos):</small></span>
-                                        <span className="font-medium text-green-900 dark:text-green-100">{formatCurrency(pagosDeCredito)}</span>
-                                    </div>
-                                    {/* ✅ NUEVO (2026-03-09): Servicios */}
-                                    {serviciosTotales > 0 && (
-                                        <div className="flex justify-between px-3 py-2 bg-teal-50 dark:bg-teal-900/20 rounded border border-teal-200 dark:border-teal-700">
-                                            <span className="text-teal-700 dark:text-teal-300">⬆️ Servicios:</span>
-                                            <span className="font-medium text-teal-900 dark:text-teal-100">{formatCurrency(serviciosTotales)}</span>
+                                            <div className="mt-1 flex items-center justify-between border-t border-blue-200 py-2 dark:border-blue-500/25">
+                                                <span className="text-sm font-semibold text-blue-900 dark:text-blue-200">Neto en banco</span>
+                                                <span className={`text-lg font-semibold text-blue-700 dark:text-blue-300 ${NUM}`}>
+                                                    {formatCurrency(qrNeto)}
+                                                </span>
+                                            </div>
                                         </div>
                                     )}
-                                    {/* SALIDAS - Rojo */}
-                                    <div className="flex justify-between px-3 py-2 bg-red-50 dark:bg-red-900/20 rounded border border-red-200 dark:border-red-700">
-                                        <span className="text-red-700 dark:text-red-300">⬇️ Anulaciones de Ventas</span>
-                                        <span className="font-medium text-red-900 dark:text-red-100">{formatCurrency(ventasAnuladas)}</span>
-                                    </div>
-                                    {/* ✅ NUEVO (2026-03-09): Devoluciones */}
-                                    {devolucionesTotales > 0 && (
-                                        <div className="flex justify-between px-3 py-2 bg-rose-50 dark:bg-rose-900/20 rounded border border-rose-200 dark:border-rose-700">
-                                            <span className="text-rose-700 dark:text-rose-300">⬇️ Devoluciones de Productos:</span>
-                                            <span className="font-medium text-rose-900 dark:text-rose-100">{formatCurrency(devolucionesTotales)}</span>
-                                        </div>
-                                    )}
-                                    <div className="flex justify-between px-3 py-2 bg-red-50 dark:bg-red-900/20 rounded border border-red-200 dark:border-red-700">
-                                        <span className="text-red-700 dark:text-red-300">⬇️ Total Egresos:</span>
-                                        <span className="font-medium text-red-900 dark:text-red-100">
-                                            {formatCurrency(egresos)}
-                                        </span>
-                                    </div>
 
-                                    <div className="flex justify-between text-lg font-semibold border-t border-yellow-300 dark:border-yellow-600 pt-2 bg-yellow-50 dark:bg-yellow-900/20 px-3 py-2 rounded">
-                                        <span className="text-yellow-900 dark:text-yellow-200">💰 Total Esperado:</span>
-                                        <span className="text-yellow-700 dark:text-yellow-300">{formatCurrency(totalEsperadoMejorado)}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-600 dark:text-gray-400">Ventas Totales:</span>
-                                        <span className="font-medium text-gray-900 dark:text-gray-100">
-                                            {formatCurrency(ventasEnEfectivo + ventasCredito)}
-                                        </span>
-                                    </div>
-                                    {montoEsperado !== totalEsperadoMejorado && (
-                                        <p className="text-xs text-gray-500 dark:text-gray-400 italic pt-2 border-t border-gray-300 dark:border-gray-600">
-                                            ℹ️ Total esperado corregido: No incluye ventas a crédito pendientes de pago
-                                        </p>
-                                    )}
-                                </div>
-
-                                {/* Mostrar diferencia si hay monto ingresado */}
-                                {data.monto_real && (
-                                    <div className={`p-3 rounded-lg ${diferencia === 0
-                                        ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700'
-                                        : diferencia > 0
-                                            ? 'bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700'
-                                            : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700'
-                                        }`}>
-                                        <div className="flex justify-between items-center">
-                                            <span className={`font-medium ${diferencia === 0
-                                                ? 'text-gray-900 dark:text-green-300'
-                                                : diferencia > 0
-                                                    ? 'text-gray-900 dark:text-blue-300'
-                                                    : 'text-gray-900 dark:text-red-300'
-                                                }`}>Diferencia:</span>
-                                            <span className={`font-bold text-lg ${diferencia === 0
-                                                ? 'text-green-600 dark:text-green-400'
-                                                : diferencia > 0
-                                                    ? 'text-blue-600 dark:text-blue-400'
-                                                    : 'text-red-600 dark:text-red-400'
-                                                }`}>
-                                                {diferencia === 0 ? '✅ ' : diferencia > 0 ? '📈 +' : '📉 '}
-                                                {formatCurrency(Math.abs(diferencia))}
+                                    {/* Total esperado: efectivo en caja + transferencias/QR en el banco */}
+                                    {hayNoEfectivo && (
+                                        <div
+                                            className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/25 dark:bg-amber-500/10"
+                                            title="Referencia: lo que debería haber entre caja y banco. Al cerrar solo se cuenta el efectivo."
+                                        >
+                                            <div>
+                                                <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">Total esperado</p>
+                                                <p className={`text-[11px] text-amber-700/80 dark:text-amber-300/80 ${NUM}`}>
+                                                    {formatCurrency(totalEsperadoMejorado)} efectivo + {formatCurrency(qrNeto)} transf./QR
+                                                </p>
+                                            </div>
+                                            <span className={`text-xl font-semibold text-amber-700 dark:text-amber-300 ${NUM}`}>
+                                                {formatCurrency(totalEsperadoMejorado + qrNeto)}
                                             </span>
                                         </div>
-                                        <p className={`text-xs mt-1 ${diferencia === 0
-                                            ? 'text-gray-600 dark:text-green-300'
-                                            : diferencia > 0
-                                                ? 'text-gray-600 dark:text-blue-300'
-                                                : 'text-gray-600 dark:text-red-300'
-                                            }`}>
-                                            {diferencia === 0 && 'Perfecto! No hay diferencias.'}
-                                            {diferencia > 0 && 'Sobrante - Tienes más dinero del esperado.'}
-                                            {diferencia < 0 && 'Faltante - Tienes menos dinero del esperado.'}
+                                    )}
+
+                                    {/* Referencia (no afecta al cálculo) */}
+                                    <div className="rounded-xl border border-dashed border-slate-300 px-4 py-2 dark:border-white/[0.1]">
+                                        <p className={`${seccion} flex items-center gap-1.5 py-1`}>
+                                            <Info className="h-3 w-3" /> Referencia · no entra en el cálculo
+                                        </p>
+                                        <div className={filaLedger}>
+                                            <span className="text-slate-500 dark:text-slate-400">Ventas a crédito</span>
+                                            <span className={`text-blue-700 dark:text-blue-300 ${NUM}`}>{formatCurrency(ventasCredito)}</span>
+                                        </div>
+                                        <div className={filaLedger}>
+                                            <span className="text-slate-500 dark:text-slate-400">Anulaciones de ventas</span>
+                                            <span className={`text-slate-600 dark:text-slate-300 ${NUM}`}>{formatCurrency(ventasAnuladas)}</span>
+                                        </div>
+                                        <div className={`${filaLedger} font-medium`}>
+                                            <span className="text-slate-600 dark:text-slate-300">Ventas totales (contado + crédito)</span>
+                                            <span className={`text-violet-700 dark:text-violet-300 ${NUM}`}>
+                                                {formatCurrency(ventasEnEfectivo + ventasCredito)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* ── Conteo ── */}
+                                <div className="flex flex-col gap-4 border-t border-slate-200 px-6 py-5 md:col-span-2 md:border-t-0 md:border-l dark:border-white/[0.07]">
+                                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-center dark:border-amber-500/25 dark:bg-amber-500/10">
+                                        <p className="text-[11px] font-semibold tracking-wider text-amber-800/80 uppercase dark:text-amber-300/80">
+                                            Total esperado{hayNoEfectivo ? ' (efectivo + transf./QR)' : ''}
+                                        </p>
+                                        <p className={`mt-1 text-3xl font-semibold text-amber-700 dark:text-amber-300 ${NUM}`}>
+                                            {formatCurrency(totalEsperadoMejorado + qrNeto)}
+                                        </p>
+                                        <div className="mt-3 space-y-0.5 border-t border-amber-200/80 pt-2 text-xs dark:border-amber-500/20">
+                                            <div className="flex items-center justify-between font-medium text-emerald-700 dark:text-emerald-300">
+                                                <span className="flex items-center gap-1">
+                                                    <Banknote className="h-3 w-3" /> Efectivo en caja
+                                                </span>
+                                                <span className={`text-sm font-semibold ${NUM}`}>{formatCurrency(totalEsperadoMejorado)}</span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-blue-700 dark:text-blue-300">
+                                                <span className="flex items-center gap-1">
+                                                    <ArrowLeftRight className="h-3 w-3" /> Transf. / QR (banco)
+                                                </span>
+                                                <span className={NUM}>{formatCurrency(qrNeto)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="monto_real" className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                            Efectivo contado (Bs) <span className="text-rose-600">*</span>
+                                        </Label>
+                                        <div className="relative">
+                                            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">
+                                                Bs
+                                            </span>
+                                            <Input
+                                                id="monto_real"
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                autoFocus
+                                                value={data.monto_real}
+                                                onChange={(e) => setData('monto_real', e.target.value)}
+                                                placeholder="0.00"
+                                                className={`h-12 pl-10 text-right text-2xl font-semibold md:text-2xl ${NUM} dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100`}
+                                            />
+                                        </div>
+                                        {errors.monto_real && <p className="text-sm text-red-600 dark:text-red-400">{errors.monto_real}</p>}
+                                        {hayMonto && hayNoEfectivo && (
+                                            <div
+                                                className={`flex items-center justify-between rounded-md bg-slate-50 px-2.5 py-1.5 text-xs dark:bg-white/[0.04] ${NUM}`}
+                                            >
+                                                <span className="text-slate-500 dark:text-slate-400">
+                                                    Total: {formatCurrency(parseFloat(data.monto_real) || 0)} efectivo + {formatCurrency(qrNeto)} QR
+                                                </span>
+                                                <span className="font-semibold text-amber-700 dark:text-amber-300">
+                                                    {formatCurrency((parseFloat(data.monto_real) || 0) + qrNeto)}
+                                                </span>
+                                            </div>
+                                        )}
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            Cuenta solo los billetes y monedas.{' '}
+                                            {hayNoEfectivo && (
+                                                <strong className="text-blue-700 dark:text-blue-300">No sumes las transferencias ni los QR.</strong>
+                                            )}
                                         </p>
                                     </div>
-                                )}
 
-                                <div className="space-y-2">
-                                    <Label htmlFor="monto_real" className="text-gray-900 dark:text-gray-100">Dinero Físico Contado (Bs) *</Label>
-                                    <Input
-                                        id="monto_real"
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
-                                        value={data.monto_real}
-                                        onChange={(e) => setData('monto_real', e.target.value)}
-                                        placeholder="0.00"
-                                        className="text-right text-lg font-medium dark:text-gray-100 dark:bg-gray-700 dark:border-gray-600"
-                                    />
-                                    {errors.monto_real && (
-                                        <p className="text-sm text-red-600 dark:text-red-400">{errors.monto_real}</p>
+                                    {/* Diferencia en vivo */}
+                                    {estadoDif ? (
+                                        <div className={`rounded-xl border p-3 ${estadoDif.caja}`}>
+                                            <div className="flex items-center justify-between">
+                                                <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${estadoDif.texto}`}>
+                                                    <estadoDif.Icon className="h-4 w-4" />
+                                                    {estadoDif.label}
+                                                </span>
+                                                <span className={`text-lg font-semibold ${NUM} ${estadoDif.texto}`}>
+                                                    {estadoDif.signo}
+                                                    {formatCurrency(Math.abs(diferencia))}
+                                                </span>
+                                            </div>
+                                            <p className={`mt-0.5 text-xs ${estadoDif.texto} opacity-80`}>{estadoDif.nota}</p>
+                                        </div>
+                                    ) : (
+                                        <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 dark:border-white/[0.08]">
+                                            La diferencia aparecerá al ingresar el monto contado
+                                        </div>
                                     )}
-                                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                                        Cuenta todo el dinero físico que tienes en la caja
-                                    </p>
-                                </div>
 
-                                <div className="space-y-2">
-                                    <Label htmlFor="observaciones" className="text-gray-900 dark:text-gray-100">
-                                        Observaciones {diferencia !== 0 && '(Explica la diferencia)'}
-                                    </Label>
-                                    <Textarea
-                                        id="observaciones"
-                                        value={data.observaciones}
-                                        onChange={(e) => setData('observaciones', e.target.value)}
-                                        placeholder={
-                                            diferencia !== 0
-                                                ? "Explica el motivo de la diferencia..."
-                                                : "Notas adicionales sobre el cierre..."
-                                        }
-                                        rows={3}
-                                        className="dark:text-gray-100 dark:bg-gray-700 dark:border-gray-600"
-                                    />
-                                    {errors.observaciones && (
-                                        <p className="text-sm text-red-600 dark:text-red-400">{errors.observaciones}</p>
-                                    )}
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <Label htmlFor="observaciones" className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                                Observaciones{' '}
+                                                {hayMonto && !cuadra && (
+                                                    <span className="font-normal text-rose-600 dark:text-rose-400">· explica la diferencia</span>
+                                                )}
+                                            </Label>
+                                            <button
+                                                type="button"
+                                                onClick={aplicarObservacion}
+                                                title="Escribe una observación con el resultado del conteo (se agrega a lo que ya escribiste)"
+                                                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-2 py-1 text-[11px] font-medium text-violet-700 hover:bg-violet-100 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300 dark:hover:bg-violet-500/20"
+                                            >
+                                                <Sparkles className="h-3 w-3" /> Generar
+                                            </button>
+                                        </div>
+                                        <Textarea
+                                            id="observaciones"
+                                            value={data.observaciones}
+                                            onChange={(e) => setData('observaciones', e.target.value)}
+                                            placeholder={
+                                                hayMonto && !cuadra ? 'Motivo del sobrante o faltante…' : 'Notas adicionales sobre el cierre…'
+                                            }
+                                            rows={3}
+                                            className="dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100"
+                                        />
+                                        {errors.observaciones && <p className="text-sm text-red-600 dark:text-red-400">{errors.observaciones}</p>}
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="fecha_cierre" className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                            Fecha de cierre
+                                        </Label>
+                                        <Input
+                                            id="fecha_cierre"
+                                            type="date"
+                                            value={data.fecha_cierre}
+                                            onChange={(e) => setData('fecha_cierre', e.target.value)}
+                                            max={hoyLocal()}
+                                            className="dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100"
+                                        />
+                                    </div>
                                 </div>
-                                <div className='py-2'></div>
                             </div>
 
-                            <div className="border-t border-gray-200 dark:border-gray-700 px-6 py-4 flex justify-end space-x-2 bg-white dark:bg-gray-800 flex-shrink-0">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={onClose}
-                                    disabled={processing}
-                                >
-                                    Cancelar
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    disabled={processing || !data.monto_real}
-                                    className="bg-red-600 hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-800 text-white"
-                                >
-                                    {processing ? (
-                                        <span className="flex items-center">
-                                            <svg className="animate-spin -ml-1 mr-3 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                            </svg>
-                                            Cerrando...
-                                        </span>
-                                    ) : (
-                                        '🔒 Cerrar Caja'
-                                    )}
-                                </Button>
+                            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-white px-6 py-3 dark:border-white/[0.07] dark:bg-[#10151c]">
+                                <p className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
+                                    El cierre queda <strong>pendiente</strong> hasta que el administrador lo consolide.
+                                </p>
+                                <div className="ml-auto flex gap-2">
+                                    <Button type="button" variant="outline" onClick={onClose} disabled={enviando}>
+                                        Cancelar
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        disabled={enviando || !hayMonto}
+                                        className="bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-400"
+                                    >
+                                        {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+                                        {enviando ? 'Cerrando…' : 'Cerrar caja'}
+                                    </Button>
+                                </div>
                             </div>
                         </form>
                     )}

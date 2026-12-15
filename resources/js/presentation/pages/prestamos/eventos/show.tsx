@@ -1,9 +1,28 @@
 import AppLayout from '@/layouts/app-layout';
+import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import AnularDevolucionModal from '@/presentation/components/modals/AnularDevolucionModal';
 import { UbicacionMapModal } from '@/presentation/pages/prestamos/clientes/components/UbicacionMapModal';
-import { Link, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem } from '@/types';
+import { Head, Link, usePage } from '@inertiajs/react';
 import axios from 'axios';
-import { AlertCircle, ArrowLeft, ChevronDown, ChevronRight, ExternalLink, Loader2, MapPin, MessageCircle, Trash2 } from 'lucide-react';
+import {
+    AlertCircle,
+    ArrowLeft,
+    CalendarClock,
+    ChevronDown,
+    ChevronRight,
+    ExternalLink,
+    Loader2,
+    MapPin,
+    MessageCircle,
+    PartyPopper,
+    Printer,
+    RotateCcw,
+    StickyNote,
+    Trash2,
+    Truck,
+    type LucideIcon,
+} from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 interface PrestamoEventoShow {
@@ -35,10 +54,23 @@ interface PrestamoEventoShow {
 /* ── Estilos compartidos ─────────────────────────────────────────────── */
 const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
 const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
-const TH = 'px-3 py-2 text-left text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const TH = 'px-3 py-2 text-left text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const THEAD = 'border-b border-slate-200 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]';
 const TD = 'px-3 py-2.5 align-middle';
 const BTN_SEC =
-    'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
+const BTN_PRI =
+    'inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[13px] font-semibold text-white shadow-sm transition hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400';
+
+type Tono = 'blue' | 'rose' | 'amber' | 'violet' | 'emerald' | 'indigo';
+const TONO_ICONO: Record<Tono, string> = {
+    blue: 'bg-blue-50 text-blue-600 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30',
+    rose: 'bg-rose-50 text-rose-600 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30',
+    amber: 'bg-amber-50 text-amber-600 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30',
+    violet: 'bg-violet-50 text-violet-600 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30',
+    emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30',
+    indigo: 'bg-indigo-50 text-indigo-600 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30',
+};
 
 const PILL: Record<string, string> = {
     emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30',
@@ -57,7 +89,9 @@ const ESTADOS_PRESTAMO: Record<string, { tono: string; label: string }> = {
 
 function Pill({ tono, children }: { tono: string; children: ReactNode }) {
     return (
-        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[tono] ?? PILL.slate}`}>
+        <span
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[tono] ?? PILL.slate}`}
+        >
             {children}
         </span>
     );
@@ -84,7 +118,9 @@ function fmtFecha(valor?: string | null): string {
 function fmtFechaHora(valor?: string | null): string {
     if (!valor) return '—';
     const d = new Date(valor);
-    return isNaN(d.getTime()) ? '—' : d.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return isNaN(d.getTime())
+        ? '—'
+        : d.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function diasHasta(valor?: string | null): number | null {
@@ -113,11 +149,30 @@ function Fila({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-function Bloque({ titulo, accion, children }: { titulo: string; accion?: ReactNode; children: ReactNode }) {
+function Bloque({
+    titulo,
+    accion,
+    children,
+    icono: Icono,
+    tono = 'blue',
+}: {
+    titulo: string;
+    accion?: ReactNode;
+    children: ReactNode;
+    icono?: LucideIcon;
+    tono?: Tono;
+}) {
     return (
         <section className={CARD}>
             <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
-                <h2 className={EYEBROW}>{titulo}</h2>
+                <div className="flex items-center gap-2">
+                    {Icono && (
+                        <span className={`flex h-6 w-6 items-center justify-center rounded-md ring-1 ring-inset ${TONO_ICONO[tono]}`}>
+                            <Icono className="h-3.5 w-3.5" />
+                        </span>
+                    )}
+                    <h2 className={EYEBROW}>{titulo}</h2>
+                </div>
                 {accion}
             </header>
             <div className="px-4 py-2">{children}</div>
@@ -139,7 +194,8 @@ export default function PrestamosEventosShow() {
     const [prestamo, setPrestamo] = useState<PrestamoEventoShow | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [tab, setTab] = useState<'devoluciones' | 'articulos'>('devoluciones');
+    const [tabElegida, setTabElegida] = useState<'devoluciones' | 'articulos' | null>(null);
+    const [imprimirOpen, setImprimirOpen] = useState(false);
     const [expandedDetalles, setExpandedDetalles] = useState<number[]>([]);
     const [expandedDevoluciones, setExpandedDevoluciones] = useState<number[]>([]);
     const [modalAnularOpen, setModalAnularOpen] = useState(false);
@@ -153,8 +209,11 @@ export default function PrestamosEventosShow() {
             const response = await axios.get(`/api/prestamos-evento/${id}`);
             setPrestamo(response.data.data);
         } catch (err: any) {
-            console.error('Error cargando préstamo:', err.response?.data || err.message);
-            setError(err.response?.data?.message || 'No se pudo cargar el préstamo.');
+            setError(
+                err.response?.status === 404
+                    ? `No existe el préstamo #${id}.`
+                    : 'No se pudo cargar el préstamo. Revisa la conexión e intenta de nuevo.',
+            );
         } finally {
             setLoading(false);
         }
@@ -227,34 +286,64 @@ export default function PrestamosEventosShow() {
     const evento = prestamo.nombre_evento || 'Evento sin nombre';
     const cliente = prestamo.cliente?.nombre || prestamo.cliente?.razon_social || null;
     const ventas = prestamo.ventas ?? [];
-    const direccion = prestamo.direccion_evento || prestamo.ubicacion?.direccion || '';
+    const direccion =
+        prestamo.direccion_evento ||
+        prestamo.ubicacion?.direccion ||
+        prestamo.ubicacion?.direccion_cliente?.direccion ||
+        prestamo.ubicacion?.observaciones ||
+        '';
     const pendiente = prestamo.estado === 'ACTIVO' || prestamo.estado === 'PARCIALMENTE_DEVUELTO';
     const dias = diasHasta(prestamo.fecha_esperada_devolucion);
     const ubic = prestamo.ubicacion;
     const tieneCoords = Boolean(ubic?.latitud && ubic?.longitud);
     const devoluciones = prestamo.devoluciones ?? [];
     const detalles = prestamo.detalles ?? [];
+    // Sin devoluciones se abre directo en los artículos
+    const tab = tabElegida ?? (devoluciones.length > 0 ? 'devoluciones' : 'articulos');
+    const setTab = setTabElegida;
+    const hayGarantiaArticulos = resumenData.garantiaArticulos > 0;
+    const telefonos = [...new Set([prestamo.telefono_uno, prestamo.telefono_dos].map((t) => (t || '').trim()).filter(Boolean))];
+    const localidadUbicacion = ubic?.localidad?.nombre || ubic?.direccion_cliente?.localidad?.nombre;
+    const breadcrumbs: BreadcrumbItem[] = [
+        { title: 'Préstamos', href: '/prestamos/eventos' },
+        { title: `Préstamo #${prestamo.id}`, href: `/prestamos/eventos/${prestamo.id}` },
+    ];
 
     let plazo: ReactNode = null;
     if (pendiente && dias != null) {
-        if (dias < 0) plazo = <Pill tono="rose">Vencido hace {-dias} {-dias === 1 ? 'día' : 'días'}</Pill>;
+        if (dias < 0)
+            plazo = (
+                <Pill tono="rose">
+                    Vencido hace {-dias} {-dias === 1 ? 'día' : 'días'}
+                </Pill>
+            );
         else if (dias === 0) plazo = <Pill tono="amber">Vence hoy</Pill>;
-        else plazo = <Pill tono={dias <= 2 ? 'amber' : 'slate'}>Faltan {dias} {dias === 1 ? 'día' : 'días'}</Pill>;
+        else
+            plazo = (
+                <Pill tono={dias <= 2 ? 'amber' : 'slate'}>
+                    Faltan {dias} {dias === 1 ? 'día' : 'días'}
+                </Pill>
+            );
     }
 
     return (
-        <AppLayout>
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title={`Préstamo #${prestamo.id} · ${evento}`} />
             <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
                 {/* ENCABEZADO */}
                 <div className="flex flex-wrap items-center gap-3">
                     <Link
                         href="/prestamos/eventos"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
                         aria-label="Volver"
                     >
                         <ArrowLeft className="h-4 w-4" />
                     </Link>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm dark:bg-blue-500">
+                        <PartyPopper className="h-5 w-5" />
+                    </span>
                     <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-medium tracking-wider text-blue-600 uppercase dark:text-blue-400">Préstamo a evento</p>
                         <div className="flex flex-wrap items-center gap-2">
                             <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Préstamo #{prestamo.id}</h1>
                             <EstadoPrestamo estado={prestamo.estado} />
@@ -266,7 +355,38 @@ export default function PrestamosEventosShow() {
                         </p>
                     </div>
                     {loading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
+                    <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setImprimirOpen(true)} className={BTN_SEC}>
+                            <Printer className="h-3.5 w-3.5" /> Imprimir
+                        </button>
+                        {pendiente && (
+                            <Link href={`/prestamos/eventos/${prestamo.id}/devoluciones`} className={BTN_PRI}>
+                                <RotateCcw className="h-3.5 w-3.5" /> Registrar devolución
+                            </Link>
+                        )}
+                    </div>
                 </div>
+
+                {pendiente && dias != null && dias < 0 && resumenData.faltante > 0 && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <p>
+                            <span className="font-semibold">
+                                Vencido hace {-dias} {-dias === 1 ? 'día' : 'días'}.
+                            </span>{' '}
+                            Faltan devolver{' '}
+                            <span className="font-mono font-semibold tabular-nums">{resumenData.faltante.toLocaleString('es-BO')}</span> unidades
+                            {(prestamo.encargado_evento || telefonos[0]) && (
+                                <>
+                                    {' '}
+                                    · contactar a {prestamo.encargado_evento || 'el encargado'}
+                                    {telefonos[0] && <> al {telefonos[0]}</>}
+                                </>
+                            )}
+                            .
+                        </p>
+                    </div>
+                )}
 
                 <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
                     {/* COLUMNA PRINCIPAL */}
@@ -274,25 +394,35 @@ export default function PrestamosEventosShow() {
                         {/* KPIs */}
                         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-4 dark:border-slate-800 dark:bg-slate-800">
                             {[
-                                { label: 'Prestado', valor: resumenData.total, cls: 'text-slate-900 dark:text-slate-100' },
-                                { label: 'Devuelto', valor: resumenData.devuelto, cls: 'text-emerald-600 dark:text-emerald-400' },
+                                { label: 'Prestado', valor: resumenData.total, cls: 'text-blue-700 dark:text-blue-300', borde: 'border-t-blue-500' },
+                                {
+                                    label: 'Devuelto',
+                                    valor: resumenData.devuelto,
+                                    cls: resumenData.devuelto > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400',
+                                    borde: resumenData.devuelto > 0 ? 'border-t-emerald-500' : 'border-t-transparent',
+                                },
                                 {
                                     label: 'Pendiente',
                                     valor: resumenData.faltante,
                                     cls: resumenData.faltante > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400',
+                                    borde: resumenData.faltante > 0 ? 'border-t-rose-500' : 'border-t-transparent',
                                 },
                             ].map((k) => (
-                                <div key={k.label} className="bg-white p-4 dark:bg-slate-900">
+                                <div key={k.label} className={`border-t-2 bg-white p-4 dark:bg-slate-900 ${k.borde}`}>
                                     <p className={EYEBROW}>{k.label}</p>
-                                    <p className={`mt-1 text-2xl font-semibold tabular-nums ${k.cls}`}>
-                                        {k.valor}
+                                    <p className={`mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums ${k.cls}`}>
+                                        {k.valor.toLocaleString('es-BO')}
                                         <span className="ml-1 text-[13px] font-normal text-slate-400">u.</span>
                                     </p>
                                 </div>
                             ))}
-                            <div className="bg-white p-4 dark:bg-slate-900">
+                            <div
+                                className={`border-t-2 bg-white p-4 dark:bg-slate-900 ${resumenData.tasa > 0 ? 'border-t-indigo-500' : 'border-t-transparent'}`}
+                            >
                                 <p className={EYEBROW}>Avance</p>
-                                <p className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">{resumenData.tasa}%</p>
+                                <p className="mt-1 font-mono text-2xl font-semibold tracking-tight text-indigo-700 tabular-nums dark:text-indigo-300">
+                                    {resumenData.tasa}%
+                                </p>
                                 <div className="mt-2">
                                     <Barra valor={resumenData.tasa} />
                                 </div>
@@ -314,12 +444,18 @@ export default function PrestamosEventosShow() {
                                         onClick={() => setTab(id)}
                                         className={`flex items-center gap-1.5 border-b-2 py-2.5 text-[13px] font-medium transition-colors ${
                                             tab === id
-                                                ? 'border-slate-900 text-slate-900 dark:border-slate-100 dark:text-slate-100'
-                                                : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                                                ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+                                                : 'border-transparent text-slate-500 hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300'
                                         }`}
                                     >
                                         {label}
-                                        <span className="rounded-full bg-slate-100 px-1.5 text-[11px] text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                                        <span
+                                            className={`rounded-full px-1.5 text-[11px] tabular-nums ${
+                                                tab === id
+                                                    ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200'
+                                                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                            }`}
+                                        >
                                             {n}
                                         </span>
                                     </button>
@@ -331,14 +467,14 @@ export default function PrestamosEventosShow() {
                                 (detalles.length > 0 ? (
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-[13px]">
-                                            <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+                                            <thead className={THEAD}>
                                                 <tr>
                                                     <th className={TH}>Artículo</th>
                                                     <th className={`${TH} text-right`}>Prestado</th>
                                                     <th className={`${TH} text-right`}>Devuelto</th>
                                                     <th className={`${TH} text-right`}>Pendiente</th>
                                                     <th className={`${TH} w-40`}>Avance</th>
-                                                    <th className={`${TH} text-right`}>Garantía</th>
+                                                    {hayGarantiaArticulos && <th className={`${TH} text-right`}>Garantía</th>}
                                                     <th className={TH}>Estado</th>
                                                 </tr>
                                             </thead>
@@ -378,7 +514,9 @@ export default function PrestamosEventosShow() {
                                                                     </div>
                                                                 </td>
                                                                 <td className={`${TD} text-right font-medium tabular-nums`}>{prestado}</td>
-                                                                <td className={`${TD} text-right font-medium text-emerald-600 tabular-nums dark:text-emerald-400`}>
+                                                                <td
+                                                                    className={`${TD} text-right font-medium text-emerald-600 tabular-nums dark:text-emerald-400`}
+                                                                >
                                                                     {devuelto}
                                                                 </td>
                                                                 <td
@@ -391,42 +529,58 @@ export default function PrestamosEventosShow() {
                                                                 <td className={TD}>
                                                                     <div className="flex items-center gap-2">
                                                                         <Barra valor={avance} />
-                                                                        <span className="w-9 text-right text-[12px] text-slate-500 tabular-nums">{avance}%</span>
+                                                                        <span className="w-9 text-right text-[12px] text-slate-500 tabular-nums">
+                                                                            {avance}%
+                                                                        </span>
                                                                     </div>
                                                                 </td>
-                                                                <td className={`${TD} text-right tabular-nums`}>{bs(garantiaUnit * prestado)}</td>
+                                                                {hayGarantiaArticulos && (
+                                                                    <td className={`${TD} text-right tabular-nums`}>{bs(garantiaUnit * prestado)}</td>
+                                                                )}
                                                                 <td className={TD}>
                                                                     <EstadoPrestamo estado={detalle.estado} />
                                                                 </td>
                                                             </tr>
                                                             {abierto && (
                                                                 <tr className="bg-slate-50/70 dark:bg-slate-800/30">
-                                                                    <td colSpan={7} className="px-4 py-3 pl-10">
+                                                                    <td colSpan={hayGarantiaArticulos ? 7 : 6} className="px-4 py-3 pl-10">
                                                                         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
                                                                             <div>
                                                                                 <p className={`${EYEBROW} mb-1.5`}>Salida por almacén</p>
                                                                                 {almacenes.length > 0 ? (
                                                                                     <ul className="divide-y divide-slate-200 rounded-md border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
                                                                                         {almacenes.map((a: any, idx: number) => (
-                                                                                            <li key={idx} className="flex justify-between px-3 py-1.5">
+                                                                                            <li
+                                                                                                key={idx}
+                                                                                                className="flex justify-between px-3 py-1.5"
+                                                                                            >
                                                                                                 <span className="text-slate-700 dark:text-slate-300">
-                                                                                                    {a.almacen?.nombre || `Almacén ${a.almacenes_prestables_id}`}
+                                                                                                    {a.almacen?.nombre ||
+                                                                                                        `Almacén ${a.almacenes_prestables_id}`}
                                                                                                 </span>
-                                                                                                <span className="font-medium tabular-nums">{a.cantidad}</span>
+                                                                                                <span className="font-medium tabular-nums">
+                                                                                                    {a.cantidad}
+                                                                                                </span>
                                                                                             </li>
                                                                                         ))}
                                                                                     </ul>
                                                                                 ) : (
-                                                                                    <p className="text-slate-500 dark:text-slate-400">Sin distribución registrada</p>
+                                                                                    <p className="text-slate-500 dark:text-slate-400">
+                                                                                        Sin distribución registrada
+                                                                                    </p>
                                                                                 )}
                                                                             </div>
-                                                                            <div>
-                                                                                <p className={`${EYEBROW} mb-1.5`}>Garantía</p>
-                                                                                <dl className="rounded-md border border-slate-200 bg-white px-3 py-1 dark:border-slate-800 dark:bg-slate-900">
-                                                                                    <Fila label="Por unidad">{bs(garantiaUnit)}</Fila>
-                                                                                    <Fila label={`Total (${prestado} u.)`}>{bs(garantiaUnit * prestado)}</Fila>
-                                                                                </dl>
-                                                                            </div>
+                                                                            {garantiaUnit > 0 && (
+                                                                                <div>
+                                                                                    <p className={`${EYEBROW} mb-1.5`}>Garantía</p>
+                                                                                    <dl className="rounded-md border border-slate-200 bg-white px-3 py-1 dark:border-slate-800 dark:bg-slate-900">
+                                                                                        <Fila label="Por unidad">{bs(garantiaUnit)}</Fila>
+                                                                                        <Fila label={`Total (${prestado} u.)`}>
+                                                                                            {bs(garantiaUnit * prestado)}
+                                                                                        </Fila>
+                                                                                    </dl>
+                                                                                </div>
+                                                                            )}
                                                                         </div>
                                                                     </td>
                                                                 </tr>
@@ -435,21 +589,31 @@ export default function PrestamosEventosShow() {
                                                     );
                                                 })}
                                             </tbody>
-                                            <tfoot className="border-t border-slate-200 bg-slate-50/80 font-medium dark:border-slate-800 dark:bg-slate-800/40">
+                                            <tfoot className="border-t border-slate-200 bg-blue-50/60 font-medium dark:border-slate-800 dark:bg-[#0e1620]">
                                                 <tr>
                                                     <td className={`${TD} pl-9 text-slate-600 dark:text-slate-300`}>Total</td>
-                                                    <td className={`${TD} text-right tabular-nums`}>{resumenData.total}</td>
-                                                    <td className={`${TD} text-right text-emerald-600 tabular-nums dark:text-emerald-400`}>{resumenData.devuelto}</td>
-                                                    <td className={`${TD} text-right text-rose-600 tabular-nums dark:text-rose-400`}>{resumenData.faltante}</td>
+                                                    <td className={`${TD} text-right text-blue-700 tabular-nums dark:text-blue-300`}>
+                                                        {resumenData.total}
+                                                    </td>
+                                                    <td className={`${TD} text-right text-emerald-600 tabular-nums dark:text-emerald-400`}>
+                                                        {resumenData.devuelto}
+                                                    </td>
+                                                    <td className={`${TD} text-right text-rose-600 tabular-nums dark:text-rose-400`}>
+                                                        {resumenData.faltante}
+                                                    </td>
                                                     <td className={`${TD} text-[12px] text-slate-500`}>{resumenData.tasa}% devuelto</td>
-                                                    <td className={`${TD} text-right tabular-nums`}>{bs(resumenData.garantiaArticulos)}</td>
+                                                    {hayGarantiaArticulos && (
+                                                        <td className={`${TD} text-right tabular-nums`}>{bs(resumenData.garantiaArticulos)}</td>
+                                                    )}
                                                     <td />
                                                 </tr>
                                             </tfoot>
                                         </table>
                                     </div>
                                 ) : (
-                                    <p className="px-4 py-10 text-center text-[13px] text-slate-500 dark:text-slate-400">Este préstamo no tiene artículos.</p>
+                                    <p className="px-4 py-10 text-center text-[13px] text-slate-500 dark:text-slate-400">
+                                        Este préstamo no tiene artículos.
+                                    </p>
                                 ))}
 
                             {/* TAB: DEVOLUCIONES */}
@@ -457,7 +621,7 @@ export default function PrestamosEventosShow() {
                                 (devoluciones.length > 0 ? (
                                     <div className="overflow-x-auto">
                                         <table className="w-full text-[13px]">
-                                            <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+                                            <thead className={THEAD}>
                                                 <tr>
                                                     <th className={TH}>Devolución</th>
                                                     <th className={TH}>Fecha</th>
@@ -476,7 +640,11 @@ export default function PrestamosEventosShow() {
                                                     const abierto = expandedDevoluciones.includes(dev.id);
                                                     const anulada = dev.estado === 'ANULADA';
                                                     const dets = dev.detalles ?? [];
-                                                    const devuelto = dets.reduce((s: number, d: any) => s + Number(d.cantidad_devuelta || 0) + Number(d.cantidad_dañada_total || 0), 0);
+                                                    const devuelto = dets.reduce(
+                                                        (s: number, d: any) =>
+                                                            s + Number(d.cantidad_devuelta || 0) + Number(d.cantidad_dañada_total || 0),
+                                                        0,
+                                                    );
                                                     const danado = dets.reduce((s: number, d: any) => s + Number(d.cantidad_dañada_total || 0), 0);
                                                     const apagado = anulada ? 'text-slate-400 line-through dark:text-slate-500' : '';
 
@@ -502,13 +670,16 @@ export default function PrestamosEventosShow() {
                                                                 <td className={`${TD} text-right font-medium tabular-nums ${apagado}`}>{devuelto}</td>
                                                                 <td
                                                                     className={`${TD} text-right tabular-nums ${
-                                                                        apagado || (danado > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400')
+                                                                        apagado ||
+                                                                        (danado > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400')
                                                                     }`}
                                                                 >
                                                                     {danado}
                                                                 </td>
                                                                 <td className={`${TD} text-right tabular-nums ${apagado}`}>
-                                                                    {Number(dev.monto_cobrado_daño_total || 0) > 0 ? bs(Number(dev.monto_cobrado_daño_total)) : '—'}
+                                                                    {Number(dev.monto_cobrado_daño_total || 0) > 0
+                                                                        ? bs(Number(dev.monto_cobrado_daño_total))
+                                                                        : '—'}
                                                                 </td>
                                                                 <td className={`${TD} max-w-40 truncate text-slate-700 dark:text-slate-300`}>
                                                                     {dev.creador?.name || 'Sistema'}
@@ -542,9 +713,12 @@ export default function PrestamosEventosShow() {
                                                                                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                                                                                 <div>
                                                                                     <p className="font-medium">
-                                                                                        Anulada por {dev.anulador?.name || 'Sistema'} · {fmtFechaHora(dev.fecha_anulacion)}
+                                                                                        Anulada por {dev.anulador?.name || 'Sistema'} ·{' '}
+                                                                                        {fmtFechaHora(dev.fecha_anulacion)}
                                                                                     </p>
-                                                                                    {dev.razon_anulacion && <p className="mt-0.5">{dev.razon_anulacion}</p>}
+                                                                                    {dev.razon_anulacion && (
+                                                                                        <p className="mt-0.5">{dev.razon_anulacion}</p>
+                                                                                    )}
                                                                                 </div>
                                                                             </div>
                                                                         )}
@@ -565,17 +739,27 @@ export default function PrestamosEventosShow() {
                                                                                             const bueno = Number(d.cantidad_devuelta || 0);
                                                                                             const dn = Number(d.cantidad_dañada_total || 0);
                                                                                             const dv = bueno + dn;
-                                                                                            const porAlmacen = d.devoluciones_almacenes ?? d.devolucionesAlmacenes ?? [];
+                                                                                            const porAlmacen =
+                                                                                                d.devoluciones_almacenes ??
+                                                                                                d.devolucionesAlmacenes ??
+                                                                                                [];
                                                                                             return (
                                                                                                 <Fragment key={d.id ?? idx}>
                                                                                                     <tr className="border-t border-slate-100 first:border-t-0 dark:border-slate-800">
                                                                                                         <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
-                                                                                                            {(d.prestamo_evento_detalle ?? d.prestamoEventoDetalle)?.prestable?.nombre || 'N/D'}
+                                                                                                            {(
+                                                                                                                d.prestamo_evento_detalle ??
+                                                                                                                d.prestamoEventoDetalle
+                                                                                                            )?.prestable?.nombre || 'N/D'}
                                                                                                         </td>
-                                                                                                        <td className="px-3 py-2 text-right font-medium tabular-nums">{dv}</td>
+                                                                                                        <td className="px-3 py-2 text-right font-medium tabular-nums">
+                                                                                                            {dv}
+                                                                                                        </td>
                                                                                                         <td
                                                                                                             className={`px-3 py-2 text-right tabular-nums ${
-                                                                                                                dn > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'
+                                                                                                                dn > 0
+                                                                                                                    ? 'text-amber-600 dark:text-amber-400'
+                                                                                                                    : 'text-slate-400'
                                                                                                             }`}
                                                                                                         >
                                                                                                             {dn}
@@ -585,10 +769,24 @@ export default function PrestamosEventosShow() {
                                                                                                         </td>
                                                                                                     </tr>
                                                                                                     {porAlmacen.map((a: any, j: number) => (
-                                                                                                        <tr key={j} className="text-[12px] text-slate-500 dark:text-slate-400">
-                                                                                                            <td className="py-1 pr-3 pl-7">↳ {a.almacen?.nombre || `Almacén ${a.almacenes_prestables_id}`}</td>
-                                                                                                            <td className="px-3 py-1 text-right tabular-nums">{Number(a.cantidad_devuelta || 0) + Number(a.cantidad_dañada_total || 0)}</td>
-                                                                                                            <td className="px-3 py-1 text-right tabular-nums">{Number(a.cantidad_dañada_total || 0)}</td>
+                                                                                                        <tr
+                                                                                                            key={j}
+                                                                                                            className="text-[12px] text-slate-500 dark:text-slate-400"
+                                                                                                        >
+                                                                                                            <td className="py-1 pr-3 pl-7">
+                                                                                                                ↳{' '}
+                                                                                                                {a.almacen?.nombre ||
+                                                                                                                    `Almacén ${a.almacenes_prestables_id}`}
+                                                                                                            </td>
+                                                                                                            <td className="px-3 py-1 text-right tabular-nums">
+                                                                                                                {Number(a.cantidad_devuelta || 0) +
+                                                                                                                    Number(
+                                                                                                                        a.cantidad_dañada_total || 0,
+                                                                                                                    )}
+                                                                                                            </td>
+                                                                                                            <td className="px-3 py-1 text-right tabular-nums">
+                                                                                                                {Number(a.cantidad_dañada_total || 0)}
+                                                                                                            </td>
                                                                                                             <td className="px-3 py-1 text-right tabular-nums">
                                                                                                                 {Number(a.cantidad_devuelta || 0)}
                                                                                                             </td>
@@ -601,11 +799,14 @@ export default function PrestamosEventosShow() {
                                                                                 </table>
                                                                             </div>
                                                                         ) : (
-                                                                            <p className="text-slate-500 dark:text-slate-400">Sin detalle registrado.</p>
+                                                                            <p className="text-slate-500 dark:text-slate-400">
+                                                                                Sin detalle registrado.
+                                                                            </p>
                                                                         )}
 
                                                                         <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">
-                                                                            Registrada por {dev.creador?.name || 'Sistema'} · {fmtFechaHora(dev.created_at)}
+                                                                            Registrada por {dev.creador?.name || 'Sistema'} ·{' '}
+                                                                            {fmtFechaHora(dev.created_at)}
                                                                             {Number(dev.monto_cobrado_daño_total || 0) > 0 && (
                                                                                 <> · cobro por daño {bs(Number(dev.monto_cobrado_daño_total))}</>
                                                                             )}
@@ -629,20 +830,22 @@ export default function PrestamosEventosShow() {
 
                     {/* COLUMNA LATERAL */}
                     <aside className="flex flex-col gap-4 lg:sticky lg:top-4">
-                        <Bloque titulo="Evento">
+                        <Bloque titulo="Evento" icono={PartyPopper} tono="violet">
                             <p className="truncate pt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{evento}</p>
                             <dl className="divide-y divide-slate-100 dark:divide-slate-800">
                                 {prestamo.encargado_evento && <Fila label="Encargado">{prestamo.encargado_evento}</Fila>}
                                 {cliente && (
                                     <Fila label="Cliente">
                                         {cliente}
-                                        {prestamo.cliente?.nit && <span className="ml-1 font-mono text-[12px] font-normal text-slate-500">· {prestamo.cliente.nit}</span>}
+                                        {prestamo.cliente?.nit && (
+                                            <span className="ml-1 font-mono text-[12px] font-normal text-slate-500">· {prestamo.cliente.nit}</span>
+                                        )}
                                     </Fila>
                                 )}
                             </dl>
-                            {(prestamo.telefono_uno || prestamo.telefono_dos) && (
+                            {telefonos.length > 0 && (
                                 <div className="mt-2 flex flex-wrap gap-2 pb-1">
-                                    {[prestamo.telefono_uno, prestamo.telefono_dos].filter(Boolean).map((t) => (
+                                    {telefonos.map((t) => (
                                         <a
                                             key={t}
                                             href={`https://wa.me/${numeroWhatsApp(t as string)}`}
@@ -659,7 +862,7 @@ export default function PrestamosEventosShow() {
                             )}
                         </Bloque>
 
-                        <Bloque titulo="Plazo y garantía">
+                        <Bloque titulo="Plazo y garantía" icono={CalendarClock} tono="rose">
                             <dl className="divide-y divide-slate-100 dark:divide-slate-800">
                                 <Fila label="Prestado">{fmtFecha(prestamo.fecha_prestamo)}</Fila>
                                 {prestamo.fecha_entrega && <Fila label="Entrega">{fmtFecha(prestamo.fecha_entrega)}</Fila>}
@@ -670,7 +873,7 @@ export default function PrestamosEventosShow() {
                             </dl>
                         </Bloque>
 
-                        <Bloque titulo="Despacho">
+                        <Bloque titulo="Despacho" icono={Truck} tono="blue">
                             <dl className="divide-y divide-slate-100 dark:divide-slate-800">
                                 <Fila label="Almacén">{prestamo.almacen?.nombre || '—'}</Fila>
                                 <Fila label="Chofer">{prestamo.chofer?.name || '—'}</Fila>
@@ -684,7 +887,7 @@ export default function PrestamosEventosShow() {
                                                     href={`/ventas/${v.id}`}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="inline-flex items-center gap-1 text-sky-700 hover:underline dark:text-sky-400"
+                                                    className="inline-flex items-center gap-1 font-mono text-violet-700 hover:underline dark:text-violet-300"
                                                 >
                                                     #{v.id}
                                                     <ExternalLink className="h-3 w-3" />
@@ -700,6 +903,8 @@ export default function PrestamosEventosShow() {
 
                         {(ubic || direccion) && (
                             <Bloque
+                                icono={MapPin}
+                                tono="emerald"
                                 titulo="Ubicación"
                                 accion={
                                     tieneCoords ? (
@@ -712,7 +917,9 @@ export default function PrestamosEventosShow() {
                                 <div className="py-1">
                                     <p className="text-[13px] font-medium text-slate-900 dark:text-slate-100">{direccion || 'Sin dirección'}</p>
                                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                        {ubic?.localidad?.nombre && <span className="text-[12px] text-slate-500 dark:text-slate-400">{ubic.localidad.nombre}</span>}
+                                        {localidadUbicacion && (
+                                            <span className="text-[12px] text-slate-500 dark:text-slate-400">{localidadUbicacion}</span>
+                                        )}
                                         {ubic?.es_ubicacion_manual && <Pill tono="slate">Ubicación manual</Pill>}
                                         {!tieneCoords && <Pill tono="amber">Sin coordenadas</Pill>}
                                     </div>
@@ -721,7 +928,7 @@ export default function PrestamosEventosShow() {
                         )}
 
                         {prestamo.observaciones && (
-                            <Bloque titulo="Observaciones">
+                            <Bloque titulo="Observaciones" icono={StickyNote} tono="amber">
                                 <p className="py-1 text-[13px] whitespace-pre-line text-slate-700 dark:text-slate-300">{prestamo.observaciones}</p>
                             </Bloque>
                         )}
@@ -746,6 +953,13 @@ export default function PrestamosEventosShow() {
                     />
                 )}
 
+                <OutputSelectionModal
+                    isOpen={imprimirOpen}
+                    onClose={() => setImprimirOpen(false)}
+                    documentoId={prestamo.id}
+                    tipoDocumento="prestamo-evento"
+                />
+
                 {/* MODAL VER UBICACIÓN EN MAPA */}
                 {ubic && tieneCoords && (
                     <UbicacionMapModal
@@ -756,9 +970,12 @@ export default function PrestamosEventosShow() {
                         ubicacionInicial={{
                             latitud: parseFloat(ubic.latitud),
                             longitud: parseFloat(ubic.longitud),
+                            observaciones: direccion || undefined,
                         }}
                         mostrarSelectLocalidad={false}
                         soloLectura
+                        etiqueta={evento}
+                        localidadNombre={localidadUbicacion}
                     />
                 )}
             </div>

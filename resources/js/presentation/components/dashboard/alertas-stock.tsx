@@ -25,6 +25,7 @@ interface AlertasStockProps {
 
 const CONTENEDOR = 'overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
 const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+const NUM = 'font-mono tracking-tight tabular-nums';
 
 const formatearCantidad = (cantidad: number | string): string => {
     const num = typeof cantidad === 'string' ? parseFloat(cantidad) : cantidad;
@@ -74,8 +75,21 @@ export function AlertasStock({ alertas, loading = false, className = '' }: Alert
     const productos = mostrarTodos ? productosCompletos : alertas.productos_afectados;
     const abierto = mostrarDetalles || mostrarTodos;
 
+    const acento =
+        alertas.stock_critico > 0
+            ? 'border-t-2 border-t-rose-500 dark:border-t-rose-500'
+            : alertas.stock_bajo > 0
+              ? 'border-t-2 border-t-amber-500 dark:border-t-amber-500'
+              : 'border-t-2 border-t-emerald-500 dark:border-t-emerald-500';
+    const iconoTono =
+        alertas.stock_critico > 0
+            ? 'bg-rose-50 text-rose-600 ring-rose-600/15 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/25'
+            : alertas.stock_bajo > 0
+              ? 'bg-amber-50 text-amber-600 ring-amber-600/15 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/25'
+              : 'bg-emerald-50 text-emerald-600 ring-emerald-600/15 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25';
+
     return (
-        <div className={`${CONTENEDOR} ${className}`}>
+        <div className={`${CONTENEDOR} ${acento} ${className}`}>
             {/* Encabezado */}
             <div className="flex items-center justify-between gap-3 px-4 py-3">
                 <button
@@ -84,24 +98,27 @@ export function AlertasStock({ alertas, loading = false, className = '' }: Alert
                     aria-expanded={abierto}
                     className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ${iconoTono}`}>
                         <Package className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0">
                         <p className={EYEBROW}>Alertas de stock</p>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                             {totalAlertas === 0 ? (
-                                <span className="text-xs text-slate-500 dark:text-slate-400">Todo el stock está en niveles adecuados</span>
+                                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                    ✓ Todo el stock está en niveles adecuados
+                                </span>
                             ) : (
                                 <>
                                     {alertas.stock_critico > 0 && (
-                                        <span className="inline-flex items-center gap-1 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">
+                                        <span className="inline-flex items-center gap-1 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 tabular-nums ring-1 ring-rose-600/20 ring-inset dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30">
                                             <AlertTriangle className="h-3 w-3" />
                                             {alertas.stock_critico} crítico
                                         </span>
                                     )}
                                     {alertas.stock_bajo > 0 && (
-                                        <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                                        <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 tabular-nums ring-1 ring-amber-600/20 ring-inset dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                                             {alertas.stock_bajo} bajo
                                         </span>
                                     )}
@@ -118,7 +135,7 @@ export function AlertasStock({ alertas, loading = false, className = '' }: Alert
                         onClick={cargarProductosCompletos}
                         disabled={cargandoCompleto}
                         title={mostrarTodos ? 'Mostrar solo top 5' : 'Ver todos los productos con stock bajo'}
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-blue-200 bg-white px-2.5 text-xs font-medium text-blue-700 transition hover:bg-blue-50 disabled:opacity-50 dark:border-blue-500/30 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-blue-500/10"
                     >
                         {cargandoCompleto && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                         {cargandoCompleto ? 'Cargando…' : mostrarTodos ? 'Top 5' : `Ver todos (${totalAlertas})`}
@@ -132,7 +149,7 @@ export function AlertasStock({ alertas, loading = false, className = '' }: Alert
                     {productos && productos.length > 0 ? (
                         <div className="max-h-[360px] overflow-auto">
                             <table className="w-full text-xs tabular-nums">
-                                <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                                <thead className="sticky top-0 z-10 bg-blue-50 text-[10px] tracking-wider text-slate-500 uppercase dark:bg-[#0e1620] dark:text-slate-400">
                                     <tr>
                                         <th className="px-4 py-2 text-left font-medium">Producto</th>
                                         <th className="px-4 py-2 text-left font-medium">Almacén</th>
@@ -149,12 +166,17 @@ export function AlertasStock({ alertas, loading = false, className = '' }: Alert
                                         const variosAlmacenes = (p.cantidad_almacenes ?? 0) > 1;
 
                                         return (
-                                            <tr key={`${p.producto}-${p.almacen}`} className="align-top hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                            <tr
+                                                key={`${p.producto}-${p.almacen}`}
+                                                className={`align-top hover:bg-blue-50/40 dark:hover:bg-slate-800/50 ${
+                                                    esCritico ? 'shadow-[inset_3px_0_0_0_#f43f5e]' : 'shadow-[inset_3px_0_0_0_#f59e0b]'
+                                                }`}
+                                            >
                                                 <td className="px-4 py-2">
                                                     <p className="font-medium text-slate-900 dark:text-slate-100">{p.producto}</p>
                                                     {(p.sku || p.id) && (
                                                         <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                                                            {p.sku && <span className="font-mono">{p.sku}</span>}
+                                                            {p.sku && <span className="font-mono text-indigo-600 dark:text-indigo-400">{p.sku}</span>}
                                                             {p.sku && p.id && ' · '}
                                                             {p.id && `ID ${p.id}`}
                                                         </p>
@@ -167,33 +189,48 @@ export function AlertasStock({ alertas, loading = false, className = '' }: Alert
                                                             {p.detalles_almacenes.map((d) => (
                                                                 <li key={d.almacen} className="flex justify-between gap-3">
                                                                     <span className="truncate">{d.almacen}</span>
-                                                                    <span className="font-medium">{formatearCantidad(d.cantidad)}</span>
+                                                                    <span className={`font-medium text-slate-700 dark:text-slate-300 ${NUM}`}>
+                                                                        {formatearCantidad(d.cantidad)}
+                                                                    </span>
                                                                 </li>
                                                             ))}
                                                         </ul>
                                                     )}
                                                 </td>
-                                                <td className="px-4 py-2 text-right font-semibold text-slate-900 dark:text-slate-100">
+                                                <td
+                                                    className={`px-4 py-2 text-right font-semibold ${NUM} ${
+                                                        esCritico ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'
+                                                    }`}
+                                                >
                                                     {formatearCantidad(p.cantidad_actual)}
                                                 </td>
-                                                <td className="px-4 py-2 text-right text-slate-500 dark:text-slate-400">
+                                                <td className={`px-4 py-2 text-right text-slate-500 dark:text-slate-400 ${NUM}`}>
                                                     {p.stock_minimo > 0 ? formatearCantidad(p.stock_minimo) : '—'}
                                                 </td>
                                                 <td className="px-4 py-2">
-                                                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                                                        <div
-                                                            className={`h-full rounded-full ${esCritico ? 'bg-rose-500' : 'bg-amber-500'}`}
-                                                            style={{ width: `${cobertura}%` }}
-                                                        />
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                                            <div
+                                                                className={`h-full rounded-full ${esCritico ? 'bg-rose-500' : 'bg-amber-500'}`}
+                                                                style={{ width: `${cobertura}%` }}
+                                                            />
+                                                        </div>
+                                                        <span
+                                                            className={`w-9 shrink-0 text-right text-[10px] font-semibold ${NUM} ${
+                                                                esCritico ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'
+                                                            }`}
+                                                        >
+                                                            {Math.round(cobertura)}%
+                                                        </span>
                                                     </div>
                                                 </td>
                                                 <td className="px-4 py-2 text-right">
                                                     <span
                                                         className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                                                             esCritico
-                                                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
-                                                                : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-                                                        }`}
+                                                                ? 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30'
+                                                                : 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30'
+                                                        } ring-1 ring-inset`}
                                                     >
                                                         {esCritico ? 'Crítico' : 'Bajo'}
                                                     </span>
@@ -206,8 +243,8 @@ export function AlertasStock({ alertas, loading = false, className = '' }: Alert
                         </div>
                     ) : (
                         <div className="flex flex-col items-center gap-1 py-8 text-center">
-                            <Package className="h-8 w-8 text-slate-300 dark:text-slate-600" />
-                            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">No hay alertas de stock</p>
+                            <Package className="h-8 w-8 text-emerald-400 dark:text-emerald-500" />
+                            <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">No hay alertas de stock</p>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400">Todos los productos tienen stock adecuado</p>
                         </div>
                     )}

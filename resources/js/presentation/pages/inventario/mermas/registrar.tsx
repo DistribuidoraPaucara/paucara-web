@@ -1,757 +1,608 @@
-import React, { useState, useCallback } from 'react';
 import AppLayout from '@/layouts/app-layout';
-import { Head, usePage, router } from '@inertiajs/react';
-import { PageProps as InertiaPageProps } from '@inertiajs/core';
-import { useAuth } from '@/application/hooks/use-auth';
-import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
-import { Label } from '@/presentation/components/ui/label';
-import type {
-    TipoMerma
-} from '@/domain/entities/mermas-inventario';
-import type { Almacen } from '@/domain/entities/almacenes';
-import { TIPOS_MERMA } from '@/presentation/config/inventory.config';
-
-// ProductoInventario not needed - using Producto from productos.ts instead
-import { useTipoMermas } from '@/stores/useTipoMermas';
-import { TipoMermaCrudModal } from '@/presentation/components/Inventario/TipoMermaCrudModal';
-import { EstadoMermaCrudModal } from '@/presentation/components/Inventario/EstadoMermaCrudModal';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
-import {
-    Search,
-    Package,
-    Trash2,
-    Save,
-    X,
-    AlertTriangle
-} from 'lucide-react';
-import { NotificationService } from '@/infrastructure/services/notification.service';
+import { PageProps as InertiaPageProps } from '@inertiajs/core';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import axios from 'axios';
+import { AlertTriangle, ArrowLeft, Loader2, PackageX, Search, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import toast from 'react-hot-toast';
 
 interface PageProps extends InertiaPageProps {
-    almacenes: Almacen[];
+    almacenes: { id: number; nombre: string }[];
+    tipos: { clave: string; label: string; descripcion?: string | null }[];
+    motivos_frecuentes?: string[];
 }
 
-interface Lote {
+interface LoteStock {
     id: number;
-    numero: string;
-    fecha_vencimiento?: string;
+    lote: string | null;
+    fecha_vencimiento: string | null;
     cantidad_disponible: number;
 }
 
-interface ProductoMermaForm {
+interface ResultadoBusqueda {
     producto_id: number;
     nombre: string;
-    codigo: string;
-    stock_actual: number;
-    cantidad: number;
-    costo_unitario?: number;
-    observaciones?: string;
-    stock_producto_id?: number;
-    lote_numero?: string;
-    lote_cantidad_disponible?: number;
-    lotes?: Lote[];
-    producto?: any; // Referenced in the component
+    sku: string;
+    unidad: string;
+    disponible: number;
+    costo: number;
+    lotes: LoteStock[];
 }
 
-const RegistrarMermaPage: React.FC = () => {
-    const { tipos, fetchTipos } = useTipoMermas();
-    React.useEffect(() => { fetchTipos(); }, [fetchTipos]);
-    const [openTipoModal, setOpenTipoModal] = useState(false);
-    const [openEstadoModal, setOpenEstadoModal] = useState(false);
-    const { props } = usePage<PageProps>();
-    const { almacenes } = props;
-    const { can } = useAuth();
+interface Linea {
+    producto_id: number;
+    nombre: string;
+    sku: string;
+    unidad: string;
+    disponible: number;
+    lotes: LoteStock[];
+    stock_producto_id: string; // '' = automático (el más antiguo primero)
+    cantidad: string;
+    costo: string;
+}
 
-    const [formData, setFormData] = useState({
-        almacen_id: '',
-        tipo_merma: '' as TipoMerma | '',
-        motivo: '',
-        observaciones: ''
-    });
+interface StockApi {
+    producto_id: number;
+    producto_nombre: string;
+    producto_sku?: string;
+    producto_codigo_barra?: string;
+    unidad_medida_nombre?: string;
+    cantidad_disponible?: number;
+    cantidad?: number;
+    precio_costo?: number;
+    precio_venta?: number | string;
+    detalles_lotes?: { id: number; lote: string | null; fecha_vencimiento: string | null; cantidad_disponible?: number; cantidad?: number }[];
+}
 
-    const [productos, setProductos] = useState<ProductoMermaForm[]>([]);
-    const [busquedaProducto, setBusquedaProducto] = useState('');
-    const [productosDisponibles, setProductosDisponibles] = useState<any[]>([]);
-    const [cargandoProductos, setCargandoProductos] = useState(false);
+const NUM = 'font-mono tabular-nums tracking-tight';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-white/[0.07] dark:bg-[#10151c]';
+const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const CAMPO =
+    'h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100 dark:focus:ring-white/10';
+const CAMPO_ERROR = 'border-rose-400 dark:border-rose-500/60';
+
+const bs = (n: number) => `Bs ${n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cant = (n: number) => Number(n || 0).toLocaleString('es-BO', { maximumFractionDigits: 2 });
+const num = (v: string) => {
+    const n = parseFloat(v.replace(',', '.'));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+export default function RegistrarMerma() {
+    const { almacenes = [], tipos = [], motivos_frecuentes: motivosFrecuentes = [] } = usePage<PageProps>().props;
+
+    const [almacenId, setAlmacenId] = useState(almacenes.length === 1 ? String(almacenes[0].id) : '');
+    const [tipo, setTipo] = useState('');
+    const [motivo, setMotivo] = useState('');
+    const [observaciones, setObservaciones] = useState('');
+    const [lineas, setLineas] = useState<Linea[]>([]);
+
+    const [termino, setTermino] = useState('');
+    const [resultados, setResultados] = useState<ResultadoBusqueda[]>([]);
+    const [buscando, setBuscando] = useState(false);
+    const [abierto, setAbierto] = useState(false);
+    const busquedaRef = useRef<HTMLInputElement>(null);
+    const cantidadRefs = useRef<Record<number, HTMLInputElement | null>>({});
+
+    const [intentado, setIntentado] = useState(false);
     const [guardando, setGuardando] = useState(false);
-    const [mostrarModalImpresion, setMostrarModalImpresion] = useState(false);
-    const [mermaParaImprimir, setMermaParaImprimir] = useState<any | null>(null);
+    const [errorGeneral, setErrorGeneral] = useState('');
+    const [guardada, setGuardada] = useState<{ id: number; numero: string } | null>(null);
 
-    const breadcrumbs = [
-        {
-            title: 'Inventario',
-            href: '/inventario',
-        },
-        {
-            title: 'Mermas',
-            href: '/inventario/mermas',
-        },
-        {
-            title: 'Registrar Merma',
-            href: '/inventario/mermas/registrar',
-        },
-    ];
-
-    const buscarProductos = useCallback(async (termino: string) => {
-        if (!termino.trim() || !formData.almacen_id) {
-            setProductosDisponibles([]);
+    // Búsqueda con espera (300 ms) en el almacén elegido
+    useEffect(() => {
+        const t = termino.trim();
+        if (!almacenId || t.length < 2) {
+            setResultados([]);
             return;
         }
-
-        setCargandoProductos(true);
-        try {
-            const params = new URLSearchParams();
-            params.append('busqueda', termino);
-            params.append('almacen_id', formData.almacen_id);
-            params.append('rango_stock', 'todos');
-            params.append('ordenamiento', 'producto');
-
-            console.log('📤 [MERMAS] Enviando búsqueda:', {
-                url: `/api/inventario/stock-filtrado?${params.toString()}`,
-                parametros: {
-                    busqueda: termino,
-                    almacen_id: formData.almacen_id,
-                    rango_stock: 'todos',
-                    ordenamiento: 'producto'
-                }
-            });
-
-            const response = await fetch(`/api/inventario/stock-filtrado?${params.toString()}`);
-            const data = await response.json();
-
-            console.log('📥 [MERMAS] Respuesta recibida:', data);
-
-            if (data.success && Array.isArray(data.data)) {
-                // ✅ Agregación automática de stocks sin considerar lotes
-                const productosFormatados = data.data.map((stock: any) => ({
-                    id: stock.producto_id,
-                    nombre: stock.producto_nombre,
-                    codigo: stock.producto_codigo_barra || stock.producto_sku || stock.producto_codigo,
-                    stock_actual: stock.cantidad,
-                    precio_venta: stock.precio_venta || 0,
-                    es_fraccionado: stock.es_fraccionado || false,
-                    unidad_medida_nombre: stock.unidad_medida_nombre || 'Unidades'
-                }));
-
-                console.log('✅ [MERMAS] Productos encontrados:', productosFormatados);
-
-                // Si hay un solo resultado, agregarlo automáticamente
-                if (productosFormatados.length === 1) {
-                    const producto = productosFormatados[0];
-                    console.log('🎯 [MERMAS] Un solo resultado encontrado, cargando lotes...');
-                    obtenerYAgregarProducto(producto);
-                } else {
-                    setProductosDisponibles(productosFormatados);
-                }
-            } else {
-                console.warn('⚠️ [MERMAS] No se encontraron resultados o error en respuesta:', data.message);
-                setProductosDisponibles([]);
+        const ctrl = new AbortController();
+        const id = setTimeout(async () => {
+            setBuscando(true);
+            try {
+                const { data } = await axios.get('/api/inventario/stock-filtrado', {
+                    params: { busqueda: t, almacen_id: almacenId, rango_stock: 'todos', ordenamiento: 'producto' },
+                    signal: ctrl.signal,
+                });
+                const filas: StockApi[] = Array.isArray(data?.data) ? data.data : [];
+                setResultados(
+                    filas.slice(0, 12).map((s) => ({
+                        producto_id: s.producto_id,
+                        nombre: s.producto_nombre,
+                        sku: s.producto_sku || s.producto_codigo_barra || '',
+                        unidad: s.unidad_medida_nombre || 'Unidades',
+                        disponible: Number(s.cantidad_disponible ?? s.cantidad ?? 0),
+                        costo: Number(s.precio_costo ?? 0),
+                        lotes: (s.detalles_lotes ?? [])
+                            .map((l) => ({
+                                id: l.id,
+                                lote: l.lote,
+                                fecha_vencimiento: l.fecha_vencimiento,
+                                cantidad_disponible: Number(l.cantidad_disponible ?? l.cantidad ?? 0),
+                            }))
+                            .filter((l) => l.cantidad_disponible > 0),
+                    })),
+                );
+                setAbierto(true);
+            } catch (e) {
+                if (!axios.isCancel(e)) setResultados([]);
+            } finally {
+                setBuscando(false);
             }
-        } catch (error) {
-            console.error('❌ [MERMAS] Error al buscar productos:', error);
-            setProductosDisponibles([]);
-        } finally {
-            setCargandoProductos(false);
+        }, 300);
+        return () => {
+            clearTimeout(id);
+            ctrl.abort();
+        };
+    }, [termino, almacenId]);
+
+    const agregar = (r: ResultadoBusqueda) => {
+        if (r.disponible <= 0) return;
+        if (lineas.some((l) => l.producto_id === r.producto_id)) {
+            toast('Ese producto ya está en la lista');
+            setTimeout(() => cantidadRefs.current[r.producto_id]?.focus(), 0);
+        } else {
+            setLineas((prev) => [
+                ...prev,
+                {
+                    producto_id: r.producto_id,
+                    nombre: r.nombre,
+                    sku: r.sku,
+                    unidad: r.unidad,
+                    disponible: r.disponible,
+                    lotes: r.lotes,
+                    stock_producto_id: '',
+                    cantidad: '1',
+                    costo: r.costo ? String(r.costo) : '',
+                },
+            ]);
+            setTimeout(() => cantidadRefs.current[r.producto_id]?.select(), 0);
         }
-    }, [formData.almacen_id]);
-
-    const obtenerLotesProducto = async (productoId: number): Promise<Lote[]> => {
-        try {
-            const response = await fetch(`/api/inventario/lotes?producto_id=${productoId}&almacen_id=${formData.almacen_id}`);
-            const data = await response.json();
-
-            console.log('📥 [MERMAS] Lotes obtenidos:', data);
-
-            if (data.success && Array.isArray(data.data)) {
-                return data.data.map((lote: any) => ({
-                    id: lote.id,
-                    numero: lote.numero,
-                    fecha_vencimiento: lote.fecha_vencimiento,
-                    cantidad_disponible: lote.cantidad || 0
-                }));
-            }
-            return [];
-        } catch (error) {
-            console.error('❌ [MERMAS] Error al obtener lotes:', error);
-            return [];
-        }
+        setTermino('');
+        setResultados([]);
+        setAbierto(false);
     };
 
-    const obtenerYAgregarProducto = async (producto: any) => {
-        const lotes = await obtenerLotesProducto(producto.id);
-        agregarProducto(producto, lotes);
+    const actualizar = (id: number, cambios: Partial<Linea>) =>
+        setLineas((prev) => prev.map((l) => (l.producto_id === id ? { ...l, ...cambios } : l)));
+    const quitar = (id: number) => setLineas((prev) => prev.filter((l) => l.producto_id !== id));
+
+    const disponibleDe = (l: Linea) => {
+        if (!l.stock_producto_id) return l.disponible;
+        return l.lotes.find((x) => String(x.id) === l.stock_producto_id)?.cantidad_disponible ?? l.disponible;
+    };
+    const errorCantidad = (l: Linea) => {
+        const c = num(l.cantidad);
+        if (c <= 0) return intentado ? 'Ingresa la cantidad' : '';
+        if (c > disponibleDe(l)) return `Solo hay ${cant(disponibleDe(l))} disponibles`;
+        return '';
     };
 
-    const agregarProducto = (producto: any, lotes: Lote[] = []) => {
-        const productoExistente = productos.find(p => p.producto_id === producto.id);
-        if (productoExistente) {
-            NotificationService.error('Este producto ya está agregado');
+    const totales = useMemo(
+        () => ({
+            unidades: lineas.reduce((s, l) => s + num(l.cantidad), 0),
+            costo: lineas.reduce((s, l) => s + num(l.cantidad) * num(l.costo), 0),
+        }),
+        [lineas],
+    );
+
+    const faltantes = [
+        !almacenId && 'el almacén',
+        !tipo && 'el tipo',
+        !motivo.trim() && 'el motivo',
+        lineas.length === 0 && 'al menos un producto',
+    ].filter(Boolean) as string[];
+    const valido = faltantes.length === 0 && lineas.every((l) => !errorCantidad(l) && num(l.cantidad) > 0);
+
+    const cambiarAlmacen = (v: string) => {
+        if (lineas.length && !window.confirm('Al cambiar de almacén se quitan los productos agregados. ¿Continuar?')) return;
+        setAlmacenId(v);
+        setLineas([]);
+        setTermino('');
+    };
+
+    const registrar = async (ev: FormEvent) => {
+        ev.preventDefault();
+        setIntentado(true);
+        setErrorGeneral('');
+        if (!valido || guardando) {
+            toast.error(faltantes.length ? `Falta ${faltantes.join(', ')}` : 'Revisa las cantidades marcadas');
             return;
         }
-
-        console.log('✅ [MERMAS] Agregando producto:', {
-            producto: producto.nombre,
-            stock_actual: producto.stock_actual,
-            lotes: lotes.length
-        });
-
-        const loteInicial = lotes.length > 0 ? lotes[0] : undefined;
-
-        setProductos(prev => [...prev, {
-            producto_id: producto.id,
-            nombre: producto.nombre,
-            codigo: producto.codigo,
-            stock_actual: producto.stock_actual,
-            cantidad: 1,
-            costo_unitario: producto.precio_venta || 0,
-            observaciones: '',
-            stock_producto_id: loteInicial?.id,
-            lote_numero: loteInicial?.numero,
-            lote_cantidad_disponible: loteInicial?.cantidad_disponible,
-            lotes: lotes
-        }]);
-
-        setBusquedaProducto('');
-        setProductosDisponibles([]);
-    };
-
-    const eliminarProducto = (index: number) => {
-        setProductos(prev => prev.filter((_, i) => i !== index));
-    };
-
-    const actualizarProducto = (index: number, campo: keyof ProductoMermaForm, valor: string | number) => {
-        setProductos(prev => prev.map((producto, i) =>
-            i === index ? { ...producto, [campo]: valor } : producto
-        ));
-    };
-
-    const validarFormulario = (): boolean => {
-        if (!formData.almacen_id) {
-            NotificationService.error('Debe seleccionar un almacén');
-            return false;
-        }
-
-        if (!formData.tipo_merma) {
-            NotificationService.error('Debe seleccionar el tipo de merma');
-            return false;
-        }
-
-        if (!formData.motivo.trim()) {
-            NotificationService.error('Debe especificar el motivo de la merma');
-            return false;
-        }
-
-        if (productos.length === 0) {
-            NotificationService.error('Debe agregar al menos un producto');
-            return false;
-        }
-
-        for (const producto of productos) {
-            if (producto.cantidad <= 0) {
-                NotificationService.error(`La cantidad del producto ${producto.nombre} debe ser mayor a 0`);
-                return false;
-            }
-
-            if (producto.lotes && producto.lotes.length > 0 && !producto.stock_producto_id) {
-                NotificationService.error(`Debe seleccionar un lote para el producto ${producto.nombre}`);
-                return false;
-            }
-        }
-
-        return true;
-    };
-
-    const registrarMerma = async () => {
-        if (!validarFormulario()) return;
-
         setGuardando(true);
         try {
-            const response = await fetch('/inventario/mermas/registrar', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                },
-                body: JSON.stringify({
-                    ...formData,
-                    productos: productos.map((item) => ({
-                        producto_id: item.producto_id,
-                        stock_producto_id: item.stock_producto_id,
-                        cantidad: item.cantidad,
-                        costo_unitario: item.costo_unitario,
-                        observaciones: item.observaciones
-                    }))
-                }),
+            const { data } = await axios.post('/inventario/mermas/registrar', {
+                almacen_id: Number(almacenId),
+                tipo_merma: tipo,
+                motivo: motivo.trim(),
+                observaciones: observaciones.trim() || null,
+                productos: lineas.map((l) => ({
+                    producto_id: l.producto_id,
+                    stock_producto_id: l.stock_producto_id ? Number(l.stock_producto_id) : null,
+                    cantidad: num(l.cantidad),
+                    costo_unitario: num(l.costo),
+                })),
             });
-
-            const result = await response.json();
-
-            console.log('📤 [Registrar Merma] Respuesta recibida:', result);
-
-            if (result.success && result.data) {
-                NotificationService.success('Merma registrada exitosamente');
-                // Capture merma data and open modal for printing
-                // Backend returns: { merma_inventario_id, numero_merma, movimientos, costo_total, cantidad_productos }
-                const mermaData = {
-                    id: result.data.merma_inventario_id,
-                    numero: result.data.numero_merma,
-                    fecha: new Date().toISOString(),
-                    ...result.data
-                };
-
-                console.log('✅ [Registrar Merma] Merma creada con ID:', mermaData.id, 'Número:', mermaData.numero);
-                setMermaParaImprimir(mermaData);
-                setMostrarModalImpresion(true);
+            if (data?.success && data.data) {
+                toast.success(`Merma ${data.data.numero_merma} registrada`);
+                setGuardada({ id: data.data.merma_inventario_id, numero: data.data.numero_merma });
             } else {
-                NotificationService.error(result.message || 'Error al registrar merma');
+                setErrorGeneral(data?.message || 'No se pudo registrar la merma');
             }
-        } catch {
-            NotificationService.error('Error al procesar la solicitud');
+        } catch (err: unknown) {
+            const resp = axios.isAxiosError(err) ? err.response : undefined;
+            const errores = resp?.data?.errors as Record<string, string[]> | undefined;
+            const msg = (errores && Object.values(errores)[0]?.[0]) || resp?.data?.message || 'Error al registrar la merma';
+            setErrorGeneral(msg);
+            toast.error(msg);
         } finally {
             setGuardando(false);
         }
     };
 
-    const calcularTotalCosto = () => {
-        return productos.reduce((total, producto) => {
-            const costo = (producto.costo_unitario || 0) * producto.cantidad;
-            return total + costo;
-        }, 0);
-    };
-
-    if (!can('inventario.mermas.registrar')) {
-        return (
-            <AppLayout breadcrumbs={breadcrumbs}>
-                <Head title="Acceso Denegado" />
-                <div className="text-center py-8">
-                    <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                        Acceso Denegado
-                    </h3>
-                    <p className="text-gray-500 dark:text-gray-400 mt-2">
-                        No tienes permisos para registrar mermas.
-                    </p>
-                </div>
-            </AppLayout>
-        );
-    }
+    const tipoSel = tipos.find((t) => t.clave === tipo);
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Registrar Merma" />
+        <AppLayout
+            breadcrumbs={[
+                { title: 'Inventario', href: '/inventario' },
+                { title: 'Mermas', href: '/inventario/mermas' },
+                { title: 'Registrar', href: '/inventario/mermas/registrar' },
+            ]}
+        >
+            <Head title="Registrar merma" />
 
-            <TipoMermaCrudModal open={openTipoModal} onOpenChange={setOpenTipoModal} />
-            <EstadoMermaCrudModal open={openEstadoModal} onOpenChange={setOpenEstadoModal} />
-
-            <div className="flex flex-col gap-6 p-4">
-                {/* Header */}
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                    <div>
-                        <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-                            Registrar Merma
-                        </h2>
-                        <p className="text-sm text-gray-700 dark:text-gray-300">
-                            Registrar productos perdidos, dañados o vencidos
-                        </p>
+            <form
+                onSubmit={registrar}
+                // Enter en un campo no registra (descuenta stock): solo el botón
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault();
+                }}
+                className="mx-auto w-full max-w-6xl space-y-3 p-3 sm:p-4"
+            >
+                {/* Cabecera */}
+                <div className={`${CARD} flex flex-wrap items-center gap-3 p-4`}>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400">
+                        <PackageX className="h-5 w-5" />
                     </div>
-                    <div className="flex items-center gap-3">
-                        <Button
-                            variant="outline"
-                            onClick={() => router.visit('/inventario/mermas')}
-                        >
-                            <X className="w-4 h-4" />
-                            <span className="ml-2">Cancelar</span>
-                        </Button>
-                        <Button
-                            onClick={registrarMerma}
-                            disabled={guardando}
-                        >
-                            <Save className="w-4 h-4" />
-                            <span className="ml-2">
-                                {guardando ? 'Registrando...' : 'Registrar Merma'}
-                            </span>
-                        </Button>
+                    <div className="min-w-0 flex-1">
+                        <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Registrar merma</h1>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">Productos dañados, vencidos o perdidos que salen del stock</p>
                     </div>
-                </div>
-                <div className="flex gap-2 mb-2">
-                    <Button type="button" variant="secondary" onClick={() => setOpenTipoModal(true)}>
-                        Gestionar Tipos de Merma
-                    </Button>
-                    <Button type="button" variant="secondary" onClick={() => setOpenEstadoModal(true)}>
-                        Gestionar Estados de Merma
-                    </Button>
+                    <Link
+                        href="/inventario/mermas"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-white/[0.04]"
+                    >
+                        <ArrowLeft className="h-4 w-4" /> Volver
+                    </Link>
                 </div>
 
-                {/* Formulario Principal */}
-                    <div className="space-y-6">
-                        
-                        {/* Información General */}
-                        <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                                Información General
-                            </h3>
+                {errorGeneral && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800 dark:border-rose-500/20 dark:bg-rose-500/[0.07] dark:text-rose-300">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{errorGeneral}</span>
+                    </div>
+                )}
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div>
-                                    <Label htmlFor="almacen">Almacén *</Label>
-                                    <select
-                                        id="almacen"
-                                        value={formData.almacen_id}
-                                        onChange={(e) => {
-                                            setFormData(prev => ({
-                                                ...prev,
-                                                almacen_id: e.target.value
-                                            }));
-                                            // Limpiar productos cuando cambie el almacén
-                                            setProductos([]);
-                                            setBusquedaProducto('');
-                                            setProductosDisponibles([]);
-                                        }}
-                                        className="flex h-9 w-full rounded-md border border-input bg-white dark:bg-gray-900 text-gray-900 dark:text-white px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700"
-                                    >
-                                        <option value="">Seleccionar almacén</option>
-                                        {almacenes.map(almacen => (
-                                            <option key={almacen.id} value={almacen.id}>
-                                                {almacen.nombre}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <Label htmlFor="tipo_merma">Tipo de Merma *</Label>
-                                    <select
-                                        id="tipo_merma"
-                                        value={formData.tipo_merma}
-                                        onChange={(e) => setFormData(prev => ({
-                                            ...prev,
-                                            tipo_merma: e.target.value as TipoMerma
-                                        }))}
-                                        className="flex h-9 w-full rounded-md border border-input bg-white dark:bg-gray-900 text-gray-900 dark:text-white px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700"
-                                    >
-                                        <option value="">Seleccionar tipo</option>
-                                        {tipos.map(tipo => (
-                                            <option key={tipo.clave} value={tipo.clave}>
-                                                {tipo.label} - {tipo.descripcion}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div className="md:col-span-2">
-                                    <Label htmlFor="motivo">Motivo Específico *</Label>
-                                    <Input
-                                        id="motivo"
-                                        type="text"
-                                        value={formData.motivo}
-                                        onChange={(e) => setFormData(prev => ({
-                                            ...prev,
-                                            motivo: e.target.value
-                                        }))}
-                                        placeholder="Describe el motivo específico de la merma..."
-                                    />
-                                </div>
-
-                                <div className="md:col-span-2">
-                                    <Label htmlFor="observaciones">Observaciones</Label>
-                                    <textarea
-                                        id="observaciones"
-                                        value={formData.observaciones}
-                                        onChange={(e) => setFormData(prev => ({
-                                            ...prev,
-                                            observaciones: e.target.value
-                                        }))}
-                                        rows={3}
-                                        className="flex w-full rounded-md border border-input bg-white dark:bg-gray-900 text-gray-900 dark:text-white px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700"
-                                        placeholder="Observaciones adicionales..."
-                                    />
-                                </div>
+                <div className="grid gap-3 lg:grid-cols-[1fr_300px]">
+                    <div className="space-y-3">
+                        {/* Datos */}
+                        <div className={`${CARD} grid gap-3 p-4 sm:grid-cols-2`}>
+                            <div>
+                                <label htmlFor="almacen" className={EYEBROW}>
+                                    Almacén
+                                </label>
+                                <select
+                                    id="almacen"
+                                    value={almacenId}
+                                    onChange={(e) => cambiarAlmacen(e.target.value)}
+                                    className={`${CAMPO} mt-1.5 ${intentado && !almacenId ? CAMPO_ERROR : ''}`}
+                                >
+                                    <option value="">Elige el almacén…</option>
+                                    {almacenes.map((a) => (
+                                        <option key={a.id} value={a.id}>
+                                            {a.nombre}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
-
-                            {formData.tipo_merma && tipos.find(t => t.clave === formData.tipo_merma)?.requiere_aprobacion && (
-                                <div className="mt-4 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-                                    <div className="flex items-center">
-                                        <AlertTriangle className="w-5 h-5 text-yellow-600 dark:text-yellow-400 mr-2" />
-                                        <p className="text-sm text-yellow-800 dark:text-yellow-200">
-                                            <strong>Nota:</strong> Este tipo de merma requiere aprobación del supervisor.
-                                        </p>
+                            <div>
+                                <label htmlFor="tipo" className={EYEBROW}>
+                                    Tipo de merma
+                                </label>
+                                <select
+                                    id="tipo"
+                                    value={tipo}
+                                    onChange={(e) => setTipo(e.target.value)}
+                                    className={`${CAMPO} mt-1.5 ${intentado && !tipo ? CAMPO_ERROR : ''}`}
+                                >
+                                    <option value="">Elige el tipo…</option>
+                                    {tipos.map((t) => (
+                                        <option key={t.clave} value={t.clave}>
+                                            {t.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                {tipoSel?.descripcion && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tipoSel.descripcion}</p>}
+                            </div>
+                            <div className="sm:col-span-2">
+                                <label htmlFor="motivo" className={EYEBROW}>
+                                    Motivo
+                                </label>
+                                <input
+                                    id="motivo"
+                                    value={motivo}
+                                    onChange={(e) => setMotivo(e.target.value)}
+                                    maxLength={500}
+                                    placeholder="Ej.: botellas pinchadas al descargar"
+                                    className={`${CAMPO} mt-1.5 ${intentado && !motivo.trim() ? CAMPO_ERROR : ''}`}
+                                />
+                                {motivosFrecuentes.length > 0 && (
+                                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                        <span className="text-[11px] text-slate-400">Frecuentes:</span>
+                                        {motivosFrecuentes.map((m) => (
+                                            <button
+                                                key={m}
+                                                type="button"
+                                                onClick={() => setMotivo(m)}
+                                                className="rounded-md border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-600 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 dark:border-white/[0.1] dark:text-slate-300 dark:hover:border-orange-500/40 dark:hover:bg-orange-500/10 dark:hover:text-orange-300"
+                                            >
+                                                {m}
+                                            </button>
+                                        ))}
                                     </div>
-                                </div>
-                            )}
+                                )}
+                            </div>
+                            <div className="sm:col-span-2">
+                                <label htmlFor="obs" className={EYEBROW}>
+                                    Observaciones <span className="tracking-normal normal-case">(opcional)</span>
+                                </label>
+                                <textarea
+                                    id="obs"
+                                    value={observaciones}
+                                    onChange={(e) => setObservaciones(e.target.value)}
+                                    rows={2}
+                                    maxLength={1000}
+                                    className={`${CAMPO} mt-1.5 h-auto py-2`}
+                                />
+                            </div>
                         </div>
 
                         {/* Productos */}
-                        <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                                Productos con Merma
-                            </h3>
-
-                            {/* Búsqueda de productos */}
-                            {formData.almacen_id && (
-                                <div className="mb-6">
-                                    <Label htmlFor="busqueda-producto">Buscar producto para agregar</Label>
-                                    <div className="flex gap-2">
-                                        <div className="relative flex-1">
-                                            <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400 dark:text-gray-500" />
-                                            <Input
-                                                id="busqueda-producto"
-                                                type="text"
-                                                placeholder="Buscar por nombre, SKU o código..."
-                                                value={busquedaProducto}
-                                                onChange={(e) => setBusquedaProducto(e.target.value)}
-                                                onKeyPress={(e) => {
-                                                    if (e.key === 'Enter') {
-                                                        buscarProductos(busquedaProducto);
-                                                    }
-                                                }}
-                                                className="pl-10 dark:bg-gray-900 dark:text-white dark:border-gray-700"
-                                            />
-                                        </div>
-                                        <Button
-                                            type="button"
-                                            onClick={() => buscarProductos(busquedaProducto)}
-                                            disabled={cargandoProductos || !busquedaProducto.trim()}
-                                        >
-                                            {cargandoProductos ? 'Buscando...' : 'Buscar'}
-                                        </Button>
-                                    </div>
-
-                                    {/* Resultados de búsqueda */}
-                                    {productosDisponibles.length > 0 && (
-                                        <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                                            {productosDisponibles.map((producto) => (
-                                                <button
-                                                    key={producto.id}
-                                                    onClick={() => obtenerYAgregarProducto(producto)}
-                                                    className="w-full px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700 border-b border-gray-100 dark:border-gray-700 last:border-b-0"
-                                                >
-                                                    <div className="font-medium text-gray-900 dark:text-gray-100">
-                                                        {producto.nombre}
-                                                    </div>
-                                                    <div className="text-sm text-gray-500 dark:text-gray-400">
-                                                        Código: {producto.codigo} | Stock: {producto.stock_actual || 0}
-                                                    </div>
-                                                </button>
-                                            ))}
-                                        </div>
+                        <div className={`${CARD} overflow-visible`}>
+                            <div className="border-b border-slate-100 p-4 dark:border-white/[0.06]">
+                                <span className={EYEBROW}>
+                                    Productos · {lineas.length} {lineas.length === 1 ? 'producto' : 'productos'}
+                                </span>
+                                <div className="relative mt-1.5">
+                                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                    <input
+                                        ref={busquedaRef}
+                                        value={termino}
+                                        onChange={(e) => setTermino(e.target.value)}
+                                        onFocus={() => resultados.length && setAbierto(true)}
+                                        onBlur={() => setTimeout(() => setAbierto(false), 150)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                const primero = resultados.find((r) => r.disponible > 0);
+                                                if (primero) agregar(primero);
+                                            }
+                                            if (e.key === 'Escape') setAbierto(false);
+                                        }}
+                                        disabled={!almacenId}
+                                        placeholder={almacenId ? 'Buscar producto por nombre, SKU o código de barras…' : 'Primero elige el almacén'}
+                                        className={`${CAMPO} pl-8 disabled:opacity-60`}
+                                    />
+                                    {buscando && (
+                                        <Loader2 className="absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />
                                     )}
 
-                                    {cargandoProductos && (
-                                        <div className="text-center py-2 text-sm text-gray-500 dark:text-gray-400">
-                                            Buscando productos...
+                                    {abierto && termino.trim().length >= 2 && !buscando && (
+                                        <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg dark:border-white/[0.1] dark:bg-[#141a22]">
+                                            {resultados.length === 0 ? (
+                                                <p className="px-3 py-3 text-sm text-slate-500">Sin resultados para “{termino.trim()}”.</p>
+                                            ) : (
+                                                resultados.map((r) => {
+                                                    const sinStock = r.disponible <= 0;
+                                                    return (
+                                                        <button
+                                                            key={r.producto_id}
+                                                            type="button"
+                                                            disabled={sinStock}
+                                                            onMouseDown={(e) => e.preventDefault()}
+                                                            onClick={() => agregar(r)}
+                                                            className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 text-left last:border-0 hover:bg-orange-50/60 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent dark:border-white/[0.05] dark:hover:bg-orange-500/[0.07]"
+                                                        >
+                                                            <span className="min-w-0">
+                                                                <span className="block truncate text-sm text-slate-800 dark:text-slate-100">
+                                                                    {r.nombre}
+                                                                </span>
+                                                                <span className="text-[11px] text-slate-400">
+                                                                    {r.sku || 'sin SKU'} · costo {bs(r.costo)}
+                                                                </span>
+                                                            </span>
+                                                            <span
+                                                                className={`${NUM} shrink-0 text-xs ${sinStock ? 'text-rose-500' : 'text-slate-600 dark:text-slate-300'}`}
+                                                            >
+                                                                {sinStock ? 'sin stock' : `${cant(r.disponible)} ${r.unidad}`}
+                                                            </span>
+                                                        </button>
+                                                    );
+                                                })
+                                            )}
                                         </div>
                                     )}
                                 </div>
-                            )}
+                            </div>
 
-
-                            {!formData.almacen_id && (
-                                <div className="text-center py-8">
-                                    <Package className="w-12 h-12 mx-auto mb-4 text-gray-400" />
-                                    <p className="text-gray-500 dark:text-gray-400">
-                                        Selecciona un almacén para buscar productos
-                                    </p>
-                                </div>
-                            )}
-
-                            {/* Lista de productos agregados */}
-                            {productos.length === 0 && formData.almacen_id ? (
-                                <div className="text-center py-8">
-                                    <Package className="w-12 h-12 mx-auto mb-4 text-gray-400" />
-                                    <p className="text-gray-500 dark:text-gray-400">
-                                        No hay productos agregados
-                                    </p>
-                                    <p className="text-sm text-gray-400 dark:text-gray-500">
-                                        Usa el buscador para agregar productos con merma
-                                    </p>
+                            {lineas.length === 0 ? (
+                                <div
+                                    className={`px-4 py-10 text-center text-sm ${intentado ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}
+                                >
+                                    {almacenId ? 'Busca y agrega los productos que se dan de baja.' : 'Elige el almacén para buscar productos.'}
                                 </div>
                             ) : (
-                                <div className="space-y-4">
-                                    {productos.map((producto, index) => (
-                                        <div
-                                            key={index}
-                                            className="flex items-center gap-4 p-4 border border-gray-200 dark:border-gray-700 rounded-lg"
-                                        >
-                                            <div className="flex-1">
-                                                <h4 className="font-medium text-gray-900 dark:text-gray-100">
-                                                    {producto.nombre}
-                                                </h4>
-                                                <p className="text-sm text-gray-500 dark:text-gray-400">
-                                                    Código: {producto.codigo}
-                                                </p>
-                                                {producto.lote_numero && (
-                                                    <p className="text-sm text-blue-600 dark:text-blue-400 font-medium">
-                                                        Lote: {producto.lote_numero}
-                                                    </p>
-                                                )}
-                                                <div className="mt-2 flex gap-3 text-sm">
-                                                    <span className="px-2 py-1 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 rounded">
-                                                        📦 Stock Total: {producto.stock_actual}
-                                                    </span>
-                                                    {producto.stock_producto_id && producto.lote_cantidad_disponible !== undefined && (
-                                                        <span className="px-2 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 rounded">
-                                                            🎯 Disponible en lote: {producto.lote_cantidad_disponible}
+                                <div className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                    {lineas.map((l) => {
+                                        const err = errorCantidad(l);
+                                        const subtotal = num(l.cantidad) * num(l.costo);
+                                        return (
+                                            <div
+                                                key={l.producto_id}
+                                                className="grid grid-cols-2 gap-2 px-4 py-2.5 sm:grid-cols-[1fr_150px_100px_110px_100px_36px] sm:items-start"
+                                            >
+                                                <div className="col-span-2 min-w-0 sm:col-span-1">
+                                                    <div className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{l.nombre}</div>
+                                                    <div className="text-[11px] text-slate-400">
+                                                        {l.sku || 'sin SKU'} · disponible{' '}
+                                                        <span className={NUM}>
+                                                            {cant(disponibleDe(l))} {l.unidad}
                                                         </span>
-                                                    )}
+                                                    </div>
                                                 </div>
-                                            </div>
-
-                                            <div className="flex items-center gap-3">
-                                                {producto.lotes && producto.lotes.length > 0 && (
-                                                    <div>
-                                                        <Label className="text-xs">Lote *</Label>
+                                                <div>
+                                                    {l.lotes.length > 1 ? (
                                                         <select
-                                                            value={producto.stock_producto_id || ''}
-                                                            onChange={(e) => {
-                                                                const stockProductoId = parseInt(e.target.value);
-                                                                const lote = producto.lotes.find((l: Lote) => l.id === stockProductoId);
-                                                                if (lote) {
-                                                                    actualizarProducto(index, 'stock_producto_id', stockProductoId);
-                                                                    actualizarProducto(index, 'lote_numero', lote.numero);
-                                                                    actualizarProducto(index, 'lote_cantidad_disponible', lote.cantidad_disponible);
-                                                                }
-                                                            }}
-                                                            className="flex h-9 rounded-md border border-input bg-white dark:bg-gray-900 text-gray-900 dark:text-white px-2 py-1 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring dark:border-gray-700"
+                                                            aria-label="Lote"
+                                                            value={l.stock_producto_id}
+                                                            onChange={(e) => actualizar(l.producto_id, { stock_producto_id: e.target.value })}
+                                                            className={CAMPO}
                                                         >
-                                                            <option value="">Seleccionar lote</option>
-                                                            {producto.lotes.map((lote: Lote) => (
-                                                                <option key={lote.id} value={lote.id}>
-                                                                    {lote.numero}
-                                                                    {lote.fecha_vencimiento && ` (Vence: ${new Date(lote.fecha_vencimiento).toLocaleDateString('es-BO')})`}
+                                                            <option value="">Automático (más antiguo)</option>
+                                                            {l.lotes.map((x) => (
+                                                                <option key={x.id} value={x.id}>
+                                                                    {x.lote || `Stock #${x.id}`} · {cant(x.cantidad_disponible)}
+                                                                    {x.fecha_vencimiento
+                                                                        ? ` · vence ${new Date(x.fecha_vencimiento).toLocaleDateString('es-BO')}`
+                                                                        : ''}
                                                                 </option>
                                                             ))}
                                                         </select>
-                                                    </div>
-                                                )}
-
-                                                <div>
-                                                    <Label className="text-xs">Cantidad *</Label>
-                                                    <div className="flex items-center gap-2">
-                                                        <Input
-                                                            type="number"
-                                                            min="1"
-                                                            step="0.01"
-                                                            value={producto.cantidad}
-                                                            onChange={(e) => actualizarProducto(index, 'cantidad', parseFloat(e.target.value) || 0)}
-                                                            className="w-20 dark:bg-gray-900 dark:text-white dark:border-gray-700"
-                                                        />
-                                                        <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                                                            {(Number(producto.cantidad) || 0).toFixed(2)}
-                                                        </span>
-                                                    </div>
+                                                    ) : (
+                                                        <div className="flex h-9 items-center text-xs text-slate-400">Lote automático</div>
+                                                    )}
                                                 </div>
-
                                                 <div>
-                                                    <Label className="text-xs">Costo Unit.</Label>
-                                                    <div className="flex items-center gap-2">
-                                                        <Input
-                                                            type="number"
-                                                            min="0"
-                                                            step="0.01"
-                                                            value={producto.costo_unitario || ''}
-                                                            onChange={(e) => actualizarProducto(index, 'costo_unitario', parseFloat(e.target.value) || 0)}
-                                                            className="w-20 dark:bg-gray-900 dark:text-white dark:border-gray-700"
+                                                    <input
+                                                        ref={(el) => {
+                                                            cantidadRefs.current[l.producto_id] = el;
+                                                        }}
+                                                        aria-label="Cantidad"
+                                                        inputMode="decimal"
+                                                        value={l.cantidad}
+                                                        onChange={(e) => actualizar(l.producto_id, { cantidad: e.target.value })}
+                                                        onFocus={(e) => e.target.select()}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter') {
+                                                                e.preventDefault();
+                                                                busquedaRef.current?.focus();
+                                                            }
+                                                        }}
+                                                        className={`${CAMPO} ${NUM} text-right ${err ? CAMPO_ERROR : ''}`}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <div className="relative">
+                                                        <span className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-[11px] text-slate-400">
+                                                            Bs
+                                                        </span>
+                                                        <input
+                                                            aria-label="Costo unitario"
+                                                            title="Costo unitario (precio de costo)"
+                                                            inputMode="decimal"
+                                                            value={l.costo}
+                                                            onChange={(e) => actualizar(l.producto_id, { costo: e.target.value })}
+                                                            onFocus={(e) => e.target.select()}
                                                             placeholder="0.00"
+                                                            className={`${CAMPO} ${NUM} pl-7 text-right`}
                                                         />
-                                                        <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                                                            {(Number(producto.costo_unitario) || 0).toFixed(2)}
-                                                        </span>
                                                     </div>
                                                 </div>
-
-                                                <div className="flex flex-col items-center justify-center">
-                                                    <Label className="text-xs">Subtotal</Label>
-                                                    <span className="text-sm font-semibold text-green-600 dark:text-green-400">
-                                                        {((Number(producto.cantidad) || 0) * (Number(producto.costo_unitario) || 0)).toFixed(2)}
+                                                <div className="flex h-9 items-center justify-between sm:justify-end">
+                                                    <span className="text-xs text-slate-500 sm:hidden">Subtotal</span>
+                                                    <span
+                                                        className={`${NUM} text-sm font-semibold ${subtotal > 0 ? 'text-orange-600 dark:text-orange-400' : 'text-slate-400'}`}
+                                                    >
+                                                        {bs(subtotal)}
                                                     </span>
                                                 </div>
-
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => eliminarProducto(index)}
-                                                    className="text-red-600 border-red-600 hover:bg-red-50 dark:text-red-400 dark:border-red-700 dark:hover:bg-red-900/20"
-                                                >
-                                                    <Trash2 className="w-4 h-4" />
-                                                </Button>
+                                                <div className="flex h-9 items-center justify-end">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => quitar(l.producto_id)}
+                                                        title="Quitar"
+                                                        className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </button>
+                                                </div>
+                                                {err && (
+                                                    <p className="col-span-2 -mt-1 text-xs text-rose-600 sm:col-span-6 dark:text-rose-400">{err}</p>
+                                                )}
                                             </div>
-                                        </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             )}
                         </div>
-
-                        <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                                Resumen de Merma
-                            </h3>
-
-                            <div className="space-y-3">
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-gray-600 dark:text-gray-400">Almacén:</span>
-                                    <span className="font-medium">
-                                        {formData.almacen_id
-                                            ? almacenes.find(a => a.id.toString() === formData.almacen_id)?.nombre
-                                            : 'No seleccionado'
-                                        }
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-gray-600 dark:text-gray-400">Tipo:</span>
-                                    <span className="font-medium">
-                                        {formData.tipo_merma
-                                            ? TIPOS_MERMA[formData.tipo_merma as TipoMerma]?.label
-                                            : 'No seleccionado'
-                                        }
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-gray-600 dark:text-gray-400">Total productos:</span>
-                                    <span className="font-medium">{productos.length}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-sm text-gray-600 dark:text-gray-400">Total unidades:</span>
-                                    <span className="font-medium text-lg">
-                                        {(productos.reduce((total, producto) => total + (Number(producto.cantidad) || 0), 0)).toFixed(2)}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between border-t pt-3">
-                                    <span className="text-sm text-gray-600 dark:text-gray-400">Costo estimado:</span>
-                                    <span className="font-medium text-lg">
-                                        {new Intl.NumberFormat('es-BO', {
-                                            style: 'currency',
-                                            currency: 'BOB'
-                                        }).format(calcularTotalCosto())}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
-                                <p className="text-xs text-gray-500 dark:text-gray-400">
-                                    * Los campos marcados son obligatorios
-                                </p>
-                            </div>
-                        </div>
                     </div>
-            </div>
 
-            {mostrarModalImpresion && mermaParaImprimir && (
+                    {/* Resumen */}
+                    <aside className={`${CARD} h-fit p-4 lg:sticky lg:top-4`}>
+                        <p className={EYEBROW}>Costo de la merma</p>
+                        <p className={`${NUM} mt-1 text-3xl font-semibold text-orange-600 dark:text-orange-400`}>{bs(totales.costo)}</p>
+                        <dl className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-sm dark:border-white/[0.06]">
+                            <div className="flex justify-between">
+                                <dt className="text-slate-600 dark:text-slate-300">Productos</dt>
+                                <dd className={`${NUM} font-medium text-slate-900 dark:text-slate-100`}>{lineas.length}</dd>
+                            </div>
+                            <div className="flex justify-between">
+                                <dt className="text-slate-600 dark:text-slate-300">Unidades</dt>
+                                <dd className={`${NUM} font-medium text-rose-600 dark:text-rose-400`}>{cant(totales.unidades)}</dd>
+                            </div>
+                            <div className="flex justify-between">
+                                <dt className="text-slate-600 dark:text-slate-300">Tipo</dt>
+                                <dd className="font-medium text-slate-900 dark:text-slate-100">{tipoSel?.label ?? '—'}</dd>
+                            </div>
+                        </dl>
+
+                        <button
+                            type="submit"
+                            disabled={guardando || !!guardada}
+                            className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-orange-600 text-sm font-medium text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageX className="h-4 w-4" />}
+                            {guardando ? 'Registrando…' : 'Registrar merma'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => router.visit('/inventario/mermas')}
+                            className="mt-2 h-9 w-full rounded-lg text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-white/[0.04]"
+                        >
+                            Cancelar
+                        </button>
+                        <p className="mt-2 flex gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            Al registrar, las cantidades se descuentan del stock de inmediato.
+                        </p>
+                        {intentado && faltantes.length > 0 && (
+                            <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">Falta {faltantes.join(', ')}.</p>
+                        )}
+                    </aside>
+                </div>
+            </form>
+
+            {guardada && (
                 <OutputSelectionModal
-                    isOpen={mostrarModalImpresion}
-                    onClose={() => {
-                        setMostrarModalImpresion(false);
-                        // Redirect to mermas list after closing modal
-                        router.visit('/inventario/mermas');
-                    }}
-                    documentoId={mermaParaImprimir.id}
+                    isOpen
+                    onClose={() => router.visit(`/inventario/mermas/${guardada.id}`)}
+                    documentoId={guardada.id}
                     tipoDocumento="merma"
-                    documentoInfo={{
-                        numero: mermaParaImprimir.numero,
-                        fecha: new Date(mermaParaImprimir.fecha).toLocaleDateString('es-ES'),
-                    }}
+                    documentoInfo={{ numero: guardada.numero, fecha: new Date().toLocaleDateString('es-BO'), monto: totales.costo }}
                 />
             )}
         </AppLayout>
     );
-};
-
-export default RegistrarMermaPage;
+}

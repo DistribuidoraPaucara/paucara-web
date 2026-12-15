@@ -1,5 +1,5 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
-import { Crosshair, ExternalLink, Loader2 } from 'lucide-react';
+import { Check, Copy, Crosshair, ExternalLink, Loader2, LocateFixed, MapPin, Navigation } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface UbicacionSeleccionada {
@@ -25,6 +25,10 @@ interface UbicacionMapModalProps {
     mostrarSelectLocalidad?: boolean;
     /** Solo muestra el punto (sin elegir ni guardar). */
     soloLectura?: boolean;
+    /** Texto que identifica el lugar en modo lectura (cliente, evento…). */
+    etiqueta?: string;
+    /** Nombre de la localidad, para mostrar en modo lectura. */
+    localidadNombre?: string;
 }
 
 const TILES = {
@@ -45,7 +49,8 @@ const documentoMapa = (editable: boolean) => `<!DOCTYPE html>
 <style>
   html,body{margin:0;padding:0;height:100%}
   #map{position:absolute;inset:0;${editable ? 'cursor:crosshair;' : ''}}
-  .pin{width:22px;height:22px;border-radius:50% 50% 50% 0;background:#0f172a;border:3px solid #fff;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .pin{width:24px;height:24px;border-radius:50% 50% 50% 0;background:#2563eb;border:3px solid #fff;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(37,99,235,.55)}
+  .pin::after{content:'';position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff}
 </style>
 </head><body>
 <div id="map"></div>
@@ -61,7 +66,7 @@ window.addEventListener('load', function () {
     capa = L.tileLayer(t.url, { attribution: t.attr, maxZoom: t.max }).addTo(map);
   }
   ponerCapa('osm');
-  var icono = L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [22, 22], iconAnchor: [11, 22] });
+  var icono = L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [24, 24], iconAnchor: [12, 24] });
   var marcador = null;
   function avisar(ll) {
     window.parent.postMessage({ fuente: 'mapa-selector', tipo: 'seleccion', lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) }, '*');
@@ -80,6 +85,7 @@ window.addEventListener('load', function () {
     if (m.fuente !== 'modal-selector') return;
     if (m.tipo === 'capa') ponerCapa(m.capa);
     if (m.tipo === 'marcar') { marcar(m.lat, m.lng); if (m.centrar) map.setView([m.lat, m.lng], Math.max(map.getZoom(), 16)); }
+    if (m.tipo === 'centrar' && marcador) map.setView(marcador.getLatLng(), Math.max(map.getZoom(), 16));
   });
 });
 </script>
@@ -94,6 +100,8 @@ export function UbicacionMapModal({
     localidadPreseleccionada,
     mostrarSelectLocalidad = false,
     soloLectura = false,
+    etiqueta,
+    localidadNombre,
 }: UbicacionMapModalProps) {
     const [tipoMapa, setTipoMapa] = useState<'osm' | 'satelite'>('osm');
     const [punto, setPunto] = useState<{ lat: number; lng: number } | null>(null);
@@ -101,6 +109,7 @@ export function UbicacionMapModal({
     const [direccion, setDireccion] = useState('');
     const [buscandoGps, setBuscandoGps] = useState(false);
     const [aviso, setAviso] = useState<{ tono: 'info' | 'error'; texto: string } | null>(null);
+    const [copiado, setCopiado] = useState(false);
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const puntoRef = useRef(punto);
     puntoRef.current = punto;
@@ -171,42 +180,77 @@ export function UbicacionMapModal({
 
     const guardar = () => {
         if (!punto) return setAviso({ tono: 'error', texto: 'Marca el punto en el mapa.' });
-        if (!localidad && !direccion.trim()) {
-            return setAviso({ tono: 'error', texto: mostrarSelectLocalidad ? 'Elige la localidad o escribe una referencia.' : 'Escribe una referencia de la dirección.' });
-        }
-        onSelect({ latitud: punto.lat, longitud: punto.lng, localidad_id: localidad, direccion: direccion.trim() || undefined, es_ubicacion_manual: true });
+        // El servidor rechaza una ubicación manual sin localidad ("Ubicación manual requiere localidad_id")
+        if (mostrarSelectLocalidad && !localidad) return setAviso({ tono: 'error', texto: 'Elige la localidad del punto.' });
+        if (!mostrarSelectLocalidad && !direccion.trim()) return setAviso({ tono: 'error', texto: 'Escribe una referencia de la dirección.' });
+        onSelect({
+            latitud: punto.lat,
+            longitud: punto.lng,
+            localidad_id: localidad,
+            direccion: direccion.trim() || undefined,
+            es_ubicacion_manual: true,
+        });
         onClose();
+    };
+
+    const copiar = async () => {
+        if (!punto) return;
+        try {
+            await navigator.clipboard.writeText(`${punto.lat.toFixed(6)}, ${punto.lng.toFixed(6)}`);
+            setCopiado(true);
+            setTimeout(() => setCopiado(false), 1500);
+        } catch {
+            setAviso({ tono: 'error', texto: 'No se pudo copiar; selecciona las coordenadas a mano.' });
+        }
     };
 
     const segBtn = (activo: boolean) =>
         `h-7 rounded px-2.5 text-[13px] font-medium transition ${
             activo
-                ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-slate-100'
-                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
+                : 'text-slate-500 hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300'
         }`;
+    const BTN_SEC =
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
+    const CAMPO =
+        'w-full rounded-md border border-slate-200 bg-white text-sm! text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+    const localidadElegida = localidad ? localidades.find((l) => l.id === localidad)?.nombre : undefined;
 
     return (
         <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
             <DialogContent className="flex h-[90vh] max-h-[90vh] w-[96vw] max-w-[96vw]! flex-col gap-0 overflow-hidden p-0 sm:max-w-[96vw]">
                 <DialogHeader className="shrink-0 flex-row items-center justify-between gap-3 space-y-0 border-b border-slate-200 px-5 py-3 pr-14 text-left dark:border-slate-800">
-                    <div className="min-w-0">
-                        <DialogTitle className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                            {soloLectura ? 'Ubicación' : 'Elegir ubicación'}
-                        </DialogTitle>
-                        <DialogDescription className="text-[13px] text-slate-500 dark:text-slate-400">
-                            {soloLectura ? 'Punto registrado en el préstamo.' : 'Haz clic en el mapa para marcar el punto; puedes arrastrarlo para ajustarlo.'}
-                        </DialogDescription>
+                    <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm dark:bg-blue-500">
+                            <MapPin className="h-4.5 w-4.5" />
+                        </span>
+                        <div className="min-w-0">
+                            <DialogTitle className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">
+                                {soloLectura ? etiqueta || 'Ubicación' : 'Elegir ubicación'}
+                            </DialogTitle>
+                            <DialogDescription className="truncate text-[13px] text-slate-500 dark:text-slate-400">
+                                {soloLectura
+                                    ? localidadNombre || 'Punto registrado en el préstamo.'
+                                    : 'Haz clic en el mapa para marcar el punto; puedes arrastrarlo para ajustarlo.'}
+                            </DialogDescription>
+                        </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                         {!soloLectura && (
-                            <button
-                                type="button"
-                                onClick={usarGps}
-                                disabled={buscandoGps}
-                                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                            >
+                            <button type="button" onClick={usarGps} disabled={buscandoGps} className={BTN_SEC}>
                                 {buscandoGps ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Crosshair className="h-3.5 w-3.5" />}
                                 {buscandoGps ? 'Buscando…' : 'Mi ubicación'}
+                            </button>
+                        )}
+                        {punto && (
+                            <button
+                                type="button"
+                                onClick={() => enviar({ tipo: 'centrar' })}
+                                className={BTN_SEC}
+                                title="Volver a centrar el mapa en el punto"
+                            >
+                                <LocateFixed className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">Centrar</span>
                             </button>
                         )}
                         <div className="inline-flex rounded-md bg-slate-100 p-0.5 dark:bg-slate-800">
@@ -231,7 +275,7 @@ export function UbicacionMapModal({
                             title="Mapa para elegir la ubicación"
                         />
                         {!punto && !soloLectura && !buscandoGps && (
-                            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-slate-900/85 px-3 py-1.5 text-[13px] text-white shadow">
+                            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-blue-600/90 px-3 py-1.5 text-[13px] font-medium text-white shadow">
                                 Haz clic en el mapa para marcar el punto
                             </div>
                         )}
@@ -243,19 +287,42 @@ export function UbicacionMapModal({
                             <div>
                                 <p className="mb-1 text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">Punto</p>
                                 {punto ? (
-                                    <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800">
-                                        <span className="font-mono text-[13px] text-slate-800 tabular-nums dark:text-slate-200">
-                                            {punto.lat.toFixed(6)}, {punto.lng.toFixed(6)}
-                                        </span>
-                                        <a
-                                            href={`https://www.google.com/maps/search/?api=1&query=${punto.lat},${punto.lng}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            title="Abrir en Google Maps"
-                                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                                        >
-                                            <ExternalLink className="h-3.5 w-3.5" />
-                                        </a>
+                                    <div className="space-y-2">
+                                        <div className="flex items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50/60 px-3 py-2 dark:border-blue-500/30 dark:bg-blue-500/10">
+                                            <span className="font-mono text-[13px] tracking-tight text-blue-800 tabular-nums dark:text-blue-200">
+                                                {punto.lat.toFixed(6)}, {punto.lng.toFixed(6)}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={copiar}
+                                                title="Copiar coordenadas"
+                                                className="rounded p-1 text-blue-500 hover:bg-blue-100 hover:text-blue-700 dark:text-blue-300 dark:hover:bg-blue-500/20"
+                                            >
+                                                {copiado ? (
+                                                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                ) : (
+                                                    <Copy className="h-3.5 w-3.5" />
+                                                )}
+                                            </button>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <a
+                                                href={`https://www.google.com/maps/search/?api=1&query=${punto.lat},${punto.lng}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className={`${BTN_SEC} justify-center`}
+                                            >
+                                                <ExternalLink className="h-3.5 w-3.5" /> Google Maps
+                                            </a>
+                                            <a
+                                                href={`https://www.google.com/maps/dir/?api=1&destination=${punto.lat},${punto.lng}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-2.5 text-[13px] font-medium text-white shadow-sm transition hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400"
+                                            >
+                                                <Navigation className="h-3.5 w-3.5" /> Cómo llegar
+                                            </a>
+                                        </div>
                                     </div>
                                 ) : (
                                     <p className="rounded-md border border-dashed border-slate-300 px-3 py-2 text-[13px] text-slate-500 dark:border-slate-700 dark:text-slate-400">
@@ -267,7 +334,7 @@ export function UbicacionMapModal({
                             {!soloLectura && mostrarSelectLocalidad && (
                                 <div>
                                     <label htmlFor="ubic-localidad" className="mb-1 block text-[13px] font-medium text-slate-600 dark:text-slate-300">
-                                        Localidad
+                                        Localidad *
                                     </label>
                                     <select
                                         id="ubic-localidad"
@@ -276,9 +343,9 @@ export function UbicacionMapModal({
                                             setLocalidad(e.target.value ? parseInt(e.target.value) : undefined);
                                             setAviso(null);
                                         }}
-                                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm! text-slate-900 focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                        className={`${CAMPO} h-9 px-2`}
                                     >
-                                        <option value="">Sin localidad</option>
+                                        <option value="">Elegir localidad…</option>
                                         {localidades.map((l) => (
                                             <option key={l.id} value={l.id}>
                                                 {l.nombre}
@@ -303,16 +370,27 @@ export function UbicacionMapModal({
                                         placeholder="Ej: Calle Bolívar 123, portón verde frente a la plaza"
                                         maxLength={255}
                                         rows={4}
-                                        className="w-full resize-none rounded-md border border-slate-200 bg-white px-3 py-2 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                        className={`${CAMPO} resize-none px-3 py-2`}
                                     />
                                     <p className="mt-0.5 text-right text-[12px] text-slate-400 tabular-nums">{direccion.length}/255</p>
                                 </div>
                             )}
 
-                            {soloLectura && ubicacionInicial?.observaciones && (
-                                <div>
-                                    <p className="mb-1 text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">Referencia</p>
-                                    <p className="text-sm text-slate-700 dark:text-slate-200">{ubicacionInicial.observaciones}</p>
+                            {soloLectura && (ubicacionInicial?.observaciones || localidadNombre) && (
+                                <div className="rounded-md border border-emerald-200 bg-emerald-50/50 px-3 py-2.5 dark:border-emerald-500/30 dark:bg-emerald-500/5">
+                                    <p className="mb-1 text-[11px] font-medium tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
+                                        Dirección
+                                    </p>
+                                    {ubicacionInicial?.observaciones && (
+                                        <p className="text-sm text-slate-800 dark:text-slate-100">{ubicacionInicial.observaciones}</p>
+                                    )}
+                                    {localidadNombre && <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">{localidadNombre}</p>}
+                                </div>
+                            )}
+
+                            {!soloLectura && punto && (localidadElegida || direccion.trim()) && (
+                                <div className="rounded-md border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-[13px] text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/5 dark:text-emerald-200">
+                                    Listo para usar{localidadElegida ? ` · ${localidadElegida}` : ''}
                                 </div>
                             )}
 
@@ -330,11 +408,7 @@ export function UbicacionMapModal({
                         </div>
 
                         <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50/60 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/60">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="inline-flex h-9 items-center rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                            >
+                            <button type="button" onClick={onClose} className={`${BTN_SEC} h-9 px-3 text-sm`}>
                                 {soloLectura ? 'Cerrar' : 'Cancelar'}
                             </button>
                             {!soloLectura && (
@@ -342,7 +416,7 @@ export function UbicacionMapModal({
                                     type="button"
                                     onClick={guardar}
                                     disabled={!punto}
-                                    className="inline-flex h-9 items-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
+                                    className="inline-flex h-9 items-center rounded-md bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-blue-500 dark:hover:bg-blue-400"
                                 >
                                     Usar esta ubicación
                                 </button>

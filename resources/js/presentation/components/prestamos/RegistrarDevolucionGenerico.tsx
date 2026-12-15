@@ -4,8 +4,8 @@ import { OutputSelectionModal } from '@/presentation/components/impresion/Output
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
 import ToastContainer from '@/presentation/components/ui/toast-container';
 import { useToast } from '@/presentation/hooks/useToast';
-import { Head, Link } from '@inertiajs/react';
-import { AlertCircle, ArrowLeft, CheckCircle2, ChevronRight, Link2, Loader2, RotateCcw, Warehouse } from 'lucide-react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { AlertCircle, ArrowLeft, CheckCircle2, ChevronRight, Link2, Loader2, Lock, RotateCcw, Undo2, Warehouse } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 export type TipoDevolucion = 'cliente' | 'evento' | 'proveedor';
@@ -46,15 +46,16 @@ const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 
 const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
 const LABEL = 'mb-1 block text-[13px] font-medium text-slate-600 dark:text-slate-300';
 const INPUT =
-    'h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:[color-scheme:dark] dark:focus:ring-slate-800 dark:disabled:bg-slate-900';
+    'h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:[color-scheme:dark] dark:disabled:bg-slate-900';
 const NUM_INPUT = `${INPUT.replace('w-full ', '')} w-24 px-2 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`;
 const BTN_SEC =
-    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
 const BTN_PRI =
-    'inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
+    'inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-blue-500 dark:hover:bg-blue-400';
 const BTN_MINI =
-    'inline-flex h-7 items-center gap-1 rounded-md border whitespace-nowrap border-slate-200 px-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800';
-const TH = 'px-3 py-2 text-left text-[12px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
+    'inline-flex h-7 items-center gap-1 rounded-md border whitespace-nowrap border-slate-200 px-2 text-[12px] font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
+const TH = 'px-3 py-2 text-left text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
+const THEAD = 'border-b border-slate-200 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]';
 const TD = 'px-3 py-2.5 align-top';
 
 const PILL = {
@@ -99,6 +100,9 @@ const ETIQUETA_LISTA: Record<TipoDevolucion, string> = {
 };
 
 const esAnulada = (estado: unknown) => String(estado || '').toUpperCase() === 'ANULADA';
+
+/** Fecha YYYY-MM-DD de un valor del servidor (solo la parte de fecha). */
+const soloFecha = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined);
 
 /**
  * Unidades ya devueltas por detalle (buen estado + dañadas), sin contar devoluciones anuladas.
@@ -152,33 +156,71 @@ function obtenerMontoDanioTotal(detalle: any): number {
 }
 
 /**
- * Reparte el total FIFO entre los almacenes del detalle (hasta lo prestado en cada uno) y
- * asigna las dañadas empezando por el último almacén. cantidad_devuelta queda en buen estado.
+ * Unidades ya devueltas por detalle y almacén (clave `detalle:almacén`), sin devoluciones anuladas.
+ * El servidor valida la devolución contra lo pendiente de cada almacén.
+ */
+type FilaAlmacenDevuelta = {
+    almacenes_prestables_id?: number | string;
+    cantidad_devuelta?: number | string;
+    cantidad_dañada_total?: number | string;
+};
+type DetalleDevuelto = Record<string, unknown> & { devoluciones_almacenes?: FilaAlmacenDevuelta[]; estado?: string };
+type PrestamoDevoluciones = {
+    devoluciones?: { estado?: string; detalles?: DetalleDevuelto[] }[];
+    detalles?: {
+        id: number;
+        devolucion_detalles?: (DetalleDevuelto & Record<string, { estado?: string } | undefined>)[];
+        devolucionDetalles?: (DetalleDevuelto & Record<string, { estado?: string } | undefined>)[];
+    }[];
+};
+
+function calcularDevueltoPorAlmacen(prestamo: PrestamoDevoluciones | null | undefined, detalleIdKey: string): Map<string, number> {
+    const mapa = new Map<string, number>();
+    const sumar = (detId: number, filas: FilaAlmacenDevuelta[] | undefined) => {
+        for (const f of filas || []) {
+            const k = `${detId}:${Number(f?.almacenes_prestables_id)}`;
+            mapa.set(k, (mapa.get(k) || 0) + Number(f?.cantidad_devuelta || 0) + Number(f?.cantidad_dañada_total || 0));
+        }
+    };
+    const devs = prestamo?.devoluciones;
+    if (Array.isArray(devs) && devs.length > 0 && devs.every((d) => Array.isArray(d?.detalles))) {
+        for (const dev of devs) {
+            if (esAnulada(dev?.estado)) continue;
+            for (const det of dev.detalles || []) sumar(Number(det?.[detalleIdKey] ?? 0), det?.devoluciones_almacenes);
+        }
+        return mapa;
+    }
+    for (const detalle of prestamo?.detalles || []) {
+        for (const dd of detalle.devolucion_detalles ?? detalle.devolucionDetalles ?? []) {
+            const padre = dd.devolucion ?? dd.devolucion_cliente ?? dd.devolucion_evento ?? dd.devolucion_proveedor;
+            if (esAnulada(padre?.estado) || esAnulada(dd.estado)) continue;
+            sumar(detalle.id, dd.devoluciones_almacenes);
+        }
+    }
+    return mapa;
+}
+
+/**
+ * Reparte FIFO entre los almacenes del detalle (en el orden del préstamo) sin pasar lo pendiente
+ * de cada uno: primero las de buen estado y luego las dañadas. Igual que el servidor.
  */
 function distribuirFifo(almacenes: any[], bueno: number, danadas: number): DevolucionAlmacen[] {
-    if (!almacenes?.length) return [];
+    if (!almacenes?.length || bueno + danadas <= 0) return [];
     const out: DevolucionAlmacen[] = [];
-    let resto = bueno + danadas;
+    let rb = bueno;
+    let rd = danadas;
     for (const a of almacenes) {
-        if (resto <= 0) break;
-        const c = Math.min(resto, Number(a.cantidad || 0));
-        if (c <= 0) continue;
-        out.push({ almacenes_prestables_id: a.almacenes_prestables_id, cantidad_devuelta: c, cantidad_dañada_total: 0 });
-        resto -= c;
+        let libre = Math.max(0, Number(a.cantidad || 0));
+        const b = Math.min(rb, libre);
+        libre -= b;
+        const d = Math.min(rd, libre);
+        if (b + d > 0) out.push({ almacenes_prestables_id: a.almacenes_prestables_id, cantidad_devuelta: b, cantidad_dañada_total: d });
+        rb -= b;
+        rd -= d;
+        if (rb + rd === 0) break;
     }
-    if (out.length === 0) {
-        out.push({ almacenes_prestables_id: almacenes[0].almacenes_prestables_id, cantidad_devuelta: resto, cantidad_dañada_total: 0 });
-    } else if (resto > 0) {
-        out[out.length - 1].cantidad_devuelta += resto;
-    }
-    let d = danadas;
-    for (let i = out.length - 1; i >= 0 && d > 0; i--) {
-        const m = Math.min(d, out[i].cantidad_devuelta);
-        out[i].cantidad_devuelta -= m;
-        out[i].cantidad_dañada_total += m;
-        d -= m;
-    }
-    return out;
+    // Lo que no cabe (no debería pasar: la línea está acotada al pendiente) lo resuelve el servidor
+    return rb + rd > 0 ? [] : out;
 }
 
 export function RegistrarDevolucionGenerico({
@@ -190,8 +232,9 @@ export function RegistrarDevolucionGenerico({
     registrarDevolucionFn,
 }: RegistrarDevolucionGenericoProps) {
     const { toasts, removeToast, error: toastError, success: toastSuccess } = useToast();
+    const { auth } = usePage<{ auth?: { user?: { id?: number }; roles?: string[] } }>().props;
     const detalleIdKey = getDetalleIdKey(tipoDevolucion);
-    // En proveedor el backend descuenta todo del almacén de cabecera: no hay reparto por almacén
+    // Proveedor: lo que se devuelve sale de los almacenes donde se recibió (textos «Recibido» / «Cargo»)
     const esProveedor = tipoDevolucion === 'proveedor';
     const p = prestamo as any;
 
@@ -210,6 +253,14 @@ export function RegistrarDevolucionGenerico({
 
     const detalles: any[] = useMemo(() => p?.detalles || [], [p]);
     const yaDevuelto = useMemo(() => calcularYaDevuelto(p, detalleIdKey), [p, detalleIdKey]);
+    const devueltoAlmacen = useMemo(() => calcularDevueltoPorAlmacen(p, detalleIdKey), [p, detalleIdKey]);
+    /** Almacenes del detalle con `cantidad` = lo que aún falta devolver a cada uno. */
+    const almacenesPendientes = (det: { id: number; almacenes?: { almacenes_prestables_id: number; cantidad?: number | string }[] }) =>
+        (det.almacenes || []).map((a) => ({
+            ...a,
+            prestado: Number(a.cantidad || 0),
+            cantidad: Math.max(0, Number(a.cantidad || 0) - (devueltoAlmacen.get(`${det.id}:${Number(a.almacenes_prestables_id)}`) || 0)),
+        }));
 
     const pendienteDe = (det: any) => Math.max(0, Number(det.cantidad_prestada || 0) - (yaDevuelto.get(det.id) || 0));
     const embaseDe = (det: any) =>
@@ -268,14 +319,15 @@ export function RegistrarDevolucionGenerico({
     const abrirReparto = (det: any) => {
         const actual = reparto[det.id];
         const l = lineaDe(det.id);
-        const auto = actual ?? (l.total > 0 ? distribuirFifo(det.almacenes, l.total - l.danadas, l.danadas) : []);
+        const pend = almacenesPendientes(det);
+        const auto = actual ?? (l.total > 0 ? distribuirFifo(pend, l.total - l.danadas, l.danadas) : []);
         setFilasReparto(
-            (det.almacenes || []).map((a: any) => {
+            pend.map((a: any) => {
                 const x = auto.find((r) => Number(r.almacenes_prestables_id) === Number(a.almacenes_prestables_id));
                 return {
                     almacenes_prestables_id: a.almacenes_prestables_id,
                     nombre: a.almacen?.nombre || `Almacén #${a.almacenes_prestables_id}`,
-                    prestado: Number(a.cantidad || 0),
+                    prestado: a.cantidad,
                     bueno: x?.cantidad_devuelta || 0,
                     danadas: x?.cantidad_dañada_total || 0,
                 };
@@ -342,6 +394,8 @@ export function RegistrarDevolucionGenerico({
     const handleRegistrarDevolucion = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!prestamo || totales.unidades === 0 || submitting) return;
+        if (!puedeRegistrar) return toastError('No tienes permiso para registrar devoluciones de este préstamo.');
+        if (fechaInvalida) return toastError('La fecha de devolución debe estar entre la fecha del préstamo y hoy.');
 
         setSubmitting(true);
         try {
@@ -354,7 +408,8 @@ export function RegistrarDevolucionGenerico({
                     const l = lineaDe(det.id);
                     const bueno = l.total - l.danadas;
                     let almacenesDev = reparto[det.id];
-                    if (!almacenesDev && l.total > 0 && det.almacenes?.length) almacenesDev = distribuirFifo(det.almacenes, bueno, l.danadas);
+                    if (!almacenesDev && l.total > 0 && det.almacenes?.length)
+                        almacenesDev = distribuirFifo(almacenesPendientes(det), bueno, l.danadas);
                     return {
                         [detalleIdKey]: det.id,
                         cantidad_devuelta: bueno,
@@ -385,6 +440,7 @@ export function RegistrarDevolucionGenerico({
     if (!prestamo) {
         return (
             <AppLayout>
+                <Head title={titulo} />
                 <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
                     <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
                         <AlertCircle className="h-4 w-4 shrink-0" />
@@ -413,6 +469,13 @@ export function RegistrarDevolucionGenerico({
               : [['Venta', p.venta_id ? `#${p.venta_id}` : null]]
     ).filter((x): x is [string, string] => Boolean(x[1]));
     const exceso = Math.max(0, monto - garantia);
+    // Misma regla que el servidor: admin/manager, o el chofer asignado a este préstamo
+    const roles = (auth?.roles ?? []).map((r) => String(r).toLowerCase());
+    const puedeRegistrar =
+        roles.includes('admin') || roles.includes('manager') || (roles.includes('chofer') && Number(p.chofer_id) === Number(auth?.user?.id));
+    const fechaMin = soloFecha(p.fecha_prestamo);
+    const fechaMax = hoyLocal();
+    const fechaInvalida = Boolean(fecha) && ((fechaMin && fecha < fechaMin) || fecha > fechaMax);
 
     return (
         <AppLayout>
@@ -431,10 +494,19 @@ export function RegistrarDevolucionGenerico({
                                 Préstamo #{p.id}
                             </Link>
                         </nav>
-                        <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">Registrar devolución</h1>
-                        <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">
-                            {contratante.label}: <span className="font-medium text-slate-700 dark:text-slate-200">{contratante.nombre}</span>
-                        </p>
+                        <div className="flex items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm dark:bg-blue-500">
+                                <Undo2 className="h-5 w-5" />
+                            </span>
+                            <div className="min-w-0">
+                                <h1 className="text-xl leading-tight font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+                                    Registrar devolución
+                                </h1>
+                                <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">
+                                    {contratante.label}: <span className="font-medium text-slate-700 dark:text-slate-200">{contratante.nombre}</span>
+                                </p>
+                            </div>
+                        </div>
                     </div>
                     <div className="flex gap-2">
                         <Link href={rutaPrestamo} className={BTN_SEC}>
@@ -452,6 +524,51 @@ export function RegistrarDevolucionGenerico({
                     </div>
                 </div>
 
+                {!puedeRegistrar && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                        <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+                        <p>
+                            <span className="font-semibold">No puedes registrar esta devolución.</span> Solo un administrador, un manager o el chofer
+                            asignado a este préstamo pueden hacerlo.
+                        </p>
+                    </div>
+                )}
+
+                {/* Indicadores */}
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-4 dark:border-slate-800 dark:bg-slate-800">
+                    {[
+                        {
+                            label: esProveedor ? 'Recibido' : 'Prestado',
+                            valor: totales.prestado,
+                            cls: 'text-blue-700 dark:text-blue-300',
+                            borde: 'border-t-blue-500',
+                        },
+                        {
+                            label: 'Pendiente',
+                            valor: totales.pendienteAntes,
+                            cls: totales.pendienteAntes > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400',
+                            borde: totales.pendienteAntes > 0 ? 'border-t-amber-500' : 'border-t-transparent',
+                        },
+                        {
+                            label: 'Vuelven ahora',
+                            valor: totales.unidades,
+                            cls: totales.unidades > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400',
+                            borde: totales.unidades > 0 ? 'border-t-emerald-500' : 'border-t-transparent',
+                        },
+                        {
+                            label: 'Dañadas',
+                            valor: totales.danadas,
+                            cls: totales.danadas > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400',
+                            borde: totales.danadas > 0 ? 'border-t-rose-500' : 'border-t-transparent',
+                        },
+                    ].map((k) => (
+                        <div key={k.label} className={`border-t-2 bg-white px-4 py-3 dark:bg-slate-900 ${k.borde}`}>
+                            <p className={EYEBROW}>{k.label}</p>
+                            <p className={`mt-0.5 font-mono text-xl font-semibold tracking-tight tabular-nums ${k.cls}`}>{n(k.valor)}</p>
+                        </div>
+                    ))}
+                </div>
+
                 <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
                     {/* Artículos */}
                     <section className={`${CARD} overflow-hidden`}>
@@ -466,7 +583,7 @@ export function RegistrarDevolucionGenerico({
                         </div>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm">
-                                <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/60">
+                                <thead className={THEAD}>
                                     <tr>
                                         <th className={TH}>Artículo</th>
                                         <th className={`${TH} text-right`}>{esProveedor ? 'Recibido' : 'Prestado'}</th>
@@ -485,15 +602,19 @@ export function RegistrarDevolucionGenerico({
                                         const l = lineaDe(det.id);
                                         const unit = obtenerMontoDanioTotal(det);
                                         const canastilla = canastillaDe(det);
-                                        const multiAlmacen = !esProveedor && (det.almacenes?.length || 0) > 1;
+                                        const multiAlmacen = (det.almacenes?.length || 0) > 1;
                                         const manual = Boolean(reparto[det.id]);
                                         return (
                                             <tr key={det.id} className={pend === 0 ? 'bg-slate-50/60 dark:bg-slate-900/40' : undefined}>
                                                 <td className={TD}>
-                                                    <div className="font-medium text-slate-900 dark:text-slate-100">{det.prestable?.nombre || '—'}</div>
+                                                    <div className="font-medium text-slate-900 dark:text-slate-100">
+                                                        {det.prestable?.nombre || '—'}
+                                                    </div>
                                                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-slate-500 dark:text-slate-400">
                                                         <span>{det.prestable?.tipo || '—'}</span>
-                                                        {Number(det.prestable?.capacidad || 0) > 1 && <span>· {n(det.prestable.capacidad)} u/canastilla</span>}
+                                                        {Number(det.prestable?.capacidad || 0) > 1 && (
+                                                            <span>· {n(det.prestable.capacidad)} u/canastilla</span>
+                                                        )}
                                                         {(det.almacenes || []).map((a: any) => (
                                                             <span
                                                                 key={a.almacenes_prestables_id}
@@ -505,7 +626,7 @@ export function RegistrarDevolucionGenerico({
                                                         ))}
                                                     </div>
                                                     {canastilla && (
-                                                        <div className="mt-1 inline-flex items-center gap-1 text-[12px] text-sky-700 dark:text-sky-300">
+                                                        <div className="mt-1 inline-flex items-center gap-1 text-[12px] text-violet-700 dark:text-violet-300">
                                                             <Link2 className="h-3 w-3" />
                                                             Se calcula desde {canastilla.prestable?.nombre}
                                                         </div>
@@ -529,8 +650,10 @@ export function RegistrarDevolucionGenerico({
                                                         </div>
                                                     )}
                                                 </td>
-                                                <td className={`${TD} text-right tabular-nums text-slate-700 dark:text-slate-300`}>{n(det.cantidad_prestada)}</td>
-                                                <td className={`${TD} text-right tabular-nums text-slate-500 dark:text-slate-400`}>{n(ya)}</td>
+                                                <td className={`${TD} text-right text-slate-700 tabular-nums dark:text-slate-300`}>
+                                                    {n(det.cantidad_prestada)}
+                                                </td>
+                                                <td className={`${TD} text-right text-slate-500 tabular-nums dark:text-slate-400`}>{n(ya)}</td>
                                                 <td className={`${TD} text-right tabular-nums`}>
                                                     {pend === 0 ? (
                                                         <Pill tone="emerald">Completo</Pill>
@@ -548,7 +671,7 @@ export function RegistrarDevolucionGenerico({
                                                         disabled={pend === 0}
                                                         value={l.total || ''}
                                                         onChange={(e) => setLinea(det, entero(e.target.value), l.danadas)}
-                                                        className={`${NUM_INPUT} ml-auto`}
+                                                        className={`${NUM_INPUT} ml-auto ${l.total > 0 ? 'border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300' : ''}`}
                                                         aria-label={`Unidades que vuelven de ${det.prestable?.nombre}`}
                                                     />
                                                 </td>
@@ -566,11 +689,13 @@ export function RegistrarDevolucionGenerico({
                                                         aria-label={`Unidades dañadas de ${det.prestable?.nombre}`}
                                                     />
                                                 </td>
-                                                <td className={`${TD} text-right tabular-nums text-slate-700 dark:text-slate-300`}>
+                                                <td className={`${TD} text-right text-slate-700 tabular-nums dark:text-slate-300`}>
                                                     {l.total > 0 ? n(l.total - l.danadas) : '—'}
                                                 </td>
                                                 <td className={`${TD} text-right tabular-nums`}>
-                                                    <div className={l.danadas > 0 ? 'font-medium text-rose-700 dark:text-rose-300' : 'text-slate-400'}>
+                                                    <div
+                                                        className={l.danadas > 0 ? 'font-medium text-rose-700 dark:text-rose-300' : 'text-slate-400'}
+                                                    >
                                                         {l.danadas > 0 ? bs(l.danadas * unit) : '—'}
                                                     </div>
                                                     <div className="text-[11px] text-slate-400">{bs(unit)} c/u</div>
@@ -579,16 +704,24 @@ export function RegistrarDevolucionGenerico({
                                         );
                                     })}
                                 </tbody>
-                                <tfoot className="border-t border-slate-200 bg-slate-50 text-sm font-medium dark:border-slate-800 dark:bg-slate-900/60">
+                                <tfoot className="border-t border-slate-200 bg-blue-50/60 text-sm font-medium dark:border-slate-800 dark:bg-[#0e1620]">
                                     <tr>
                                         <td className="px-3 py-2 text-slate-600 dark:text-slate-300">Total</td>
-                                        <td className="px-3 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300">{n(totales.prestado)}</td>
-                                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{n(totales.prestado - totales.pendienteAntes)}</td>
-                                        <td className="px-3 py-2 text-right tabular-nums text-amber-700 dark:text-amber-300">{n(totales.pendienteAntes)}</td>
-                                        <td className="px-3 py-2 text-right tabular-nums text-slate-900 dark:text-slate-100">{n(totales.unidades)}</td>
-                                        <td className="px-3 py-2 text-right tabular-nums text-rose-700 dark:text-rose-300">{n(totales.danadas)}</td>
-                                        <td className="px-3 py-2 text-right tabular-nums text-slate-900 dark:text-slate-100">{n(totales.bueno)}</td>
-                                        <td className="px-3 py-2 text-right tabular-nums text-rose-700 dark:text-rose-300">{bs(montoAuto)}</td>
+                                        <td className="px-3 py-2 text-right text-slate-700 tabular-nums dark:text-slate-300">
+                                            {n(totales.prestado)}
+                                        </td>
+                                        <td className="px-3 py-2 text-right text-slate-500 tabular-nums">
+                                            {n(totales.prestado - totales.pendienteAntes)}
+                                        </td>
+                                        <td className="px-3 py-2 text-right text-amber-700 tabular-nums dark:text-amber-300">
+                                            {n(totales.pendienteAntes)}
+                                        </td>
+                                        <td className="px-3 py-2 text-right text-slate-900 tabular-nums dark:text-slate-100">
+                                            {n(totales.unidades)}
+                                        </td>
+                                        <td className="px-3 py-2 text-right text-rose-700 tabular-nums dark:text-rose-300">{n(totales.danadas)}</td>
+                                        <td className="px-3 py-2 text-right text-slate-900 tabular-nums dark:text-slate-100">{n(totales.bueno)}</td>
+                                        <td className="px-3 py-2 text-right text-rose-700 tabular-nums dark:text-rose-300">{bs(montoAuto)}</td>
                                     </tr>
                                 </tfoot>
                             </table>
@@ -598,13 +731,27 @@ export function RegistrarDevolucionGenerico({
                     {/* Panel lateral */}
                     <aside className="flex flex-col gap-4 lg:sticky lg:top-4">
                         <section className={`${CARD} p-4`}>
-                            <div className={EYEBROW}>Devolución</div>
+                            <div className={`${EYEBROW} text-blue-600 dark:text-blue-400`}>Devolución</div>
                             <div className="mt-3 space-y-3">
                                 <div>
                                     <label className={LABEL} htmlFor="dev-fecha">
                                         Fecha
                                     </label>
-                                    <input id="dev-fecha" type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} className={INPUT} />
+                                    <input
+                                        id="dev-fecha"
+                                        type="date"
+                                        required
+                                        min={fechaMin}
+                                        max={fechaMax}
+                                        value={fecha}
+                                        onChange={(e) => setFecha(e.target.value)}
+                                        className={`${INPUT} ${fechaInvalida ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : ''}`}
+                                    />
+                                    {fechaInvalida && (
+                                        <p className="mt-1 text-[12px] text-rose-600 dark:text-rose-400">
+                                            Debe estar entre la fecha del préstamo y hoy.
+                                        </p>
+                                    )}
                                 </div>
                                 <div>
                                     <label className={LABEL} htmlFor="dev-obs">
@@ -622,20 +769,22 @@ export function RegistrarDevolucionGenerico({
                             </div>
                         </section>
 
-                        <section className={`${CARD} p-4`}>
-                            <div className={EYEBROW}>Resumen</div>
+                        <section className={`${CARD} border-t-2 border-t-emerald-500 p-4`}>
+                            <div className={`${EYEBROW} text-emerald-700 dark:text-emerald-300`}>Resumen</div>
                             <dl className="mt-3 space-y-2 text-sm">
                                 <div className="flex justify-between">
                                     <dt className="text-slate-500 dark:text-slate-400">Unidades que vuelven</dt>
-                                    <dd className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{n(totales.unidades)}</dd>
+                                    <dd className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">{n(totales.unidades)}</dd>
                                 </div>
                                 <div className="flex justify-between">
                                     <dt className="text-slate-500 dark:text-slate-400">En buen estado</dt>
-                                    <dd className="tabular-nums text-slate-700 dark:text-slate-300">{n(totales.bueno)}</dd>
+                                    <dd className="text-slate-700 tabular-nums dark:text-slate-300">{n(totales.bueno)}</dd>
                                 </div>
                                 <div className="flex justify-between">
                                     <dt className="text-slate-500 dark:text-slate-400">Dañadas</dt>
-                                    <dd className={`tabular-nums ${totales.danadas > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-700 dark:text-slate-300'}`}>
+                                    <dd
+                                        className={`tabular-nums ${totales.danadas > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-700 dark:text-slate-300'}`}
+                                    >
                                         {n(totales.danadas)}
                                     </dd>
                                 </div>
@@ -660,7 +809,7 @@ export function RegistrarDevolucionGenerico({
                                         <button
                                             type="button"
                                             onClick={() => setMontoManual(null)}
-                                            className="text-[12px] font-medium text-sky-700 hover:underline dark:text-sky-300"
+                                            className="text-[12px] font-medium text-blue-700 hover:underline dark:text-blue-300"
                                         >
                                             Recalcular ({bs(montoAuto)})
                                         </button>
@@ -682,12 +831,16 @@ export function RegistrarDevolucionGenerico({
                                 </div>
                                 <div className="mt-3 space-y-1.5 text-sm">
                                     <div className="flex justify-between">
-                                        <span className="text-slate-500 dark:text-slate-400">{esProveedor ? 'Garantía entregada' : 'Garantía del préstamo'}</span>
-                                        <span className="tabular-nums text-slate-700 dark:text-slate-300">{bs(garantia)}</span>
+                                        <span className="text-slate-500 dark:text-slate-400">
+                                            {esProveedor ? 'Garantía entregada' : 'Garantía del préstamo'}
+                                        </span>
+                                        <span className="text-slate-700 tabular-nums dark:text-slate-300">{bs(garantia)}</span>
                                     </div>
                                     {monto > 0 && (
                                         <div className="flex items-center justify-between">
-                                            <span className="text-slate-500 dark:text-slate-400">{exceso > 0 ? 'Excede la garantía' : 'Cubierto por garantía'}</span>
+                                            <span className="text-slate-500 dark:text-slate-400">
+                                                {exceso > 0 ? 'Excede la garantía' : 'Cubierto por garantía'}
+                                            </span>
                                             <Pill tone={exceso > 0 ? 'rose' : 'emerald'}>{exceso > 0 ? bs(exceso) : 'Sí'}</Pill>
                                         </div>
                                     )}
@@ -713,12 +866,18 @@ export function RegistrarDevolucionGenerico({
                         </section>
 
                         <div className="flex flex-col gap-2">
-                            <button type="submit" className={`${BTN_PRI} w-full`} disabled={submitting || totales.unidades === 0}>
+                            <button
+                                type="submit"
+                                className={`${BTN_PRI} w-full`}
+                                disabled={submitting || totales.unidades === 0 || !puedeRegistrar || fechaInvalida}
+                            >
                                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                                 {submitting ? 'Registrando…' : 'Registrar devolución'}
                             </button>
                             {totales.unidades === 0 && hayPendiente && (
-                                <p className="text-center text-[12px] text-slate-500 dark:text-slate-400">Ingresa al menos una unidad para registrar.</p>
+                                <p className="text-center text-[12px] text-slate-500 dark:text-slate-400">
+                                    Ingresa al menos una unidad para registrar.
+                                </p>
                             )}
                             <Link href={rutaPrestamo} className={`${BTN_SEC} w-full justify-center`}>
                                 Cancelar
@@ -740,10 +899,10 @@ export function RegistrarDevolucionGenerico({
                     </DialogHeader>
                     <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
                         <table className="w-full text-sm">
-                            <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/60">
+                            <thead className={THEAD}>
                                 <tr>
                                     <th className={TH}>Almacén</th>
-                                    <th className={`${TH} text-right`}>Prestado</th>
+                                    <th className={`${TH} text-right`}>Pendiente</th>
                                     <th className={`${TH} text-right`}>Buen estado</th>
                                     <th className={`${TH} text-right`}>Dañadas</th>
                                 </tr>
@@ -751,14 +910,17 @@ export function RegistrarDevolucionGenerico({
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                 {filasReparto.map((f, i) => {
                                     const excede = f.bueno + f.danadas > f.prestado;
-                                    const cambiar = (c: Partial<FilaReparto>) => setFilasReparto((prev) => prev.map((x, j) => (j === i ? { ...x, ...c } : x)));
+                                    const cambiar = (c: Partial<FilaReparto>) =>
+                                        setFilasReparto((prev) => prev.map((x, j) => (j === i ? { ...x, ...c } : x)));
                                     return (
                                         <tr key={f.almacenes_prestables_id}>
                                             <td className="px-3 py-2 text-slate-800 dark:text-slate-200">
                                                 {f.nombre}
-                                                {excede && <div className="text-[12px] text-rose-600 dark:text-rose-400">Supera lo prestado aquí</div>}
+                                                {excede && (
+                                                    <div className="text-[12px] text-rose-600 dark:text-rose-400">Supera lo pendiente aquí</div>
+                                                )}
                                             </td>
-                                            <td className="px-3 py-2 text-right tabular-nums text-slate-500">{n(f.prestado)}</td>
+                                            <td className="px-3 py-2 text-right text-slate-500 tabular-nums">{n(f.prestado)}</td>
                                             <td className="px-3 py-2 text-right">
                                                 <input
                                                     type="number"
@@ -787,7 +949,8 @@ export function RegistrarDevolucionGenerico({
                     </div>
                     <div className="flex items-center justify-between text-sm">
                         <span className="text-slate-500 dark:text-slate-400">
-                            Total <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">{n(repartoTotal)}</span> / {n(repartoPendiente)}
+                            Total <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">{n(repartoTotal)}</span> /{' '}
+                            {n(repartoPendiente)}
                             {repartoDanadas > 0 && <span className="text-rose-700 dark:text-rose-300"> · {n(repartoDanadas)} dañadas</span>}
                         </span>
                         {repartoTotal > repartoPendiente && <Pill tone="rose">Excede lo pendiente</Pill>}
@@ -809,8 +972,9 @@ export function RegistrarDevolucionGenerico({
                 isOpen={modalImpresionOpen}
                 onClose={() => {
                     setModalImpresionOpen(false);
+                    // Volver al detalle del préstamo para ver la devolución recién registrada
                     setTimeout(() => {
-                        window.location.href = rutaRetorno;
+                        window.location.href = rutaPrestamo;
                     }, 500);
                 }}
                 documentoId={p?.id || 0}

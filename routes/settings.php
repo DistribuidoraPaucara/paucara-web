@@ -11,6 +11,8 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('settings/profile/foto', [ProfileController::class, 'actualizarFoto'])->name('profile.foto');
+    Route::delete('settings/profile/foto', [ProfileController::class, 'quitarFoto'])->name('profile.foto.quitar');
 
     Route::get('settings/password', [PasswordController::class, 'edit'])->name('password.edit');
 

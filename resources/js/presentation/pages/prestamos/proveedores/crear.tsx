@@ -9,7 +9,7 @@ import { useToast } from '@/presentation/hooks/useToast';
 import { usePrestables } from '@/stores/usePrestables';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CalendarClock, Loader2, Package, ShoppingCart, Truck, Warehouse, type LucideIcon } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 /*
@@ -34,6 +34,8 @@ interface PrestamoItem {
     almacenes_ids: number[];
     prestable?: Prestable;
     isAutomaticEmbase?: boolean; // cargado automáticamente con una canastilla
+    /** Cargado desde la compra: se quita al limpiarla. */
+    deCompra?: boolean;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -45,11 +47,27 @@ const breadcrumbs: BreadcrumbItem[] = [
 const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
 const LABEL = 'mb-1 block text-[13px] font-medium text-slate-600 dark:text-slate-300';
 const INPUT =
-    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark]';
+    'h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm! text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark]';
 const BTN_SEC =
-    'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
 const BTN_PRI =
-    'inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
+    'inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-blue-500 dark:hover:bg-blue-400';
+
+type Tono = 'blue' | 'rose' | 'amber' | 'violet' | 'emerald';
+const TONO_ICONO: Record<Tono, string> = {
+    blue: 'bg-blue-50 text-blue-600 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30',
+    rose: 'bg-rose-50 text-rose-600 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30',
+    amber: 'bg-amber-50 text-amber-600 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30',
+    violet: 'bg-violet-50 text-violet-600 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30',
+    emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30',
+};
+const TONO_BORDE: Record<Tono, string> = {
+    blue: 'border-t-blue-500',
+    rose: 'border-t-rose-500',
+    amber: 'border-t-amber-500',
+    violet: 'border-t-violet-500',
+    emerald: 'border-t-emerald-500',
+};
 
 /** Fecha local YYYY-MM-DD (sin pasar por UTC). */
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -64,12 +82,31 @@ const diasEntre = (a: string, b: string) => {
     return Math.round((new Date(y2, m2 - 1, d2).getTime() - new Date(y1, m1 - 1, d1).getTime()) / 86400000);
 };
 
-function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion?: string; children: ReactNode }) {
+function Seccion({
+    titulo,
+    descripcion,
+    children,
+    icono: Icono,
+    tono = 'blue',
+}: {
+    titulo: string;
+    descripcion?: string;
+    children: ReactNode;
+    icono?: LucideIcon;
+    tono?: Tono;
+}) {
     return (
-        <section className={CARD}>
-            <header className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{titulo}</h2>
-                {descripcion && <p className="text-[13px] text-slate-500 dark:text-slate-400">{descripcion}</p>}
+        <section className={`${CARD} border-t-2 ${TONO_BORDE[tono]}`}>
+            <header className="flex items-start gap-2.5 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                {Icono && (
+                    <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ${TONO_ICONO[tono]}`}>
+                        <Icono className="h-4 w-4" />
+                    </span>
+                )}
+                <div>
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{titulo}</h2>
+                    {descripcion && <p className="text-[13px] text-slate-500 dark:text-slate-400">{descripcion}</p>}
+                </div>
             </header>
             <div className="p-4">{children}</div>
         </section>
@@ -78,7 +115,8 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 
 export default function CrearPrestamoProveedor({ proveedores, almacenes_prestables, almacen_seleccionado_id, choferes = [], vehiculos = [] }: Props) {
     const { prestables, loading: loadingPrestables, fetchPrestables } = usePrestables();
-    const { toasts, removeToast, error: toastError, success: toastSuccess } = useToast();
+    const { toasts, removeToast, error: toastError, warning: toastWarning, success: toastSuccess } = useToast();
+    const buscarPrestable = (id: unknown) => prestables.find((p) => Number(p.id) === Number(id));
 
     const hoy = ymd(new Date());
     const [formData, setFormData] = useState({
@@ -116,8 +154,14 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
         const t = q.trim().toLowerCase();
         return t ? lista.filter((x) => campos(x).some((c) => c?.toLowerCase().includes(t))) : lista;
     };
-    const proveedoresFiltered = useMemo(() => filtrar(proveedores, proveedoresSearch, (p) => [p.nombre, p.razon_social]), [proveedores, proveedoresSearch]);
-    const almacenesFiltered = useMemo(() => filtrar(almacenes_prestables, almacenesSearch, (a) => [a.nombre]), [almacenes_prestables, almacenesSearch]);
+    const proveedoresFiltered = useMemo(
+        () => filtrar(proveedores, proveedoresSearch, (p) => [p.nombre, p.razon_social]),
+        [proveedores, proveedoresSearch],
+    );
+    const almacenesFiltered = useMemo(
+        () => filtrar(almacenes_prestables, almacenesSearch, (a) => [a.nombre]),
+        [almacenes_prestables, almacenesSearch],
+    );
     const vehiculosFiltered = useMemo(() => filtrar(vehiculos, vehiculosSearch, (v) => [v.placa, v.marca, v.modelo]), [vehiculos, vehiculosSearch]);
     const choferesFiltered = useMemo(() => filtrar(choferes, choferesSearch, (c) => [c.nombre]), [choferes, choferesSearch]);
     const proveedorSeleccionado = proveedores.find((p) => p.id === formData.proveedor_id) || null;
@@ -159,7 +203,9 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
         if (prestablesParam) {
             try {
                 const lista = JSON.parse(prestablesParam);
-                setPrestablesAgregados(lista.map((p: any) => ({ prestable_id: Number(p.prestable_id), cantidad: Number(p.cantidad) || 0, almacenes_ids: [] })));
+                setPrestablesAgregados(
+                    lista.map((p: any) => ({ prestable_id: Number(p.prestable_id), cantidad: Number(p.cantidad) || 0, almacenes_ids: [] })),
+                );
             } catch {
                 toastError('No se pudieron leer los prestables del enlace');
             }
@@ -188,7 +234,9 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
         ref.timer = setTimeout(async () => {
             const seq = ++ref.seq;
             try {
-                const response = await fetch(`/api/compras/con-prestables/search?q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
+                const response = await fetch(`/api/compras/con-prestables/search?q=${encodeURIComponent(query)}`, {
+                    headers: { Accept: 'application/json' },
+                });
                 const data = await response.json();
                 if (seq === ref.seq) setComprasResults(data.data || []);
             } catch {
@@ -200,42 +248,54 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
     };
 
     const handleSelectCompra = async (compra: any): Promise<boolean> => {
-        setCompraSeleccionada(compra);
         setComprasSearch('');
         setComprasResults([]);
         setCargandoCompra(true);
         try {
             const response = await fetch(`/api/compras/${compra.id}/detalles`, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
             const compraData = data.data || data;
 
-            // Canastilla × cantidad comprada y sus embases × cantidad × capacidad
-            const nuevos: PrestamoItem[] = [];
+            // Canastilla × cantidad comprada y sus embases × cantidad × capacidad, agrupados por prestable
+            const porPrestable = new Map<number, PrestamoItem>();
+            const sumar = (id: number, cantidad: number, prestable: Prestable, automatico: boolean) => {
+                const actual = porPrestable.get(id);
+                if (actual) actual.cantidad += cantidad;
+                else
+                    porPrestable.set(id, {
+                        prestable_id: id,
+                        cantidad,
+                        almacenes_ids: [],
+                        prestable,
+                        isAutomaticEmbase: automatico || undefined,
+                        deCompra: true,
+                    });
+            };
             (compraData.detalles || []).forEach((detalle: any) => {
-                const cantidad = detalle.cantidad || 0;
+                const cantidad = Number(detalle.cantidad) || 0;
                 const lista: any[] = Array.isArray(detalle.producto?.prestables) ? detalle.producto.prestables : [];
                 const canastilla = lista.find((p) => p.tipo === 'CANASTILLA');
-                if (!canastilla) return;
-                const capacidad = canastilla.capacidad || 0;
-                nuevos.push({ prestable_id: Number(canastilla.id || canastilla.prestable_id), cantidad, almacenes_ids: [], prestable: canastilla });
+                if (!canastilla || cantidad <= 0) return;
+                const canastillaId = Number(canastilla.id || canastilla.prestable_id);
+                // El prestable del catálogo trae la relación canastilla → embase
+                const canastillaCat = buscarPrestable(canastillaId) ?? canastilla;
+                sumar(canastillaId, cantidad, canastillaCat, false);
                 lista
                     .filter((p) => p.tipo === 'EMBASES')
-                    .forEach((embase) =>
-                        nuevos.push({
-                            prestable_id: Number(embase.id || embase.prestable_id),
-                            cantidad: cantidad * capacidad,
-                            almacenes_ids: [],
-                            prestable: embase,
-                            isAutomaticEmbase: true,
-                        }),
-                    );
+                    .forEach((embase) => {
+                        const embaseId = Number(embase.id || embase.prestable_id);
+                        sumar(embaseId, cantidad * (Number(canastillaCat.capacidad) || 0), buscarPrestable(embaseId) ?? embase, true);
+                    });
             });
+            const nuevos = [...porPrestable.values()];
 
             setCompraSeleccionada({ ...compra, ...compraData, id: compra.id });
             actualizar({ compra_id: Number(compra.id), proveedor_id: compraData.proveedor_id });
             // La compra reemplaza los prestables cargados
             setPrestablesAgregados(nuevos);
             if (nuevos.length > 0) toastSuccess(`Se cargaron ${nuevos.length} prestables desde la compra`);
+            else toastWarning('La compra no tiene productos con prestables; agrégalos a mano');
             return true;
         } catch {
             toastError('No se pudieron cargar los detalles de la compra');
@@ -248,6 +308,7 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
     const limpiarCompra = () => {
         setCompraSeleccionada(null);
         setComprasSearch('');
+        setPrestablesAgregados((prev) => prev.filter((p) => !p.deCompra));
         actualizar({ compra_id: undefined, proveedor_id: undefined });
     };
 
@@ -256,7 +317,12 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
         const prestable = prestables.find((p) => Number(p.id) === prestable_id);
         const ids =
             prestable?.tipo === 'CANASTILLA'
-                ? [prestable_id, ...prestables.filter((p) => p.tipo === 'EMBASES' && (p as any).prestable_relacionado_id === prestable_id).map((e) => Number(e.id))]
+                ? [
+                      prestable_id,
+                      ...prestables
+                          .filter((p) => p.tipo === 'EMBASES' && Number((p as any).prestable_relacionado_id) === prestable_id)
+                          .map((e) => Number(e.id)),
+                  ]
                 : [prestable_id];
         setPrestablesAgregados((prev) => prev.filter((p) => !ids.includes(p.prestable_id)));
     };
@@ -269,7 +335,11 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
             return prev.map((item, idx) => {
                 if (idx === itemIndex) return { ...item, cantidad: nueva };
                 // Al cambiar una canastilla se recalculan solo sus embases automáticos
-                if (prestable?.tipo === 'CANASTILLA' && item.isAutomaticEmbase === true && (item.prestable as any)?.prestable_relacionado_id === prestable.id) {
+                if (
+                    prestable?.tipo === 'CANASTILLA' &&
+                    item.isAutomaticEmbase === true &&
+                    Number((buscarPrestable(item.prestable_id) ?? (item.prestable as any))?.prestable_relacionado_id) === Number(prestable.id)
+                ) {
                     return { ...item, cantidad: nueva * (prestable.capacidad || 0) };
                 }
                 return item;
@@ -282,9 +352,15 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
         if (prestable.tipo === 'CANASTILLA') {
             // Se reciben del proveedor: los embases se agregan aunque no tengamos stock
             prestables
-                .filter((p) => p.activo && p.tipo === 'EMBASES' && (p as any).prestable_relacionado_id === Number(prestable.id))
+                .filter((p) => p.activo && p.tipo === 'EMBASES' && Number((p as any).prestable_relacionado_id) === Number(prestable.id))
                 .forEach((embase) =>
-                    nuevos.push({ prestable_id: Number(embase.id), cantidad: prestable.capacidad || 0, almacenes_ids: [], prestable: embase, isAutomaticEmbase: true }),
+                    nuevos.push({
+                        prestable_id: Number(embase.id),
+                        cantidad: prestable.capacidad || 0,
+                        almacenes_ids: [],
+                        prestable: embase,
+                        isAutomaticEmbase: true,
+                    }),
                 );
         }
         setPrestablesAgregados((prev) => [...prev, ...nuevos]);
@@ -304,7 +380,9 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
         if (!formData.proveedor_id) return fallar('Elige el proveedor');
         if (!formData.almacenes_prestables_id) return fallar('Elige el almacén donde se recibirán los prestables');
         if (prestablesAgregados.length === 0) return fallar('Agrega al menos un prestable');
-        if (prestablesAgregados.some((i) => i.cantidad <= 0)) return fallar('Hay prestables con cantidad 0');
+        if (prestablesAgregados.some((i) => !(i.cantidad > 0))) return fallar('Hay prestables con cantidad 0');
+        const dias = diasEntre(formData.fecha_prestamo, formData.fecha_esperada_devolucion);
+        if (dias !== null && dias < 0) return fallar('La fecha de devolución no puede ser anterior al préstamo');
 
         setLoading(true);
         try {
@@ -365,28 +443,51 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
           ? 'Falta el almacén destino.'
           : prestablesAgregados.length === 0
             ? 'Agrega al menos un prestable.'
-            : null;
+            : plazo !== null && plazo < 0
+              ? 'Corrige la fecha de devolución.'
+              : null;
+    const proveedorCompra = compraSeleccionada?.proveedor_id ? Number(compraSeleccionada.proveedor_id) : undefined;
+    const proveedorDistinto = !!proveedorCompra && !!formData.proveedor_id && proveedorCompra !== formData.proveedor_id;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Nuevo préstamo de proveedor" />
             <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
                 {/* Encabezado */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-3">
                     <Link
                         href="/prestamos/proveedores"
                         title="Volver a préstamos de proveedores"
-                        className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        className="rounded-md p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
                     >
                         <ArrowLeft className="h-4 w-4" />
                     </Link>
-                    <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">Nuevo préstamo de proveedor</h1>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm dark:bg-blue-500">
+                        <Truck className="h-5 w-5" />
+                    </span>
+                    <div>
+                        <p className="text-[11px] font-medium tracking-wider text-blue-600 uppercase dark:text-blue-400">Préstamos</p>
+                        <h1 className="text-lg leading-tight font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                            Nuevo préstamo de proveedor
+                        </h1>
+                    </div>
+                    {formData.compra_id && (
+                        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[12px] font-medium text-emerald-700 ring-1 ring-emerald-200 ring-inset dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30">
+                            <ShoppingCart className="h-3.5 w-3.5" />
+                            Con compra #{formData.compra_id}
+                        </span>
+                    )}
                 </div>
 
                 <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
                     {/* ── Columna principal ── */}
                     <div className="min-w-0 space-y-4">
-                        <Seccion titulo="Compra y proveedor" descripcion="Al elegir la compra se completan el proveedor y los prestables que llegan con ella.">
+                        <Seccion
+                            icono={ShoppingCart}
+                            tono="emerald"
+                            titulo="Compra y proveedor"
+                            descripcion="Al elegir la compra se completan el proveedor y los prestables que llegan con ella."
+                        >
                             <div className="grid gap-3 md:grid-cols-2">
                                 <DynamicSearchSelect
                                     label="Compra *"
@@ -401,7 +502,10 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                     renderItem={(compra) => (
                                         <div>
                                             <p className="font-medium">
-                                                #{compra.id} {compra.numero && <span className="font-mono text-[12px] font-normal text-slate-500">{compra.numero}</span>}
+                                                #{compra.id}{' '}
+                                                {compra.numero && (
+                                                    <span className="font-mono text-[12px] font-normal text-slate-500">{compra.numero}</span>
+                                                )}
                                             </p>
                                             <p className="text-[12px] text-slate-500">{compra.proveedor?.nombre}</p>
                                         </div>
@@ -435,9 +539,20 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                     getDisplayValue={(p) => p.nombre}
                                 />
                             </div>
+                            {proveedorDistinto && (
+                                <p className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                                    El proveedor elegido no es el de la compra #{formData.compra_id}. Revisa que sea correcto.
+                                </p>
+                            )}
                         </Seccion>
 
-                        <Seccion titulo="Prestables que se reciben" descripcion="Al agregar una canastilla se suman sus embases según la capacidad.">
+                        <Seccion
+                            icono={Package}
+                            tono="amber"
+                            titulo="Prestables que se reciben"
+                            descripcion="Al agregar una canastilla se suman sus embases según la capacidad."
+                        >
                             <PrestablesSelectionTable
                                 label=""
                                 prestables={prestables}
@@ -456,7 +571,7 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
 
                     {/* ── Columna lateral ── */}
                     <aside className="space-y-4 lg:sticky lg:top-4">
-                        <Seccion titulo="Recepción">
+                        <Seccion icono={Warehouse} tono="blue" titulo="Recepción">
                             <div className="space-y-3">
                                 <DynamicSearchSelect
                                     label="Almacén destino *"
@@ -521,7 +636,9 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                     renderItem={(v) => (
                                         <div>
                                             <p className="font-mono font-medium">{v.placa}</p>
-                                            {(v.marca || v.modelo) && <p className="text-[12px] text-slate-500">{[v.marca, v.modelo].filter(Boolean).join(' ')}</p>}
+                                            {(v.marca || v.modelo) && (
+                                                <p className="text-[12px] text-slate-500">{[v.marca, v.modelo].filter(Boolean).join(' ')}</p>
+                                            )}
                                         </div>
                                     )}
                                     getItemId={(v) => v.id}
@@ -530,7 +647,7 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                             </div>
                         </Seccion>
 
-                        <Seccion titulo="Plazo y garantía">
+                        <Seccion icono={CalendarClock} tono="violet" titulo="Plazo y garantía">
                             <div className="space-y-3">
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
@@ -562,8 +679,15 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                     </div>
                                 </div>
                                 {plazo !== null && (
-                                    <p className={`text-[12px] ${plazo < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                                        {plazo < 0 ? 'La devolución es anterior al préstamo.' : `Plazo de ${plazo} día${plazo === 1 ? '' : 's'}.`}
+                                    <p
+                                        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium ring-1 ring-inset ${
+                                            plazo < 0
+                                                ? 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30'
+                                                : 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30'
+                                        }`}
+                                    >
+                                        <span className={`h-1.5 w-1.5 rounded-full ${plazo < 0 ? 'bg-rose-500' : 'bg-violet-500'}`} />
+                                        {plazo < 0 ? 'La devolución es anterior al préstamo' : `Plazo de ${plazo} día${plazo === 1 ? '' : 's'}`}
                                     </p>
                                 )}
                                 <div>
@@ -571,7 +695,9 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                         Garantía
                                     </label>
                                     <div className="relative">
-                                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[13px] text-slate-400">Bs</span>
+                                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[13px] text-slate-400">
+                                            Bs
+                                        </span>
                                         <input
                                             id="garantia"
                                             type="text"
@@ -597,20 +723,47 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                         <div className={`${CARD} overflow-hidden`}>
                             <div className="grid grid-cols-3 gap-px bg-slate-200 dark:bg-slate-800">
                                 {[
-                                    { label: 'Canastillas', valor: resumen.canastillas },
-                                    { label: 'Embases', valor: resumen.embases },
-                                    { label: 'Otros', valor: resumen.otros },
+                                    {
+                                        label: 'Canastillas',
+                                        valor: resumen.canastillas,
+                                        borde: 'border-t-amber-500',
+                                        texto: 'text-amber-700 dark:text-amber-300',
+                                    },
+                                    {
+                                        label: 'Embases',
+                                        valor: resumen.embases,
+                                        borde: 'border-t-violet-500',
+                                        texto: 'text-violet-700 dark:text-violet-300',
+                                    },
+                                    {
+                                        label: 'Otros',
+                                        valor: resumen.otros,
+                                        borde: 'border-t-slate-400',
+                                        texto: 'text-slate-900 dark:text-slate-100',
+                                    },
                                 ].map((d) => (
-                                    <div key={d.label} className="bg-white px-3 py-2.5 dark:bg-slate-900">
-                                        <p className="text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">{d.label}</p>
-                                        <p className="mt-0.5 text-[15px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">{d.valor.toLocaleString('es-BO')}</p>
+                                    <div
+                                        key={d.label}
+                                        className={`border-t-2 bg-white px-3 py-2.5 dark:bg-slate-900 ${d.valor > 0 ? d.borde : 'border-t-transparent'}`}
+                                    >
+                                        <p className="text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                                            {d.label}
+                                        </p>
+                                        <p
+                                            className={`mt-0.5 font-mono text-[15px] font-semibold tracking-tight tabular-nums ${d.valor > 0 ? d.texto : 'text-slate-400 dark:text-slate-500'}`}
+                                        >
+                                            {d.valor.toLocaleString('es-BO')}
+                                        </p>
                                     </div>
                                 ))}
                             </div>
                             <div className="space-y-2 px-4 py-3">
                                 {almacenSeleccionado && prestablesAgregados.length > 0 && (
-                                    <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                                        Ingresan a <span className="font-medium text-slate-700 dark:text-slate-200">{almacenSeleccionado.nombre}</span>.
+                                    <p className="flex items-center gap-2 rounded-md bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                        <Warehouse className="h-4 w-4 shrink-0" />
+                                        <span>
+                                            Ingresan a <span className="font-semibold">{almacenSeleccionado.nombre}</span>
+                                        </span>
                                     </p>
                                 )}
                                 {error && (
@@ -619,7 +772,12 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                         {error}
                                     </p>
                                 )}
-                                {motivoBloqueo && <p className="text-[13px] text-slate-500 dark:text-slate-400">{motivoBloqueo}</p>}
+                                {motivoBloqueo && (
+                                    <p className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                                        {motivoBloqueo}
+                                    </p>
+                                )}
                                 <button type="submit" className={BTN_PRI} disabled={loading || prestablesAgregados.length === 0}>
                                     {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                                     {loading ? 'Registrando…' : 'Registrar préstamo'}

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
 import { usePage } from '@inertiajs/react';
+import { useCallback, useEffect, useState } from 'react';
 
 export interface CajaStatus {
     tiene_caja_abierta: boolean;
     caja_id: number | null;
     numero_caja: string | null;
     monto_actual: number | null;
+    /** Cobrado por QR/transferencia (y tarjeta) en la caja abierta */
+    monto_qr?: number | null;
     apertura_id: number | null;
 }
 
@@ -87,6 +89,7 @@ export function useCajaStatus() {
             id: estado.caja_id,
             numero: estado.numero_caja,
             monto: estado.monto_actual,
+            montoQr: estado.monto_qr ?? null,
             aperturaId: estado.apertura_id,
         },
         abrirCaja,

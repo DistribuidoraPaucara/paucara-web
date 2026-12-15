@@ -33,7 +33,14 @@ class LogisticaController extends Controller
         $query = Proforma::with(['cliente.localidad', 'usuarioCreador.roles', 'usuarioAprobador', 'estadoLogistica', 'direccionSolicitada.localidad', 'venta']);
 
         // Aplicar filtros desde query params - default a PENDIENTE y APROBADA
-        if (request()->has('estado')) {
+        if (request('estado') === 'ABIERTAS') {
+            // Abiertas = borrador, pendiente y aprobada (las que cuenta el panorama)
+            $query->whereIn('estado_proforma_id', array_filter([
+                Proforma::obtenerIdEstado('BORRADOR', 'proforma'),
+                Proforma::obtenerIdEstado('PENDIENTE', 'proforma'),
+                Proforma::obtenerIdEstado('APROBADA', 'proforma'),
+            ]));
+        } elseif (request()->has('estado')) {
             if (request('estado') !== 'TODOS') {
                 // Filtro específico solicitado
                 $estadoCodigo = request('estado');
@@ -385,11 +392,76 @@ class LogisticaController extends Controller
             'localidades'         => $localidades,
             'usuariosAprobadores' => $usuariosAprobadores,
             'estadosLogistica'    => $estadosLogistica,
+            'panorama'            => $this->panoramaProformas(),
             'auth' => [
                 'user' => $user,
                 'roles' => $user->roles->pluck('name')->toArray(),
+                // Sin esto, este 'auth' reemplaza al compartido y la barra superior oculta Nueva venta / Caja
+                'permissions' => $user->getAllPermissions()->pluck('name')->toArray(),
             ],
         ]);
+    }
+
+    /**
+     * Panorama de proformas abiertas (borrador, pendiente, aprobada), independiente de los filtros de la tabla:
+     * totales, vencidas, entregas de hoy / atrasadas y proformas recibidas por día (últimos 14 días).
+     */
+    private function panoramaProformas(): array
+    {
+        try {
+            $abiertas = array_values(array_filter([
+                Proforma::obtenerIdEstado('BORRADOR', 'proforma'),
+                Proforma::obtenerIdEstado('PENDIENTE', 'proforma'),
+                Proforma::obtenerIdEstado('APROBADA', 'proforma'),
+            ]));
+            $hoy = now()->startOfDay();
+            $base = fn () => Proforma::query()->whereIn('estado_proforma_id', $abiertas);
+            $resumen = fn ($q) => ['cantidad' => (int) $q->count(), 'monto' => round((float) $q->sum('total'), 2)];
+
+            // Proformas recibidas por día (últimos 14 días, todos los estados) y cómo terminaron
+            $convertida = Proforma::obtenerIdEstado('CONVERTIDA', 'proforma');
+            $rechazada = Proforma::obtenerIdEstado('RECHAZADA', 'proforma');
+            $desde = $hoy->copy()->subDays(13);
+            $porDia = Proforma::query()
+                ->where('created_at', '>=', $desde)
+                ->selectRaw(
+                    'DATE(created_at) as dia, COUNT(*) as cantidad, COALESCE(SUM(total), 0) as monto,'
+                    . ' SUM(CASE WHEN estado_proforma_id = ? THEN 1 ELSE 0 END) as convertidas,'
+                    . ' SUM(CASE WHEN estado_proforma_id = ? THEN 1 ELSE 0 END) as rechazadas',
+                    [$convertida ?? 0, $rechazada ?? 0]
+                )
+                ->groupByRaw('DATE(created_at)')
+                ->get()
+                ->keyBy(fn ($r) => substr((string) $r->dia, 0, 10));
+
+            $serie = [];
+            for ($d = $desde->copy(); $d->lte($hoy); $d->addDay()) {
+                $fila = $porDia->get($d->toDateString());
+                $cantidad = (int) ($fila->cantidad ?? 0);
+                $convertidas = (int) ($fila->convertidas ?? 0);
+                $rechazadas = (int) ($fila->rechazadas ?? 0);
+                $serie[] = [
+                    'dia' => $d->toDateString(),
+                    'cantidad' => $cantidad,
+                    'convertidas' => $convertidas,
+                    'rechazadas' => $rechazadas,
+                    'abiertas' => max(0, $cantidad - $convertidas - $rechazadas),
+                    'monto' => round((float) ($fila->monto ?? 0), 2),
+                ];
+            }
+
+            return [
+                'abiertas' => $resumen($base()),
+                'vencidas' => $resumen($base()->where('fecha_vencimiento', '<', now())), // mismo criterio que el filtro "Solo vencidas"
+                'hoy' => $resumen($base()->whereDate('fecha_entrega_solicitada', $hoy)),
+                'atrasadas' => $resumen($base()->whereDate('fecha_entrega_solicitada', '<', $hoy)),
+                'serie' => $serie,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('No se pudo calcular el panorama de proformas', ['error' => $e->getMessage()]);
+
+            return [];
+        }
     }
 
     /**

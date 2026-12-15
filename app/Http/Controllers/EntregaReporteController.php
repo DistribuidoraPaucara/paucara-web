@@ -45,6 +45,7 @@ class EntregaReporteController extends Controller
                     'resumen' => $reporte['resumen'],
                     'productos_resumen' => $reporte['productos_resumen'],
                     'productos_por_venta' => $reporte['productos_por_venta'],
+                    'rechazos' => $reporte['rechazos'],
                 ],
             ]);
         } catch (\Exception $e) {
@@ -87,7 +88,9 @@ class EntregaReporteController extends Controller
             );
 
             $ventas = collect($reporte['productos_por_venta']);
-            $productos = collect($reporte['productos_resumen'])->sortByDesc('valor_total')->values();
+            $rechazos = collect($reporte['rechazos']['ventas'] ?? []);
+            // Lo principal es la cantidad física entregada (los combos ya vienen expandidos en sus componentes)
+            $productos = collect($reporte['productos_resumen'])->sortByDesc('cantidad_total')->values();
 
             // Misma búsqueda que la pantalla: venta, cliente, NIT o producto / producto o SKU
             if ($busqueda !== '') {
@@ -98,6 +101,9 @@ class EntregaReporteController extends Controller
                     || $contiene($v['cliente']['nit'] ?? null)
                     || collect($v['productos'] ?? [])->contains(fn($p) => $contiene($p['nombre'] ?? null)))->values();
                 $productos = $productos->filter(fn($p) => $contiene($p['nombre'] ?? null) || $contiene($p['sku'] ?? null))->values();
+                $rechazos = $rechazos->filter(fn($v) => $contiene($v['numero_venta'] ?? null)
+                    || $contiene($v['cliente']['nombre'] ?? null)
+                    || $contiene($v['cliente']['nit'] ?? null))->values();
             }
 
             $empresa = auth()->user()->empresa ?? \App\Models\Empresa::first();
@@ -113,12 +119,17 @@ class EntregaReporteController extends Controller
                 'resumen' => $reporte['resumen'],
                 'ventas' => $ventas,
                 'productos' => $productos,
+                'rechazos' => $rechazos,
+                'rechazos_por_tipo' => $rechazos->groupBy('tipo_label')->map->count(),
                 'totales' => [
                     'ventas' => $ventas->count(),
                     'total_venta' => $ventas->sum('total_venta'),
                     'devuelto' => $ventas->sum('monto_devuelto'),
                     'unidades' => $productos->sum('cantidad_total'),
+                    'en_combos' => $productos->sum(fn($p) => $p['cantidad_en_combos'] ?? 0),
                     'neto' => $productos->sum('valor_total'),
+                    'rechazos' => $rechazos->count(),
+                    'rechazos_monto' => $rechazos->sum('total_venta'),
                 ],
                 'fecha_impresion' => now(),
                 'usuario' => auth()->user()->name ?? null,
@@ -130,11 +141,14 @@ class EntregaReporteController extends Controller
 
             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML(view($vista, $datos)->render());
             if ($formato === 'TICKET_80') {
-                // 80 mm de ancho; alto según las líneas impresas (≈11 pt por línea) para no dejar papel en blanco
-                $lineas = 32
-                    + (in_array($contenido, ['completo', 'productos']) ? $productos->count() * 2 + 6 : 0)
-                    + (in_array($contenido, ['completo', 'ventas']) ? $ventas->count() * 2 + 6 : 0);
-                $pdf->setPaper([0, 0, 226.77, max(360, $lineas * 11)], 'portrait');
+                // 80 mm de ancho; alto según las líneas impresas (≈14 pt por línea con fuente de 10px) para no dejar papel en blanco
+                $lineas = 34
+                    + (in_array($contenido, ['completo', 'productos'])
+                        ? $productos->count() * 2 + $productos->filter(fn($p) => ($p['cantidad_en_combos'] ?? 0) > 0)->count() + 6
+                        : 0)
+                    + (in_array($contenido, ['completo', 'ventas']) ? $ventas->count() * 2 + 6 : 0)
+                    + (in_array($contenido, ['completo', 'ventas']) && $rechazos->isNotEmpty() ? $rechazos->count() * 2 + 4 : 0);
+                $pdf->setPaper([0, 0, 226.77, max(400, $lineas * 14)], 'portrait');
             } else {
                 $pdf->setPaper('A4', 'portrait');
             }

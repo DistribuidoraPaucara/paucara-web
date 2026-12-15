@@ -267,7 +267,7 @@ export default function ProductosTable({
     // Columnas antes de Subtotal: Producto, Disp., Cantidad + (compra: Precio, Lote, Venc. | venta: Precio, Tipo de precio)
     const columnasAntesSubtotal = tipo === 'compra' ? 6 : 5;
     const columnasDatosProducto = tipo !== 'compra' && !resumirDatosProducto ? 3 : 0;
-    const TH = 'px-3 py-2 text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
+    const TH = 'px-2 py-2 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-600 uppercase dark:text-slate-400';
 
     return (
         <div className="mt-1">
@@ -286,14 +286,14 @@ export default function ProductosTable({
             {detalles.length > 0 ? (
                 <div ref={tablaRef} className="relative w-full overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
                     {isCalculatingPrices && (
-                        <div className="absolute top-1.5 right-2 z-10 inline-flex items-center gap-1.5 rounded-md bg-white/90 px-2 py-1 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900/90 dark:text-slate-300 dark:ring-slate-700">
+                        <div className="absolute top-1.5 right-2 z-10 inline-flex items-center gap-1.5 rounded-md bg-blue-50/95 px-2 py-1 text-[11px] font-medium text-blue-700 ring-1 ring-blue-200 dark:bg-blue-950/80 dark:text-blue-300 dark:ring-blue-900">
                             <Loader2 className="h-3 w-3 animate-spin" />
                             Actualizando precios…
                         </div>
                     )}
 
                     <table className="min-w-full">
-                        <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50">
+                        <thead className="border-b border-blue-100 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]">
                             <tr>
                                 <th className={`${TH} w-full text-left`}>Producto</th>
                                 <th className={`${TH} text-left`}>Disp.</th>
@@ -314,8 +314,7 @@ export default function ProductosTable({
                                 <th className={`${TH} text-right`}>Subtotal</th>
                                 {tipo === 'venta' && mostrarPesoEnvio && (
                                     <>
-                                        <th className={`${TH} text-right`}>Peso unit.</th>
-                                        <th className={`${TH} text-right`}>Peso total</th>
+                                        <th className={`${TH} text-right`}>Peso</th>
                                     </>
                                 )}
                                 {columnasDatosProducto > 0 && (
@@ -385,9 +384,9 @@ export default function ProductosTable({
                                 );
                             })}
                         </tbody>
-                        <tfoot className="border-t border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-800/50">
+                        <tfoot className="border-t-2 border-blue-100 bg-blue-50/50 text-xs dark:border-slate-800 dark:bg-[#0e1620]">
                             <tr>
-                                <td colSpan={columnasAntesSubtotal} className="px-3 py-2 text-slate-600 dark:text-slate-300">
+                                <td colSpan={columnasAntesSubtotal} className="px-2 py-2 text-slate-600 dark:text-slate-300">
                                     <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">{detalles.length}</span>{' '}
                                     {detalles.length === 1 ? 'producto' : 'productos'}
                                     <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
@@ -404,13 +403,12 @@ export default function ProductosTable({
                                         </>
                                     )}
                                 </td>
-                                <td className="px-3 py-2 text-right text-sm font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                                <td className="px-2 py-2 text-right font-mono text-sm font-semibold whitespace-nowrap text-blue-700 tabular-nums dark:text-blue-300">
                                     {tipo === 'compra' ? formatearCosto(totalSubtotal) : formatCurrencyMinimalDecimals(totalSubtotal)}
                                 </td>
                                 {tipo === 'venta' && mostrarPesoEnvio && (
                                     <>
-                                        <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400">Total</td>
-                                        <td className="px-3 py-2 text-right font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                                        <td className="px-2 py-2 text-right font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
                                             {pesoTotal.toLocaleString('es-BO', { maximumFractionDigits: 3 })} kg
                                         </td>
                                     </>
@@ -422,8 +420,10 @@ export default function ProductosTable({
                     </table>
                 </div>
             ) : (
-                <div className="flex flex-col items-center rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center dark:border-slate-700">
-                    <Package className="h-6 w-6 text-slate-400" />
+                <div className="flex flex-col items-center rounded-lg border border-dashed border-blue-200 bg-blue-50/30 px-4 py-8 text-center dark:border-slate-700 dark:bg-transparent">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
+                        <Package className="h-5 w-5" />
+                    </span>
                     <p className="mt-2 text-sm font-medium text-slate-900 dark:text-slate-100">Sin productos</p>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         {readOnly ? 'Este documento no tiene productos.' : 'Busca un producto arriba y presiona Enter para agregarlo.'}

@@ -9,7 +9,7 @@ import proveedores from './proveedores'
 import eventos from './eventos'
 /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboard
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos'
  */
 export const dashboard = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -24,7 +24,7 @@ dashboard.definition = {
 
 /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboard
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos'
  */
 dashboard.url = (options?: RouteQueryOptions) => {
@@ -33,7 +33,7 @@ dashboard.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboard
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos'
  */
 dashboard.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -42,7 +42,7 @@ dashboard.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboard
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos'
  */
 dashboard.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -52,7 +52,7 @@ dashboard.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboard
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos'
  */
     const dashboardForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -62,7 +62,7 @@ dashboard.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboard
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos'
  */
         dashboardForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -71,7 +71,7 @@ dashboard.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboard
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos'
  */
         dashboardForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -321,7 +321,7 @@ reportes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     reportes.form = reportesForm
 /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboardAlt
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos/dashboard'
  */
 export const dashboardAlt = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -336,7 +336,7 @@ dashboardAlt.definition = {
 
 /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboardAlt
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos/dashboard'
  */
 dashboardAlt.url = (options?: RouteQueryOptions) => {
@@ -345,7 +345,7 @@ dashboardAlt.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboardAlt
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos/dashboard'
  */
 dashboardAlt.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -354,7 +354,7 @@ dashboardAlt.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboardAlt
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos/dashboard'
  */
 dashboardAlt.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -364,7 +364,7 @@ dashboardAlt.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboardAlt
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos/dashboard'
  */
     const dashboardAltForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -374,7 +374,7 @@ dashboardAlt.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboardAlt
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos/dashboard'
  */
         dashboardAltForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -383,7 +383,7 @@ dashboardAlt.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Prestamos\DashboardController::dashboardAlt
- * @see app/Http/Controllers/Prestamos/DashboardController.php:19
+ * @see app/Http/Controllers/Prestamos/DashboardController.php:29
  * @route '/prestamos/dashboard'
  */
         dashboardAltForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

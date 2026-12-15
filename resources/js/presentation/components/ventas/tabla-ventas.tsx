@@ -1,7 +1,7 @@
-import type { Pagination } from '@/domain/entities/shared';
-import type { FiltrosVentas, Venta } from '@/domain/entities/ventas';
 import { useAuth } from '@/application/hooks/use-auth';
 import { useCajaWarning } from '@/application/hooks/use-caja-warning';
+import type { Pagination } from '@/domain/entities/shared';
+import type { FiltrosVentas, Venta } from '@/domain/entities/ventas';
 import ventasService from '@/infrastructure/services/ventas.service';
 import { formatCurrencyWith2Decimals, formatDate } from '@/lib/utils';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
@@ -35,6 +35,7 @@ import {
     Store,
     Trash2,
     Truck,
+    Wallet,
 } from 'lucide-react';
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
@@ -230,19 +231,16 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
         return (filtros?.sort_order || 'desc') === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
     };
 
-    const TH = 'h-9 px-3 text-left text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
-    const TH_SORT = `${TH} cursor-pointer select-none transition hover:text-slate-900 dark:hover:text-white`;
+    const TH = 'h-9 px-2 text-left text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
+    const TH_SORT = `${TH} cursor-pointer select-none transition hover:text-blue-700 dark:hover:text-blue-300`;
     const ICON_BTN =
-        'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white';
+        'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
 
     const totalNumero = (v: Venta) => (typeof v.total === 'string' ? parseFloat(v.total) : Number(v.total || 0));
     const monedaPagina = ventas.data?.[0]?.moneda?.codigo;
-    const sumaPagina = (ventas.data || [])
-        .filter((v) => v.estado_documento?.codigo !== 'ANULADO')
-        .reduce((acc, v) => acc + totalNumero(v), 0);
+    const sumaPagina = (ventas.data || []).filter((v) => v.estado_documento?.codigo !== 'ANULADO').reduce((acc, v) => acc + totalNumero(v), 0);
 
-    const fechaCorta = (iso?: string) =>
-        iso ? new Date(iso).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+    const fechaCorta = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
     const horaCorta = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : '');
 
     if (!ventas.data || ventas.data.length === 0) {
@@ -251,8 +249,8 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
         );
         return (
             <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-700 dark:bg-slate-900">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-                    <FileText className="h-5 w-5 text-slate-500 dark:text-slate-400" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-600/15 ring-inset dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/20">
+                    <FileText className="h-5 w-5" />
                 </div>
                 <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">No hay ventas para mostrar</h3>
                 <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
@@ -263,7 +261,7 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                 {can('ventas.create') && (
                     <Link
                         href="/ventas/create"
-                        className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                        className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-3 text-xs font-medium text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 dark:from-blue-500 dark:to-indigo-500 dark:hover:from-blue-400 dark:hover:to-indigo-400"
                     >
                         <Plus className="h-3.5 w-3.5" />
                         Nueva venta
@@ -276,9 +274,12 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
     return (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             {/* Resumen del listado */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-blue-100 bg-blue-50/40 px-3 py-2 text-xs dark:border-slate-800 dark:bg-white/[0.02]">
                 <span className="text-slate-600 dark:text-slate-300">
-                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{(ventas.total ?? ventas.data.length).toLocaleString('es-BO')}</span> ventas
+                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">
+                        {(ventas.total ?? ventas.data.length).toLocaleString('es-BO')}
+                    </span>{' '}
+                    ventas
                     {ventas.from != null && (
                         <span className="text-slate-400 dark:text-slate-500">
                             {' '}
@@ -288,7 +289,9 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                 </span>
                 <span className="text-slate-500 dark:text-slate-400">
                     Suma en página{' '}
-                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{formatCurrencyWith2Decimals(sumaPagina, monedaPagina)}</span>
+                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">
+                        {formatCurrencyWith2Decimals(sumaPagina, monedaPagina)}
+                    </span>
                     <span className="text-slate-400 dark:text-slate-500"> (sin anuladas)</span>
                 </span>
                 <label className="ml-auto flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
@@ -296,7 +299,7 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                     <select
                         value={ventas.per_page || filtros?.per_page || 50}
                         onChange={(e) => ventasService.changePerPage(Number(e.target.value))}
-                        className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 tabular-nums dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                        className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 tabular-nums transition outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
                     >
                         {[15, 25, 50, 100].map((n) => (
                             <option key={n} value={n}>
@@ -309,7 +312,7 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
 
             <div className="overflow-x-auto">
                 <Table>
-                    <TableHeader className="bg-slate-50 dark:bg-slate-950/50">
+                    <TableHeader className="bg-blue-50/80 dark:bg-[#0e1620]">
                         <TableRow className="border-slate-200 hover:bg-transparent dark:border-slate-800">
                             <TableHead className={TH_SORT} onClick={() => handleSort('id')}>
                                 <span className="inline-flex items-center gap-1">
@@ -320,7 +323,7 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                             <TableHead className={TH}>Estado</TableHead>
                             <TableHead className={TH}>Pago</TableHead>
                             <TableHead className={TH}>Entrega</TableHead>
-                            <TableHead className={TH}>Creada por</TableHead>
+                            <TableHead className={`${TH} hidden lg:table-cell`}>Creada por</TableHead>
                             <TableHead className={TH_SORT} onClick={() => handleSort('created_at')}>
                                 <span className="inline-flex items-center gap-1">
                                     Fecha <SortIcon field="created_at" />
@@ -331,7 +334,7 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                                     Total <SortIcon field="total" />
                                 </span>
                             </TableHead>
-                            <TableHead className={`${TH} w-[1%] text-right`}>
+                            <TableHead className={`${TH} sticky right-0 z-10 w-[1%] bg-blue-50 text-right dark:bg-[#0e1620]`}>
                                 <span className="sr-only">Acciones</span>
                             </TableHead>
                         </TableRow>
@@ -345,31 +348,41 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                             return (
                                 <React.Fragment key={venta.id}>
                                     <TableRow
-                                        className={`border-slate-100 text-xs transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50 ${
-                                            expandida ? 'bg-slate-50 dark:bg-slate-800/40' : ''
+                                        className={`border-slate-100 text-xs transition-colors hover:bg-blue-50/40 dark:border-slate-800 dark:hover:bg-white/[0.03] ${
+                                            expandida ? 'bg-blue-50/50 dark:bg-white/[0.02]' : ''
                                         }`}
                                     >
-                                        <TableCell className="px-3 py-2 whitespace-nowrap">
-                                            <Link href={ventasService.showUrl(venta.id)} className="font-semibold text-slate-900 tabular-nums hover:underline dark:text-white">
+                                        <TableCell className="px-2 py-2 whitespace-nowrap">
+                                            <Link
+                                                href={ventasService.showUrl(venta.id)}
+                                                className="font-semibold text-blue-700 tabular-nums hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                                            >
                                                 #{venta.id}
                                             </Link>
-                                            {venta.numero && <div className="text-[11px] text-slate-400 tabular-nums dark:text-slate-500">{venta.numero}</div>}
+                                            {venta.numero && (
+                                                <div className="hidden text-[11px] text-slate-400 tabular-nums xl:block dark:text-slate-500">{venta.numero}</div>
+                                            )}
                                         </TableCell>
-                                        <TableCell className="max-w-[240px] px-3 py-2">
+                                        <TableCell className="max-w-[200px] px-2 py-2">
                                             <div className="truncate font-medium text-slate-900 dark:text-white" title={venta.cliente?.nombre}>
                                                 {venta.cliente?.nombre || 'Sin cliente'}
                                             </div>
                                             {venta.cliente?.nit && (
-                                                <div className="truncate text-[11px] text-slate-400 tabular-nums dark:text-slate-500">NIT/CI {venta.cliente.nit}</div>
+                                                <div className="truncate text-[11px] text-slate-400 tabular-nums dark:text-slate-500">
+                                                    NIT/CI {venta.cliente.nit}
+                                                </div>
                                             )}
                                         </TableCell>
-                                        <TableCell className="px-3 py-2">
-                                            <EstadoDocumentoPill codigo={venta.estado_documento?.codigo || 'PENDIENTE'} nombre={venta.estado_documento?.nombre} />
+                                        <TableCell className="px-2 py-2">
+                                            <EstadoDocumentoPill
+                                                codigo={venta.estado_documento?.codigo || 'PENDIENTE'}
+                                                nombre={venta.estado_documento?.nombre}
+                                            />
                                         </TableCell>
-                                        <TableCell className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                                        <TableCell className="px-2 py-2 whitespace-nowrap text-slate-700 dark:text-slate-300">
                                             {(venta.tipoPago as { nombre?: string } | undefined)?.nombre || <span className="text-slate-400">—</span>}
                                         </TableCell>
-                                        <TableCell className="px-3 py-2 whitespace-nowrap">
+                                        <TableCell className="px-2 py-2 whitespace-nowrap">
                                             {venta.requiere_envio ? (
                                                 logistica ? (
                                                     <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
@@ -392,31 +405,40 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                                                 </span>
                                             )}
                                         </TableCell>
-                                        <TableCell className="max-w-[140px] px-3 py-2">
+                                        <TableCell className="hidden max-w-[110px] px-2 py-2 lg:table-cell">
                                             <div className="truncate text-slate-600 dark:text-slate-400" title={venta.usuario?.name}>
                                                 {venta.usuario?.name || '—'}
                                             </div>
                                         </TableCell>
-                                        <TableCell className="px-3 py-2 whitespace-nowrap">
+                                        <TableCell className="px-2 py-2 whitespace-nowrap">
                                             {venta.created_at ? (
                                                 <>
-                                                    <div className="text-slate-700 tabular-nums dark:text-slate-300">{fechaCorta(venta.created_at)}</div>
-                                                    <div className="text-[11px] text-slate-400 tabular-nums dark:text-slate-500">{horaCorta(venta.created_at)}</div>
+                                                    <div className="text-slate-700 tabular-nums dark:text-slate-300">
+                                                        {fechaCorta(venta.created_at)}
+                                                    </div>
+                                                    <div className="text-[11px] text-slate-400 tabular-nums dark:text-slate-500">
+                                                        {horaCorta(venta.created_at)}
+                                                    </div>
                                                 </>
                                             ) : (
                                                 <span className="text-slate-400">—</span>
                                             )}
                                         </TableCell>
                                         <TableCell
-                                            className={`px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums ${
+                                            className={`px-2 py-2 text-right font-semibold whitespace-nowrap tabular-nums ${
                                                 anulada ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-900 dark:text-white'
                                             }`}
                                         >
                                             {formatCurrencyWith2Decimals(totalNumero(venta), venta.moneda?.codigo)}
                                         </TableCell>
-                                        <TableCell className="px-2 py-2">
+                                        <TableCell className="sticky right-0 z-[1] bg-white px-1.5 py-2 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)] dark:bg-slate-900">
                                             <div className="flex items-center justify-end gap-0.5">
-                                                <Link href={ventasService.showUrl(venta.id)} className={ICON_BTN} title="Ver venta" aria-label="Ver venta">
+                                                <Link
+                                                    href={ventasService.showUrl(venta.id)}
+                                                    className={ICON_BTN}
+                                                    title="Ver venta"
+                                                    aria-label="Ver venta"
+                                                >
                                                     <Eye className="h-4 w-4" />
                                                 </Link>
                                                 <button
@@ -453,12 +475,17 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                                                             <>
                                                                 <DropdownMenuSeparator />
                                                                 {can('ventas.anular') && can('ventas.create') && (
-                                                                    <DropdownMenuItem disabled={sinCajaAbierta} onSelect={() => openAnularModal(venta, true)}>
+                                                                    <DropdownMenuItem
+                                                                        disabled={sinCajaAbierta}
+                                                                        onSelect={() => openAnularModal(venta, true)}
+                                                                    >
                                                                         <RotateCcw className="mr-2 h-4 w-4" />
                                                                         <span className="flex flex-col">
                                                                             Anular y duplicar
                                                                             {sinCajaAbierta && (
-                                                                                <span className="text-[11px] text-slate-400">Requiere caja abierta</span>
+                                                                                <span className="text-[11px] text-slate-400">
+                                                                                    Requiere caja abierta
+                                                                                </span>
                                                                             )}
                                                                         </span>
                                                                     </DropdownMenuItem>
@@ -494,15 +521,15 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
 
                                     {/* Detalle de entrega */}
                                     {venta.requiere_envio && expandida && (
-                                        <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/40">
+                                        <tr className="border-b border-slate-200 bg-blue-50/40 dark:border-slate-800 dark:bg-slate-950/40">
                                             <td colSpan={9} className="px-3 py-3">
-                                                <div className="grid gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 text-xs sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-800">
+                                                <div className="grid gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 text-xs sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 dark:border-slate-800 dark:bg-slate-800">
                                                     <DetalleCelda icono={<Package className="h-3.5 w-3.5" />} titulo="Entrega asignada">
                                                         {venta.entrega ? (
                                                             <div className="space-y-0.5">
                                                                 <Link
                                                                     href={`/logistica/entregas/${venta.entrega.id}`}
-                                                                    className="font-semibold text-slate-900 tabular-nums hover:underline dark:text-white"
+                                                                    className="font-semibold text-blue-700 tabular-nums hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
                                                                 >
                                                                     #{venta.entrega.id}
                                                                 </Link>
@@ -510,7 +537,9 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                                                                     <div>Chofer: {venta.entrega.chofer.name || venta.entrega.chofer.nombre}</div>
                                                                 )}
                                                                 {(venta.entrega.entregador?.name || venta.entrega.entregador?.nombre) && (
-                                                                    <div>Entregador: {venta.entrega.entregador.name || venta.entrega.entregador.nombre}</div>
+                                                                    <div>
+                                                                        Entregador: {venta.entrega.entregador.name || venta.entrega.entregador.nombre}
+                                                                    </div>
                                                                 )}
                                                                 {venta.entrega.vehiculo && (
                                                                     <div>
@@ -530,11 +559,15 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                                                         {venta.direccionCliente ? (
                                                             <div className="space-y-0.5">
                                                                 {venta.direccionCliente.direccion && (
-                                                                    <div className="text-slate-900 dark:text-white">{venta.direccionCliente.direccion}</div>
+                                                                    <div className="text-slate-900 dark:text-white">
+                                                                        {venta.direccionCliente.direccion}
+                                                                    </div>
                                                                 )}
                                                                 {venta.direccionCliente.localidad && <div>{venta.direccionCliente.localidad}</div>}
                                                                 {venta.direccionCliente.observaciones && (
-                                                                    <div className="text-slate-500 dark:text-slate-400">{venta.direccionCliente.observaciones}</div>
+                                                                    <div className="text-slate-500 dark:text-slate-400">
+                                                                        {venta.direccionCliente.observaciones}
+                                                                    </div>
                                                                 )}
                                                             </div>
                                                         ) : (
@@ -542,14 +575,23 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                                                         )}
                                                     </DetalleCelda>
                                                     <DetalleCelda icono={<Truck className="h-3.5 w-3.5" />} titulo="Estado logístico">
-                                                        <EstadoVentaBadge estado={venta.estado_logistico || 'SIN_ENTREGA'} tamaño="sm" conIcono={false} mostrarLabel />
+                                                        <EstadoVentaBadge
+                                                            estado={venta.estado_logistico || 'SIN_ENTREGA'}
+                                                            tamaño="sm"
+                                                            conIcono={false}
+                                                            mostrarLabel
+                                                        />
                                                         {venta.peso_total_estimado ? (
-                                                            <div className="mt-1 tabular-nums">Peso estimado: {Number(venta.peso_total_estimado).toFixed(2)} kg</div>
+                                                            <div className="mt-1 tabular-nums">
+                                                                Peso estimado: {Number(venta.peso_total_estimado).toFixed(2)} kg
+                                                            </div>
                                                         ) : null}
                                                     </DetalleCelda>
                                                     <DetalleCelda icono={<Calendar className="h-3.5 w-3.5" />} titulo="Compromiso">
                                                         {venta.fecha_entrega_comprometida ? (
-                                                            <div className="text-slate-900 dark:text-white">{formatDate(String(venta.fecha_entrega_comprometida))}</div>
+                                                            <div className="text-slate-900 dark:text-white">
+                                                                {formatDate(String(venta.fecha_entrega_comprometida))}
+                                                            </div>
                                                         ) : (
                                                             <span className="text-slate-400">Sin fecha comprometida</span>
                                                         )}
@@ -566,6 +608,9 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                                                                 Ver confirmaciones
                                                             </button>
                                                         )}
+                                                    </DetalleCelda>
+                                                    <DetalleCelda icono={<Wallet className="h-3.5 w-3.5" />} titulo="Montos entregados">
+                                                        <MontosEntregados venta={venta} />
                                                     </DetalleCelda>
                                                 </div>
                                             </td>
@@ -609,8 +654,8 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                                     aria-current={pageNum === ventas.current_page ? 'page' : undefined}
                                     className={`h-7 min-w-7 rounded-md px-2 font-medium tabular-nums transition ${
                                         pageNum === ventas.current_page
-                                            ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                                            : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 dark:from-blue-500 dark:to-indigo-500'
+                                            : 'text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-500/10 dark:hover:text-blue-300'
                                     }`}
                                 >
                                     {pageNum}
@@ -716,6 +761,46 @@ function EstadoDocumentoPill({ codigo, nombre }: { codigo: string; nombre?: stri
         >
             {ETIQUETAS_ESTADO[clave] ?? nombre ?? codigo}
         </span>
+    );
+}
+
+/** Lo que el chofer registró en la última confirmación: efectivo, transferencia/QR y lo que falta */
+function MontosEntregados({ venta }: { venta: Venta }) {
+    const m = venta.montosEntregados;
+    if (!m) {
+        return <span className="text-slate-400">Sin confirmación de entrega</span>;
+    }
+    const total = Number(venta.total || 0);
+    const recibido = Number(m.efectivo) + Number(m.transferencia) + Number(m.otros);
+    const esCredito = (venta.tipoPago as { codigo?: string } | undefined)?.codigo === 'CREDITO';
+    const rechazada = m.tipo_confirmacion === 'RECHAZADO';
+    const falta = esCredito || rechazada ? 0 : Math.max(0, total - recibido);
+    const fila = (etiqueta: string, valor: number, color: string) => (
+        <div className="flex items-center justify-between gap-3">
+            <span>{etiqueta}</span>
+            <span className={`font-mono tabular-nums ${valor ? `font-semibold ${color}` : 'text-slate-300 dark:text-slate-600'}`}>
+                {valor ? formatCurrencyWith2Decimals(valor) : '—'}
+            </span>
+        </div>
+    );
+    return (
+        <div className="space-y-0.5">
+            {rechazada && <div className="font-medium text-rose-600 dark:text-rose-400">Entrega rechazada</div>}
+            {fila('Efectivo', Number(m.efectivo), 'text-emerald-700 dark:text-emerald-300')}
+            {fila('Transf. / QR', Number(m.transferencia), 'text-blue-700 dark:text-blue-300')}
+            {Number(m.otros) > 0 && fila('Otros', Number(m.otros), 'text-slate-700 dark:text-slate-200')}
+            <div className="mt-1 border-t border-slate-100 pt-1 dark:border-slate-800">
+                {esCredito ? (
+                    <div className="flex items-center justify-between gap-3">
+                        <span>Crédito</span>
+                        <span className="font-medium text-violet-700 dark:text-violet-300">Por cobrar en cuotas</span>
+                    </div>
+                ) : (
+                    fila('Falta', falta, 'text-amber-700 dark:text-amber-300')
+                )}
+            </div>
+            {m.confirmado_en && <div className="text-[11px] text-slate-400">Confirmado {m.confirmado_en}</div>}
+        </div>
     );
 }
 

@@ -133,7 +133,7 @@ export function VehicleRecommendationCard({
     const choferVehiculoValido = choferVehiculo && choferes.some((c) => c.id === choferVehiculo.id);
 
     return (
-        <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white ring-1 ring-blue-500/5 dark:border-slate-800 dark:bg-slate-900">
             {alerta && (
                 <div className="flex items-start gap-2 rounded-t-xl border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -163,7 +163,7 @@ export function VehicleRecommendationCard({
                 {vehiculoActual ? (
                     <>
                         <div className="flex items-center gap-3">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-600/15 ring-inset dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
                                 <Truck className="h-4 w-4" />
                             </span>
                             <div className="min-w-0">
@@ -197,7 +197,7 @@ export function VehicleRecommendationCard({
                         <button
                             type="button"
                             onClick={() => setMostrarOpciones((v) => !v)}
-                            className="flex w-full items-center justify-between text-[13px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+                            className="flex w-full items-center justify-between text-[13px] font-medium text-slate-600 transition hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-300"
                             aria-expanded={mostrarOpciones || !vehiculoActual}
                         >
                             {vehiculoActual ? 'Cambiar vehículo' : 'Vehículos disponibles'} ({opciones.length})
@@ -215,7 +215,7 @@ export function VehicleRecommendationCard({
                                                 type="button"
                                                 onClick={() => elegirVehiculo(v)}
                                                 className={`flex w-full items-center gap-2 px-3 py-2 text-left transition-colors ${
-                                                    sel ? 'bg-slate-100 dark:bg-slate-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                                                    sel ? 'bg-blue-50 dark:bg-blue-500/10' : 'hover:bg-blue-50/50 dark:hover:bg-slate-800/40'
                                                 }`}
                                             >
                                                 <span className="min-w-0 flex-1">
@@ -225,16 +225,20 @@ export function VehicleRecommendationCard({
                                                             {[v.marca, v.modelo].filter(Boolean).join(' ')}
                                                         </span>
                                                         {recomendado?.id === v.id && (
-                                                            <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">· recomendado</span>
+                                                            <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                                                · recomendado
+                                                            </span>
                                                         )}
                                                     </span>
                                                     <span className="block text-[12px] text-slate-500 tabular-nums dark:text-slate-400">
                                                         {cap.toLocaleString('es-BO')} kg
-                                                        {excede && <span className="ml-1 font-medium text-rose-600 dark:text-rose-400">· no alcanza</span>}
+                                                        {excede && (
+                                                            <span className="ml-1 font-medium text-rose-600 dark:text-rose-400">· no alcanza</span>
+                                                        )}
                                                         {v.choferAsignado && ` · ${nombreDe(v.choferAsignado)}`}
                                                     </span>
                                                 </span>
-                                                {sel && <Check className="h-4 w-4 shrink-0 text-slate-900 dark:text-slate-100" />}
+                                                {sel && <Check className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300" />}
                                             </button>
                                         </li>
                                     );
@@ -255,7 +259,7 @@ export function VehicleRecommendationCard({
                                 <button
                                     type="button"
                                     onClick={() => onSelectChofer?.(choferVehiculo.id)}
-                                    className="text-[12px] font-medium text-slate-600 hover:text-slate-900 hover:underline dark:text-slate-300"
+                                    className="text-[12px] font-medium text-slate-600 transition hover:text-blue-700 dark:text-slate-300"
                                 >
                                     Usar chofer del vehículo ({nombreDe(choferVehiculo)})
                                 </button>

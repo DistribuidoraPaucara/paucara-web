@@ -272,7 +272,12 @@ export default function CreditoPage() {
                             tipoDocumento="credito"
                             className="bg-green-600 text-white hover:bg-green-700"
                         />
-                        <Button onClick={() => setShowModal(true)} className="bg-blue-600 text-white hover:bg-blue-700">
+                        <Button
+                            onClick={() => setShowModal(true)}
+                            disabled={!credito?.todas_las_cuentas?.some((c) => Number(c.saldo_pendiente ?? 0) > 0)}
+                            title="Registra un pago en la cuenta más urgente"
+                            className="bg-blue-600 text-white hover:bg-blue-700"
+                        >
                             Registrar Pago
                         </Button>
                     </div>
@@ -815,29 +820,36 @@ export default function CreditoPage() {
 
             {/* Modal para registrar pago */}
             {(() => {
-                const cuentasFiltradas = Array.isArray(credito?.todas_las_cuentas)
-                    ? credito.todas_las_cuentas.filter((c) => (c.saldo_pendiente ?? 0) > 0)
+                const conSaldo = Array.isArray(credito?.todas_las_cuentas)
+                    ? credito.todas_las_cuentas.filter((c) => Number(c.saldo_pendiente ?? 0) > 0)
                     : [];
 
-                // 🔍 Debug: Log de cuentas a pasar al modal
-                if (showModal) {
-                    console.log('credito.tsx - Cuentas filtradas para modal:', {
-                        totalCuentas: credito?.todas_las_cuentas?.length ?? 0,
-                        cuentasConSaldo: cuentasFiltradas.length,
-                        cuentas: cuentasFiltradas,
-                    });
-                }
+                // Cuenta elegida en la fila; desde el botón del encabezado, la más urgente
+                // (más días vencida y, a igualdad, la que vence antes).
+                const masUrgente = [...conSaldo].sort(
+                    (a, b) =>
+                        Number(b.dias_vencido ?? 0) - Number(a.dias_vencido ?? 0) ||
+                        new Date(a.fecha_vencimiento).getTime() - new Date(b.fecha_vencimiento).getTime(),
+                )[0];
+                const cuentaModal = conSaldo.find((c) => c.id === selectedCuentaId) ?? masUrgente;
 
                 return (
                     <RegistrarPagoModal
-                        show={showModal}
+                        show={showModal && !!cuentaModal}
                         onHide={() => {
                             setShowModal(false);
                             setSelectedCuentaId(undefined);
                         }}
                         clienteId={Number(clienteId)}
-                        cuentasPendientes={cuentasFiltradas}
-                        cuentaIdPreseleccionada={selectedCuentaId}
+                        cuentaPorCobrar={
+                            cuentaModal && {
+                                ...cuentaModal,
+                                monto_original: Number(cuentaModal.monto_original),
+                                saldo_pendiente: Number(cuentaModal.saldo_pendiente),
+                                dias_vencido: Number(cuentaModal.dias_vencido ?? 0),
+                            }
+                        }
+                        tipo="ventas"
                         onPagoRegistrado={() => {
                             setShowModal(false);
                             setSelectedCuentaId(undefined);

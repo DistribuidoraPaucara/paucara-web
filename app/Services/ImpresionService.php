@@ -462,6 +462,11 @@ class ImpresionService
                 'TICKET_80' => 'impresion.egresos.ticket-80',
                 'TICKET_58' => 'impresion.egresos.ticket-58',
             ],
+            'ingreso' => [
+                'A4' => 'impresion.ingresos.hoja-completa',
+                'TICKET_80' => 'impresion.ingresos.ticket-80',
+                'TICKET_58' => 'impresion.ingresos.ticket-58',
+            ],
         ];
 
         $vistaEncontrada = $fallbacks[$tipoDocumento][$formato] ?? null;
@@ -966,6 +971,7 @@ class ImpresionService
             $egreso->load([
                 'tipoOperacion',
                 'usuario',
+                'estadoDocumento',
                 'detalles.tipoOperacion',
                 'detallesPago.tipoPago'
             ]);

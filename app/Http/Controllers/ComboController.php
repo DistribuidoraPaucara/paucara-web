@@ -26,7 +26,7 @@ class ComboController extends Controller
             'q'      => trim((string) $request->query('q', '')),
             'estado' => in_array($request->query('estado'), ['activo', 'inactivo'], true) ? $request->query('estado') : '',
             'stock'  => in_array($request->query('stock'), ['con', 'sin'], true) ? $request->query('stock') : '',
-            'orden'  => in_array($request->query('orden'), ['capacidad_asc', 'capacidad_desc'], true) ? $request->query('orden') : '',
+            'orden'  => in_array($request->query('orden'), ['capacidad_asc', 'capacidad_desc', 'nombre', 'precio_desc', 'precio_asc'], true) ? $request->query('orden') : '',
         ];
         $almacenId = $this->almacenPrincipalId();
 
@@ -41,7 +41,7 @@ class ComboController extends Controller
                 }
             }))
             ->when($filtros['estado'] !== '', fn($q) => $q->where('activo', $filtros['estado'] === 'activo'))
-            ->with('comboItems.producto:id,nombre,sku')
+            ->with(['comboItems.producto:id,nombre,sku', 'imagenes:id,producto_id,url,es_principal,orden'])
             ->orderByDesc('id')
             ->get()
             ->map(function (Producto $combo) use ($almacenId) {
@@ -68,11 +68,37 @@ class ComboController extends Controller
                         ->values()
                         ->all(),
                     'activo'         => $combo->activo,
+                    // Foto principal (o la primera)
+                    'imagen'         => $combo->imagenes->sortBy(fn($i) => [$i->es_principal ? 0 : 1, $i->orden ?? 0])->first()?->url,
+                    // Componentes con su stock, marcando los que limitan la capacidad
+                    'componentes'    => collect($capacidad['detalles'])
+                        ->map(fn($d) => [
+                            'nombre'      => $d['producto_nombre'],
+                            'cantidad'    => (float) $d['cantidad_requerida'],
+                            'stock'       => (float) $d['stock_disponible'],
+                            'obligatorio' => (bool) $d['es_obligatorio'],
+                            'limita'      => $d['es_obligatorio'] && $d['combos_posibles'] === $capacidad['capacidad_total'],
+                        ])
+                        ->values()
+                        ->all(),
                 ];
-            })
+            });
+
+        // Totales de todos los combos (con búsqueda y estado aplicados, sin el filtro de stock)
+        $resumen = [
+            'total'      => $combos->count(),
+            'activos'    => $combos->where('activo', true)->count(),
+            'armables'   => $combos->where('capacidad', '>', 0)->count(),
+            'sin_stock'  => $combos->where('capacidad', 0)->count(),
+            'unidades'   => (int) $combos->sum('capacidad'),
+        ];
+
+        $combos = $combos
             ->when($filtros['stock'] === 'sin', fn($c) => $c->where('capacidad', 0))
             ->when($filtros['stock'] === 'con', fn($c) => $c->where('capacidad', '>', 0))
-            ->when($filtros['orden'] !== '', fn($c) => $c->sortBy('capacidad', SORT_REGULAR, $filtros['orden'] === 'capacidad_desc'))
+            ->when(in_array($filtros['orden'], ['capacidad_asc', 'capacidad_desc'], true), fn($c) => $c->sortBy('capacidad', SORT_REGULAR, $filtros['orden'] === 'capacidad_desc'))
+            ->when($filtros['orden'] === 'nombre', fn($c) => $c->sortBy('nombre', SORT_NATURAL | SORT_FLAG_CASE))
+            ->when(in_array($filtros['orden'], ['precio_asc', 'precio_desc'], true), fn($c) => $c->sortBy('precio_venta', SORT_REGULAR, $filtros['orden'] === 'precio_desc'))
             ->values();
 
         $porPagina = 15;
@@ -87,6 +113,7 @@ class ComboController extends Controller
                 ['path' => $request->url(), 'query' => $request->query()]
             ),
             'filtros' => $filtros,
+            'resumen' => $resumen,
         ]);
     }
 

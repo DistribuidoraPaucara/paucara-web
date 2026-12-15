@@ -22,6 +22,9 @@ class CrearNotificacionDTO extends BaseDTO
         public array $horarios = [], // [{hora: "08:00", activo: true}, {hora: "14:00", activo: true}]
         // ✅ NUEVO: URL de imagen dinámico
         public ?string $imagen_url = null,
+        // Producto o combo que promociona (opcional) y qué precio mostrar
+        public ?int $producto_id = null,
+        public ?int $tipo_precio_id = null,
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -70,6 +73,8 @@ class CrearNotificacionDTO extends BaseDTO
             usuario_id: $usuarioId,
             horarios: $horarios,
             imagen_url: $request->input('imagen_url'), // ✅ NUEVO: Pasar imagen_url
+            producto_id: $request->filled('producto_id') ? (int) $request->input('producto_id') : null,
+            tipo_precio_id: $request->filled('producto_id') && $request->filled('tipo_precio_id') ? (int) $request->input('tipo_precio_id') : null,
         );
     }
 

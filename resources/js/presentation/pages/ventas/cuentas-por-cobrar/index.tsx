@@ -2,7 +2,6 @@ import AppLayout from '@/layouts/app-layout';
 import RegistrarPagoModal from '@/presentation/components/clientes/RegistrarPagoModal';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import { Alert, AlertDescription } from '@/presentation/components/ui/alert';
-import { Badge } from '@/presentation/components/ui/badge';
 import { Button } from '@/presentation/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
 import { Input } from '@/presentation/components/ui/input';
@@ -12,22 +11,28 @@ import { Head, router } from '@inertiajs/react';
 import {
     AlertCircle,
     AlertTriangle,
+    Banknote,
     Calendar,
-    CheckCheck,
     CheckCircle2,
     ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    ChevronsLeft,
+    ChevronsRight,
     ChevronUp,
     Clock,
-    CreditCard,
     Eye,
     FileSpreadsheet,
-    FileText,
     MessageCircle,
     MoreVertical,
     Phone,
     Plus,
     Printer,
+    Receipt,
+    RotateCcw,
+    Search,
     Trash2,
+    Wallet,
     XCircle,
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -78,6 +83,8 @@ interface CuentaPorCobrar {
     dias_vencido: number;
     estado: string;
     observaciones?: string;
+    created_at?: string;
+    referencia_documento?: string;
     venta?: Venta;
     cliente?: Cliente; // ✅ NUEVO: Cliente directo para créditos manuales
     pagos?: Pago[];
@@ -143,7 +150,6 @@ interface Props extends InertiaPageProps {
 }
 
 const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
-    console.log('CuentasPorCobrarIndex props:', cuentasPorCobrar);
     // Inicializar hooks con valores por defecto seguros
     const filtrosDefault: FiltrosCuentasPorCobrar = {};
     const [filtros, setFiltros] = useState<FiltrosCuentasPorCobrar>(cuentasPorCobrar?.filtros || filtrosDefault);
@@ -153,7 +159,6 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
     // Estados para el modal de pago
     const [mostrarModalPago, setMostrarModalPago] = useState(false);
     const [cuentaSeleccionadaPago, setCuentaSeleccionadaPago] = useState<CuentaPorCobrar | null>(null);
-    const [cuentasDelCliente, setCuentasDelCliente] = useState<any[]>([]);
 
     // Estados para expandir/contraer filas de pagos
     const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
@@ -345,15 +350,17 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
     };
 
     // Encabezado ordenable: muestra la flecha solo en la columna activa
-    const thOrdenable = (campo: string, etiqueta: string, alineacion: 'left' | 'center' = 'left') => {
+    const thOrdenable = (campo: string, etiqueta: string, alineacion: 'left' | 'center' | 'right' = 'left') => {
         const activo = (filtros.sort || 'id') === campo;
         const Icono = activo && filtros.order === 'asc' ? ChevronUp : ChevronDown;
         return (
-            <th className={`px-2 py-2 text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400 text-${alineacion}`}>
+            <th
+                className={`px-3 py-2 text-[11px] font-semibold tracking-wider text-blue-900/70 uppercase dark:text-slate-400 ${alineacion === 'center' ? 'text-center' : alineacion === 'right' ? 'text-right' : 'text-left'}`}
+            >
                 <button
                     type="button"
                     onClick={() => ordenarPor(campo)}
-                    className={`inline-flex items-center gap-1 hover:text-gray-900 dark:hover:text-white ${activo ? 'text-gray-900 dark:text-white' : ''}`}
+                    className={`inline-flex items-center gap-1 uppercase hover:text-blue-700 dark:hover:text-blue-300 ${activo ? 'text-blue-700 dark:text-blue-300' : ''}`}
                     title={`Ordenar por ${etiqueta}`}
                 >
                     {etiqueta}
@@ -389,44 +396,8 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
     };
 
     const handleAbrirModalPago = (cuenta: CuentaPorCobrar) => {
-        // Cargar cuentas del cliente ANTES de abrir el modal
-        cargarCuentasDelCliente(cuenta.cliente_id);
-
-        // Esperar un tick para asegurar que cuentasDelCliente se actualice antes de abrir
-        setTimeout(() => {
-            setCuentaSeleccionadaPago(cuenta);
-            setMostrarModalPago(true);
-            console.log('✅ Modal abierto con cuenta preseleccionada:', {
-                cuenta_id: cuenta.id,
-                cliente_id: cuenta.cliente_id,
-                saldo: cuenta.saldo_pendiente,
-            });
-        }, 50);
-    };
-
-    const cargarCuentasDelCliente = async (clienteId?: number) => {
-        if (!clienteId) return;
-        try {
-            // Filtrar cuentas pendientes del cliente actual de los datos que ya tenemos
-            // Incluir todas las cuentas del cliente, no solo las pendientes
-            const cuentasPendientes = cuentasPorCobrar.cuentas_por_cobrar.data.filter((c) => c.cliente_id === clienteId);
-            const cuentasFormateadas = cuentasPendientes.map((c) => ({
-                id: c.id,
-                venta_id: c.venta_id,
-                numero_venta: c.venta?.numero || `#${c.venta_id}`,
-                referencia_documento: (c as any).referencia_documento || '',
-                fecha_venta: c.venta?.numero || '',
-                monto_original: c.monto_original,
-                saldo_pendiente: c.saldo_pendiente,
-                fecha_vencimiento: c.fecha_vencimiento,
-                dias_vencido: c.dias_vencido,
-                estado: c.estado,
-            }));
-            setCuentasDelCliente(cuentasFormateadas);
-            console.log('✅ Cuentas cargadas para cliente:', { clienteId, cantidad: cuentasFormateadas.length, cuentas: cuentasFormateadas });
-        } catch (error) {
-            console.error('Error cargando cuentas del cliente:', error);
-        }
+        setCuentaSeleccionadaPago(cuenta);
+        setMostrarModalPago(true);
     };
 
     const handlePagoRegistrado = () => {
@@ -541,213 +512,167 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
         }
     };
 
-    // ✅ MEJORADO: Función para obtener color y icono del estado de la cuenta
-    const getEstadoBadgeInfo = (estado: string) => {
-        // Normalizar a mayúscula para comparación
-        const estadoNormalizado = (estado || '').toUpperCase().trim();
+    // ── Estilos ───────────────────────────────────────
+    const NUM = 'font-mono tracking-tight tabular-nums';
+    const THEAD = 'border-b border-blue-100 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]';
+    const TH = 'px-3 py-2 text-[11px] font-semibold tracking-wider text-blue-900/70 uppercase dark:text-slate-400';
+    const INPUT =
+        'h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400';
 
-        const estadoMap = {
-            PENDIENTE: {
-                variant: 'default' as const,
-                bgColor: 'bg-blue-100 dark:bg-blue-900/30',
-                textColor: 'text-blue-800 dark:text-blue-200',
-                borderColor: 'border-blue-300 dark:border-blue-700',
-                icon: Clock,
-                label: 'Pendiente',
-            },
-            PAGADO: {
-                variant: 'default' as const,
-                bgColor: 'bg-green-100 dark:bg-green-900/30',
-                textColor: 'text-green-800 dark:text-green-200',
-                borderColor: 'border-green-300 dark:border-green-700',
-                icon: CheckCircle2,
-                label: 'Pagado',
-            },
-            PARCIAL: {
-                variant: 'default' as const,
-                bgColor: 'bg-amber-100 dark:bg-amber-900/30',
-                textColor: 'text-amber-800 dark:text-amber-200',
-                borderColor: 'border-amber-300 dark:border-amber-700',
-                icon: Clock,
-                label: 'Parcial',
-            },
-            ANULADO: {
-                variant: 'destructive' as const,
-                bgColor: 'bg-red-100 dark:bg-red-900/30',
-                textColor: 'text-red-800 dark:text-red-200',
-                borderColor: 'border-red-300 dark:border-red-700',
-                icon: XCircle,
-                label: 'Anulado',
-            },
-        };
-        return estadoMap[estadoNormalizado as keyof typeof estadoMap] || estadoMap['PENDIENTE'];
+    const ESTADO_PILL: Record<string, { clase: string; Icono: typeof Clock; label: string }> = {
+        PENDIENTE: {
+            clase: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30',
+            Icono: Clock,
+            label: 'Pendiente',
+        },
+        PARCIAL: {
+            clase: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30',
+            Icono: Clock,
+            label: 'Parcial',
+        },
+        PAGADO: {
+            clase: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30',
+            Icono: CheckCircle2,
+            label: 'Pagado',
+        },
+        ANULADO: {
+            clase: 'bg-slate-100 text-slate-500 ring-slate-400/30 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-600/40',
+            Icono: XCircle,
+            label: 'Anulado',
+        },
     };
 
-    // ✅ Componente para renderizar Badge con icono mejorado
     const EstadoBadgeComponent = ({ estado }: { estado: string }) => {
-        const info = getEstadoBadgeInfo(estado);
-        const IconComponent = info.icon;
-        // Mostrar el estado en mayúscula
-        const estadoDisplay = (estado || '').toUpperCase();
-
+        const info = ESTADO_PILL[(estado || '').toUpperCase().trim()] ?? ESTADO_PILL.PENDIENTE;
         return (
-            <span className={`text-xs rounded-full inline-flex items-center gap-1 px-2 py-1 ${info.bgColor} ${info.textColor} ${info.borderColor}`}>
-                <IconComponent className="h-4 w-4" />
-                <span>{estadoDisplay}</span>
+            <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset ${info.clase}`}
+            >
+                <info.Icono className="h-3 w-3" />
+                {info.label}
             </span>
         );
     };
 
-    // ✅ MEJORADO: Función para obtener color y icono de urgencia según días vencido
-    const textoVencida = (dias: number) => `Vencida hace ${dias} ${dias === 1 ? 'día' : 'días'}`;
-
-    const getUrgenciaInfo = (diasVencido: number) => {
-        if (diasVencido > 30) {
-            return {
-                variant: 'destructive' as const,
-                bgColor: 'bg-red-100 dark:bg-red-900/30',
-                textColor: 'text-red-800 dark:text-red-200',
-                borderColor: 'border-red-300 dark:border-red-700',
-                icon: AlertTriangle,
-                label: textoVencida(diasVencido),
-            };
-        }
-        if (diasVencido > 15) {
-            return {
-                variant: 'default' as const,
-                bgColor: 'bg-amber-100 dark:bg-amber-900/30',
-                textColor: 'text-amber-800 dark:text-amber-200',
-                borderColor: 'border-amber-300 dark:border-amber-700',
-                icon: AlertCircle,
-                label: textoVencida(diasVencido),
-            };
-        }
-        if (diasVencido > 0) {
-            return {
-                variant: 'default' as const,
-                bgColor: 'bg-yellow-100 dark:bg-yellow-900/30',
-                textColor: 'text-yellow-800 dark:text-yellow-200',
-                borderColor: 'border-yellow-300 dark:border-yellow-700',
-                icon: Clock,
-                label: textoVencida(diasVencido),
-            };
-        }
-        return {
-            variant: 'default' as const,
-            bgColor: 'bg-green-100 dark:bg-green-900/30',
-            textColor: 'text-green-800 dark:text-green-200',
-            borderColor: 'border-green-300 dark:border-green-700',
-            icon: CheckCircle2,
-            label: 'Al día',
-        };
+    const PAGO_PILL: Record<string, string> = {
+        CONFIRMADO: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300',
+        REGISTRADO: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300',
+        PENDIENTE: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300',
+        PROCESANDO: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300',
+        ANULADO: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300',
+        RECHAZADO: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300',
     };
 
-    // ✅ Componente para renderizar Badge de urgencia
-    const UrgenciaBadgeComponent = ({ diasVencido }: { diasVencido: number }) => {
-        const info = getUrgenciaInfo(diasVencido);
-        const IconComponent = info.icon;
-        
-        return (
-            <span className={`text-xs rounded-full inline-flex items-start gap-1 px-2 py-1 ${info.bgColor} ${info.textColor} ${info.borderColor}`}>
-                <IconComponent className="h-4 w-4" />
-                <span>{info.label}</span>
-            </span>
-        );
-    };
-
-    // ✅ MEJORADO: Función para mostrar el estado del pago con iconos
-    const getEstadoPagoBadgeInfo = (estado?: string) => {
-        if (!estado) return null;
-
-        const estadoMap = {
-            CONFIRMADO: {
-                bgColor: 'bg-green-100 dark:bg-green-900/30',
-                textColor: 'text-green-800 dark:text-green-200',
-                borderColor: 'border-green-300 dark:border-green-700',
-                icon: CheckCheck,
-                label: 'Confirmado',
-            },
-            PENDIENTE: {
-                bgColor: 'bg-blue-100 dark:bg-blue-900/30',
-                textColor: 'text-blue-800 dark:text-blue-200',
-                borderColor: 'border-blue-300 dark:border-blue-700',
-                icon: Clock,
-                label: 'Pendiente',
-            },
-            ANULADO: {
-                bgColor: 'bg-red-100 dark:bg-red-900/30',
-                textColor: 'text-red-800 dark:text-red-200',
-                borderColor: 'border-red-300 dark:border-red-700',
-                icon: XCircle,
-                label: 'Anulado',
-            },
-            RECHAZADO: {
-                bgColor: 'bg-red-100 dark:bg-red-900/30',
-                textColor: 'text-red-800 dark:text-red-200',
-                borderColor: 'border-red-300 dark:border-red-700',
-                icon: XCircle,
-                label: 'Rechazado',
-            },
-            PROCESANDO: {
-                bgColor: 'bg-amber-100 dark:bg-amber-900/30',
-                textColor: 'text-amber-800 dark:text-amber-200',
-                borderColor: 'border-amber-300 dark:border-amber-700',
-                icon: Clock,
-                label: 'Procesando',
-            },
-        };
-        return estadoMap[estado as keyof typeof estadoMap] || null;
-    };
-
-    // ✅ Componente para renderizar Badge de pago con icono
     const EstadoPagoBadgeComponent = ({ estado }: { estado?: string }) => {
         if (!estado) return null;
-        const info = getEstadoPagoBadgeInfo(estado);
-        if (!info) return <Badge variant="outline">{estado}</Badge>;
-
-        const IconComponent = info.icon;
-
-        return (
-            <span className={`inline-flex items-center gap-2 rounded-full border px-1 py-1 ${info.bgColor} ${info.textColor} ${info.borderColor}`}>
-                <IconComponent className="h-4 w-4" />
-                <span>{estado}</span>
-            </span>
-        );
+        const clase = PAGO_PILL[estado.toUpperCase()] ?? 'bg-slate-100 text-slate-600 ring-slate-400/30';
+        return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${clase}`}>{estado}</span>;
     };
 
-    // ✅ NUEVO: Función para obtener color de fila según días vencido
-    const getRowColorClass = (diasVencido: number, estado: string) => {
-        // Normalizar estado a mayúscula
-        const estadoNormalizado = (estado || '').toUpperCase().trim();
-
-        // Si está pagado, color verde
-        if (estadoNormalizado === 'PAGADO') {
-            return 'bg-green-50 dark:bg-green-950/10 border-l-4 border-l-green-500 hover:bg-green-100 dark:hover:bg-green-950/20';
-        }
-
-        // Si está anulado, color gris
-        if (estadoNormalizado === 'ANULADO') {
-            return 'bg-gray-50 dark:bg-gray-950/20 border-l-4 border-l-gray-400 hover:bg-gray-100 dark:hover:bg-gray-950/30';
-        }
-
-        // Si está vencido por más de 30 días - CRÍTICO
-        if (diasVencido > 30) {
-            return 'bg-red-50 dark:bg-red-950/20 border-l-4 border-l-red-600 hover:bg-red-100 dark:hover:bg-red-950/30 shadow-md';
-        }
-
-        // Si está vencido por 15-30 días - ALTO
-        if (diasVencido > 15) {
-            return 'bg-orange-50 dark:bg-orange-950/20 border-l-4 border-l-orange-500 hover:bg-orange-100 dark:hover:bg-orange-950/30';
-        }
-
-        // Si está vencido por 1-15 días - MEDIO
-        if (diasVencido > 0) {
-            return 'bg-yellow-50 dark:bg-yellow-950/20 border-l-4 border-l-yellow-500 hover:bg-yellow-100 dark:hover:bg-yellow-950/30';
-        }
-
-        // Si está al día - NORMAL
-        return 'bg-blue-50 dark:bg-blue-950/10 border-l-4 border-l-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950/20';
+    // Color del tipo de pago: efectivo verde, QR/transferencia azul, cheque índigo, otros violeta
+    const puntoPago = (nombre?: string) => {
+        const n = (nombre || '').toUpperCase();
+        if (n.includes('EFECTIVO')) return 'bg-emerald-500';
+        if (n.includes('QR') || n.includes('TRANSF')) return 'bg-blue-500';
+        if (n.includes('CHEQUE')) return 'bg-indigo-500';
+        return 'bg-violet-500';
     };
+
+    // Días hasta el vencimiento (negativo = vencida), contados en fecha local
+    const diasHasta = (fecha: string) => {
+        const [y, m, d] = fecha.slice(0, 10).split('-').map(Number);
+        const hoy = new Date();
+        return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
+    };
+
+    // Semáforo por cuenta: franja de la fila + texto de vencimiento
+    const urgencia = (cuenta: CuentaPorCobrar) => {
+        const estado = (cuenta.estado || '').toUpperCase();
+        if (estado === 'PAGADO') return { franja: '#10b981', texto: 'Cobrada', tono: 'text-emerald-600 dark:text-emerald-400' };
+        if (estado === 'ANULADO') return { franja: '#94a3b8', texto: 'Anulada', tono: 'text-slate-400' };
+        const dias = diasHasta(cuenta.fecha_vencimiento);
+        if (dias < -30) return { franja: '#e11d48', texto: `Vencida hace ${-dias} d`, tono: 'font-semibold text-rose-700 dark:text-rose-400' };
+        if (dias < -15) return { franja: '#f97316', texto: `Vencida hace ${-dias} d`, tono: 'font-semibold text-orange-600 dark:text-orange-400' };
+        if (dias < 0)
+            return {
+                franja: '#f59e0b',
+                texto: `Vencida hace ${-dias} ${dias === -1 ? 'día' : 'd'}`,
+                tono: 'font-medium text-amber-700 dark:text-amber-400',
+            };
+        if (dias === 0) return { franja: '#f59e0b', texto: 'Vence hoy', tono: 'font-semibold text-amber-600 dark:text-amber-400' };
+        if (dias <= 7) return { franja: '#0ea5e9', texto: dias === 1 ? 'Vence mañana' : `En ${dias} días`, tono: 'text-sky-600 dark:text-sky-400' };
+        return { franja: '#3b82f6', texto: `En ${dias} días`, tono: 'text-slate-500 dark:text-slate-400' };
+    };
+
+    const TONO_CHIP: Record<string, string> = {
+        todas: 'border-blue-600 bg-blue-600 text-white',
+        vencidas: 'border-rose-600 bg-rose-600 text-white',
+        semana: 'border-sky-600 bg-sky-600 text-white',
+        pendientes: 'border-blue-600 bg-blue-600 text-white',
+        parciales: 'border-amber-400 bg-amber-400 text-amber-950',
+    };
+    const PUNTO_CHIP: Record<string, string> = {
+        todas: 'bg-slate-400',
+        vencidas: 'bg-rose-500',
+        semana: 'bg-sky-500',
+        pendientes: 'bg-blue-500',
+        parciales: 'bg-amber-500',
+    };
+
+    const est = cuentasPorCobrar.estadisticas;
+    const resumen = cuentasPorCobrar.resumen_filtrado;
+    const pag = cuentasPorCobrar.cuentas_por_cobrar;
+    const irAPagina = (page: number) =>
+        router.get('/ventas/cuentas-por-cobrar', { ...filtros, page } as Record<string, string | number | boolean | undefined>, {
+            preserveScroll: true,
+        });
+    const paginas = Array.from({ length: Math.min(5, pag.last_page) }, (_, i) => {
+        if (pag.last_page <= 5 || pag.current_page <= 3) return i + 1;
+        if (pag.current_page >= pag.last_page - 2) return pag.last_page - 4 + i;
+        return pag.current_page - 2 + i;
+    });
+    const hayFiltros = Boolean(
+        filtros.q || filtros.estado || filtros.solo_vencidas || filtros.fecha_vencimiento_desde || filtros.fecha_vencimiento_hasta,
+    );
+
+    const KPIS = [
+        {
+            label: 'Total pendiente',
+            valor: formatCurrency(est.monto_total_pendiente),
+            nota: 'por cobrar',
+            Icono: Wallet,
+            acento: '#f59e0b',
+            texto: 'text-amber-700 dark:text-amber-300',
+            chip: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+        },
+        {
+            label: 'Vencido',
+            valor: formatCurrency(est.monto_total_vencido),
+            nota: `${est.cuentas_vencidas} cuentas`,
+            Icono: AlertTriangle,
+            acento: '#e11d48',
+            texto: 'text-rose-700 dark:text-rose-300',
+            chip: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+        },
+        {
+            label: 'Cuentas vencidas',
+            valor: String(est.cuentas_vencidas),
+            nota: 'requieren gestión',
+            Icono: AlertCircle,
+            acento: '#f97316',
+            texto: 'text-orange-700 dark:text-orange-300',
+            chip: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300',
+        },
+        {
+            label: 'Promedio de pago',
+            valor: `${Math.round(Number(est.promedio_dias_pago) || 0)} d`,
+            nota: 'días hasta cobrar',
+            Icono: Calendar,
+            acento: '#6366f1',
+            texto: 'text-indigo-700 dark:text-indigo-300',
+            chip: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+        },
+    ];
 
     return (
         <AppLayout
@@ -758,103 +683,105 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
         >
             <Head title="Cuentas por Cobrar" />
 
-            <div className="space-y-2 p-2">
-                {/* Header */}
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Cuentas por Cobrar</h1>
-                        <p className="text-gray-600 dark:text-gray-400">Gestión de deudas de clientes</p>
+            <div className="space-y-3 p-3">
+                {/* Header compacto */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-sm">
+                            <Receipt className="h-4 w-4" />
+                        </span>
+                        <h1 className="text-lg font-semibold text-slate-900 dark:text-white">Cuentas por cobrar</h1>
+                        <span className="hidden text-sm text-slate-500 md:inline dark:text-slate-400">· créditos de clientes</span>
                     </div>
-                    <Button onClick={() => router.visit('/admin/creditos/crear')} className="flex items-center gap-2">
-                        <Plus className="h-4 w-4" />
-                        Crear Crédito Manual
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={exportarExcel}
+                            className="h-8 gap-1.5 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
+                        >
+                            <FileSpreadsheet className="h-4 w-4" />
+                            <span className="hidden sm:inline">Excel</span>
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={generarReporte}
+                            className="h-8 gap-1.5 text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10"
+                        >
+                            <Printer className="h-4 w-4" />
+                            <span className="hidden sm:inline">Reporte</span>
+                        </Button>
+                        <Button
+                            size="sm"
+                            onClick={() => router.visit('/admin/creditos/crear')}
+                            className="h-8 gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+                        >
+                            <Plus className="h-4 w-4" />
+                            Crédito manual
+                        </Button>
+                    </div>
                 </div>
 
-                {/* Estadísticas Rápidas */}
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-                    <div className="flex items-center rounded-lg bg-white p-2 shadow dark:bg-gray-800">
-                        <div className="rounded-lg bg-blue-100 p-1 dark:bg-blue-900/20">
-                            <CreditCard className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                {/* KPIs: tira bento */}
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-800">
+                    {KPIS.map((k) => (
+                        <div
+                            key={k.label}
+                            className="flex items-center gap-3 bg-white px-3 py-2.5 dark:bg-slate-900"
+                            style={{ boxShadow: `inset 0 2px 0 0 ${k.acento}` }}
+                        >
+                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${k.chip}`}>
+                                <k.Icono className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">{k.label}</p>
+                                <p className={`truncate text-lg leading-tight font-semibold ${NUM} ${k.texto}`}>{k.valor}</p>
+                                <p className="text-[11px] text-slate-400">{k.nota}</p>
+                            </div>
                         </div>
-                        <div className="ml-4">
-                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Total Pendiente</p>
-                            <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                                {formatCurrency(cuentasPorCobrar.estadisticas.monto_total_pendiente)}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center rounded-lg bg-white p-2 shadow dark:bg-gray-800">
-                        <div className="rounded-lg bg-red-100 p-1 dark:bg-red-900/20">
-                            <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
-                        </div>
-                        <div className="ml-4">
-                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Vencidas</p>
-                            <p className="text-2xl font-bold text-red-600">{formatCurrency(cuentasPorCobrar.estadisticas.monto_total_vencido)}</p>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center rounded-lg bg-white p-2 shadow dark:bg-gray-800">
-                        <div className="rounded-lg bg-yellow-100 p-1 dark:bg-yellow-900/20">
-                            <CreditCard className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
-                        </div>
-                        <div className="ml-4">
-                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Cuentas Vencidas</p>
-                            <p className="text-2xl font-bold text-gray-900 dark:text-white">{cuentasPorCobrar.estadisticas.cuentas_vencidas}</p>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center rounded-lg bg-white p-2 shadow dark:bg-gray-800">
-                        <div className="rounded-lg bg-green-100 p-1 dark:bg-green-900/20">
-                            <CreditCard className="h-6 w-6 text-green-600 dark:text-green-400" />
-                        </div>
-                        <div className="ml-4">
-                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Promedio Días</p>
-                            <p className="text-2xl font-bold text-gray-900 dark:text-white">{cuentasPorCobrar.estadisticas.promedio_dias_pago}</p>
-                        </div>
-                    </div>
+                    ))}
                 </div>
 
                 {/* Filtros */}
-                <div className="border-t border-gray-200 p-2 dark:border-gray-700">
-                    <div className="flex flex-wrap gap-2">
+                <div className="rounded-lg border border-t-2 border-slate-200 border-t-blue-500 bg-white p-3 dark:border-slate-800 dark:border-t-blue-500 dark:bg-slate-900">
+                    <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
                         {chipsRapidos.map((chip) => (
                             <button
                                 key={chip.id}
                                 type="button"
                                 onClick={chip.accion}
-                                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                                     chip.activo
-                                        ? 'border-blue-600 bg-blue-600 text-white'
-                                        : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
+                                        ? TONO_CHIP[chip.id]
+                                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
                                 }`}
                             >
+                                <span className={`h-1.5 w-1.5 rounded-full ${chip.activo ? 'bg-current' : PUNTO_CHIP[chip.id]}`} />
                                 {chip.etiqueta}
                             </button>
                         ))}
                     </div>
-                    <div className="mb-2 grid grid-cols-2 items-end gap-2 md:grid-cols-5">
-                        {/* Un solo buscador: cliente (nombre o código), número de cuenta o venta, referencia, usuario */}
-                        <div className="col-span-2 space-y-1">
-                            <label className="text-xs font-medium text-gray-600 dark:text-gray-400">Buscar</label>
-                            <Input
+                    <div className="grid grid-cols-2 items-end gap-2 md:grid-cols-6">
+                        <div className="relative col-span-2">
+                            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Buscar</label>
+                            <Search className="pointer-events-none absolute bottom-2.5 left-2.5 h-4 w-4 text-slate-400" />
+                            <input
                                 value={searchInput}
                                 onChange={(e) => setSearchInput(e.target.value)}
-                                onKeyPress={handleBusquedaEnter}
-                                placeholder="Cliente, ID cuenta, ID venta, referencia, usuario..."
-                                className="h-9 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                                onKeyDown={handleBusquedaEnter}
+                                placeholder="Cliente, N° cuenta, N° venta, referencia…"
+                                className={`${INPUT} pl-8`}
                             />
                         </div>
-
-                        <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-600 dark:text-gray-400">Estado</label>
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Estado</label>
                             <Select
                                 value={filtros.estado || 'all'}
                                 onValueChange={(value) => handleFiltroChange('estado', value === 'all' ? '' : value)}
                             >
-                                <SelectTrigger className="h-9 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white">
-                                    <SelectValue placeholder="Seleccionar estado..." />
+                                <SelectTrigger className="h-9 text-sm focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950">
+                                    <SelectValue placeholder="Estado" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">Todos</SelectItem>
@@ -866,542 +793,536 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                                 </SelectContent>
                             </Select>
                         </div>
-
-                        {/* Rango de vencimiento: en la misma fila */}
-                        <div className="space-y-1">
-                            <label className="flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-400">
-                                <span className="inline-block h-2 w-2 rounded-full bg-blue-500"></span>
-                                Vence desde
+                        <div>
+                            <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-violet-500" /> Vence desde
                             </label>
-                            <Input
+                            <input
                                 type="date"
                                 value={filtros.fecha_vencimiento_desde || ''}
                                 onChange={(e) => handleFiltroChange('fecha_vencimiento_desde', e.target.value)}
-                                className="h-9 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                                className={INPUT}
                             />
                         </div>
-
-                        <div className="space-y-1">
-                            <label className="flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-400">
-                                <span className="inline-block h-2 w-2 rounded-full bg-green-500"></span>
-                                Vence hasta
+                        <div>
+                            <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-violet-500" /> Vence hasta
                             </label>
-                            <Input
+                            <input
                                 type="date"
                                 value={filtros.fecha_vencimiento_hasta || ''}
                                 onChange={(e) => handleFiltroChange('fecha_vencimiento_hasta', e.target.value)}
-                                className="h-9 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                                className={INPUT}
                             />
                         </div>
-                    </div>
-
-                    <div className="mt-1 flex justify-between gap-3">
-                        <Button onClick={limpiarFiltros} variant="outline">
-                            🔄 Limpiar Filtros
-                        </Button>
-                        <div className="flex gap-3">
-                            <Button onClick={exportarExcel} variant="outline" className="flex items-center gap-2">
-                                <FileSpreadsheet className="h-4 w-4" />
-                                Exportar Excel
+                        <div className="col-span-2 flex gap-2 md:col-span-1">
+                            <Button onClick={handleBusqueda} className="h-9 flex-1 gap-1.5 bg-blue-600 text-white hover:bg-blue-700">
+                                <Search className="h-4 w-4" /> Buscar
                             </Button>
-                            <Button onClick={generarReporte} variant="outline" className="flex items-center gap-2">
-                                <Printer className="h-4 w-4" />
-                                📄 Generar Reporte
-                            </Button>
-                            <Button onClick={handleBusqueda} className="bg-blue-600 px-8 text-white hover:bg-blue-700">
-                                🔍 Buscar
+                            <Button
+                                variant="outline"
+                                onClick={limpiarFiltros}
+                                disabled={!hayFiltros}
+                                title="Limpiar filtros"
+                                className="h-9 w-9 shrink-0 p-0 text-slate-500 hover:text-blue-700"
+                            >
+                                <RotateCcw className="h-4 w-4" />
                             </Button>
                         </div>
                     </div>
                 </div>
 
-                {/* Resumen de lo que muestra la tabla (responde a los filtros) */}
-                {cuentasPorCobrar.resumen_filtrado && (
-                    <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-800/60">
-                        <span className="text-gray-600 dark:text-gray-400">
-                            Resultado: <strong className="text-gray-900 dark:text-white">{cuentasPorCobrar.resumen_filtrado.cuentas}</strong> cuentas
-                        </span>
-                        <span className="text-gray-600 dark:text-gray-400">
-                            Monto original: <strong className="text-gray-900 dark:text-white">{formatCurrency(cuentasPorCobrar.resumen_filtrado.monto_original)}</strong>
-                        </span>
-                        <span className="text-gray-600 dark:text-gray-400">
-                            Saldo pendiente: <strong className="text-gray-900 dark:text-white">{formatCurrency(cuentasPorCobrar.resumen_filtrado.saldo_pendiente)}</strong>
-                        </span>
-                        <span className="text-gray-600 dark:text-gray-400">
-                            Vencido:{' '}
-                            <strong className="text-red-600 dark:text-red-400">
-                                {formatCurrency(cuentasPorCobrar.resumen_filtrado.vencido)} ({cuentasPorCobrar.resumen_filtrado.cuentas_vencidas})
-                            </strong>
-                        </span>
+                {/* Resumen de lo filtrado + antigüedad del saldo */}
+                {resumen && (
+                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2 text-xs">
+                            <span className="text-slate-500 dark:text-slate-400">
+                                Resultado <strong className={`text-slate-900 dark:text-white ${NUM}`}>{resumen.cuentas}</strong> cuentas
+                            </span>
+                            <span className="text-slate-500 dark:text-slate-400">
+                                Original{' '}
+                                <strong className={`text-blue-700 dark:text-blue-300 ${NUM}`}>{formatCurrency(resumen.monto_original)}</strong>
+                            </span>
+                            <span className="text-slate-500 dark:text-slate-400">
+                                Saldo{' '}
+                                <strong className={`text-amber-700 dark:text-amber-300 ${NUM}`}>{formatCurrency(resumen.saldo_pendiente)}</strong>
+                            </span>
+                            <span className="text-slate-500 dark:text-slate-400">
+                                Vencido <strong className={`text-rose-700 dark:text-rose-300 ${NUM}`}>{formatCurrency(resumen.vencido)}</strong>
+                                <span className="ml-1 rounded-full bg-rose-50 px-1.5 text-[11px] font-medium text-rose-700 ring-1 ring-rose-600/20 ring-inset dark:bg-rose-500/10 dark:text-rose-300">
+                                    {resumen.cuentas_vencidas}
+                                </span>
+                            </span>
+                        </div>
+                        {resumen.antiguedad &&
+                            (() => {
+                                const tramos = [
+                                    { clave: 'vigente', etiqueta: 'Por vencer', color: 'bg-emerald-500' },
+                                    { clave: 'd1_30', etiqueta: '1–30 d', color: 'bg-amber-400' },
+                                    { clave: 'd31_60', etiqueta: '31–60 d', color: 'bg-orange-500' },
+                                    { clave: 'd61_90', etiqueta: '61–90 d', color: 'bg-rose-500' },
+                                    { clave: 'd90_mas', etiqueta: '+90 d', color: 'bg-rose-800' },
+                                ] as const;
+                                const antig = resumen.antiguedad!;
+                                const total = tramos.reduce((acc, t) => acc + Number(antig[t.clave] || 0), 0);
+                                return (
+                                    <div className="border-t border-slate-100 px-3 py-2 dark:border-slate-800">
+                                        <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                            {tramos.map((t) => {
+                                                const monto = Number(antig[t.clave] || 0);
+                                                return monto > 0 ? (
+                                                    <div
+                                                        key={t.clave}
+                                                        className={t.color}
+                                                        style={{ width: `${total > 0 ? (monto / total) * 100 : 0}%` }}
+                                                        title={`${t.etiqueta}: ${formatCurrency(monto)}`}
+                                                    />
+                                                ) : null;
+                                            })}
+                                        </div>
+                                        <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] sm:grid-cols-5">
+                                            {tramos.map((t) => {
+                                                const monto = Number(antig[t.clave] || 0);
+                                                return (
+                                                    <div key={t.clave} className={`flex items-center gap-1.5 ${monto ? '' : 'opacity-50'}`}>
+                                                        <span className={`h-2 w-2 shrink-0 rounded-full ${t.color}`} />
+                                                        <span className="text-slate-500 dark:text-slate-400">{t.etiqueta}</span>
+                                                        <span className={`ml-auto font-medium text-slate-800 dark:text-slate-100 ${NUM}`}>
+                                                            {formatCurrency(monto)}
+                                                        </span>
+                                                        {total > 0 && monto > 0 && (
+                                                            <span className="text-slate-400">{Math.round((monto / total) * 100)}%</span>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
                     </div>
                 )}
 
-                {/* Antigüedad del saldo pendiente de lo filtrado */}
-                {cuentasPorCobrar.resumen_filtrado?.antiguedad && (
-                    <div className="mb-3 rounded-lg border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-900">
-                        {(() => {
-                            const tramos = [
-                                { clave: 'vigente', etiqueta: 'Por vencer', color: 'bg-green-500' },
-                                { clave: 'd1_30', etiqueta: '1–30 días', color: 'bg-yellow-400' },
-                                { clave: 'd31_60', etiqueta: '31–60 días', color: 'bg-orange-500' },
-                                { clave: 'd61_90', etiqueta: '61–90 días', color: 'bg-red-500' },
-                                { clave: 'd90_mas', etiqueta: 'Más de 90 días', color: 'bg-red-800' },
-                            ] as const;
-                            const antig = cuentasPorCobrar.resumen_filtrado!.antiguedad;
-                            const total = tramos.reduce((acc, t) => acc + Number(antig[t.clave] || 0), 0);
-                            return (
-                                <>
-                                    <p className="mb-2 text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">Antigüedad del saldo</p>
-                                    <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-                                        {tramos.map((t) => {
-                                            const monto = Number(antig[t.clave] || 0);
-                                            return monto > 0 ? (
-                                                <div
-                                                    key={t.clave}
-                                                    className={t.color}
-                                                    style={{ width: `${total > 0 ? (monto / total) * 100 : 0}%` }}
-                                                    title={`${t.etiqueta}: ${formatCurrency(monto)}`}
-                                                />
-                                            ) : null;
-                                        })}
-                                    </div>
-                                    <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
-                                        {tramos.map((t) => (
-                                            <div key={t.clave} className="flex items-center gap-2">
-                                                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${t.color}`} />
-                                                <span className="text-gray-600 dark:text-gray-400">{t.etiqueta}</span>
-                                                <span className="ml-auto font-semibold text-gray-900 dark:text-white">{formatCurrency(Number(antig[t.clave] || 0))}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </>
-                            );
-                        })()}
-                    </div>
-                )}
-
-                {/* Tabla de Cuentas por Cobrar */}
-                <div>
-                    <div className="overflow-y-auto rounded-lg border border-gray-200 shadow dark:border-gray-700">
-                        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                            <thead className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-800">
+                {/* Tabla */}
+                <div className="overflow-hidden rounded-lg border border-t-2 border-slate-200 border-t-amber-500 bg-white dark:border-slate-800 dark:border-t-amber-500 dark:bg-slate-900">
+                    <div className="overflow-x-auto">
+                        <table className="min-w-full text-sm">
+                            <thead className={`sticky top-0 z-10 ${THEAD}`}>
                                 <tr>
                                     {thOrdenable('id', 'Folio')}
-                                    <th className="px-2 py-2 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Venta
-                                    </th>
-                                    <th className="px-2 py-2 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Cliente
-                                    </th>
-                                    {thOrdenable('monto_original', 'Monto O.')}
-                                    {thOrdenable('saldo_pendiente', 'Saldo')}
-                                    {thOrdenable('created_at', 'Creación')}
-                                    
+                                    {thOrdenable('venta_id', 'Venta')}
+                                    {thOrdenable('cliente', 'Cliente')}
+                                    {thOrdenable('monto_original', 'Original', 'right')}
+                                    {thOrdenable('saldo_pendiente', 'Saldo', 'right')}
                                     {thOrdenable('estado', 'Estado')}
                                     {thOrdenable('fecha_vencimiento', 'Vencimiento')}
-                                    {/* dias de retraso */}
-                                    <th className="px-2 py-2 text-center text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Días Vencido
-                                    </th>
-                                    <th className="px-2 py-2 text-center text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        -
+                                    {thOrdenable('created_at', 'Creada')}
+                                    <th
+                                        className={`${TH} sticky right-0 z-20 bg-blue-50 text-right shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.25)] dark:bg-[#0e1620]`}
+                                    >
+                                        Acciones
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-900">
-                                {cuentasPorCobrar.cuentas_por_cobrar.data.map((cuenta) => (
-                                    <React.Fragment key={cuenta.id}>
-                                        <tr className={`${getRowColorClass(cuenta.dias_vencido, cuenta.estado)} transition-colors duration-200`}>
-                                            <td className="px-2 py-2 text-center">#{cuenta.id}</td>
-                                            <td className="px-2 py-2 text-center">
-                                                <div className="text-sm text-gray-900 dark:text-white">
-                                                    {cuenta.venta && (
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {pag.data.map((cuenta, idx) => {
+                                    const estado = (cuenta.estado || '').toUpperCase();
+                                    const activa = estado !== 'PAGADO' && estado !== 'ANULADO';
+                                    const u = urgencia(cuenta);
+                                    const original = Number(cuenta.monto_original) || 0;
+                                    const saldo = Number(cuenta.saldo_pendiente) || 0;
+                                    const pct = original > 0 ? Math.min(100, Math.max(0, ((original - saldo) / original) * 100)) : 0;
+                                    const vencida = activa && diasHasta(cuenta.fecha_vencimiento) < 0;
+                                    const telefono = telefonoDeCuenta(cuenta);
+                                    const abierta = expandedRows.has(cuenta.id);
+                                    const nPagos = cuenta.pagos?.length ?? 0;
+                                    return (
+                                        <React.Fragment key={cuenta.id}>
+                                            <tr
+                                                className={`group transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50 ${estado === 'ANULADO' ? 'opacity-60' : ''} ${vencida ? 'bg-rose-50/30 dark:bg-rose-500/[0.04]' : ''}`}
+                                                style={{ boxShadow: `inset 3px 0 0 0 ${u.franja}` }}
+                                            >
+                                                <td className="px-3 py-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => router.visit(`/ventas/cuentas-por-cobrar/${cuenta.id}/show`)}
+                                                        className={`font-medium text-slate-700 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 ${NUM}`}
+                                                        title="Abrir detalle"
+                                                    >
+                                                        #{cuenta.id}
+                                                    </button>
+                                                </td>
+                                                <td className="px-3 py-2">
+                                                    {cuenta.venta ? (
                                                         <button
                                                             type="button"
                                                             onClick={() => router.visit(`/ventas/${cuenta.venta?.id}`)}
-                                                            className="font-medium text-blue-600 underline hover:text-blue-800 dark:text-blue-400"
+                                                            className={`font-medium whitespace-nowrap text-blue-600 hover:underline dark:text-blue-400 ${NUM}`}
                                                             title="Ver venta"
                                                         >
-                                                            #{cuenta.venta?.id}
+                                                            {cuenta.venta.numero || `#${cuenta.venta.id}`}
                                                         </button>
+                                                    ) : (
+                                                        <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 ring-1 ring-violet-600/20 ring-inset dark:bg-violet-500/10 dark:text-violet-300">
+                                                            Manual
+                                                        </span>
                                                     )}
-                                                    <p>{cuenta?.referencia_documento}</p>
-                                                </div>
-                                            </td>
-                                            <td className="px-2 py-2 text-left">
-                                                <div className="text-sm text-gray-900 dark:text-white">
-                                                    {/* ✅ CORREGIDO: Mostrar cliente directo o cliente de venta */}
-                                                    {cuenta.cliente?.nombre || cuenta.venta?.cliente?.nombre || 'Sin cliente'}
-                                                </div>
-                                            </td>
-                                            <td className="px-2 py-2 text-left">
-                                                <p className="text-xs font-medium text-gray-900 dark:text-white">
-                                                    {formatCurrency(cuenta.monto_original)}
-                                                </p>
-                                            </td>
-                                            <td className="px-2 py-2 text-left">
-                                                <p className="text-left font-medium text-yellow-500 dark:text-yellow-400">{formatCurrency(cuenta.saldo_pendiente)}</p>
-                                            </td>
-                                            <td className="px-2 py-2 text-center">
-                                                <p className="text-sm text-gray-900 text-xs dark:text-white">{formatDate(cuenta.created_at)}</p>
-                                            </td>
-                                            
-                                            <td className="px-2 py-2 text-center text-xs">
-                                                <div className="text-xs">
-                                                    <EstadoBadgeComponent estado={cuenta.estado} />
-                                                </div>
-                                            </td>
-                                            <td className="px-2 py-2 text-center text-xs">
-                                                <p className="text-sm text-gray-900 text-xs dark:text-white">{formatDate(cuenta.fecha_vencimiento)}</p>                                                
-                                            </td>
-                                            <td className="px-2 py-2 text-center text-xs">
-                                                {cuenta.estado.toUpperCase() !== 'anulado'.toUpperCase() && cuenta.estado.toUpperCase() !== 'PAGADO'.toUpperCase() && <UrgenciaBadgeComponent diasVencido={cuenta.dias_vencido} />}
-                                            </td>
-                                            <td className="px-2 py-2 text-right text-sm font-medium text-center">
-                                                <div className="flex justify-end space-x-1">
-                                                    {cuenta.estado !== 'PAGADO' && cuenta.estado.toUpperCase() !== 'anulado'.toUpperCase() && (
-                                                        <Button
-                                                            size="sm"
-                                                            onClick={() => handleAbrirModalPago(cuenta)}
-                                                            className="bg-green-600 text-white hover:bg-green-700"
+                                                    {cuenta.referencia_documento && (
+                                                        <p
+                                                            className="max-w-[140px] truncate text-[11px] text-slate-400"
+                                                            title={cuenta.referencia_documento}
                                                         >
-                                                            Abonar 💵
-                                                        </Button>
+                                                            {cuenta.referencia_documento}
+                                                        </p>
                                                     )}
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() => {
-                                                            setCuentaAImprimir(cuenta);
-                                                            setModalImpresionOpen(true);
-                                                        }}
-                                                        title="Imprimir"
-                                                        className="text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-900/20"
+                                                </td>
+                                                <td className="px-3 py-2">
+                                                    <p className="max-w-[220px] truncate font-medium text-slate-900 dark:text-white">
+                                                        {cuenta.cliente?.nombre || cuenta.venta?.cliente?.nombre || 'Sin cliente'}
+                                                    </p>
+                                                    {telefono && (
+                                                        <a
+                                                            href={`tel:${telefono}`}
+                                                            className={`text-[11px] text-slate-400 hover:text-blue-600 ${NUM}`}
+                                                        >
+                                                            {telefono}
+                                                        </a>
+                                                    )}
+                                                </td>
+                                                <td className={`px-3 py-2 text-right whitespace-nowrap text-blue-700 dark:text-blue-300 ${NUM}`}>
+                                                    {formatCurrency(original)}
+                                                </td>
+                                                <td className="px-3 py-2 text-right whitespace-nowrap">
+                                                    <p
+                                                        className={`font-semibold ${NUM} ${
+                                                            estado === 'PAGADO'
+                                                                ? 'text-emerald-600 dark:text-emerald-400'
+                                                                : estado === 'ANULADO'
+                                                                  ? 'text-slate-400 line-through'
+                                                                  : vencida
+                                                                    ? 'text-rose-700 dark:text-rose-300'
+                                                                    : 'text-amber-700 dark:text-amber-300'
+                                                        }`}
                                                     >
-                                                        <Printer className="h-4 w-4" />
-                                                    </Button>
-                                                    {/* ✅ NUEVO: Menú popup con opciones adicionales */}
-                                                    <div className="relative" ref={menuAbiertoId === cuenta.id ? menuRef : null}>
-                                                        {/* Menú Popup */}
-                                                        {menuAbiertoId === cuenta.id && (
-                                                            <div className="absolute right-0 z-50 mt-2 w-48 rounded-lg border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800">
-                                                                <div className="py-1">
-                                                                    {/* Opción: Ver Detalles */}
-                                                                    {/* <button
-                                                                        onClick={() => {
-                                                                            setModalDetalle({ isOpen: true, cuenta });
-                                                                            setMenuAbiertoId(null);
-                                                                        }}
-                                                                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
-                                                                    >
-                                                                        <Eye className="h-4 w-4" />
-                                                                        Ver Detalles
-                                                                    </button> */}
-
-                                                                    {/* Opción: Pantalla completa de la cuenta */}
+                                                        {formatCurrency(saldo)}
+                                                    </p>
+                                                    {activa && pct > 0 && (
+                                                        <div
+                                                            className="mt-1 ml-auto h-1 w-20 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                                                            title={`Cobrado ${Math.round(pct)}%`}
+                                                        >
+                                                            <div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-2">
+                                                    <EstadoBadgeComponent estado={cuenta.estado} />
+                                                </td>
+                                                <td className="px-3 py-2 whitespace-nowrap">
+                                                    <p className={`text-slate-700 dark:text-slate-300 ${NUM}`}>
+                                                        {formatDate(cuenta.fecha_vencimiento)}
+                                                    </p>
+                                                    <p className={`text-[11px] ${u.tono}`}>{u.texto}</p>
+                                                </td>
+                                                <td className={`px-3 py-2 text-xs whitespace-nowrap text-slate-500 dark:text-slate-400 ${NUM}`}>
+                                                    {cuenta.created_at ? formatDate(cuenta.created_at) : '—'}
+                                                </td>
+                                                <td
+                                                    className={`sticky right-0 px-3 py-2 ${menuAbiertoId === cuenta.id ? 'z-30' : 'z-10'} shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.25)] group-hover:bg-slate-50 dark:group-hover:bg-[#172030] ${
+                                                        vencida ? 'bg-[#fffafb] dark:bg-[#15161d]' : 'bg-white dark:bg-slate-900'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                                                        {activa && (
+                                                            <Button
+                                                                size="sm"
+                                                                onClick={() => handleAbrirModalPago(cuenta)}
+                                                                title="Registrar abono"
+                                                                className="h-7 gap-1 bg-emerald-600 px-2 text-xs text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400"
+                                                            >
+                                                                <Banknote className="h-3.5 w-3.5" />
+                                                                <span className="hidden xl:inline">Abonar</span>
+                                                            </Button>
+                                                        )}
+                                                        {nPagos > 0 && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => toggleRowExpanded(cuenta.id)}
+                                                                title={abierta ? 'Ocultar cobros' : 'Ver cobros'}
+                                                                className={`inline-flex h-7 items-center gap-0.5 rounded-md border px-1.5 text-xs font-medium ${
+                                                                    abierta
+                                                                        ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-300'
+                                                                        : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                                                                }`}
+                                                            >
+                                                                <span className={NUM}>{nPagos}</span>
+                                                                {abierta ? (
+                                                                    <ChevronUp className="h-3.5 w-3.5" />
+                                                                ) : (
+                                                                    <ChevronDown className="h-3.5 w-3.5" />
+                                                                )}
+                                                            </button>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setCuentaAImprimir(cuenta);
+                                                                setModalImpresionOpen(true);
+                                                            }}
+                                                            title="Imprimir"
+                                                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-blue-600 hover:bg-blue-50 dark:border-slate-700 dark:text-blue-400 dark:hover:bg-blue-500/10"
+                                                        >
+                                                            <Printer className="h-3.5 w-3.5" />
+                                                        </button>
+                                                        <div className="relative" ref={menuAbiertoId === cuenta.id ? menuRef : null}>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setMenuAbiertoId(menuAbiertoId === cuenta.id ? null : cuenta.id)}
+                                                                title="Más opciones"
+                                                                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                                                            >
+                                                                <MoreVertical className="h-3.5 w-3.5" />
+                                                            </button>
+                                                            {menuAbiertoId === cuenta.id && (
+                                                                <div
+                                                                    className={`absolute right-0 z-50 w-56 ${idx >= pag.data.length - 3 && pag.data.length > 4 ? 'bottom-full mb-1' : 'top-full mt-1'} overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-xl dark:border-slate-700 dark:bg-slate-900`}
+                                                                >
                                                                     <button
                                                                         onClick={() => {
                                                                             setMenuAbiertoId(null);
                                                                             router.visit(`/ventas/cuentas-por-cobrar/${cuenta.id}/show`);
                                                                         }}
-                                                                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                                                                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-500/10"
                                                                     >
-                                                                        <FileText className="h-4 w-4" />
-                                                                        Abrir detalle completo
+                                                                        <Eye className="h-4 w-4 text-blue-500" /> Abrir detalle
                                                                     </button>
-
-                                                                    {/* Opciones de contacto con el cliente (si tiene teléfono) */}
-                                                                    {telefonoDeCuenta(cuenta) && (
+                                                                    {telefono && (
                                                                         <>
                                                                             <a
-                                                                                href={`tel:${telefonoDeCuenta(cuenta)}`}
+                                                                                href={`tel:${telefono}`}
                                                                                 onClick={() => setMenuAbiertoId(null)}
-                                                                                className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                                                                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
                                                                             >
-                                                                                <Phone className="h-4 w-4" />
-                                                                                Llamar ({telefonoDeCuenta(cuenta)})
+                                                                                <Phone className="h-4 w-4 text-sky-500" /> Llamar{' '}
+                                                                                <span className={`ml-auto text-xs text-slate-400 ${NUM}`}>
+                                                                                    {telefono}
+                                                                                </span>
                                                                             </a>
                                                                             <a
-                                                                                href={`https://wa.me/${numeroWhatsApp(telefonoDeCuenta(cuenta))}`}
+                                                                                href={`https://wa.me/${numeroWhatsApp(telefono)}`}
                                                                                 target="_blank"
                                                                                 rel="noopener noreferrer"
                                                                                 onClick={() => setMenuAbiertoId(null)}
-                                                                                className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20"
+                                                                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
                                                                             >
-                                                                                <MessageCircle className="h-4 w-4" />
-                                                                                WhatsApp
+                                                                                <MessageCircle className="h-4 w-4" /> WhatsApp
                                                                             </a>
                                                                         </>
                                                                     )}
-
-                                                                    {/* Opción: Cambiar Fecha */}
-                                                                    <button
-                                                                        onClick={() => {
-                                                                            setCuentaEditarFecha(cuenta);
-                                                                            setNuevaFechaVencimiento(cuenta.fecha_vencimiento);
-                                                                            setModalEditarFechaOpen(true);
-                                                                            setMenuAbiertoId(null);
-                                                                        }}
-                                                                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20"
-                                                                    >
-                                                                        <Calendar className="h-4 w-4" />
-                                                                        Cambiar Fecha Vencimiento
-                                                                    </button>
-
-                                                                    {/* Opción: Anular - Condicional */}
-                                                                    {cuenta.estado !== 'ANULADO' && (
+                                                                    {activa && (
+                                                                        <button
+                                                                            onClick={() => {
+                                                                                setCuentaEditarFecha(cuenta);
+                                                                                setNuevaFechaVencimiento(cuenta.fecha_vencimiento.slice(0, 10));
+                                                                                setModalEditarFechaOpen(true);
+                                                                                setMenuAbiertoId(null);
+                                                                            }}
+                                                                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/10"
+                                                                        >
+                                                                            <Calendar className="h-4 w-4" /> Cambiar vencimiento
+                                                                        </button>
+                                                                    )}
+                                                                    {estado !== 'ANULADO' && (
                                                                         <button
                                                                             onClick={() => {
                                                                                 setCuentaAAnular(cuenta);
                                                                                 setMenuAbiertoId(null);
                                                                             }}
-                                                                            className="flex w-full items-center gap-2 border-t border-gray-200 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:border-gray-700 dark:text-red-400 dark:hover:bg-red-900/20"
+                                                                            className="mt-1 flex w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-rose-600 hover:bg-rose-50 dark:border-slate-800 dark:text-rose-400 dark:hover:bg-rose-500/10"
                                                                         >
-                                                                            <XCircle className="h-4 w-4" />
-                                                                            Anular Cuenta
+                                                                            <XCircle className="h-4 w-4" /> Anular cuenta
                                                                         </button>
                                                                     )}
                                                                 </div>
-                                                            </div>
-                                                        )}
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() => setMenuAbiertoId(menuAbiertoId === cuenta.id ? null : cuenta.id)}
-                                                            title="Más opciones"
-                                                        >
-                                                            <MoreVertical className="h-4 w-4" />
-                                                        </Button>
-                                                    </div>
-                                                    {cuenta.pagos && cuenta.pagos.length > 0 && (
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() => toggleRowExpanded(cuenta.id)}
-                                                            title={expandedRows.has(cuenta.id) ? 'Ocultar pagos' : 'Mostrar pagos'}
-                                                        >
-                                                            {expandedRows.has(cuenta.id) ? (
-                                                                <ChevronUp className="h-4 w-4" />
-                                                            ) : (
-                                                                <ChevronDown className="h-4 w-4" />
                                                             )}
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                        {expandedRows.has(cuenta.id) && cuenta.pagos && cuenta.pagos.length > 0 && (
-                                            <tr className="bg-gray-50 dark:bg-gray-800/50">
-                                                <td colSpan={10} className="px-6 py-4">
-                                                    <div className="space-y-2">
-                                                        <h4 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">
-                                                            Historial de Cobros
-                                                        </h4>
-                                                        <div className="space-y-2">
-                                                            {cuenta.pagos.map((pago) => (
-                                                                <div
-                                                                    key={pago.id}
-                                                                    className="flex items-center justify-between rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900"
-                                                                >
-                                                                    <div className="flex-1">
-                                                                        <div className="mb-1 flex items-center gap-2">
-                                                                            <p>Folio: {pago.id} | </p>
-                                                                            <p className="text-sm font-medium text-gray-900 dark:text-white">
-                                                                                {formatCurrency(pago.monto)}
-                                                                            </p>
-                                                                            {/* ✅ MEJORADO: Mostrar estado del pago con icono */}
-                                                                            <EstadoPagoBadgeComponent estado={pago.estado} />
-                                                                        </div>
-                                                                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                                                                            {formatDate(pago.fecha_pago)} - {pago.tipo_pago?.nombre || 'Sin tipo'}
-                                                                        </p>
-                                                                    </div>
-                                                                    <div className="flex items-center gap-2">
-                                                                        {pago.observaciones && (
-                                                                            <p className="max-w-xs truncate text-xs text-gray-500 dark:text-gray-400">
-                                                                                {pago.observaciones}
-                                                                            </p>
-                                                                        )}
-                                                                        <Button
-                                                                            size="sm"
-                                                                            variant="ghost"
-                                                                            onClick={() => {
-                                                                                setPagoAImprimir(pago);
-                                                                                setModalImpresionPagoOpen(true);
-                                                                            }}
-                                                                            className="text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-900/20"
-                                                                            title="Imprimir pago"
-                                                                        >
-                                                                            <Printer className="h-4 w-4" />
-                                                                        </Button>
-                                                                        <Button
-                                                                            size="sm"
-                                                                            variant="ghost"
-                                                                            onClick={() =>
-                                                                                setPagoAAnular({
-                                                                                    id: pago.id,
-                                                                                    monto: pago.monto,
-                                                                                    cuenta_id: cuenta.id,
-                                                                                })
-                                                                            }
-                                                                            className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-900/20"
-                                                                            title=""
-                                                                        >
-                                                                            <Trash2 className="h-4 w-4" />
-                                                                        </Button>
-                                                                    </div>
-                                                                </div>
-                                                            ))}
                                                         </div>
                                                     </div>
                                                 </td>
                                             </tr>
-                                        )}
-                                    </React.Fragment>
-                                ))}
+                                            {abierta && nPagos > 0 && (
+                                                <tr className="bg-slate-50/70 dark:bg-slate-950/40">
+                                                    <td colSpan={9} className="px-3 py-2 pl-8">
+                                                        <div className="overflow-hidden rounded-md border border-t-2 border-slate-200 border-t-emerald-500 bg-white dark:border-slate-800 dark:border-t-emerald-500 dark:bg-slate-900">
+                                                            <table className="min-w-full text-xs">
+                                                                <thead className={THEAD}>
+                                                                    <tr>
+                                                                        <th className={`${TH} py-1.5 text-left`}>Cobro</th>
+                                                                        <th className={`${TH} py-1.5 text-left`}>Fecha</th>
+                                                                        <th className={`${TH} py-1.5 text-left`}>Tipo</th>
+                                                                        <th className={`${TH} py-1.5 text-right`}>Monto</th>
+                                                                        <th className={`${TH} py-1.5 text-left`}>Estado</th>
+                                                                        <th className={`${TH} py-1.5 text-left`}>Observaciones</th>
+                                                                        <th className={`${TH} py-1.5`} />
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                                                    {cuenta.pagos!.map((pago) => {
+                                                                        const anulado = (pago.estado || '').toUpperCase() === 'ANULADO';
+                                                                        return (
+                                                                            <tr key={pago.id} className={anulado ? 'opacity-50' : ''}>
+                                                                                <td className={`px-3 py-1.5 text-slate-500 ${NUM}`}>#{pago.id}</td>
+                                                                                <td
+                                                                                    className={`px-3 py-1.5 text-slate-600 dark:text-slate-300 ${NUM}`}
+                                                                                >
+                                                                                    {formatDate(pago.fecha_pago)}
+                                                                                </td>
+                                                                                <td className="px-3 py-1.5">
+                                                                                    <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                                                                                        <span
+                                                                                            className={`h-2 w-2 rounded-full ${puntoPago(pago.tipo_pago?.nombre)}`}
+                                                                                        />
+                                                                                        {pago.tipo_pago?.nombre || 'Sin tipo'}
+                                                                                    </span>
+                                                                                </td>
+                                                                                <td
+                                                                                    className={`px-3 py-1.5 text-right font-semibold ${NUM} ${anulado ? 'text-slate-400 line-through' : 'text-emerald-700 dark:text-emerald-400'}`}
+                                                                                >
+                                                                                    {formatCurrency(Number(pago.monto))}
+                                                                                </td>
+                                                                                <td className="px-3 py-1.5">
+                                                                                    <EstadoPagoBadgeComponent estado={pago.estado} />
+                                                                                </td>
+                                                                                <td
+                                                                                    className="max-w-[260px] truncate px-3 py-1.5 text-slate-500 dark:text-slate-400"
+                                                                                    title={pago.observaciones || ''}
+                                                                                >
+                                                                                    {pago.observaciones || '—'}
+                                                                                </td>
+                                                                                <td className="px-3 py-1.5">
+                                                                                    <div className="flex justify-end gap-1">
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => {
+                                                                                                setPagoAImprimir(pago);
+                                                                                                setModalImpresionPagoOpen(true);
+                                                                                            }}
+                                                                                            title="Imprimir cobro"
+                                                                                            className="inline-flex h-6 w-6 items-center justify-center rounded text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10"
+                                                                                        >
+                                                                                            <Printer className="h-3.5 w-3.5" />
+                                                                                        </button>
+                                                                                        {!anulado && (
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                onClick={() =>
+                                                                                                    setPagoAAnular({
+                                                                                                        id: pago.id,
+                                                                                                        monto: Number(pago.monto),
+                                                                                                        cuenta_id: cuenta.id,
+                                                                                                    })
+                                                                                                }
+                                                                                                title="Anular cobro"
+                                                                                                className="inline-flex h-6 w-6 items-center justify-center rounded text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                                                                                            >
+                                                                                                <Trash2 className="h-3.5 w-3.5" />
+                                                                                            </button>
+                                                                                        )}
+                                                                                    </div>
+                                                                                </td>
+                                                                            </tr>
+                                                                        );
+                                                                    })}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </React.Fragment>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
 
-                    {cuentasPorCobrar.cuentas_por_cobrar.data.length === 0 && (
+                    {pag.data.length === 0 && (
                         <div className="py-12 text-center">
-                            <CreditCard className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-600" />
-                            <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-white">No hay cuentas por cobrar</h3>
-                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">No se encontraron cuentas con los filtros aplicados.</p>
+                            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
+                            <h3 className="mt-2 text-sm font-medium text-slate-900 dark:text-white">No hay cuentas por cobrar</h3>
+                            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">No se encontraron cuentas con los filtros aplicados.</p>
                         </div>
                     )}
 
-                    {/* ✅ NUEVO: Componente de Paginación */}
-                    {cuentasPorCobrar.cuentas_por_cobrar.data.length > 0 && (
-                        <div className="flex items-center justify-between gap-4 border-t border-gray-200 px-6 py-4 dark:border-gray-700">
-                            {/* Info de Paginación */}
-                            <div className="text-sm text-gray-600 dark:text-gray-400">
-                                Mostrando{' '}
-                                <span className="font-semibold text-gray-900 dark:text-white">
-                                    {(cuentasPorCobrar.cuentas_por_cobrar.current_page - 1) * cuentasPorCobrar.cuentas_por_cobrar.per_page + 1}
+                    {/* Paginación */}
+                    {pag.data.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
+                            <span className="text-slate-500 dark:text-slate-400">
+                                <span className={`font-medium text-slate-900 dark:text-white ${NUM}`}>
+                                    {(pag.current_page - 1) * pag.per_page + 1}–{Math.min(pag.current_page * pag.per_page, pag.total)}
                                 </span>{' '}
-                                a{' '}
-                                <span className="font-semibold text-gray-900 dark:text-white">
-                                    {Math.min(
-                                        cuentasPorCobrar.cuentas_por_cobrar.current_page * cuentasPorCobrar.cuentas_por_cobrar.per_page,
-                                        cuentasPorCobrar.cuentas_por_cobrar.total,
-                                    )}
-                                </span>{' '}
-                                de <span className="font-semibold text-gray-900 dark:text-white">{cuentasPorCobrar.cuentas_por_cobrar.total}</span>{' '}
-                                cuentas
-                            </div>
-
-                            {/* Selector de Registros por Página */}
-                            <div className="flex items-center gap-2">
-                                <label className="text-sm text-gray-600 dark:text-gray-400">Por página:</label>
-                                <select
-                                    value={filtros.per_page || cuentasPorCobrar.cuentas_por_cobrar.per_page}
-                                    onChange={(e) => handleFiltroChange('per_page', e.target.value)}
-                                    className="rounded-md border border-gray-300 px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                                >
-                                    <option value="25">25</option>
-                                    <option value="50">50</option>
-                                    <option value="100">100</option>
-                                    <option value="250">250</option>
-                                </select>
-                            </div>
-
-                            {/* Botones de Paginación */}
-                            <div className="flex items-center gap-1">
-                                {/* Primera Página */}
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={cuentasPorCobrar.cuentas_por_cobrar.current_page === 1}
-                                    onClick={() => router.get('/ventas/cuentas-por-cobrar', { ...filtros, page: 1 }, { preserveScroll: true })}
-                                >
-                                    {'<<'}
-                                </Button>
-
-                                {/* Anterior */}
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={cuentasPorCobrar.cuentas_por_cobrar.current_page === 1}
-                                    onClick={() =>
-                                        router.get(
-                                            '/ventas/cuentas-por-cobrar',
-                                            { ...filtros, page: cuentasPorCobrar.cuentas_por_cobrar.current_page - 1 },
-                                            { preserveScroll: true },
-                                        )
-                                    }
-                                >
-                                    {'<'}
-                                </Button>
-
-                                {/* Números de Página */}
-                                <div className="flex items-center gap-1">
-                                    {Array.from(
-                                        {
-                                            length: Math.min(5, cuentasPorCobrar.cuentas_por_cobrar.last_page),
-                                        },
-                                        (_, i) => {
-                                            const currentPage = cuentasPorCobrar.cuentas_por_cobrar.current_page;
-                                            const lastPage = cuentasPorCobrar.cuentas_por_cobrar.last_page;
-                                            let pageNum;
-
-                                            if (lastPage <= 5) {
-                                                pageNum = i + 1;
-                                            } else if (currentPage <= 3) {
-                                                pageNum = i + 1;
-                                            } else if (currentPage >= lastPage - 2) {
-                                                pageNum = lastPage - 4 + i;
-                                            } else {
-                                                pageNum = currentPage - 2 + i;
-                                            }
-
-                                            return pageNum;
-                                        },
-                                    ).map((pageNum) => (
-                                        <Button
-                                            key={pageNum}
-                                            variant={pageNum === cuentasPorCobrar.cuentas_por_cobrar.current_page ? 'default' : 'outline'}
-                                            size="sm"
-                                            onClick={() =>
-                                                router.get('/ventas/cuentas-por-cobrar', { ...filtros, page: pageNum }, { preserveScroll: true })
-                                            }
+                                de <span className={`font-medium text-slate-900 dark:text-white ${NUM}`}>{pag.total}</span>
+                            </span>
+                            <div className="flex items-center gap-3">
+                                <label className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                                    Por página
+                                    <select
+                                        value={filtros.per_page || pag.per_page}
+                                        onChange={(e) => handleFiltroChange('per_page', e.target.value)}
+                                        className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                    >
+                                        {[25, 50, 100, 250].map((n) => (
+                                            <option key={n} value={n}>
+                                                {n}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <div className="flex items-center gap-0.5">
+                                    {[
+                                        { Icono: ChevronsLeft, page: 1, off: pag.current_page === 1, t: 'Primera' },
+                                        { Icono: ChevronLeft, page: pag.current_page - 1, off: pag.current_page === 1, t: 'Anterior' },
+                                    ].map(({ Icono, page, off, t }) => (
+                                        <button
+                                            key={t}
+                                            type="button"
+                                            title={t}
+                                            disabled={off}
+                                            onClick={() => irAPagina(page)}
+                                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
                                         >
-                                            {pageNum}
-                                        </Button>
+                                            <Icono className="h-4 w-4" />
+                                        </button>
+                                    ))}
+                                    {paginas.map((n) => (
+                                        <button
+                                            key={n}
+                                            type="button"
+                                            onClick={() => irAPagina(n)}
+                                            className={`h-7 min-w-7 rounded-md px-2 ${NUM} ${
+                                                n === pag.current_page
+                                                    ? 'bg-blue-600 font-semibold text-white'
+                                                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                            }`}
+                                        >
+                                            {n}
+                                        </button>
+                                    ))}
+                                    {[
+                                        { Icono: ChevronRight, page: pag.current_page + 1, off: pag.current_page === pag.last_page, t: 'Siguiente' },
+                                        { Icono: ChevronsRight, page: pag.last_page, off: pag.current_page === pag.last_page, t: 'Última' },
+                                    ].map(({ Icono, page, off, t }) => (
+                                        <button
+                                            key={t}
+                                            type="button"
+                                            title={t}
+                                            disabled={off}
+                                            onClick={() => irAPagina(page)}
+                                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
+                                        >
+                                            <Icono className="h-4 w-4" />
+                                        </button>
                                     ))}
                                 </div>
-
-                                {/* Siguiente */}
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={cuentasPorCobrar.cuentas_por_cobrar.current_page === cuentasPorCobrar.cuentas_por_cobrar.last_page}
-                                    onClick={() =>
-                                        router.get(
-                                            '/ventas/cuentas-por-cobrar',
-                                            { ...filtros, page: cuentasPorCobrar.cuentas_por_cobrar.current_page + 1 },
-                                            { preserveScroll: true },
-                                        )
-                                    }
-                                >
-                                    {'>'}
-                                </Button>
-
-                                {/* Última Página */}
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={cuentasPorCobrar.cuentas_por_cobrar.current_page === cuentasPorCobrar.cuentas_por_cobrar.last_page}
-                                    onClick={() =>
-                                        router.get(
-                                            '/ventas/cuentas-por-cobrar',
-                                            { ...filtros, page: cuentasPorCobrar.cuentas_por_cobrar.last_page },
-                                            { preserveScroll: true },
-                                        )
-                                    }
-                                >
-                                    {'>>'}
-                                </Button>
                             </div>
                         </div>
                     )}
@@ -1521,7 +1442,17 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                         setCuentaSeleccionadaPago(null);
                     }}
                     clienteId={cuentaSeleccionadaPago?.cliente_id || 0}
-                    cuentaPorCobrar={cuentaSeleccionadaPago || undefined}
+                    cuentaPorCobrar={
+                        cuentaSeleccionadaPago
+                            ? {
+                                  ...cuentaSeleccionadaPago,
+                                  numero_venta: cuentaSeleccionadaPago.venta?.numero,
+                                  monto_original: Number(cuentaSeleccionadaPago.monto_original),
+                                  saldo_pendiente: Number(cuentaSeleccionadaPago.saldo_pendiente),
+                                  dias_vencido: Number(cuentaSeleccionadaPago.dias_vencido ?? 0),
+                              }
+                            : undefined
+                    }
                     onPagoRegistrado={handlePagoRegistrado}
                     tipo="ventas"
                     tipos_pago={cuentasPorCobrar?.tipos_pago || []}
