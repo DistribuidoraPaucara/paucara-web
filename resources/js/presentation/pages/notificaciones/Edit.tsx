@@ -1,9 +1,6 @@
-import { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
-import { toast } from 'react-toastify';
-import { Send } from 'lucide-react';
+import notificacionesService, { type NotificacionRecurrente } from '@/infrastructure/services/notificaciones.service';
 import AppLayout from '@/layouts/app-layout';
-import { Button } from '@/presentation/components/ui/button';
+import { NotificacionForm, valoresDesdeNotificacion, type NotificacionFormContexto } from '@/presentation/components/notificaciones/NotificacionForm';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -14,12 +11,11 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/presentation/components/ui/alert-dialog';
-import notificacionesService, { type NotificacionRecurrente } from '@/infrastructure/services/notificaciones.service';
-import {
-    NotificacionForm,
-    valoresDesdeNotificacion,
-    type NotificacionFormContexto,
-} from '@/presentation/components/notificaciones/NotificacionForm';
+import { Button } from '@/presentation/components/ui/button';
+import { Head, router } from '@inertiajs/react';
+import { Pencil, Send } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'react-toastify';
 
 interface Props {
     notificacion: NotificacionRecurrente;
@@ -36,9 +32,9 @@ function EnviarAhora({ id, ctx }: { id: number; ctx: NotificacionFormContexto })
         setEnviando(true);
         try {
             await notificacionesService.enviar(id);
-            toast.success('✅ Notificación enviada exitosamente');
+            toast.success('Enviando la notificación. Puede tardar unos segundos.');
         } catch (error) {
-            toast.error('❌ Error al enviar notificación');
+            toast.error('No se pudo iniciar el envío');
             console.error(error);
         } finally {
             setEnviando(false);
@@ -47,13 +43,7 @@ function EnviarAhora({ id, ctx }: { id: number; ctx: NotificacionFormContexto })
 
     return (
         <>
-            <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAbierto(true)}
-                disabled={enviando || ctx.ocupado}
-                className="gap-2"
-            >
+            <Button type="button" variant="outline" onClick={() => setAbierto(true)} disabled={enviando || ctx.ocupado} className="gap-2">
                 <Send className="h-4 w-4" />
                 {enviando ? 'Enviando...' : ctx.hayCambios ? 'Guardar y Enviar' : 'Enviar Ahora'}
             </Button>
@@ -63,8 +53,8 @@ function EnviarAhora({ id, ctx }: { id: number; ctx: NotificacionFormContexto })
                     <AlertDialogHeader>
                         <AlertDialogTitle>¿Enviar notificación ahora?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Se enviará <strong>"{ctx.values.titulo}"</strong> de inmediato a{' '}
-                            <strong>{ctx.destinatarios}</strong>. Este envío no reemplaza a los horarios programados.
+                            Se enviará <strong>"{ctx.values.titulo}"</strong> de inmediato a <strong>{ctx.destinatarios}</strong>. Este envío no
+                            reemplaza a los horarios programados.
                             {ctx.hayCambios && (
                                 <span className="mt-2 block font-medium text-amber-700 dark:text-amber-400">
                                     Tienes cambios sin guardar: se guardarán antes de enviar.
@@ -74,9 +64,7 @@ function EnviarAhora({ id, ctx }: { id: number; ctx: NotificacionFormContexto })
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={enviar}>
-                            {ctx.hayCambios ? 'Guardar y enviar' : 'Enviar ahora'}
-                        </AlertDialogAction>
+                        <AlertDialogAction onClick={enviar}>{ctx.hayCambios ? 'Guardar y enviar' : 'Enviar ahora'}</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -91,10 +79,17 @@ export default function NotificacionesEdit({ notificacion }: Props) {
         <AppLayout>
             <Head title={`Editar: ${notificacion.titulo}`} />
 
-            <div className="space-y-4 p-4">
-                <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Editar notificación #{notificacion.id}</p>
-                    <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{notificacion.titulo}</h1>
+            <div className="space-y-4 p-2">
+                <div className="flex items-center gap-2.5">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-sm">
+                        <Pencil className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                        <h1 className="truncate text-lg font-semibold text-slate-900 dark:text-white">{notificacion.titulo}</h1>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Editar notificación <span className="font-mono">#{notificacion.id}</span>
+                        </p>
+                    </div>
                 </div>
 
                 <NotificacionForm

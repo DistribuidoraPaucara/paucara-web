@@ -47,7 +47,7 @@ class SendDevolucionClienteAnuladaNotification
                 ]);
             }
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('❌ Error procesando notificación de anulación de devolución de préstamo a cliente', [
                 'devolucion_id' => $event->devolucion->id ?? null,
                 'error' => $e->getMessage(),

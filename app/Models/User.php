@@ -38,7 +38,13 @@ class User extends Authenticatable
         'can_access_web',
         'can_access_mobile',
         'empresa_id',
+        'foto_perfil',
     ];
+
+    /**
+     * URL de la foto de perfil lista para usar en <img> (null si no tiene).
+     */
+    protected $appends = ['avatar'];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -55,6 +61,13 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
+    public function getAvatarAttribute(): ?string
+    {
+        $foto = $this->attributes['foto_perfil'] ?? null;
+
+        return $foto ? $foto : null;
+    }
+
     protected function casts(): array
     {
         return [

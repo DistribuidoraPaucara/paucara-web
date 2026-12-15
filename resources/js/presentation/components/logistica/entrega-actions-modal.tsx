@@ -1,8 +1,6 @@
-import { useState, useRef, useEffect } from 'react';
-import { router } from '@inertiajs/react';
+import logisticaService, { type Entrega } from '@/infrastructure/services/logistica.service';
 import {
     AlertDialog,
-    AlertDialogAction,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -10,24 +8,55 @@ import {
     AlertDialogTitle,
 } from '@/presentation/components/ui/alert-dialog';
 import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
 import { Textarea } from '@/presentation/components/ui/textarea';
-import { Card } from '@/presentation/components/ui/card';
-import { Badge } from '@/presentation/components/ui/badge';
-import { CheckCircle2, AlertCircle, MapPin, Camera, Phone, X, Image as ImageIcon } from 'lucide-react';
-import logisticaService, { type Entrega } from '@/infrastructure/services/logistica.service';
+import { router } from '@inertiajs/react';
+import {
+    AlertCircle,
+    AlertTriangle,
+    Ban,
+    Camera,
+    CheckCircle2,
+    CreditCard,
+    Loader2,
+    MapPin,
+    PackageCheck,
+    PackageX,
+    Plus,
+    Store,
+    User,
+    X,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 
 interface Venta {
     id: number;
     numero: string;
-    total?: number;
+    total?: number | string;
     cliente_id?: number;
     cliente?: {
         nombre: string;
     };
+    tipo_pago?: { nombre?: string; codigo?: string };
     estado_logistico_id?: number;
+    detalles?: VentaDetalleItem[];
 }
+
+interface VentaDetalleItem {
+    id: number;
+    // Laravel serializa los decimales como string
+    cantidad: number | string;
+    precio_unitario: number | string;
+    producto?: {
+        id: number;
+        nombre?: string;
+    };
+}
+
+/** Valores de novedad que acepta el backend como tipo_confirmacion */
+type TipoNovedad = 'DEVOLUCION_PARCIAL' | 'RECHAZADO' | 'NO_CONTACTADO' | 'CLIENTE_CERRADO';
+
+type MotivoRechazo = 'TIENDA_CERRADA' | 'CLIENTE_AUSENTE' | 'CLIENTE_RECHAZA' | 'DIRECCION_INCORRECTA' | 'CLIENTE_NO_IDENTIFICADO' | 'OTRO';
 
 interface DesglosePago {
     tipo_pago_id: number;
@@ -38,98 +67,150 @@ interface DesglosePago {
 
 interface EntregaActionsModalProps {
     /** Solo se usan id, estado y dirección de la entrega */
-    entrega: Pick<Entrega, 'id' | 'estado' | 'direccion'> | null;
-    venta?: Venta | null; // ✅ Venta específica a confirmar (opcional)
-    confirmacionExistente?: any; // ✅ Datos de una confirmación existente para editar (opcional)
+    entrega: (Pick<Entrega, 'id' | 'estado'> & { direccion?: string }) | null;
+    venta?: Venta | null; // Venta específica a confirmar (opcional)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    confirmacionExistente?: any; // Datos de una confirmación existente para editar (opcional)
     isOpen: boolean;
     onClose: () => void;
     actionType: 'marcar-llegada' | 'confirmar-entrega' | 'reportar-novedad' | null;
     onSuccess?: () => void;
 }
 
-export function EntregaActionsModal({
-    entrega,
-    venta, // ✅ Venta opcional
-    confirmacionExistente, // ✅ Datos existentes para editar
-    isOpen,
-    onClose,
-    actionType,
-    onSuccess,
-}: EntregaActionsModalProps) {
+const NUM = 'font-mono tabular-nums tracking-tight';
+const SECCION = 'text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const INPUT =
+    'h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100';
+const SIN_FLECHAS = '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
+
+const bs = (n: number) => `Bs ${n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Color por tipo de pago: efectivo verde, QR/transferencia azul, crédito/tarjeta violeta, cheque índigo */
+const tonoPago = (codigoONombre?: string) => {
+    const t = (codigoONombre || '').toUpperCase();
+    if (t.includes('EFECTIVO'))
+        return {
+            punto: 'bg-emerald-500',
+            chip: 'text-emerald-700 ring-emerald-600/25 hover:bg-emerald-50 dark:text-emerald-300 dark:ring-emerald-400/30 dark:hover:bg-emerald-500/10',
+        };
+    if (t.includes('QR') || t.includes('TRANSF'))
+        return {
+            punto: 'bg-blue-500',
+            chip: 'text-blue-700 ring-blue-600/25 hover:bg-blue-50 dark:text-blue-300 dark:ring-blue-400/30 dark:hover:bg-blue-500/10',
+        };
+    if (t.includes('CHEQUE'))
+        return {
+            punto: 'bg-indigo-500',
+            chip: 'text-indigo-700 ring-indigo-600/25 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-400/30 dark:hover:bg-indigo-500/10',
+        };
+    return {
+        punto: 'bg-violet-500',
+        chip: 'text-violet-700 ring-violet-600/25 hover:bg-violet-50 dark:text-violet-300 dark:ring-violet-400/30 dark:hover:bg-violet-500/10',
+    };
+};
+
+const NOVEDADES: Array<{ value: TipoNovedad; label: string; nota: string; Icono: typeof Store; activo: string; icono: string }> = [
+    {
+        value: 'CLIENTE_CERRADO',
+        label: 'Tienda cerrada',
+        nota: 'No se pudo entregar',
+        Icono: Store,
+        activo: 'border-amber-500 bg-amber-50 ring-2 ring-amber-500/20 dark:bg-amber-500/10',
+        icono: 'text-amber-600 dark:text-amber-400',
+    },
+    {
+        value: 'RECHAZADO',
+        label: 'Rechazado',
+        nota: 'El cliente no recibió',
+        Icono: Ban,
+        activo: 'border-rose-500 bg-rose-50 ring-2 ring-rose-500/20 dark:bg-rose-500/10',
+        icono: 'text-rose-600 dark:text-rose-400',
+    },
+    {
+        value: 'DEVOLUCION_PARCIAL',
+        label: 'Devolución parcial',
+        nota: 'Recibió una parte',
+        Icono: PackageX,
+        activo: 'border-violet-500 bg-violet-50 ring-2 ring-violet-500/20 dark:bg-violet-500/10',
+        icono: 'text-violet-600 dark:text-violet-400',
+    },
+];
+
+const MOTIVOS_RECHAZO: Array<{ value: MotivoRechazo; label: string }> = [
+    { value: 'CLIENTE_RECHAZA', label: 'Cliente rechaza' },
+    { value: 'CLIENTE_AUSENTE', label: 'Cliente ausente' },
+    { value: 'DIRECCION_INCORRECTA', label: 'Dirección incorrecta' },
+    { value: 'CLIENTE_NO_IDENTIFICADO', label: 'No identificado' },
+    { value: 'OTRO', label: 'Otro' },
+];
+
+export function EntregaActionsModal({ entrega, venta, confirmacionExistente, isOpen, onClose, actionType, onSuccess }: EntregaActionsModalProps) {
     const [loading, setLoading] = useState(false);
     const [motivo, setMotivo] = useState('');
     const [descripcion, setDescripcion] = useState('');
     const [observaciones, setObservaciones] = useState('');
     const [fotos, setFotos] = useState<string[]>([]);
-    // ✅ Tipo de confirmación (COMPLETA o CON_NOVEDAD)
+    // Tipo de confirmación (COMPLETA o CON_NOVEDAD) y subtipo de novedad
     const [tipoConfirmacion, setTipoConfirmacion] = useState<'COMPLETA' | 'CON_NOVEDAD' | null>(null);
-    // ✅ Subtipo de novedad (CLIENTE_CERRADO, DEVOLUCION_PARCIAL, RECHAZADO, NO_CONTACTADO)
     const [tipoNovedad, setTipoNovedad] = useState<string | null>(null);
-    // ✅ Nuevos campos para contexto de entrega
+    // Contexto de entrega
     const [tiendaAbierta, setTiendaAbierta] = useState<boolean | null>(null);
     const [clientePresente, setClientePresente] = useState<boolean | null>(null);
     const [motivoRechazo, setMotivoRechazo] = useState<string | null>(null);
-    // ✅ Múltiples pagos (desglose)
+    // Múltiples pagos (desglose)
     const [desglose, setDesglose] = useState<DesglosePago[]>([]);
-    // ✅ Productos devueltos (para DEVOLUCION_PARCIAL) - Mapa de {detalleId: cantidad}
+    // Productos devueltos (DEVOLUCION_PARCIAL): {detalleId: cantidad}
     const [productosDevueltos, setProductosDevueltos] = useState<Record<number, number>>({});
-    // ✅ FASE 2: Foto de comprobante
-    const [fotoComprobante, setFotoComprobante] = useState<string | null>(null);
-    // ✅ Tipos de pago cargados dinámicamente desde API
     const [tiposPago, setTiposPago] = useState<Array<{ id: number; codigo: string; nombre: string }>>([]);
     const [cargandoTiposPago, setCargandoTiposPago] = useState(true);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const fotoComprobanteInputRef = useRef<HTMLInputElement>(null);
 
-    // ✅ Cargar tipos de pago al abrir el modal
+    // Cargar tipos de pago al abrir el modal
     useEffect(() => {
         if (isOpen && actionType === 'confirmar-entrega') {
             cargarTiposPago();
         }
     }, [isOpen, actionType]);
 
-    // ✅ Cargar datos de confirmación existente para editar
+    // Cargar datos de confirmación existente para editar
     useEffect(() => {
         if (isOpen && confirmacionExistente) {
-            // Cargar datos de la confirmación existente
-            setTipoConfirmacion(confirmacionExistente.tipo_confirmacion || null);
-            setTipoNovedad(confirmacionExistente.tipo_novedad || null);
+            // El backend guarda en tipo_confirmacion el valor específico (COMPLETA, DEVOLUCION_PARCIAL, RECHAZADO…);
+            // el modal lo separa en Completa / Con novedad + subtipo
+            const tc: string | null = confirmacionExistente.tipo_confirmacion || null;
+            setTipoConfirmacion(tc === 'COMPLETA' ? 'COMPLETA' : tc || confirmacionExistente.tipo_novedad ? 'CON_NOVEDAD' : null);
+            setTipoNovedad(confirmacionExistente.tipo_novedad || (tc && tc !== 'COMPLETA' && tc !== 'CON_NOVEDAD' ? tc : null));
             setTiendaAbierta(confirmacionExistente.tienda_abierta ?? null);
             setClientePresente(confirmacionExistente.cliente_presente ?? null);
             setMotivoRechazo(confirmacionExistente.motivo_rechazo || null);
             setObservaciones(confirmacionExistente.observaciones_logistica || '');
 
-            // Cargar pagos
-            if (confirmacionExistente.pagos && Array.isArray(confirmacionExistente.pagos)) {
-                setDesglose(confirmacionExistente.pagos);
+            if (Array.isArray(confirmacionExistente.pagos)) {
+                setDesglose(
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    confirmacionExistente.pagos.map((p: any) => ({ ...p, monto: Number(p.monto) || 0 })),
+                );
             }
 
-            // Cargar productos devueltos
-            if (confirmacionExistente.productos_devueltos && Array.isArray(confirmacionExistente.productos_devueltos)) {
+            if (Array.isArray(confirmacionExistente.productos_devueltos)) {
                 const productosMap: Record<number, number> = {};
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 confirmacionExistente.productos_devueltos.forEach((p: any) => {
-                    // Encontrar el detalle_id correspondiente en la venta
-                    const detalle = venta?.detalles?.find(d =>
-                        d.producto?.id === p.producto_id || d.id === p.id
-                    );
-                    if (detalle) {
-                        productosMap[detalle.id] = p.cantidad;
-                    }
+                    const detalle = venta?.detalles?.find((d) => d.producto?.id === p.producto_id || d.id === p.id);
+                    if (detalle) productosMap[detalle.id] = Number(p.cantidad);
                 });
                 setProductosDevueltos(productosMap);
             }
 
-            // Cargar fotos
-            if (confirmacionExistente.fotos && Array.isArray(confirmacionExistente.fotos)) {
+            if (Array.isArray(confirmacionExistente.fotos)) {
                 setFotos(confirmacionExistente.fotos);
             }
         }
     }, [isOpen, confirmacionExistente, venta]);
 
-    // ✅ NUEVO: Limpiar campos según tipo de confirmación y novedad seleccionado
+    // Limpiar campos según tipo de confirmación y novedad seleccionados
     useEffect(() => {
         if (tipoConfirmacion === 'COMPLETA') {
-            // ✅ ENTREGA COMPLETA: Limpiar TODO excepto pagos
             setTipoNovedad(null);
             setMotivoRechazo(null);
             setTiendaAbierta(null);
@@ -137,21 +218,16 @@ export function EntregaActionsModal({
             setProductosDevueltos({});
             setFotos([]);
         } else if (tipoConfirmacion === 'CON_NOVEDAD') {
-            // ✅ CON NOVEDAD: Limpiar según el tipo de novedad
             if (tipoNovedad === 'DEVOLUCION_PARCIAL') {
-                // Solo devoluciones, limpiar otros campos
                 setMotivoRechazo(null);
                 setTiendaAbierta(null);
                 setClientePresente(null);
             } else if (tipoNovedad === 'CLIENTE_CERRADO') {
-                // Solo contexto de tienda, limpiar productos devueltos
                 setProductosDevueltos({});
                 setMotivoRechazo(null);
             } else if (tipoNovedad === 'RECHAZADO') {
-                // Puede haber motivo de rechazo, limpiar productos devueltos
                 setProductosDevueltos({});
             } else if (tipoNovedad === 'NO_CONTACTADO') {
-                // No contactado, limpiar todo
                 setMotivoRechazo(null);
                 setTiendaAbierta(null);
                 setClientePresente(null);
@@ -165,9 +241,7 @@ export function EntregaActionsModal({
             setCargandoTiposPago(true);
             const response = await fetch('/api/tipos-pago');
             const data = await response.json();
-            if (data.success && data.data) {
-                setTiposPago(data.data);
-            }
+            if (data.success && data.data) setTiposPago(data.data);
         } catch (error) {
             console.error('Error cargando tipos de pago:', error);
         } finally {
@@ -175,45 +249,45 @@ export function EntregaActionsModal({
         }
     };
 
-    // ✅ Calcular total recibido
-    const totalRecibido = desglose.reduce((sum, p) => sum + (p.monto || 0), 0);
-
-    // ✅ Calcular monto de devoluciones
-    const montoDevolucion = venta?.detalles ? venta.detalles.reduce((sum, detalle) => {
-        const precioUnitario = typeof detalle.precio_unitario === 'string' ? parseFloat(detalle.precio_unitario) : detalle.precio_unitario;
-        const cantidadDevuelta = productosDevueltos[detalle.id] || 0;
-        return sum + (cantidadDevuelta * precioUnitario);
-    }, 0) : 0;
-
-    // ✅ Calcular monto pendiente
-    const montoAjustado = Math.max(0, (venta?.total || 0) - montoDevolucion);
+    // ── Montos ───────────────────────────────────────
+    const totalVenta = Number(venta?.total ?? 0) || 0;
+    const totalRecibido = desglose.reduce((sum, p) => sum + (Number(p.monto) || 0), 0);
+    const montoDevolucion = (venta?.detalles ?? []).reduce((sum, d) => sum + (productosDevueltos[d.id] || 0) * (Number(d.precio_unitario) || 0), 0);
+    const montoAjustado = Math.max(0, totalVenta - montoDevolucion);
     const montoPendiente = Math.max(0, montoAjustado - totalRecibido);
+    const excede = totalRecibido > montoAjustado + 0.005;
+    const estadoPago = desglose.length === 0 ? 'NO_PAGADO' : montoPendiente > 0.005 ? 'PARCIAL' : 'PAGADO';
+    const esCredito = (venta?.tipo_pago?.codigo || venta?.tipo_pago?.nombre || '').toUpperCase().includes('CREDITO');
 
-    // ✅ Derivar estado de pago automáticamente
-    const estadoPago = desglose.length === 0 ? 'NO_PAGADO' : (montoPendiente > 0 ? 'PARCIAL' : 'PAGADO');
+    const muestraPagos = tipoConfirmacion === 'COMPLETA' || (tipoConfirmacion === 'CON_NOVEDAD' && tipoNovedad === 'DEVOLUCION_PARCIAL');
+    const muestraFotos = tipoConfirmacion === 'CON_NOVEDAD';
+    const listo = actionType !== 'confirmar-entrega' || tipoConfirmacion === 'COMPLETA' || (tipoConfirmacion === 'CON_NOVEDAD' && !!tipoNovedad);
 
-    // ✅ Agregar fila de pago
-    const agregarPago = () => {
-        const nuevoId = Math.max(0, ...tiposPago.map(t => t.id)) + 1;
-        setDesglose([...desglose, { tipo_pago_id: 0, tipo_pago_nombre: '', monto: 0 }]);
+    // ── Pagos ────────────────────────────────────────
+    const agregarPago = (tipo?: { id: number; nombre: string }) => {
+        const resto = Math.max(0, montoAjustado - totalRecibido);
+        setDesglose([
+            ...desglose,
+            { tipo_pago_id: tipo?.id ?? 0, tipo_pago_nombre: tipo?.nombre ?? '', monto: tipo ? Math.round(resto * 100) / 100 : 0 },
+        ]);
     };
 
-    // ✅ Actualizar fila de pago
-    const actualizarPago = (index: number, campo: keyof DesglosePago, valor: any) => {
-        const nuevosDesglose = [...desglose];
-        nuevosDesglose[index] = { ...nuevosDesglose[index], [campo]: valor };
-        setDesglose(nuevosDesglose);
+    const actualizarPago = (index: number, campo: keyof DesglosePago, valor: string | number) => {
+        const nuevos = [...desglose];
+        nuevos[index] = { ...nuevos[index], [campo]: valor };
+        setDesglose(nuevos);
     };
 
-    // ✅ Remover fila de pago
-    const removerPago = (index: number) => {
-        setDesglose(desglose.filter((_, i) => i !== index));
+    const completarPago = (index: number) => {
+        const otros = desglose.reduce((s, p, i) => (i === index ? s : s + (Number(p.monto) || 0)), 0);
+        actualizarPago(index, 'monto', Math.round(Math.max(0, montoAjustado - otros) * 100) / 100);
     };
 
-    // ✅ Auto-fill según tipo de novedad
+    const removerPago = (index: number) => setDesglose(desglose.filter((_, i) => i !== index));
+
+    // Auto-fill según tipo de novedad
     const manejarTipoNovedad = (tipo: string) => {
         setTipoNovedad(tipo);
-
         switch (tipo) {
             case 'CLIENTE_CERRADO':
                 setTiendaAbierta(false);
@@ -226,207 +300,128 @@ export function EntregaActionsModal({
                 setClientePresente(false);
                 setMotivoRechazo('CLIENTE_AUSENTE');
                 break;
-            case 'DEVOLUCION_PARCIAL':
-                // No auto-fill, muestra sección de pagos
-                break;
         }
+        setDesglose([]);
     };
-
-    // ✅ Opciones de motivos de rechazo
-    const motivosRechazo = [
-        { value: 'TIENDA_CERRADA', label: '🏪 Tienda Cerrada' },
-        { value: 'CLIENTE_AUSENTE', label: '👤 Cliente Ausente' },
-        { value: 'CLIENTE_RECHAZA', label: '🚫 Cliente Rechaza' },
-        { value: 'DIRECCION_INCORRECTA', label: '📍 Dirección Incorrecta' },
-        { value: 'CLIENTE_NO_IDENTIFICADO', label: '🆔 Cliente No Identificado' },
-        { value: 'OTRO', label: '❓ Otro Motivo' },
-    ];
-
 
     if (!entrega) return null;
 
-    // ✅ Manejar múltiples fotos
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            // Validar tamaño (máx 5MB)
             if (file.size > 5 * 1024 * 1024) {
                 toast.error('La imagen no puede superar 5MB');
                 return;
             }
             const reader = new FileReader();
             reader.onload = () => {
-                if (typeof reader.result === 'string') {
-                    setFotos([...fotos, reader.result]);
-                    toast.success(`Foto ${fotos.length + 1} cargada`);
-                }
+                if (typeof reader.result === 'string') setFotos((prev) => [...prev, reader.result as string]);
             };
             reader.readAsDataURL(file);
         }
-        // Limpiar input para permitir cargar la misma foto otra vez
-        if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-        }
+        if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
-    // ✅ Remover una foto del array
-    const handleRemoveFoto = (index: number) => {
-        setFotos(fotos.filter((_, i) => i !== index));
-    };
-
-    // ✅ FASE 2: Manejar foto de comprobante
-    const handleFotoComprobanteChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            // Validar tamaño (máx 5MB)
-            if (file.size > 5 * 1024 * 1024) {
-                toast.error('La imagen no puede superar 5MB');
-                return;
-            }
-            const reader = new FileReader();
-            reader.onload = () => {
-                if (typeof reader.result === 'string') {
-                    setFotoComprobante(reader.result);
-                    toast.success('Foto de comprobante cargada');
-                }
-            };
-            reader.readAsDataURL(file);
-        }
-        // Limpiar input
-        if (fotoComprobanteInputRef.current) {
-            fotoComprobanteInputRef.current.value = '';
-        }
-    };
+    const handleRemoveFoto = (index: number) => setFotos(fotos.filter((_, i) => i !== index));
 
     const handleMarcarLlegada = async () => {
-        try {
-            if (!navigator.geolocation) {
-                toast.error('Geolocalización no disponible en este navegador');
-                return;
-            }
-
-            setLoading(true);
-            navigator.geolocation.getCurrentPosition(
-                async (position) => {
-                    try {
-                        await logisticaService.marcarLlegada(entrega.id, {
-                            latitud: position.coords.latitude,
-                            longitud: position.coords.longitude,
-                        });
-                        toast.success('Llegada marcada correctamente');
-                        onClose();
-                        onSuccess?.();
-                    } catch (error) {
-                        console.error('Error:', error);
-                    } finally {
-                        setLoading(false);
-                    }
-                },
-                (error) => {
-                    toast.error('No se pudo obtener la ubicación: ' + error.message);
-                    setLoading(false);
-                },
-                { timeout: 10000 }
-            );
-        } catch (error) {
-            console.error('Error:', error);
-            toast.error('Error al marcar llegada');
-            setLoading(false);
+        if (!navigator.geolocation) {
+            toast.error('Geolocalización no disponible en este navegador');
+            return;
         }
+        setLoading(true);
+        navigator.geolocation.getCurrentPosition(
+            async (position) => {
+                try {
+                    await logisticaService.marcarLlegada(entrega.id, {
+                        latitud: position.coords.latitude,
+                        longitud: position.coords.longitude,
+                    });
+                    toast.success('Llegada marcada correctamente');
+                    onClose();
+                    onSuccess?.();
+                } catch (error) {
+                    console.error('Error:', error);
+                } finally {
+                    setLoading(false);
+                }
+            },
+            (error) => {
+                toast.error('No se pudo obtener la ubicación: ' + error.message);
+                setLoading(false);
+            },
+            { timeout: 10000 },
+        );
     };
 
     const handleConfirmarEntrega = async () => {
+        if (!tipoConfirmacion) {
+            toast.error('Elige cómo fue la entrega: completa o con novedad');
+            return;
+        }
+        if (tipoConfirmacion === 'CON_NOVEDAD' && !tipoNovedad) {
+            toast.error('Elige el tipo de novedad');
+            return;
+        }
+        if (desglose.some((p) => !p.tipo_pago_id || !(Number(p.monto) > 0))) {
+            toast.error('Completa el tipo y el monto de cada pago, o quita las filas vacías');
+            return;
+        }
+        if (tipoNovedad === 'DEVOLUCION_PARCIAL' && montoDevolucion <= 0) {
+            toast.error('Indica la cantidad devuelta de al menos un producto');
+            return;
+        }
+
         try {
             setLoading(true);
 
-            // ✅ Validar que se haya seleccionado tipo de confirmación
-            if (!tipoConfirmacion) {
-                toast.error('Selecciona el tipo de entrega (Completa o Con Novedad)');
-                setLoading(false);
-                return;
-            }
-
-            // ✅ Validar que si es CON_NOVEDAD, se haya seleccionado subtipo
-            if (tipoConfirmacion === 'CON_NOVEDAD' && !tipoNovedad) {
-                toast.error('Selecciona el tipo de novedad');
-                setLoading(false);
-                return;
-            }
-
-            // ✅ Si hay una venta específica, confirmar esa venta con nuevo contexto
             if (venta && venta.id) {
-                // ✅ Construir array de productos devueltos con cantidad
-                const productosDevueltosArray = venta.detalles
-                    ?.filter(d => productosDevueltos[d.id] && productosDevueltos[d.id] > 0)
-                    .map(d => {
-                        const precioUnitario = typeof d.precio_unitario === 'string' ? parseFloat(d.precio_unitario) : d.precio_unitario;
-                        const cantidadDevuelta = productosDevueltos[d.id];
-                        return {
-                            producto_id: d.producto?.id || d.id,
-                            producto_nombre: d.producto?.nombre || 'Producto sin nombre',
-                            cantidad: cantidadDevuelta,
-                            precio_unitario: precioUnitario,
-                            subtotal: cantidadDevuelta * precioUnitario
-                        };
-                    }) || [];
+                const productosDevueltosArray =
+                    venta.detalles
+                        ?.filter((d) => productosDevueltos[d.id] > 0)
+                        .map((d) => {
+                            const precioUnitario = Number(d.precio_unitario) || 0;
+                            const cantidadDevuelta = productosDevueltos[d.id];
+                            return {
+                                producto_id: d.producto?.id || d.id,
+                                producto_nombre: d.producto?.nombre || 'Producto sin nombre',
+                                cantidad: cantidadDevuelta,
+                                precio_unitario: precioUnitario,
+                                subtotal: cantidadDevuelta * precioUnitario,
+                            };
+                        }) || [];
 
+                // El backend no acepta 'CON_NOVEDAD': espera COMPLETA o el tipo de novedad concreto
+                const novedad = (tipoNovedad || undefined) as TipoNovedad | undefined;
+                const productos = productosDevueltosArray.length > 0 ? productosDevueltosArray : undefined;
                 const datos = {
-                    tipo_confirmacion: tipoConfirmacion,
-                    tipo_novedad: tipoNovedad || undefined,
-                    pagos: desglose.length > 0 ? desglose : undefined,
+                    tipo_confirmacion: tipoConfirmacion === 'COMPLETA' ? ('COMPLETA' as const) : novedad,
+                    tipo_novedad: novedad,
+                    pagos: desglose.length > 0 ? desglose.map((p) => ({ ...p, monto: Number(p.monto) || 0 })) : undefined,
                     tienda_abierta: tiendaAbierta !== null ? tiendaAbierta : undefined,
                     cliente_presente: clientePresente !== null ? clientePresente : undefined,
-                    motivo_rechazo: motivoRechazo || undefined,
+                    motivo_rechazo: (motivoRechazo || undefined) as MotivoRechazo | undefined,
                     observaciones_logistica: observaciones || undefined,
                     fotos: fotos.length > 0 ? fotos : undefined,
-                    foto_comprobante: fotoComprobante || undefined,
-                    productos_devueltos: productosDevueltosArray.length > 0 ? productosDevueltosArray : undefined,
                 };
 
-                // ✅ DEBUG: Mostrar datos en consola
-                console.log('📤 ENVIANDO AL BACKEND:', {
-                    url: `/api/chofer/entregas/${entrega.id}/ventas/${venta.id}/confirmaciones/${confirmacionExistente?.id || 'NUEVA'}`,
-                    metodo: confirmacionExistente?.id ? 'PUT' : 'POST',
-                    datos: datos,
-                    tipoConfirmacion,
-                    tipoNovedad,
-                    productosDevueltos,
-                    desglose,
-                });
-
-                // ✅ Si hay confirmación existente, editar; si no, crear
                 if (confirmacionExistente?.id) {
-                    // ✅ Obtener token CSRF del meta tag
                     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-
                     const response = await fetch(`/api/chofer/entregas/${entrega.id}/ventas/${venta.id}/confirmaciones/${confirmacionExistente.id}`, {
                         method: 'PUT',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken,
-                            'Accept': 'application/json',
-                        },
-                        body: JSON.stringify(datos)
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, Accept: 'application/json' },
+                        // El endpoint de edición recibe los productos como productos_devueltos
+                        body: JSON.stringify({ ...datos, productos_devueltos: productos }),
                     });
-
-                    const responseData = await response.json();
-                    console.log('✅ RESPUESTA DEL BACKEND:', {
-                        status: response.status,
-                        ok: response.ok,
-                        data: responseData,
-                    });
-
+                    const responseData = await response.json().catch(() => ({}));
                     if (!response.ok) {
-                        console.error('❌ ERROR EN LA RESPUESTA:', responseData);
                         throw new Error(responseData.message || 'Error al actualizar la confirmación');
                     }
-
-                    toast.success(`Venta #${venta.numero} actualizada correctamente`);
+                    toast.success(`Venta ${venta.numero} actualizada`);
                 } else {
-                    console.log('📤 CREANDO NUEVA CONFIRMACIÓN (POST)');
-                    await logisticaService.confirmarVentaEnEntrega(entrega.id, venta.id, datos);
-                    console.log('✅ CONFIRMACIÓN CREADA EXITOSAMENTE');
-                    toast.success(`Venta #${venta.numero} entregada correctamente`);
+                    // El endpoint de creación recibe los productos como productos_rechazados.
+                    // El servicio ya muestra el aviso de éxito o error.
+                    await logisticaService.confirmarVentaEnEntrega(entrega.id, venta.id, { ...datos, productos_rechazados: productos });
                 }
             } else {
                 await logisticaService.confirmarEntrega(entrega.id, {
@@ -438,14 +433,13 @@ export function EntregaActionsModal({
 
             onClose();
             onSuccess?.();
-
-            // ✅ Recargar la página para ver los cambios actualizados
-            setTimeout(() => {
-                router.reload();
-            }, 500);
+            setTimeout(() => router.reload(), 500);
         } catch (error) {
-            console.error('Error:', error);
-            toast.error('Error al confirmar');
+            console.error('Error confirmando entrega:', error);
+            // En la creación el servicio ya avisó; en la edición mostramos el mensaje del backend
+            if (confirmacionExistente?.id || !venta) {
+                toast.error(error instanceof Error ? error.message : 'Error al confirmar');
+            }
         } finally {
             setLoading(false);
         }
@@ -456,7 +450,6 @@ export function EntregaActionsModal({
             toast.error('El motivo es obligatorio');
             return;
         }
-
         try {
             setLoading(true);
             await logisticaService.reportarNovedad(entrega.id, {
@@ -468,582 +461,582 @@ export function EntregaActionsModal({
             onClose();
             onSuccess?.();
         } catch (error) {
-            console.error('❌ ERROR EN HANDLECONFIRMARENTREGA:', {
-                message: error instanceof Error ? error.message : String(error),
-                error: error,
-            });
-            toast.error(error instanceof Error ? error.message : 'Error al confirmar entrega');
+            toast.error(error instanceof Error ? error.message : 'Error al reportar novedad');
         } finally {
             setLoading(false);
         }
     };
 
     const handleClose = () => {
+        if (loading) return;
         setMotivo('');
         setDescripcion('');
         setObservaciones('');
         setFotos([]);
         setProductosDevueltos({});
-        // ✅ Resetear tipos de confirmación
         setTipoConfirmacion(null);
         setTipoNovedad(null);
-        // ✅ Resetear campos de contexto
         setTiendaAbierta(null);
         setClientePresente(null);
         setMotivoRechazo(null);
-        // ✅ Resetear desglose de pagos
         setDesglose([]);
-        // ✅ Resetear foto de comprobante
-        setFotoComprobante(null);
         onClose();
     };
 
-    const getTitle = () => {
-        switch (actionType) {
-            case 'marcar-llegada':
-                return 'Marcar Llegada';
-            case 'confirmar-entrega':
-                // ✅ Mostrar si es venta o entrega, y si estamos editando
-                const baseTitle = venta ? `Entrega de Venta #${venta.id}` : 'Entrega';
-                return confirmacionExistente?.id ? `Editar ${baseTitle}` : `Confirmar ${baseTitle}`;
-            case 'reportar-novedad':
-                return 'Reportar Novedad';
-            default:
-                return '';
-        }
+    const ejecutar = () => {
+        if (actionType === 'marcar-llegada') handleMarcarLlegada();
+        else if (actionType === 'confirmar-entrega') handleConfirmarEntrega();
+        else if (actionType === 'reportar-novedad') handleReportarNovedad();
     };
 
-    const getDescription = () => {
-        switch (actionType) {
-            case 'marcar-llegada':
-                return 'Confirma que has llegado al destino';
-            case 'confirmar-entrega':
-                // ✅ Descripción específica para venta o entrega
-                return venta
-                    ? `Confirma la entrega de la venta #${venta.numero} al cliente`
-                    : 'Completa la entrega con fotos';
-            case 'reportar-novedad':
-                return 'Reporta un problema con la entrega';
-            default:
-                return '';
-        }
-    };
+    const editando = Boolean(confirmacionExistente?.id);
+    const titulo =
+        actionType === 'marcar-llegada'
+            ? 'Marcar llegada'
+            : actionType === 'reportar-novedad'
+              ? 'Reportar novedad'
+              : `${editando ? 'Editar entrega' : 'Confirmar entrega'}${venta ? ` · ${venta.numero}` : ''}`;
+
+    // Color del encabezado y del botón principal según lo elegido
+    const tono =
+        actionType === 'reportar-novedad' || tipoConfirmacion === 'CON_NOVEDAD'
+            ? { icono: 'bg-orange-500', boton: 'bg-orange-600 hover:bg-orange-700 dark:bg-orange-500 dark:hover:bg-orange-400' }
+            : actionType === 'marcar-llegada'
+              ? { icono: 'bg-sky-600', boton: 'bg-sky-600 hover:bg-sky-700' }
+              : { icono: 'bg-emerald-600', boton: 'bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400' };
+    const IconoTitulo =
+        actionType === 'marcar-llegada'
+            ? MapPin
+            : actionType === 'reportar-novedad' || tipoConfirmacion === 'CON_NOVEDAD'
+              ? AlertTriangle
+              : PackageCheck;
+
+    const textoBoton = loading
+        ? 'Guardando…'
+        : actionType !== 'confirmar-entrega'
+          ? 'Confirmar'
+          : !tipoConfirmacion
+            ? 'Elige cómo fue la entrega'
+            : editando
+              ? 'Guardar cambios'
+              : tipoConfirmacion === 'COMPLETA'
+                ? 'Confirmar entrega'
+                : 'Registrar novedad';
 
     return (
-        <AlertDialog open={isOpen} onOpenChange={handleClose}>
-            <AlertDialogContent className="max-w-2xl max-h-[90vh] flex flex-col dark:bg-slate-950 dark:border-slate-800">
-                <AlertDialogHeader className="flex-shrink-0">
-                    <AlertDialogTitle className="flex items-center gap-2 text-gray-900 dark:text-slate-50">
-                        {actionType === 'marcar-llegada' && <MapPin className="text-orange-500" />}
-                        {actionType === 'confirmar-entrega' && <CheckCircle2 className="text-green-500" />}
-                        {actionType === 'reportar-novedad' && <AlertCircle className="text-red-500" />}
-                        {getTitle()}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-gray-600 dark:text-slate-400">{getDescription()}</AlertDialogDescription>
+        <AlertDialog open={isOpen} onOpenChange={(abierto) => !abierto && handleClose()}>
+            <AlertDialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl dark:border-white/[0.07] dark:bg-[#10151c]">
+                {/* ── Encabezado ── */}
+                <AlertDialogHeader className="border-b border-slate-200 px-6 py-4 text-left dark:border-white/[0.07]">
+                    <div className="flex items-center gap-3">
+                        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white transition-colors ${tono.icono}`}>
+                            <IconoTitulo className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                            <AlertDialogTitle className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+                                {titulo}
+                            </AlertDialogTitle>
+                            <AlertDialogDescription className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                {venta?.cliente?.nombre && (
+                                    <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-200">
+                                        <User className="h-3.5 w-3.5" /> {venta.cliente.nombre}
+                                    </span>
+                                )}
+                                {entrega.direccion && (
+                                    <span className="inline-flex min-w-0 items-center gap-1">
+                                        <MapPin className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{entrega.direccion}</span>
+                                    </span>
+                                )}
+                                {!venta && <span>Entrega #{entrega.id}</span>}
+                            </AlertDialogDescription>
+                        </div>
+                        {venta && (
+                            <div className="ml-auto shrink-0 text-right">
+                                <p className={SECCION}>Total venta</p>
+                                <p className={`text-lg font-semibold text-blue-700 dark:text-blue-300 ${NUM}`}>{bs(totalVenta)}</p>
+                            </div>
+                        )}
+                    </div>
                 </AlertDialogHeader>
 
-                <div className="space-y-4 py-4 overflow-y-auto flex-1 pr-4">
-                    {/* Información de la entrega y venta */}
-                    <Card className="p-4 bg-gray-50 dark:bg-slate-950 dark:border-slate-800">
-                        <div className="grid grid-cols-2 gap-4 text-sm">
-                            <div>
-                                <p className="text-gray-600 dark:text-slate-400">Entrega ID</p>
-                                <p className="font-semibold text-gray-900 dark:text-slate-50">#{entrega.id}</p>
-                            </div>
-                            {/* ✅ Mostrar ID de venta si está disponible */}
-                            {venta && (
-                                <div>
-                                    <p className="text-gray-600 dark:text-slate-400">Venta ID</p>
-                                    <p className="font-semibold text-gray-900 dark:text-slate-50">#{venta.id}</p>
-                                </div>
-                            )}
-                            <div>
-                                <p className="text-gray-600 dark:text-slate-400">Estado</p>
-                                <Badge>{entrega.estado}</Badge>
-                            </div>
-                            {/* ✅ Mostrar número de venta si está disponible */}
-                            {venta && (
-                                <div>
-                                    <p className="text-gray-600 dark:text-slate-400">Venta #</p>
-                                    <p className="font-semibold text-gray-900 dark:text-slate-50">{venta.numero}</p>
-                                </div>
-                            )}
-                            <div className="col-span-2">
-                                <p className="text-gray-600 dark:text-slate-400">Dirección</p>
-                                <p className="font-semibold text-gray-900 dark:text-slate-50">{entrega.direccion || 'No disponible'}</p>
-                            </div>
-                            {/* ✅ Mostrar cliente si está disponible */}
-                            {venta?.cliente && (
-                                <div className="col-span-2">
-                                    <p className="text-gray-600 dark:text-slate-400">Cliente</p>
-                                    <p className="font-semibold text-gray-900 dark:text-slate-50">{venta.cliente.nombre || 'No disponible'}</p>
-                                </div>
-                            )}
-                        </div>
-                    </Card>
-
-                    {/* Marcar Llegada */}
+                {/* ── Cuerpo ── */}
+                <div className="flex-1 space-y-5 overflow-y-auto bg-slate-50/70 px-6 py-5 dark:bg-white/[0.02]">
                     {actionType === 'marcar-llegada' && (
-                        <div className="space-y-2">
-                            <p className="text-sm text-gray-600">
-                                Se enviará tu ubicación actual al servidor
-                            </p>
-                            <p className="text-xs text-gray-500">
-                                Asegúrate de tener habilitado el GPS para mayor precisión
-                            </p>
-                        </div>
+                        <p className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-500/25 dark:bg-sky-500/10 dark:text-sky-200">
+                            Se enviará tu ubicación actual. Ten el GPS activado para mayor precisión.
+                        </p>
                     )}
 
-                    {/* Confirmar Entrega */}
                     {actionType === 'confirmar-entrega' && (
-                        <div className="space-y-4">
-                            {/* SECCIÓN A: Tipo de Entrega (botones grandes, primero) */}
-                            <Card className="p-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-slate-800 dark:to-slate-800/70 border-2 border-blue-300 dark:border-slate-700">
-                                <h3 className="text-sm font-semibold mb-3 text-gray-800 dark:text-slate-200">Tipo de Entrega</h3>
+                        <>
+                            {/* 1. ¿Cómo fue la entrega? */}
+                            <section className="space-y-2">
+                                <p className={SECCION}>¿Cómo fue la entrega?</p>
                                 <div className="grid grid-cols-2 gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setTipoConfirmacion('COMPLETA');
-                                            setTipoNovedad(null);
-                                            setDesglose([]);
-                                            setMotivoRechazo(null);
-                                            setTiendaAbierta(null);
-                                            setClientePresente(null);
-                                        }}
-                                        className={`p-4 rounded-lg font-semibold transition-all border-2 ${tipoConfirmacion === 'COMPLETA'
-                                            ? 'bg-green-500 text-white border-green-600'
-                                            : 'bg-white text-gray-700 border-gray-200 hover:border-green-500'
-                                            }`}
-                                    >
-                                        ✅ Entrega Completa
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setTipoConfirmacion('CON_NOVEDAD');
-                                            setDesglose([]);
-                                        }}
-                                        className={`p-4 rounded-lg font-semibold transition-all border-2 ${tipoConfirmacion === 'CON_NOVEDAD'
-                                            ? 'bg-orange-500 text-white border-orange-600'
-                                            : 'bg-white text-gray-700 border-gray-200 hover:border-orange-500'
-                                            }`}
-                                    >
-                                        ⚠️ Con Novedad
-                                    </button>
-                                </div>
-                            </Card>
-
-                            {/* SECCIÓN B: Subtipos de novedad (visible solo si CON_NOVEDAD) */}
-                            {tipoConfirmacion === 'CON_NOVEDAD' && (
-                                <Card className="p-4 bg-orange-50 dark:bg-slate-800/50 border-orange-200 dark:border-slate-700">
-                                    <h3 className="text-sm font-semibold mb-3 text-orange-900 dark:text-slate-200">Tipo de Novedad</h3>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        {[
-                                            { value: 'CLIENTE_CERRADO', label: '🏪 Tienda Cerrada' },
-                                            { value: 'RECHAZADO', label: '🚫 Rechazado' },
-                                            { value: 'DEVOLUCION_PARCIAL', label: '📦 Dev. Parcial' },
-                                        ].map((option) => (
+                                    {(
+                                        [
+                                            {
+                                                valor: 'COMPLETA',
+                                                label: 'Entrega completa',
+                                                nota: 'El cliente recibió todo',
+                                                Icono: CheckCircle2,
+                                                activo: 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20 dark:bg-emerald-500/10',
+                                                icono: 'text-emerald-600 dark:text-emerald-400',
+                                            },
+                                            {
+                                                valor: 'CON_NOVEDAD',
+                                                label: 'Con novedad',
+                                                nota: 'Cerrada, rechazo o devolución',
+                                                Icono: AlertTriangle,
+                                                activo: 'border-orange-500 bg-orange-50 ring-2 ring-orange-500/20 dark:bg-orange-500/10',
+                                                icono: 'text-orange-600 dark:text-orange-400',
+                                            },
+                                        ] as const
+                                    ).map((op) => {
+                                        const sel = tipoConfirmacion === op.valor;
+                                        return (
                                             <button
-                                                key={option.value}
+                                                key={op.valor}
                                                 type="button"
-                                                onClick={() => manejarTipoNovedad(option.value)}
-                                                className={`p-2 text-sm rounded-lg font-medium transition-all border ${tipoNovedad === option.value
-                                                    ? 'bg-orange-500 text-white border-orange-600'
-                                                    : 'bg-white dark:bg-slate-900/50 text-gray-700 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:border-orange-500 dark:hover:border-orange-400'
-                                                    }`}
+                                                onClick={() => {
+                                                    setTipoConfirmacion(op.valor);
+                                                    setDesglose([]);
+                                                    if (op.valor === 'COMPLETA') setTipoNovedad(null);
+                                                }}
+                                                className={`flex items-center gap-3 rounded-xl border bg-white p-3 text-left transition dark:bg-[#10151c] ${
+                                                    sel
+                                                        ? op.activo
+                                                        : 'border-slate-200 hover:border-slate-300 dark:border-white/[0.08] dark:hover:border-white/[0.15]'
+                                                }`}
                                             >
-                                                {option.label}
+                                                <op.Icono className={`h-6 w-6 shrink-0 ${sel ? op.icono : 'text-slate-300 dark:text-slate-600'}`} />
+                                                <span>
+                                                    <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{op.label}</span>
+                                                    <span className="block text-xs text-slate-500 dark:text-slate-400">{op.nota}</span>
+                                                </span>
                                             </button>
-                                        ))}
-                                    </div>
-                                </Card>
-                            )}
+                                        );
+                                    })}
+                                </div>
+                            </section>
 
-                            {/* SECCIÓN B.5: Productos Devueltos (visible solo si DEVOLUCION_PARCIAL) - NO visible si es COMPLETA */}
-                            {tipoConfirmacion !== 'COMPLETA' && tipoNovedad === 'DEVOLUCION_PARCIAL' && venta?.detalles && venta.detalles.length > 0 && (
-                                <Card className="p-4 bg-purple-50 dark:bg-slate-800/50 border-purple-200 dark:border-slate-700">
-                                    <h3 className="text-sm font-semibold mb-3 text-purple-900 dark:text-slate-200">📦 Productos Devueltos</h3>
-                                    <p className="text-xs text-gray-600 dark:text-slate-400 mb-3">Ingresa la cantidad devuelta de cada producto:</p>
-
-                                    <div className="space-y-3 mb-4">
-                                        {venta.detalles.map((detalle) => {
-                                            const precioUnitario = typeof detalle.precio_unitario === 'string' ? parseFloat(detalle.precio_unitario) : detalle.precio_unitario;
-                                            const cantidadDevuelta = productosDevueltos[detalle.id] || 0;
-                                            const subtotalDevuelto = cantidadDevuelta * precioUnitario;
-
+                            {/* 2. Tipo de novedad */}
+                            {tipoConfirmacion === 'CON_NOVEDAD' && (
+                                <section className="space-y-2">
+                                    <p className={SECCION}>Tipo de novedad</p>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        {NOVEDADES.map((op) => {
+                                            const sel = tipoNovedad === op.value;
                                             return (
-                                                <div key={detalle.id} className="p-3 bg-white dark:bg-slate-900/50 rounded border border-gray-200 dark:border-slate-700">
-                                                    <div className="flex items-start justify-between gap-3 mb-2">
-                                                        <div>
-                                                            <p className="text-sm font-medium text-gray-900 dark:text-slate-50">{detalle.producto?.nombre || 'Producto sin nombre'}</p>
-                                                            <p className="text-xs text-gray-500 dark:text-slate-400">
-                                                                Cantidad original: {parseFloat(detalle.cantidad).toFixed(2)}x | Precio: Bs. {precioUnitario.toFixed(2)}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                    <div className="flex items-center gap-2">
-                                                        <label className="text-xs font-medium text-gray-600 dark:text-slate-400">Cantidad devuelta:</label>
-                                                        <Input
-                                                            type="number"
-                                                            min="0"
-                                                            max={detalle.cantidad}
-                                                            value={cantidadDevuelta || ''}
-                                                            onChange={(e) => {
-                                                                const valor = parseFloat(e.target.value) || 0;
-                                                                const nuevos = { ...productosDevueltos };
-                                                                if (valor > 0 && valor <= detalle.cantidad) {
-                                                                    nuevos[detalle.id] = valor;
-                                                                } else {
-                                                                    delete nuevos[detalle.id];
-                                                                }
-                                                                setProductosDevueltos(nuevos);
-                                                            }}
-                                                            placeholder="0"
-                                                            className="w-20 text-sm h-8 dark:bg-slate-900/50 dark:border-slate-700 dark:text-slate-50"
-                                                        />
-                                                        <span className="text-xs text-gray-600 dark:text-slate-400">
-                                                            {cantidadDevuelta > 0 && `= Bs. ${subtotalDevuelto.toFixed(2)}`}
-                                                        </span>
-                                                    </div>
-                                                </div>
+                                                <button
+                                                    key={op.value}
+                                                    type="button"
+                                                    onClick={() => manejarTipoNovedad(op.value)}
+                                                    className={`rounded-xl border bg-white p-2.5 text-left transition dark:bg-[#10151c] ${
+                                                        sel
+                                                            ? op.activo
+                                                            : 'border-slate-200 hover:border-slate-300 dark:border-white/[0.08] dark:hover:border-white/[0.15]'
+                                                    }`}
+                                                >
+                                                    <op.Icono className={`mb-1 h-5 w-5 ${sel ? op.icono : 'text-slate-300 dark:text-slate-600'}`} />
+                                                    <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{op.label}</span>
+                                                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">{op.nota}</span>
+                                                </button>
                                             );
                                         })}
                                     </div>
-                                </Card>
+
+                                    {tipoNovedad === 'RECHAZADO' && (
+                                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                            <span className="mr-1 text-xs text-slate-500 dark:text-slate-400">Motivo:</span>
+                                            {MOTIVOS_RECHAZO.map((m) => (
+                                                <button
+                                                    key={m.value}
+                                                    type="button"
+                                                    onClick={() => setMotivoRechazo(m.value)}
+                                                    className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition ring-inset ${
+                                                        motivoRechazo === m.value
+                                                            ? 'bg-rose-600 text-white ring-rose-600'
+                                                            : 'bg-white text-slate-600 ring-slate-200 hover:bg-rose-50 hover:text-rose-700 dark:bg-transparent dark:text-slate-300 dark:ring-white/[0.1]'
+                                                    }`}
+                                                >
+                                                    {m.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </section>
                             )}
 
+                            {/* 3. Productos devueltos */}
+                            {tipoNovedad === 'DEVOLUCION_PARCIAL' && venta?.detalles && venta.detalles.length > 0 && (
+                                <section className="space-y-2">
+                                    <div className="flex items-baseline justify-between">
+                                        <p className={`${SECCION} text-violet-700 dark:text-violet-400`}>Productos devueltos</p>
+                                        <span className="text-xs text-slate-500 dark:text-slate-400">Indica cuánto devolvió de cada uno</span>
+                                    </div>
+                                    <div className="overflow-hidden rounded-xl border border-t-2 border-slate-200 border-t-violet-500 bg-white dark:border-white/[0.07] dark:border-t-violet-500 dark:bg-[#10151c]">
+                                        <table className="min-w-full text-sm">
+                                            <thead className="border-b border-slate-100 bg-violet-50/60 dark:border-white/[0.05] dark:bg-violet-500/[0.06]">
+                                                <tr className="text-[11px] tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                                                    <th className="px-3 py-1.5 text-left font-semibold">Producto</th>
+                                                    <th className="px-3 py-1.5 text-right font-semibold">Vendido</th>
+                                                    <th className="px-3 py-1.5 text-center font-semibold">Devuelto</th>
+                                                    <th className="px-3 py-1.5 text-right font-semibold">Importe</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                                {venta.detalles.map((detalle) => {
+                                                    const precio = Number(detalle.precio_unitario) || 0;
+                                                    const maximo = Number(detalle.cantidad) || 0;
+                                                    const devuelto = productosDevueltos[detalle.id] || 0;
+                                                    return (
+                                                        <tr
+                                                            key={detalle.id}
+                                                            className={devuelto > 0 ? 'bg-violet-50/40 dark:bg-violet-500/[0.04]' : ''}
+                                                        >
+                                                            <td className="px-3 py-1.5">
+                                                                <p className="font-medium text-slate-900 dark:text-slate-100">
+                                                                    {detalle.producto?.nombre || 'Producto sin nombre'}
+                                                                </p>
+                                                                <p className={`text-[11px] text-slate-400 ${NUM}`}>{bs(precio)} c/u</p>
+                                                            </td>
+                                                            <td className={`px-3 py-1.5 text-right text-slate-600 dark:text-slate-300 ${NUM}`}>
+                                                                {maximo}
+                                                            </td>
+                                                            <td className="px-3 py-1.5 text-center">
+                                                                <input
+                                                                    type="number"
+                                                                    min={0}
+                                                                    max={maximo}
+                                                                    value={devuelto || ''}
+                                                                    onWheel={(e) => e.currentTarget.blur()}
+                                                                    onChange={(e) => {
+                                                                        const valor = Math.min(maximo, Math.max(0, parseFloat(e.target.value) || 0));
+                                                                        const nuevos = { ...productosDevueltos };
+                                                                        if (valor > 0) nuevos[detalle.id] = valor;
+                                                                        else delete nuevos[detalle.id];
+                                                                        setProductosDevueltos(nuevos);
+                                                                    }}
+                                                                    placeholder="0"
+                                                                    className={`${INPUT} h-8 w-20 text-center ${NUM} ${SIN_FLECHAS}`}
+                                                                />
+                                                            </td>
+                                                            <td
+                                                                className={`px-3 py-1.5 text-right ${NUM} ${devuelto > 0 ? 'font-medium text-violet-700 dark:text-violet-300' : 'text-slate-300 dark:text-slate-600'}`}
+                                                            >
+                                                                {devuelto > 0 ? `−${bs(devuelto * precio)}` : '—'}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+                            )}
 
+                            {/* 4. Cobro */}
+                            {muestraPagos && (
+                                <section className="space-y-2">
+                                    <div className="flex items-baseline justify-between">
+                                        <p className={`${SECCION} text-emerald-700 dark:text-emerald-400`}>Cobro</p>
+                                        {esCredito && (
+                                            <span className="inline-flex items-center gap-1 text-xs text-violet-700 dark:text-violet-300">
+                                                <CreditCard className="h-3.5 w-3.5" /> Venta a crédito: el cobro es opcional
+                                            </span>
+                                        )}
+                                    </div>
 
-                            {/* SECCIÓN D: Pagos (visible solo si COMPLETA o DEVOLUCION_PARCIAL) */}
-                            {(tipoConfirmacion === 'COMPLETA' || (tipoConfirmacion === 'CON_NOVEDAD' && tipoNovedad === 'DEVOLUCION_PARCIAL')) && !(tipoNovedad === 'CLIENTE_CERRADO' || tipoNovedad === 'RECHAZADO') && (
-                                <Card className="p-4 bg-green-50 dark:bg-slate-800/50 border-green-200 dark:border-slate-700">
-                                    <h3 className="text-sm font-semibold mb-3 text-green-900 dark:text-slate-200">💰 Métodos de Pago</h3>
+                                    {/* Resumen en vivo */}
+                                    <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-white/[0.07] dark:bg-white/[0.07]">
+                                        {[
+                                            {
+                                                label: montoDevolucion > 0 ? 'A cobrar (ajustado)' : 'A cobrar',
+                                                valor: bs(montoAjustado),
+                                                nota: montoDevolucion > 0 ? `${bs(totalVenta)} − ${bs(montoDevolucion)}` : '',
+                                                acento: 'border-t-blue-500',
+                                                texto: 'text-blue-700 dark:text-blue-300',
+                                            },
+                                            {
+                                                label: 'Recibido',
+                                                valor: bs(totalRecibido),
+                                                nota: `${desglose.length} ${desglose.length === 1 ? 'pago' : 'pagos'}`,
+                                                acento: totalRecibido > 0 ? 'border-t-emerald-500' : 'border-t-transparent',
+                                                texto:
+                                                    totalRecibido > 0
+                                                        ? 'text-emerald-700 dark:text-emerald-300'
+                                                        : 'text-slate-300 dark:text-slate-600',
+                                            },
+                                            excede
+                                                ? {
+                                                      label: 'Excede',
+                                                      valor: bs(totalRecibido - montoAjustado),
+                                                      nota: 'Revisa los montos',
+                                                      acento: 'border-t-rose-500',
+                                                      texto: 'text-rose-700 dark:text-rose-300',
+                                                  }
+                                                : estadoPago === 'PAGADO'
+                                                  ? {
+                                                        label: 'Pendiente',
+                                                        valor: bs(0),
+                                                        nota: 'Pagado ✓',
+                                                        acento: 'border-t-emerald-500',
+                                                        texto: 'text-emerald-700 dark:text-emerald-300',
+                                                    }
+                                                  : {
+                                                        label: 'Pendiente',
+                                                        valor: bs(montoPendiente),
+                                                        nota:
+                                                            estadoPago === 'PARCIAL'
+                                                                ? 'Pago parcial'
+                                                                : esCredito
+                                                                  ? 'Queda a crédito'
+                                                                  : 'Sin pagos aún',
+                                                        acento: 'border-t-amber-500',
+                                                        texto: 'text-amber-700 dark:text-amber-300',
+                                                    },
+                                        ].map((c) => (
+                                            <div key={c.label} className={`border-t-2 bg-white px-3 py-2 dark:bg-[#10151c] ${c.acento}`}>
+                                                <p className={SECCION}>{c.label}</p>
+                                                <p className={`truncate text-base font-semibold ${NUM} ${c.texto}`}>{c.valor}</p>
+                                                <p className="truncate text-[11px] text-slate-400">{c.nota || ' '}</p>
+                                            </div>
+                                        ))}
+                                    </div>
 
-                                    {/* Tabla de pagos */}
-                                    <div className="space-y-2 mb-4">
-                                        {desglose.length === 0 ? (
-                                            <p className="text-sm text-gray-600 dark:text-slate-400 italic">Sin métodos de pago agregados aún</p>
-                                        ) : (
-                                            desglose.map((pago, index) => (
-                                                <div key={index} className="flex gap-2 items-end">
-                                                    {/* Tipo de pago */}
-                                                    <div className="flex-1">
-                                                        <label className="block text-xs font-medium text-gray-600 dark:text-slate-400 mb-1">
-                                                            Tipo
-                                                        </label>
+                                    {/* Filas de pago */}
+                                    {desglose.length > 0 && (
+                                        <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-white/[0.05] dark:border-white/[0.07] dark:bg-[#10151c]">
+                                            {desglose.map((pago, index) => {
+                                                const tipo = tiposPago.find((t) => t.id === pago.tipo_pago_id);
+                                                const t = tonoPago(tipo?.codigo || tipo?.nombre || pago.tipo_pago_nombre);
+                                                return (
+                                                    <div key={index} className="flex items-center gap-2 px-3 py-2">
+                                                        <span
+                                                            className={`h-2.5 w-2.5 shrink-0 rounded-full ${pago.tipo_pago_id ? t.punto : 'bg-slate-300'}`}
+                                                        />
                                                         <select
                                                             value={pago.tipo_pago_id ? String(pago.tipo_pago_id) : ''}
                                                             onChange={(e) => {
                                                                 const id = parseInt(e.target.value) || 0;
-                                                                const tipoPago = tiposPago.find(t => t.id === id);
-                                                                const nuevosDesglose = [...desglose];
-                                                                nuevosDesglose[index] = {
-                                                                    ...nuevosDesglose[index],
+                                                                const nuevos = [...desglose];
+                                                                nuevos[index] = {
+                                                                    ...nuevos[index],
                                                                     tipo_pago_id: id,
-                                                                    tipo_pago_nombre: tipoPago?.nombre || ''
+                                                                    tipo_pago_nombre: tiposPago.find((x) => x.id === id)?.nombre || '',
                                                                 };
-                                                                setDesglose(nuevosDesglose);
+                                                                setDesglose(nuevos);
                                                             }}
-                                                            className="w-full px-2 py-1 border border-gray-300 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-50 rounded text-sm"
+                                                            className={`${INPUT} w-36 shrink-0`}
                                                         >
-                                                            <option value="">-- Seleccionar --</option>
-                                                            {tiposPago.map((tipo) => (
-                                                                <option key={tipo.id} value={String(tipo.id)}>
-                                                                    {tipo.nombre}
+                                                            <option value="">Tipo…</option>
+                                                            {tiposPago.map((tp) => (
+                                                                <option key={tp.id} value={String(tp.id)}>
+                                                                    {tp.nombre}
                                                                 </option>
                                                             ))}
                                                         </select>
-                                                    </div>
-
-                                                    {/* Monto */}
-                                                    <div className="flex-1">
-                                                        <label className="block text-xs font-medium text-gray-600 dark:text-slate-400 mb-1">
-                                                            Monto (Bs.)
-                                                        </label>
-                                                        <Input
-                                                            type="number"
-                                                            step="0.01"
-                                                            placeholder="0.00"
-                                                            value={pago.monto || ''}
-                                                            onChange={(e) =>
-                                                                actualizarPago(index, 'monto', parseFloat(e.target.value) || 0)
-                                                            }
-                                                            className="text-sm h-8 dark:bg-slate-900/50 dark:border-slate-700 dark:text-slate-50"
-                                                        />
-                                                    </div>
-
-                                                    {/* Referencia */}
-                                                    <div className="flex-1">
-                                                        <label className="block text-xs font-medium text-gray-600 dark:text-slate-400 mb-1">
-                                                            Referencia (opt.)
-                                                        </label>
-                                                        <Input
+                                                        <div className="relative min-w-0 flex-1">
+                                                            <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-xs text-slate-400">
+                                                                Bs
+                                                            </span>
+                                                            <input
+                                                                type="number"
+                                                                step="0.01"
+                                                                min={0}
+                                                                placeholder="0.00"
+                                                                value={pago.monto || ''}
+                                                                onWheel={(e) => e.currentTarget.blur()}
+                                                                onChange={(e) => actualizarPago(index, 'monto', parseFloat(e.target.value) || 0)}
+                                                                className={`${INPUT} pr-16 pl-8 text-right font-semibold ${NUM} ${SIN_FLECHAS}`}
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => completarPago(index)}
+                                                                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10"
+                                                                title="Completar con lo que falta"
+                                                            >
+                                                                Completar
+                                                            </button>
+                                                        </div>
+                                                        <input
                                                             type="text"
-                                                            placeholder="Ref..."
+                                                            placeholder="Referencia"
                                                             value={pago.referencia || ''}
-                                                            onChange={(e) =>
-                                                                actualizarPago(index, 'referencia', e.target.value)
-                                                            }
-                                                            className="text-sm h-8 dark:bg-slate-900/50 dark:border-slate-700 dark:text-slate-50"
+                                                            onChange={(e) => actualizarPago(index, 'referencia', e.target.value)}
+                                                            className={`${INPUT} hidden w-32 shrink-0 sm:block`}
                                                         />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removerPago(index)}
+                                                            title="Quitar pago"
+                                                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                        </button>
                                                     </div>
-
-                                                    {/* Remover */}
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() => removerPago(index)}
-                                                        className="bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-900/50 dark:border-red-800 dark:text-red-300 h-8"
-                                                    >
-                                                        <X className="h-4 w-4" />
-                                                    </Button>
-                                                </div>
-                                            ))
-                                        )}
-                                    </div>
-
-                                    {/* Botón agregar pago */}
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={agregarPago}
-                                        className="w-full mb-4 dark:bg-slate-900/50 dark:border-slate-700 dark:text-slate-50 dark:hover:bg-slate-900"
-                                    >
-                                        + Agregar método de pago
-                                    </Button>
-
-                                    {/* Footer con totales */}
-                                    <div className="bg-white dark:bg-slate-900/50 rounded p-2 border border-green-200 dark:border-slate-700 text-sm">
-                                        <div className="flex justify-between mb-1">
-                                            <span className="font-medium text-gray-900 dark:text-slate-50">Total Original:</span>
-                                            <span className="text-gray-900 dark:text-slate-50">Bs. {(typeof venta?.total === 'string' ? parseFloat(venta.total) : venta?.total || 0).toFixed(2)}</span>
+                                                );
+                                            })}
                                         </div>
-                                        {montoDevolucion > 0 && (
-                                            <div className="flex justify-between mb-1 text-red-600 dark:text-red-400">
-                                                <span className="font-medium">Devolución:</span>
-                                                <span>- Bs. {montoDevolucion.toFixed(2)}</span>
-                                            </div>
-                                        )}
-                                        {montoDevolucion > 0 && (
-                                            <div className="flex justify-between mb-1 border-t border-gray-200 dark:border-slate-800 pt-1">
-                                                <span className="font-medium text-gray-900 dark:text-slate-50">Total Ajustado:</span>
-                                                <span className="text-gray-900 dark:text-slate-50">Bs. {montoAjustado.toFixed(2)}</span>
-                                            </div>
-                                        )}
-                                        <div className="flex justify-between mb-1">
-                                            <span className="font-medium text-gray-900 dark:text-slate-50">Recibido:</span>
-                                            <span className="text-gray-900 dark:text-slate-50">Bs. {totalRecibido.toFixed(2)}</span>
-                                        </div>
-                                        <div className="flex justify-between border-t border-gray-200 dark:border-slate-800 pt-1">
-                                            <span className="font-medium text-gray-900 dark:text-slate-50">Pendiente:</span>
-                                            <span className={montoPendiente > 0 ? 'text-orange-600 dark:text-yellow-300 font-semibold' : 'text-green-600 dark:text-emerald-300 font-semibold'}>
-                                                Bs. {montoPendiente.toFixed(2)}
+                                    )}
+
+                                    {/* Agregar pago rápido por tipo */}
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {cargandoTiposPago ? (
+                                            <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                                                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Cargando tipos de pago…
                                             </span>
-                                        </div>
-                                        <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-slate-800">
-                                            <span className="font-medium text-gray-900 dark:text-slate-50">Estado:</span>
-                                            <Badge
-                                                className={`${estadoPago === 'PAGADO'
-                                                    ? 'bg-green-500'
-                                                    : estadoPago === 'PARCIAL'
-                                                        ? 'bg-orange-500'
-                                                        : 'bg-red-500'
-                                                    }`}
-                                            >
-                                                {estadoPago}
-                                            </Badge>
-                                        </div>
+                                        ) : (
+                                            <>
+                                                <span className="mr-1 text-xs text-slate-500 dark:text-slate-400">Agregar:</span>
+                                                {tiposPago
+                                                    .filter((tp) => !(tp.codigo || tp.nombre).toUpperCase().includes('CREDITO'))
+                                                    .map((tp) => (
+                                                        <button
+                                                            key={tp.id}
+                                                            type="button"
+                                                            onClick={() => agregarPago(tp)}
+                                                            className={`inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-medium ring-1 transition ring-inset dark:bg-transparent ${tonoPago(tp.codigo || tp.nombre).chip}`}
+                                                        >
+                                                            <span className={`h-1.5 w-1.5 rounded-full ${tonoPago(tp.codigo || tp.nombre).punto}`} />
+                                                            {tp.nombre}
+                                                        </button>
+                                                    ))}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => agregarPago()}
+                                                    className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/[0.05]"
+                                                >
+                                                    <Plus className="h-3 w-3" /> Otro
+                                                </button>
+                                            </>
+                                        )}
                                     </div>
-                                </Card>
+                                </section>
                             )}
 
-                            {/* ✅ FASE 2: Foto de Comprobante (Opcional) */}
-                            {/* <Card className="p-4 bg-green-50 border-green-200">
-                                <h3 className="text-sm font-semibold mb-3 text-green-900">
-                                    📸 Foto de Comprobante (Opcional)
-                                </h3>
-                                <p className="text-xs text-gray-600 mb-3">
-                                    Captura foto del dinero o comprobante de pago (Transferencia, Cheque)
-                                </p>
-
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    className="hidden"
-                                    ref={fotoComprobanteInputRef}
-                                    onChange={handleFotoComprobanteChange}
-                                />
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="w-full"
-                                    onClick={() => fotoComprobanteInputRef.current?.click()}
-                                >
-                                    <Camera className="mr-2 h-4 w-4" />
-                                    {fotoComprobante ? '✓ Foto cargada' : 'Capturar foto de comprobante'}
-                                </Button>
-
-                                {fotoComprobante && (
-                                    <div className="mt-3">
-                                        <img
-                                            src={fotoComprobante}
-                                            alt="Comprobante"
-                                            className="w-full h-32 object-cover rounded border"
-                                        />
-                                        <Button
+                            {/* 5. Fotos (solo con novedad) */}
+                            {muestraFotos && (
+                                <section className="space-y-2">
+                                    <p className={SECCION}>
+                                        Fotos de evidencia <span className="font-normal normal-case">(opcional)</span>
+                                    </p>
+                                    <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} />
+                                    <div className="grid grid-cols-4 gap-2">
+                                        {fotos.map((foto, index) => (
+                                            <div
+                                                key={index}
+                                                className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-white/[0.08]"
+                                            >
+                                                <img src={foto} alt={`Foto ${index + 1}`} className="h-full w-full object-cover" />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRemoveFoto(index)}
+                                                    className="absolute top-1 right-1 rounded bg-rose-600 p-0.5 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                                                    title="Quitar foto"
+                                                >
+                                                    <X className="h-3.5 w-3.5" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        <button
                                             type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => setFotoComprobante(null)}
-                                            className="mt-2 w-full"
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white text-xs text-slate-500 hover:border-orange-400 hover:text-orange-600 dark:border-white/[0.12] dark:bg-transparent dark:text-slate-400"
                                         >
-                                            Remover foto
-                                        </Button>
+                                            <Camera className="h-5 w-5" />
+                                            {fotos.length === 0 ? 'Añadir' : 'Otra'}
+                                        </button>
                                     </div>
-                                )}
-                            </Card> */}
+                                </section>
+                            )}
 
-                            <div>
-                                <label className="block text-sm font-medium mb-2 text-gray-900 dark:text-slate-50">
+                            {/* 6. Observaciones */}
+                            <section className="space-y-1.5">
+                                <label htmlFor="obs-entrega" className={SECCION}>
                                     Observaciones
                                 </label>
                                 <Textarea
-                                    placeholder="Notas sobre la entrega..."
+                                    id="obs-entrega"
+                                    placeholder={tipoConfirmacion === 'CON_NOVEDAD' ? 'Describe qué pasó…' : 'Notas sobre la entrega…'}
                                     value={observaciones}
                                     onChange={(e) => setObservaciones(e.target.value)}
-                                    className="h-20 dark:bg-slate-900/50 dark:border-slate-700 dark:text-slate-50"
+                                    rows={2}
+                                    className="bg-white dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100"
                                 />
-                            </div>
-
-                            {/* ✅ Fotos - Soporte para múltiples - NO visible si es COMPLETA - Opcional para CLIENTE_CERRADO y RECHAZADO */}
-                            {tipoConfirmacion !== 'COMPLETA' && (
-                                <div>
-                                    <label className="block text-sm font-medium mb-2 text-gray-900 dark:text-slate-50">
-                                        <Camera className="inline mr-2 h-4 w-4" />
-                                        Fotos de entrega ({fotos.length})
-                                    </label>
-                                    <input
-                                        type="file"
-                                        accept="image/*"
-                                        className="hidden"
-                                        ref={fileInputRef}
-                                        onChange={handleFileChange}
-                                    />
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        className="w-full"
-                                        onClick={() => fileInputRef.current?.click()}
-                                    >
-                                        <Camera className="mr-2 h-4 w-4" />
-                                        {fotos.length === 0 ? 'Añadir foto' : 'Añadir otra foto'}
-                                    </Button>
-
-                                    {/* Vista previa de fotos */}
-                                    {fotos.length > 0 && (
-                                        <div className="mt-3 grid grid-cols-2 gap-2">
-                                            {fotos.map((foto, index) => (
-                                                <div key={index} className="relative group">
-                                                    <img
-                                                        src={foto}
-                                                        alt={`Foto ${index + 1}`}
-                                                        className="w-full h-24 object-cover rounded border border-gray-300"
-                                                    />
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleRemoveFoto(index)}
-                                                        className="absolute top-1 right-1 bg-red-500 hover:bg-red-600 text-white p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                                                        title="Remover foto"
-                                                    >
-                                                        <X className="h-4 w-4" />
-                                                    </button>
-                                                    <span className="absolute bottom-1 left-1 bg-black bg-opacity-50 text-white text-xs px-2 py-1 rounded">
-                                                        {index + 1}
-                                                    </span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
+                            </section>
+                        </>
                     )}
 
-                    {/* Reportar Novedad */}
                     {actionType === 'reportar-novedad' && (
-                        <div className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium mb-2 text-gray-900 dark:text-slate-50">
-                                    Motivo *
-                                </label>
-                                <Input
-                                    placeholder="Ej: Cliente ausente, Dirección incorrecta"
+                        <div className="space-y-3">
+                            <div className="space-y-1.5">
+                                <label className={SECCION}>Motivo *</label>
+                                <input
+                                    placeholder="Ej: Cliente ausente, dirección incorrecta"
                                     value={motivo}
                                     onChange={(e) => setMotivo(e.target.value)}
-                                    className="dark:bg-slate-900/50 dark:border-slate-700 dark:text-slate-50"
+                                    className={INPUT}
                                 />
                             </div>
-
-                            <div>
-                                <label className="block text-sm font-medium mb-2 text-gray-900 dark:text-slate-50">
-                                    Descripción (opcional)
-                                </label>
+                            <div className="space-y-1.5">
+                                <label className={SECCION}>Descripción (opcional)</label>
                                 <Textarea
-                                    placeholder="Detalles adicionales..."
+                                    placeholder="Detalles adicionales…"
                                     value={descripcion}
                                     onChange={(e) => setDescripcion(e.target.value)}
-                                    className="h-20 dark:bg-slate-900/50 dark:border-slate-700 dark:text-slate-50"
+                                    rows={3}
+                                    className="bg-white dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100"
                                 />
                             </div>
-
-                            <div>
-                                <label className="block text-sm font-medium mb-2 text-gray-900 dark:text-slate-50">
-                                    <Camera className="inline mr-2 h-4 w-4" />
-                                    Foto de evidencia (opcional)
-                                </label>
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    className="hidden"
-                                    ref={fileInputRef}
-                                    onChange={handleFileChange}
-                                />
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="w-full"
-                                    onClick={() => fileInputRef.current?.click()}
-                                >
-                                    {fotos.length > 0 ? '✓ Foto cargada' : 'Seleccionar foto'}
-                                </Button>
-                            </div>
+                            <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileChange} />
+                            <Button type="button" variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                                <Camera className="mr-2 h-4 w-4" />
+                                {fotos.length > 0 ? 'Foto cargada ✓' : 'Foto de evidencia (opcional)'}
+                            </Button>
                         </div>
                     )}
                 </div>
 
-                <div className="flex gap-2 justify-end flex-shrink-0 border-t border-gray-200 dark:border-slate-800 pt-4">
-                    <AlertDialogCancel disabled={loading} className="dark:bg-slate-900/50 dark:border-slate-700 dark:text-slate-50 dark:hover:bg-slate-800">
-                        Cancelar
-                    </AlertDialogCancel>
-                    <AlertDialogAction
-                        onClick={(e) => {
-                            e.preventDefault();
-                            if (actionType === 'marcar-llegada') {
-                                handleMarcarLlegada();
-                            } else if (actionType === 'confirmar-entrega') {
-                                handleConfirmarEntrega();
-                            } else if (actionType === 'reportar-novedad') {
-                                handleReportarNovedad();
-                            }
-                        }}
-                        disabled={loading}
-                        className="bg-blue-600 hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-600"
-                    >
-                        {loading ? 'Procesando...' : confirmacionExistente?.id ? 'Actualizar' : 'Confirmar'}
-                    </AlertDialogAction>
+                {/* ── Pie ── */}
+                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-3 dark:border-white/[0.07] dark:bg-[#10151c]">
+                    <div className="hidden min-w-0 text-xs text-slate-500 sm:block dark:text-slate-400">
+                        {actionType === 'confirmar-entrega' && muestraPagos ? (
+                            excede ? (
+                                <span className="inline-flex items-center gap-1 font-medium text-rose-600 dark:text-rose-400">
+                                    <AlertCircle className="h-3.5 w-3.5" /> Lo recibido supera lo que debe pagar
+                                </span>
+                            ) : estadoPago === 'PAGADO' ? (
+                                <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> Pagado completo
+                                </span>
+                            ) : (
+                                <span>
+                                    Quedará pendiente <strong className={`text-amber-700 dark:text-amber-300 ${NUM}`}>{bs(montoPendiente)}</strong>
+                                </span>
+                            )
+                        ) : tipoConfirmacion === 'CON_NOVEDAD' && !tipoNovedad ? (
+                            'Elige el tipo de novedad'
+                        ) : null}
+                    </div>
+                    <div className="ml-auto flex gap-2">
+                        <AlertDialogCancel
+                            disabled={loading}
+                            className="mt-0 dark:border-white/[0.1] dark:bg-transparent dark:text-slate-100 dark:hover:bg-white/[0.05]"
+                        >
+                            Cancelar
+                        </AlertDialogCancel>
+                        <Button
+                            type="button"
+                            onClick={ejecutar}
+                            disabled={loading || !listo || excede}
+                            className={`gap-1.5 text-white ${tono.boton}`}
+                        >
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                            {textoBoton}
+                        </Button>
+                    </div>
                 </div>
             </AlertDialogContent>
         </AlertDialog>

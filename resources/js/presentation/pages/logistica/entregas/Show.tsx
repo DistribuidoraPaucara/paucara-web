@@ -13,7 +13,24 @@ import {
     DropdownMenuTrigger,
 } from '@/presentation/components/ui/dropdown-menu';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle2, Flag, Loader2, MapPin, MoreHorizontal, Navigation, Pencil, Printer, XCircle } from 'lucide-react';
+import {
+    ArrowLeft,
+    CalendarDays,
+    CheckCircle2,
+    Flag,
+    Loader2,
+    MapPin,
+    MoreHorizontal,
+    Navigation,
+    Package,
+    Pencil,
+    Printer,
+    Truck,
+    UserRound,
+    Users,
+    Wallet,
+    XCircle,
+} from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CancelarEntregaModal } from './components/CancelarEntregaModal';
 import ConfirmacionesEntregaSection from './components/ConfirmacionesEntregaSection';
@@ -46,9 +63,31 @@ interface ShowProps {
 const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
 const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
 const BTN_SEC =
-    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
-const BTN_PRI =
-    'inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-sm font-medium text-white transition hover:bg-slate-700 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/30 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
+// Botón principal: el color lo pone cada acción de flujo (ACCION_FLUJO.clase)
+const BTN_PRI = 'inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-white shadow-sm transition disabled:opacity-60';
+
+/* Tono de los iconos de la ficha de datos */
+const TONO_ICONO = {
+    blue: 'bg-blue-50 text-blue-600 ring-blue-600/15 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25',
+    violet: 'bg-violet-50 text-violet-600 ring-violet-600/15 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-400/25',
+    sky: 'bg-sky-50 text-sky-600 ring-sky-600/15 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-400/25',
+    amber: 'bg-amber-50 text-amber-600 ring-amber-600/15 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/25',
+    emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-600/15 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25',
+    rose: 'bg-rose-50 text-rose-600 ring-rose-600/15 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/25',
+    indigo: 'bg-indigo-50 text-indigo-600 ring-indigo-600/15 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/25',
+    slate: 'bg-slate-100 text-slate-500 ring-slate-500/15 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-600/40',
+};
+
+/* Borde superior de la ficha según el estado de la entrega (mismo tono que la etiqueta de estado) */
+const ACENTO_ESTADO: Record<string, string> = {
+    emerald: 'border-t-emerald-500 dark:border-t-emerald-500',
+    amber: 'border-t-amber-400 dark:border-t-amber-500',
+    sky: 'border-t-sky-500 dark:border-t-sky-500',
+    violet: 'border-t-violet-500 dark:border-t-violet-500',
+    rose: 'border-t-rose-500 dark:border-t-rose-500',
+    slate: 'border-t-slate-300 dark:border-t-slate-600',
+};
 
 const PILL: Record<string, string> = {
     emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30',
@@ -79,43 +118,66 @@ function fechaDia(valor?: string | null): Date | null {
 
 const bs = (n: number) => `Bs ${n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function Dato({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
+function Dato({
+    label,
+    children,
+    sub,
+    icono,
+    tono = 'blue',
+}: {
+    label: string;
+    children: ReactNode;
+    sub?: ReactNode;
+    icono?: ReactNode;
+    tono?: keyof typeof TONO_ICONO;
+}) {
     return (
-        <div className="min-w-0 bg-white px-4 py-3 dark:bg-slate-900">
-            <p className={EYEBROW}>{label}</p>
-            <div className="mt-1 truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{children}</div>
+        <div className="group min-w-0 bg-white px-4 py-3 transition-colors hover:bg-slate-50/70 dark:bg-slate-900 dark:hover:bg-slate-800/40">
+            <div className="flex items-center gap-2">
+                {icono && (
+                    <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ring-1 ring-inset ${TONO_ICONO[tono]}`}>
+                        {icono}
+                    </span>
+                )}
+                <p className={EYEBROW}>{label}</p>
+            </div>
+            <div className="mt-1.5 truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100">{children}</div>
             {sub && <div className="mt-0.5 truncate text-[13px] text-slate-500 dark:text-slate-400">{sub}</div>}
         </div>
     );
 }
 
 /** Acción de flujo según el estado actual de la entrega. */
-const ACCION_FLUJO: Record<string, { url: (id: Entrega['id']) => string; label: string; cargando: string; icon: typeof CheckCircle2 }> = {
+// El botón toma el color del estado al que lleva: listo (cielo), en ruta (violeta), entregada (esmeralda)
+const ACCION_FLUJO: Record<string, { url: (id: Entrega['id']) => string; label: string; cargando: string; icon: typeof CheckCircle2; clase: string }> = {
     PREPARACION_CARGA: {
         url: (id) => `/api/entregas/${id}/listo-para-entrega`,
         label: 'Marcar listo para entrega',
         cargando: 'Procesando…',
         icon: CheckCircle2,
+        clase: 'bg-sky-600 shadow-sky-600/25 hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-400',
     },
     LISTO_PARA_ENTREGA: {
         url: (id) => `/api/chofer/entregas/${id}/iniciar-ruta`,
         label: 'Iniciar ruta',
         cargando: 'Iniciando…',
         icon: Navigation,
+        clase: 'bg-violet-600 shadow-violet-600/25 hover:bg-violet-700 dark:bg-violet-500 dark:hover:bg-violet-400',
     },
     EN_TRANSITO: {
         url: (id) => `/api/chofer/entregas/${id}/finalizar-entrega`,
         label: 'Finalizar entrega',
         cargando: 'Finalizando…',
         icon: Flag,
+        clase: 'bg-emerald-600 shadow-emerald-600/25 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400',
     },
 };
 
 const tabClase = (activa: boolean) =>
     `inline-flex shrink-0 items-center border-b-2 px-3 pt-2 pb-2.5 text-sm font-medium transition-colors ${
         activa
-            ? 'border-slate-900 text-slate-900 dark:border-slate-100 dark:text-slate-100'
-            : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
+            : 'border-transparent text-slate-500 hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300'
     }`;
 
 export default function EntregaShow({ entrega: initialEntrega, tiposPago }: ShowProps) {
@@ -199,9 +261,21 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
     };
 
     const ventas = entrega.ventas ?? [];
+    // En el mapa solo las ventas vigentes: las anuladas/canceladas no se entregan (mismo criterio que la tabla)
+    const ventasMapa = ventas.filter((v: any) => v.es_vigente !== false);
     const totales = entrega.totales;
     const pesoEntrega = Number(entrega.peso_kg ?? 0) || ventas.reduce((s, v) => s + (Number(v.peso_estimado) || 0), 0);
     const fechaProg = fechaDia(entrega.fecha_programada);
+    // Semáforo de la fecha programada (solo mientras la entrega sigue abierta)
+    const cerradaEntrega = ['emerald', 'rose'].includes(tonoEstado(entrega.estado_entrega_codigo ?? (entrega.estado as string)));
+    const fechaRel = (() => {
+        if (!fechaProg) return null;
+        const hoy = new Date();
+        const dias = Math.round((fechaProg.getTime() - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()) / 86400000);
+        const texto = dias === 0 ? 'Hoy' : dias === 1 ? 'Mañana' : dias === -1 ? 'Ayer' : dias < 0 ? `Atrasada ${-dias} d` : `En ${dias} d`;
+        const tono: keyof typeof PILL = cerradaEntrega ? 'slate' : dias < 0 ? 'rose' : dias === 0 ? 'amber' : dias === 1 ? 'sky' : 'slate';
+        return { texto, tono };
+    })();
     const creada = entrega.created_at ? new Date(entrega.created_at) : null;
     const cantidadConfirmaciones = entrega.confirmacionesVentas?.length ?? 0;
 
@@ -211,47 +285,45 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
         <AppLayout>
             <Head title={`Entrega #${entrega.id}`} />
 
-            <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
-                {/* ── Encabezado ── */}
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                    <div className="min-w-0">
+            <div className="flex flex-1 flex-col gap-4 [&>*]:shrink-0 bg-gradient-to-b from-slate-50 via-white to-sky-50/70 p-4 md:p-6 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+                {/* ── Encabezado compacto: una línea (volver · entrega · estado · creada) + acciones ── */}
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
                         <Link
                             href="/logistica/entregas"
-                            className="mb-1 inline-flex items-center gap-1 text-[13px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                            className="inline-flex items-center gap-1 text-slate-500 transition hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300"
                         >
                             <ArrowLeft className="h-3.5 w-3.5" /> Entregas
                         </Link>
-                        <p className={EYEBROW}>Logística · Entrega</p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <h1 className="text-[22px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">Entrega #{entrega.id}</h1>
-                            {entrega.numero_entrega && (
-                                <span className="font-mono text-sm text-slate-500 dark:text-slate-400">{entrega.numero_entrega}</span>
-                            )}
-                            <span
-                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-medium ring-1 ring-inset ${PILL[tonoEstado(estadoCodigo as string)]}`}
-                            >
-                                {estadoNombre || 'Sin estado'}
-                            </span>
-                        </div>
-                        <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
-                            Creada por{' '}
-                            <span className="font-medium text-slate-700 dark:text-slate-300">{entrega.creado_por?.name ?? 'sin registro'}</span>
+                        <span className="text-slate-300 dark:text-slate-600">/</span>
+                        <Truck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                        <h1 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">Entrega #{entrega.id}</h1>
+                        {entrega.numero_entrega && (
+                            <span className="font-mono text-[12px] text-slate-500 dark:text-slate-400">{entrega.numero_entrega}</span>
+                        )}
+                        <span
+                            className={`inline-flex items-center rounded-full px-2 py-px text-[12px] font-medium ring-1 ring-inset ${PILL[tonoEstado(estadoCodigo as string)]}`}
+                        >
+                            {estadoNombre || 'Sin estado'}
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                            · {entrega.creado_por?.name ?? 'sin registro'}
                             {creada &&
-                                ` · ${creada.toLocaleString('es-BO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`}
-                        </p>
+                                `, ${creada.toLocaleString('es-BO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
+                        </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        {ventas.length > 0 && (
+                        {ventasMapa.length > 0 && (
                             <button type="button" className={BTN_SEC} onClick={() => setMostrarUbicaciones(true)}>
-                                <MapPin className="h-4 w-4" /> Mapa
+                                <MapPin className="h-4 w-4 text-rose-500 dark:text-rose-400" /> Mapa
                             </button>
                         )}
                         <button type="button" className={BTN_SEC} onClick={() => setIsOutputModalOpen(true)}>
-                            <Printer className="h-4 w-4" /> Imprimir
+                            <Printer className="h-4 w-4 text-blue-600 dark:text-blue-400" /> Imprimir
                         </button>
                         {accion && AccionIcon && (
-                            <button type="button" className={BTN_PRI} onClick={ejecutarAccion} disabled={accionEnCurso}>
+                            <button type="button" className={`${BTN_PRI} ${accion.clase}`} onClick={ejecutarAccion} disabled={accionEnCurso}>
                                 {accionEnCurso ? <Loader2 className="h-4 w-4 animate-spin" /> : <AccionIcon className="h-4 w-4" />}
                                 {accionEnCurso ? accion.cargando : accion.label}
                             </button>
@@ -284,30 +356,62 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                 </div>
 
                 {/* ── Datos de la entrega ── */}
-                <div className={`${CARD} shrink-0 overflow-hidden`}>
+                <div className={`${CARD} shrink-0 overflow-hidden border-t-4 ${ACENTO_ESTADO[tonoEstado(estadoCodigo as string)]}`}>
                     <div className="grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-3 xl:grid-cols-6 dark:bg-slate-800">
-                        <Dato label="Chofer">{entrega.chofer?.name ?? <span className="font-normal text-slate-400">Sin asignar</span>}</Dato>
-                        <Dato label="Entregador">{entrega.entregador?.name ?? <span className="font-normal text-slate-400">—</span>}</Dato>
-                        <Dato label="Vehículo" sub={[entrega.vehiculo?.marca, entrega.vehiculo?.modelo].filter(Boolean).join(' ') || undefined}>
+                        <Dato label="Chofer" icono={<UserRound className="h-3.5 w-3.5" />} tono="blue">
+                            {entrega.chofer?.name ?? <span className="font-normal text-slate-400">Sin asignar</span>}
+                        </Dato>
+                        <Dato label="Entregador" icono={<Users className="h-3.5 w-3.5" />} tono="violet">
+                            {entrega.entregador?.name ?? <span className="font-normal text-slate-400">—</span>}
+                        </Dato>
+                        <Dato
+                            label="Vehículo"
+                            icono={<Truck className="h-3.5 w-3.5" />}
+                            tono="sky"
+                            sub={[entrega.vehiculo?.marca, entrega.vehiculo?.modelo].filter(Boolean).join(' ') || undefined}
+                        >
                             {entrega.vehiculo?.placa ? (
                                 <span className="font-mono">{entrega.vehiculo.placa}</span>
                             ) : (
                                 <span className="font-normal text-slate-400">Sin asignar</span>
                             )}
                         </Dato>
-                        <Dato label="Fecha programada">
+                        <Dato
+                            label="Fecha programada"
+                            icono={<CalendarDays className="h-3.5 w-3.5" />}
+                            tono={fechaRel && fechaRel.tono !== 'slate' ? (fechaRel.tono as keyof typeof TONO_ICONO) : 'slate'}
+                            sub={
+                                fechaRel ? (
+                                    <span className={`inline-flex items-center rounded-full px-2 py-px text-[12px] font-medium ring-1 ring-inset ${PILL[fechaRel.tono]}`}>
+                                        {fechaRel.texto}
+                                    </span>
+                                ) : undefined
+                            }
+                        >
                             {fechaProg
                                 ? fechaProg.toLocaleDateString('es-BO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
                                 : '—'}
                         </Dato>
-                        <Dato label="Ventas · Peso" sub={`${pesoEntrega.toLocaleString('es-BO', { maximumFractionDigits: 2 })} kg`}>
+                        <Dato
+                            label="Ventas · Peso"
+                            icono={<Package className="h-3.5 w-3.5" />}
+                            tono="indigo"
+                            sub={<span className="font-mono">{pesoEntrega.toLocaleString('es-BO', { maximumFractionDigits: 2 })} kg</span>}
+                        >
                             {totales?.cantidad_ventas ?? ventas.length}
                             {(totales?.cantidad_excluidas ?? 0) > 0 && (
-                                <span className="ml-1.5 text-[13px] font-normal text-slate-500">+{totales?.cantidad_excluidas} sin sumar</span>
+                                <span className="ml-1.5 text-[13px] font-normal text-amber-600 dark:text-amber-400">+{totales?.cantidad_excluidas} sin sumar</span>
                             )}
                         </Dato>
-                        <Dato label="Monto a cobrar" sub={totales ? `Total ventas ${bs(totales.subtotal ?? 0)}` : undefined}>
-                            <span className="tabular-nums">{bs(totales?.total_sin_credito ?? 0)}</span>
+                        <Dato
+                            label="Monto a cobrar"
+                            icono={<Wallet className="h-3.5 w-3.5" />}
+                            tono="emerald"
+                            sub={totales ? `Total ventas ${bs(totales.subtotal ?? 0)}` : undefined}
+                        >
+                            <span className="font-mono tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
+                                {bs(totales?.total_sin_credito ?? 0)}
+                            </span>
                         </Dato>
                     </div>
                 </div>
@@ -324,7 +428,7 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                                 onClick={() => setTab('ventas')}
                             >
                                 Ventas
-                                <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-[12px] text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                                <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 text-[12px] text-blue-700 tabular-nums dark:bg-blue-500/15 dark:text-blue-300">
                                     {totales?.cantidad_ventas ?? ventas.length}
                                 </span>
                             </button>
@@ -346,7 +450,7 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                             >
                                 Reportes del chofer
                                 {cantidadConfirmaciones > 0 && (
-                                    <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-[12px] text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                                    <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 text-[12px] text-blue-700 tabular-nums dark:bg-blue-500/15 dark:text-blue-300">
                                         {cantidadConfirmaciones}
                                     </span>
                                 )}
@@ -451,11 +555,11 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                 />
             )}
 
-            {ventas.length > 0 && (
+            {ventasMapa.length > 0 && (
                 <UbicacionesMultiplesModal
                     isOpen={mostrarUbicaciones}
                     onClose={() => setMostrarUbicaciones(false)}
-                    ubicaciones={ventas.map((venta: any) => ({
+                    ubicaciones={ventasMapa.map((venta: any) => ({
                         id: venta.direccion_cliente?.id || venta.id,
                         venta_id: venta.id,
                         venta_numero: venta.numero,

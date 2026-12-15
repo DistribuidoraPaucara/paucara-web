@@ -129,7 +129,7 @@ export default function ProductSearchBar({
     const mostrarPanel =
         showSuggestions && (productosDisponibles.length > 0 || !!searchError || (!!productSearch && !isLoading && productosDisponibles.length === 0));
     const BTN_ICONO =
-        'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
+        'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
     const TH = 'px-3 py-2 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
 
     return (
@@ -157,8 +157,8 @@ export default function ProductSearchBar({
                             disabled={readOnly}
                             aria-label="Buscar productos"
                             placeholder="Buscar producto por nombre, SKU o código de barras y presionar Enter"
-                            className={`h-9 w-full rounded-md border bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-slate-700 ${
-                                isFocused ? 'border-slate-400 dark:border-slate-500' : 'border-slate-200 dark:border-slate-700'
+                            className={`h-9 w-full rounded-md border bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 ${
+                                isFocused ? 'border-blue-500 dark:border-blue-400' : 'border-slate-200 dark:border-slate-700'
                             }`}
                         />
                         {isLoading && <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />}
@@ -167,7 +167,7 @@ export default function ProductSearchBar({
                         type="button"
                         disabled={readOnly || isLoading}
                         onClick={() => buscarProductos()}
-                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
                         title="Buscar producto"
                     >
                         <Search className="h-4 w-4" />
@@ -193,7 +193,7 @@ export default function ProductSearchBar({
 
                 {/* Resultados de la búsqueda */}
                 {mostrarPanel && (
-                    <div className="mt-1.5 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+                    <div className="mt-1.5 overflow-hidden rounded-lg border border-blue-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
                         {isLoading && <div className="px-3 py-3 text-center text-xs text-slate-500 dark:text-slate-400">Buscando…</div>}
 
                         {searchError && !isLoading && (
@@ -207,7 +207,7 @@ export default function ProductSearchBar({
                             <>
                                 <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 dark:border-slate-800">
                                     <p className="text-xs text-slate-600 dark:text-slate-300">
-                                        <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">{productosDisponibles.length}</span>{' '}
+                                        <span className="font-semibold text-blue-700 tabular-nums dark:text-blue-300">{productosDisponibles.length}</span>{' '}
                                         {productosDisponibles.length === 1 ? 'producto encontrado' : 'productos encontrados'}
                                         <span className="ml-2 text-slate-400">· clic en una fila para agregar · Esc para cerrar</span>
                                     </p>
@@ -222,7 +222,7 @@ export default function ProductSearchBar({
                                 </div>
                                 <div className="max-h-[300px] overflow-y-auto">
                                     <table className="w-full border-collapse text-sm">
-                                        <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800/80">
+                                        <thead className="sticky top-0 bg-blue-50 dark:bg-[#0e1620]">
                                             <tr className="border-b border-slate-200 dark:border-slate-800">
                                                 <th className={`${TH} text-left`}>Producto</th>
                                                 <th className={`${TH} text-left`}>Código</th>
@@ -241,7 +241,7 @@ export default function ProductSearchBar({
                                                     <tr
                                                         key={producto.id}
                                                         onClick={() => handleSelectProducto(producto)}
-                                                        className="cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                                                        className="cursor-pointer transition-colors hover:bg-blue-50/70 dark:hover:bg-blue-950/30"
                                                     >
                                                         <td className="px-3 py-1.5 font-medium text-slate-900 dark:text-slate-100">
                                                             <div className="flex items-center gap-2.5">

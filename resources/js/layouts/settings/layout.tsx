@@ -1,69 +1,95 @@
-import Heading from '@/presentation/components/heading';
-import { Button } from '@/presentation/components/ui/button';
-import { Separator } from '@/presentation/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { appearance } from '@/routes';
-import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
+import { KeyRound, Palette, Settings2, UserRound, type LucideIcon } from 'lucide-react';
 import { type PropsWithChildren } from 'react';
 
-const sidebarNavItems: NavItem[] = [
+type Seccion = { titulo: string; detalle: string; href: string; icono: LucideIcon; tono: string };
+
+const SECCIONES: Seccion[] = [
     {
-        title: 'Perfil',
+        titulo: 'Perfil',
+        detalle: 'Foto, nombre y correo',
         href: '/settings/profile',
-        icon: null,
+        icono: UserRound,
+        tono: 'bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300',
     },
     {
-        title: 'Contraseña',
+        titulo: 'Contraseña',
+        detalle: 'Seguridad de la cuenta',
         href: '/settings/password',
-        icon: null,
+        icono: KeyRound,
+        tono: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
     },
     {
-        title: 'Apariencia',
-        href: appearance(),
-        icon: null,
+        titulo: 'Apariencia',
+        detalle: 'Tema claro u oscuro',
+        href: appearance().url,
+        icono: Palette,
+        tono: 'bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300',
     },
 ];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
-    // When server-side rendering, we only render the layout on the client...
+    // En SSR el layout solo se pinta en el cliente
     if (typeof window === 'undefined') {
         return null;
     }
 
-    const currentPath = window.location.pathname;
+    const rutaActual = window.location.pathname;
 
     return (
-        <div className="px-4 py-6">
-            <Heading title="Configuración" description="Administra tu perfil y ajustes de cuenta" />
-
-            <div className="flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
-                    <nav className="flex flex-col space-y-1 space-x-0">
-                        {sidebarNavItems.map((item, index) => (
-                            <Button
-                                key={`${typeof item.href === 'string' ? item.href : item.href.url}-${index}`}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': currentPath === (typeof item.href === 'string' ? item.href : item.href.url),
-                                })}
-                            >
-                                <Link href={item.href} prefetch>
-                                    {item.icon && <item.icon className="h-4 w-4" />}
-                                    {item.title}
-                                </Link>
-                            </Button>
-                        ))}
-                    </nav>
-                </aside>
-
-                <Separator className="my-6 lg:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">{children}</section>
+        <div className="space-y-5 px-4 py-5">
+            <header className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-slate-700 to-slate-900 text-white shadow-sm dark:from-slate-600 dark:to-slate-800">
+                    <Settings2 className="h-5 w-5" />
+                </span>
+                <div>
+                    <h1 className="text-lg font-semibold text-slate-900 dark:text-white">Mi cuenta</h1>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Tu perfil, tu contraseña y cómo se ve el sistema</p>
                 </div>
+            </header>
+
+            <div className="grid gap-5 lg:grid-cols-[15rem_1fr]">
+                <nav
+                    aria-label="Secciones de la cuenta"
+                    className="-mx-1 flex gap-1 overflow-x-auto px-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+                >
+                    {SECCIONES.map((s) => {
+                        const activa = rutaActual === s.href;
+                        return (
+                            <Link
+                                key={s.href}
+                                href={s.href}
+                                prefetch
+                                aria-current={activa ? 'page' : undefined}
+                                className={cn(
+                                    'group flex shrink-0 items-center gap-3 rounded-xl border px-3 py-2.5 transition',
+                                    activa
+                                        ? 'border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900'
+                                        : 'border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/60',
+                                )}
+                            >
+                                <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', s.tono)}>
+                                    <s.icono className="h-4 w-4" />
+                                </span>
+                                <span className="min-w-0">
+                                    <span
+                                        className={cn(
+                                            'block text-sm font-medium',
+                                            activa ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300',
+                                        )}
+                                    >
+                                        {s.titulo}
+                                    </span>
+                                    <span className="hidden truncate text-[11px] text-slate-400 lg:block">{s.detalle}</span>
+                                </span>
+                            </Link>
+                        );
+                    })}
+                </nav>
+
+                <main className="min-w-0">{children}</main>
             </div>
         </div>
     );

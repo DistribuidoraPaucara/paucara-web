@@ -74,6 +74,16 @@ class EntregaController extends Controller
      *
      * La vista dashboard carga stats vía hook (lazy load) para mejor performance
      */
+    /**
+     * Dinero registrado por el chofer en una confirmación, separado en efectivo / transferencia (QR) / otros.
+     *
+     * @return array{efectivo: float, transferencia: float, otros: float}
+     */
+    private function montosEntregados(\App\Models\EntregaVentaConfirmacion $confirmacion): array
+    {
+        return $confirmacion->montosPorMedio();
+    }
+
     public function index(Request $request): InertiaResponse
     {
         $perPage = $request->input('per_page', 15);
@@ -92,8 +102,22 @@ class EntregaController extends Controller
             'estado_logistica_id' => $request->input('estado_logistica_id'),
             'search_entrega'      => $request->input('search_entrega'),
             'search_ventas'       => $request->input('search_ventas'),
+            'mis_ventas'          => in_array($request->input('mis_ventas'), ['caja', 'usuario'], true) ? $request->input('mis_ventas') : '',
             'view'                => $view, // ✅ NUEVO: Pasar vista actual al frontend
         ];
+
+        // Caja abierta del usuario (para el filtro "Mi caja")
+        $usuarioId    = auth()->id();
+        $aperturaMia  = \App\Models\AperturaCaja::with('caja:id,nombre')
+            ->where('user_id', $usuarioId)
+            ->whereDoesntHave('cierre')
+            ->latest('id')
+            ->first();
+        $miCaja = $aperturaMia ? [
+            'apertura_id' => $aperturaMia->id,
+            'nombre'      => $aperturaMia->caja?->nombre,
+            'desde'       => \Carbon\Carbon::parse($aperturaMia->fecha)->format('d/m H:i'),
+        ] : null;
 
         // 🔍 DEBUG: Logging de parámetros recibidos
         \Log::info('📋 [EntregaController::index] Parámetros recibidos:', [
@@ -129,7 +153,7 @@ class EntregaController extends Controller
             // ✅ CORRECCIÓN: Si hay rango de fechas O búsqueda O filtro específico, no filtrar por "hoy"
             // `todas_fechas=1` lo pide la pantalla al limpiar filtros o con "Ver todas las fechas"
             ->when(
-                !$filtros['fecha_desde'] && !$filtros['fecha_hasta'] && !$filtros['search_entrega'] && !$filtros['search_ventas'] && !$filtros['turno'] && !$filtros['estado_logistica_id'] && !$request->boolean('todas_fechas'),
+                !$filtros['fecha_desde'] && !$filtros['fecha_hasta'] && !$filtros['search_entrega'] && !$filtros['search_ventas'] && !$filtros['turno'] && !$filtros['estado_logistica_id'] && $filtros['mis_ventas'] !== 'caja' && !$request->boolean('todas_fechas'),
                 fn($q) => $q->whereDate('created_at', today()),  // Default: solo entregas creadas HOY (solo si NO hay búsqueda)
                 fn($q) => $q  // Si hay fechas, turno, búsqueda o filtro de estado, continuar sin límite de created_at
             )
@@ -195,6 +219,25 @@ class EntregaController extends Controller
                 ]);
                 return $q->where('estado_entrega_id', $estadoId);
             })
+            // Mi caja: entregas con ventas registradas en la caja abierta del usuario
+            ->when($filtros['mis_ventas'] === 'caja', function ($q) use ($aperturaMia) {
+                if (! $aperturaMia) {
+                    return $q->whereRaw('1 = 0');
+                }
+
+                return $q->whereHas('ventas', fn ($v) => $v->whereIn('id',
+                    \App\Models\MovimientoCaja::query()
+                        ->select('venta_id')
+                        ->where('apertura_caja_id', $aperturaMia->id)
+                        ->whereNotNull('venta_id')
+                        ->whereHas('tipoOperacion', fn ($t) => $t->whereIn('codigo', ['VENTA', 'CREDITO']))
+                ));
+            })
+            // Mis ventas: entregas que creó el usuario o con ventas hechas por él
+            ->when($filtros['mis_ventas'] === 'usuario', fn ($q) => $q->where(fn ($w) => $w
+                ->where('created_by', $usuarioId)
+                ->orWhereHas('ventas', fn ($v) => $v->where('usuario_id', $usuarioId))
+            ))
             // 🔍 BÚSQUEDA EN DATOS DE LA ENTREGA (ID, placa, chofer)
             ->when($filtros['search_entrega'], function ($q, $search) {
                 $searchLower = strtolower($search);
@@ -424,6 +467,7 @@ class EntregaController extends Controller
                         // ✅ NUEVO: Última confirmación de entrega (via accessor)
                         'confirmacion_entrega' => $confirmacion ? [
                             'id' => $confirmacion->id,
+                            'montos' => $this->montosEntregados($confirmacion), // efectivo / transferencia / otros
                             'tipo_entrega' => $confirmacion->tipo_entrega,
                             'tipo_confirmacion' => $confirmacion->tipo_confirmacion,
                             'tuvo_problema' => $confirmacion->tuvo_problema,
@@ -465,6 +509,7 @@ class EntregaController extends Controller
             'localidades'       => $localidades,
             'estadosLogisticos' => $estadosLogisticos,
             'dashboardStats'    => $dashboardStats, // ✅ NUEVO: Datos para view=dashboard
+            'miCaja'            => $miCaja,
         ]);
     }
 

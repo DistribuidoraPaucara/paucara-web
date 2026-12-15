@@ -14,6 +14,7 @@ use App\Models\AlmacenPrestable;
 use App\Models\Cliente;
 use App\Services\Prestamos\PrestableStockAdvancedService;
 use App\Services\MovimientoPrestableService;
+use App\Services\Prestamos\Concerns\RepartoDevolucionAlmacenes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -24,6 +25,11 @@ use Illuminate\Support\Facades\Log;
  */
 class PrestamoClienteService
 {
+    use RepartoDevolucionAlmacenes;
+
+    /** Motivo del último fallo de registrarDevolucion (para mostrarlo al usuario). */
+    public ?string $ultimoError = null;
+
     private PrestableStockService $stockService;
     private PrestableStockAdvancedService $stockAdvancedService;
     private MovimientoPrestableService $movimientoService;
@@ -49,155 +55,64 @@ class PrestamoClienteService
      */
     private function validarDevolucionPorAlmacen(PrestamoClienteDetalle $detalle, array $devolucionesAlmacenes): void
     {
+        $pendientes = $this->pendientesCliente($detalle->id);
         foreach ($devolucionesAlmacenes as $almacenDev) {
             $almacenId = (int) $almacenDev['almacenes_prestables_id'];
-            $cantDevAlmacen = (int) ($almacenDev['cantidad_devuelta'] ?? 0);
-            $cantDanAlmacen = (int) ($almacenDev['cantidad_dañada_total'] ?? 0);
-            $cantTotalAlmacen = $cantDevAlmacen + $cantDanAlmacen;
+            $cantTotalAlmacen = (int) ($almacenDev['cantidad_devuelta'] ?? 0) + (int) ($almacenDev['cantidad_dañada_total'] ?? 0);
 
-            // Cantidad prestada de ESTE almacén específico
-            $cantidadPrestadaAlmacen = (int) PrestamoClienteAlmacen::where('prestamo_cliente_detalle_id', $detalle->id)
-                ->where('almacenes_prestables_id', $almacenId)
-                ->value('cantidad') ?? 0;
-
-            if ($cantidadPrestadaAlmacen === 0) {
-                throw new \Exception(
-                    "❌ Almacén {$almacenId} no fue usado para prestar el detalle {$detalle->id}. " .
-                    "No se puede devolver de un almacén del cual no se prestó."
-                );
+            if (!isset($pendientes[$almacenId])) {
+                throw new \Exception("El almacén {$almacenId} no se usó para prestar este artículo.");
             }
 
-            // Cantidad DEVUELTA de ESTE almacén específico (en devoluciones anteriores)
-            $cantidadDevueltaAlmacen = (int) DB::table('devolucion_cliente_detalle_almacenes as dcda')
-                ->join('devolucion_cliente_detalle as dcd', 'dcda.devolucion_cliente_detalle_id', '=', 'dcd.id')
-                ->where('dcd.prestamo_cliente_detalle_id', $detalle->id)
-                ->where('dcda.almacenes_prestables_id', $almacenId)
-                ->sum(DB::raw('dcda.cantidad_devuelta + dcda.cantidad_dañada_total'));
-
-            // Cantidad que FALTA devolver de este almacén
-            $faltaPorDevolverAlmacen = $cantidadPrestadaAlmacen - $cantidadDevueltaAlmacen;
-
-            // Validar que NO se devuelve más de lo que falta
-            if ($cantTotalAlmacen > $faltaPorDevolverAlmacen) {
+            $falta = $pendientes[$almacenId]['pendiente'];
+            if ($cantTotalAlmacen > $falta) {
+                $prestado = $pendientes[$almacenId]['prestado'];
                 throw new \Exception(
-                    "❌ Devolución excede lo faltante para almacén {$almacenId} en detalle {$detalle->id}: " .
-                    "Prestado: {$cantidadPrestadaAlmacen}, " .
-                    "Ya devuelto: {$cantidadDevueltaAlmacen}, " .
-                    "Falta: {$faltaPorDevolverAlmacen}, " .
-                    "Intenta devolver ahora: {$cantTotalAlmacen}"
+                    "La devolución excede lo pendiente del almacén {$almacenId}: prestado {$prestado}, falta {$falta}, se intenta devolver {$cantTotalAlmacen}."
                 );
             }
-
-            \Log::info('✅ Validación por almacén correcta', [
-                'detalle_id' => $detalle->id,
-                'almacen_id' => $almacenId,
-                'cantidad_prestada_almacen' => $cantidadPrestadaAlmacen,
-                'cantidad_ya_devuelta_almacen' => $cantidadDevueltaAlmacen,
-                'cantidad_falta_devolver' => $faltaPorDevolverAlmacen,
-                'cantidad_devolviendo_ahora' => $cantTotalAlmacen,
-            ]);
         }
     }
 
+    /** Lo prestado y lo pendiente de cada almacén de un detalle (sin contar devoluciones anuladas). */
+    private function pendientesCliente(int $detalleId): array
+    {
+        return $this->pendientesPorAlmacen(
+            $detalleId,
+            'prestamo_cliente_almacenes',
+            'devolucion_cliente_detalle_almacenes',
+            'devolucion_cliente_detalle',
+            'devolucion_cliente',
+            'prestamo_cliente_detalle_id',
+            'devolucion_cliente_detalle_id',
+            'devolucion_cliente_id',
+        );
+    }
+
     /**
-     * Calcular devoluciones automáticas por almacén si devolucion_automatica = true
-     * Distribuye secuencialmente: termina un almacén antes de pasar al siguiente
-     *
-     * @param array $detalleData Datos del detalle de devolución
-     * @param PrestamoCliente $prestamo Préstamo asociado
-     * @return array Array de almacenes con cantidades calculadas
+     * Reparto por almacén de la devolución de un detalle.
+     * Respeta el reparto del formulario si cuadra; si no, FIFO sobre lo pendiente de cada almacén.
      */
     private function calcularDevolucionesAutomaticas(array $detalleData, PrestamoCliente $prestamo): array
     {
-        // ✅ SIEMPRE calcular automáticamente basado en PrestamoClienteAlmacen
-        // Ignorar lo que venga del frontend para asegurar correcta distribución FIFO
-
-        $cantidadDevuelta = (int) ($detalleData['cantidad_devuelta'] ?? 0);
-        $cantidadDañadaTotal = (int) ($detalleData['cantidad_dañada_total'] ?? 0);
-        $detalleId = (int) ($detalleData['prestamo_cliente_detalle_id'] ?? null);
-
+        $detalleId = (int) ($detalleData['prestamo_cliente_detalle_id'] ?? 0);
         if (!$detalleId) {
             return [];
         }
 
-        // ✅ OBTENER ALMACENES EN ORDEN FIFO (del histórico de lo que se prestó)
-        $almacenesHistoricos = \DB::table('prestamo_cliente_almacenes')
-            ->where('prestamo_cliente_detalle_id', $detalleId)
-            ->orderBy('id', 'asc') // FIFO: primeros registrados primero
-            ->get(['almacenes_prestables_id', 'cantidad']);
-
-        if ($almacenesHistoricos->isEmpty()) {
+        $pendientes = $this->pendientesCliente($detalleId);
+        if (empty($pendientes)) {
             return [];
         }
 
-        $devolucionesAlmacenes = [];
-        $cantidadRestante = $cantidadDevuelta;
+        $manual = is_array($detalleData['devolucion_almacenes'] ?? null) ? $detalleData['devolucion_almacenes'] : null;
 
-        // ✅ ITERAR EN ORDEN Y CALCULAR CUÁNTO FALTA DEVOLVER DE CADA UNO
-        foreach ($almacenesHistoricos as $almacenHistorico) {
-            if ($cantidadRestante <= 0) break;
-
-            $almacenId = $almacenHistorico->almacenes_prestables_id;
-            $cantidadPrestada = (int) $almacenHistorico->cantidad;
-
-            // Calcular cuánto ya fue devuelto de ESTE almacén
-            $cantidadDevueltaDelAlmacen = (int) \DB::table('devolucion_cliente_detalle_almacenes as dcda')
-                ->join('devolucion_cliente_detalle as dcd', 'dcda.devolucion_cliente_detalle_id', '=', 'dcd.id')
-                ->where('dcd.prestamo_cliente_detalle_id', $detalleId)
-                ->where('dcda.almacenes_prestables_id', $almacenId)
-                ->sum('dcda.cantidad_devuelta');
-
-            $faltaPorDevolver = $cantidadPrestada - $cantidadDevueltaDelAlmacen;
-
-            \Log::info('📊 Análisis de devolución por almacén', [
-                'almacen_id' => $almacenId,
-                'cantidad_prestada' => $cantidadPrestada,
-                'cantidad_ya_devuelta' => $cantidadDevueltaDelAlmacen,
-                'falta_por_devolver' => $faltaPorDevolver,
-                'cantidad_restante_a_distribuir' => $cantidadRestante,
-            ]);
-
-            if ($faltaPorDevolver <= 0) {
-                // Este almacén ya está completamente devuelto, pasar al siguiente
-                continue;
-            }
-
-            // Devolver lo que falta de este almacén, sin exceder lo restante
-            $aDevolverDeEste = min($cantidadRestante, $faltaPorDevolver);
-
-            $devolucionesAlmacenes[] = [
-                'almacenes_prestables_id' => $almacenId,
-                'cantidad_devuelta' => $aDevolverDeEste,
-                'cantidad_dañada_total' => 0,
-                'es_proveedor' => false, // Se obtendrá después si es necesario
-            ];
-
-            $cantidadRestante -= $aDevolverDeEste;
-        }
-
-        // Si aún hay cantidad que distribuir pero no hay más almacenes, registrar error
-        if ($cantidadRestante > 0) {
-            \Log::warning('❌ No se pudo distribuir toda la devolución - excede lo prestado', [
-                'detalle_id' => $detalleId,
-                'cantidad_solicitada' => $cantidadDevuelta,
-                'cantidad_prestada_total' => $almacenesHistoricos->sum('cantidad'),
-                'cantidad_ya_devuelta_total' => $cantidadDevuelta - $cantidadRestante,
-                'cantidad_excedente' => $cantidadRestante,
-            ]);
-
-            throw new \Exception(
-                "Cantidad a devolver ({$cantidadDevuelta}) excede total prestado (" .
-                $almacenesHistoricos->sum('cantidad') . "). Ya devuelto: " .
-                ($cantidadDevuelta - $cantidadRestante)
-            );
-        }
-
-        // Distribuir cantidad dañada al último almacén procesado
-        if ($cantidadDañadaTotal > 0 && !empty($devolucionesAlmacenes)) {
-            $devolucionesAlmacenes[count($devolucionesAlmacenes) - 1]['cantidad_dañada_total'] = $cantidadDañadaTotal;
-        }
-
-        return $devolucionesAlmacenes;
+        return $this->repartirDevolucion(
+            $pendientes,
+            (int) ($detalleData['cantidad_devuelta'] ?? 0),
+            (int) ($detalleData['cantidad_dañada_total'] ?? 0),
+            $manual,
+        );
     }
 
     /**
@@ -497,6 +412,7 @@ class PrestamoClienteService
      */
     public function registrarDevolucion(array $datos): DevolucionCliente|false
     {
+        $this->ultimoError = null;
         try {
             return DB::transaction(function () use ($datos) {
                 // Validar que prestamo_cliente_id existe
@@ -531,14 +447,21 @@ class PrestamoClienteService
                     $cantidadDevuelta = $detalleData['cantidad_devuelta'] ?? 0;
                     $cantidadDañadaTotal = $detalleData['cantidad_dañada_total'] ?? 0;
                     $cantidadTotal = $cantidadDevuelta + $cantidadDañadaTotal;
+
+                    // Artículo que no vuelve en esta devolución: no se registra nada
+                    if ($cantidadTotal <= 0) {
+                        continue;
+                    }
+
                     // Regla de negocio: lo dañado se registra para auditoría/cobro, pero NO mueve stock
                     $cantidadParaStock = $cantidadDevuelta;
 
                     // Calcular cuánto ya ha sido devuelto previamente
                     $cantidadYaDevuelta = $detalle->devolucionDetalles()
                         ->whereHas('devolucion', function ($q) {
-                            // Solo contar devoluciones confirmadas (creadas antes de esta)
-                            $q->where('created_at', '<', now());
+                            // Solo contar devoluciones confirmadas (creadas antes de esta) y no anuladas
+                            $q->where('created_at', '<', now())
+                                ->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA'));
                         })
                         ->sum(DB::raw('cantidad_devuelta + cantidad_dañada_total'));
 
@@ -555,6 +478,7 @@ class PrestamoClienteService
 
                     // Calcular TOTAL DEVUELTO HISTÓRICO ANTES de crear el nuevo registro
                     $totalDevueltoHistorico = $detalle->devolucionDetalles()
+                        ->whereHas('devolucion', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))  // sin devoluciones anuladas
                         ->sum(DB::raw('cantidad_devuelta + cantidad_dañada_total'));
                     $totalDevueltoAhora = $totalDevueltoHistorico + $cantidadTotal;
 
@@ -741,6 +665,7 @@ class PrestamoClienteService
                             $totalEmbasesHistorico = 0;
                             if ($detalleEmbase) {
                                 $totalEmbasesHistorico = $detalleEmbase->devolucionDetalles()
+                                    ->whereHas('devolucion', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))  // sin devoluciones anuladas
                                     ->sum(DB::raw('cantidad_devuelta + cantidad_dañada_total'));
                             }
                             $totalEmbasesDevueltosAhora = $totalEmbasesHistorico + $embasesADevolver + $embasesDanados;
@@ -899,6 +824,7 @@ class PrestamoClienteService
                 'error' => $e->getMessage(),
                 'datos' => $datos,
             ]);
+            $this->ultimoError = trim(preg_replace('/^\\W+/u', '', $e->getMessage()));
             return false;
         }
     }

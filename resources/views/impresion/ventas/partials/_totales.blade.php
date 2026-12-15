@@ -57,5 +57,5 @@
 
 {{-- TOTAL EN LETRAS --}}
 <div style="margin-top: 10px; padding: 8px; background-color: #f9f9f9; border-radius: 4px; text-align: center; font-size: 10px; font-weight: bold;">
-    {{ \App\Helpers\FormatHelper::numeroALetras($documento->total, 'Bolivianos') }} 00/100 Bolivianos
+    Son: {{ \App\Helpers\FormatHelper::montoEnLetras($documento->total) }}
 </div>

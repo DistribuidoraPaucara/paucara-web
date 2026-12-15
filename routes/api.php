@@ -391,6 +391,15 @@ Route::middleware(['auth:sanctum,web', 'platform'])->group(function () {
 
     // Productos para la app
     Route::get('/app/productos', [ProductoController::class, 'indexApi']);
+    // Precios promocionales vigentes (notificaciones y banners con producto)
+    Route::get('/app/promociones/precios', function (\App\Services\Venta\PrecioPromocionService $promociones) {
+        $data = collect($promociones->vigentes())->map(fn ($p, $productoId) => [
+            'producto_id' => $productoId,
+            'precio' => $p['precio'],
+            'titulo' => $p['titulo'],
+        ])->values();
+        return response()->json(['success' => true, 'data' => $data]);
+    });
     Route::get('/app/productos/filtros', [ProductoController::class, 'filtros']);  // ✅ NUEVO: Obtener categorías y marcas
     Route::get('/app/productos/buscar', [ProductoController::class, 'buscarApi']);
     Route::get('/app/productos/listar', [ProductoController::class, 'listarApi']); // ✅ NIVEL 2: Listar todos para Fuse.js - DEBE IR ANTES DE {producto}

@@ -11,6 +11,14 @@ class CuentaPorCobrar extends Model
 
     protected $table = 'cuentas_por_cobrar';
 
+    /**
+     * El estado se guarda siempre en mayúscula (PENDIENTE, PARCIAL, PAGADO, ANULADO).
+     */
+    public function setEstadoAttribute($value): void
+    {
+        $this->attributes['estado'] = $value === null ? null : mb_strtoupper(trim((string) $value));
+    }
+
     protected $fillable = [
         'venta_id',
         'cliente_id',

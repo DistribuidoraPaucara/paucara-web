@@ -18,6 +18,7 @@ export interface NotificacionBandeja {
   titulo: string;
   mensaje: string;
   url: string | null;
+  imagen_url?: string | null;
   leida: boolean;
   created_at: string;
 }

@@ -10,7 +10,7 @@ import type { DashboardPageProps } from '@/domain/entities/dashboard-inventario'
 import AppLayout from '@/layouts/app-layout';
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
 import { Head, usePage } from '@inertiajs/react';
-import { Lock } from 'lucide-react';
+import { Boxes, Lock } from 'lucide-react';
 
 import EnlacesRapidos from '@/presentation/components/dashboard/EnlacesRapidos';
 import EstadisticasCards from '@/presentation/components/dashboard/EstadisticasCards';
@@ -57,12 +57,20 @@ export default function Dashboard() {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Inventario" />
 
-            <div className="flex flex-col gap-4 p-4 md:p-6">
+            <div className="flex flex-col gap-4 bg-gradient-to-b from-slate-50 via-white to-sky-50/70 p-4 md:p-6 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
                 {/* Encabezado */}
                 <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <p className="text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">Inventario</p>
-                        <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Resumen de inventario</h1>
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm ring-1 shadow-blue-600/30 ring-blue-500/20 ring-inset dark:from-blue-500 dark:to-indigo-500">
+                            <Boxes className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-blue-600 uppercase dark:text-blue-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                                Inventario
+                            </p>
+                            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Resumen de inventario</h1>
+                        </div>
                     </div>
                     <EnlacesRapidos
                         canViewStockBajo={can('inventario.stock-bajo')}

@@ -1,5 +1,6 @@
 // Configuration: Categorias module configuration
 import type { ModuleConfig } from '@/domain/entities/generic';
+import { Tags } from 'lucide-react';
 import type { Categoria, CategoriaFormData } from '@/domain/entities/categorias';
 
 export const categoriasConfig: ModuleConfig<Categoria, CategoriaFormData> = {
@@ -11,6 +12,7 @@ export const categoriasConfig: ModuleConfig<Categoria, CategoriaFormData> = {
   // Display configuration
   displayName: 'Categorías',
   description: 'Gestiona las categorías de productos',
+  icon: Tags,
 
   // Table configuration
   tableColumns: [
@@ -27,14 +29,14 @@ export const categoriasConfig: ModuleConfig<Categoria, CategoriaFormData> = {
       label: 'Nombre',
       type: 'text',
       required: true,
-      placeholder: 'Ingrese el nombre de la categoría',
+      placeholder: 'Ej.: Gaseosas, Cervezas, Abarrotes',
       validation: { maxLength: 255 }
     },
     {
       key: 'descripcion',
       label: 'Descripción',
       type: 'textarea',
-      placeholder: 'Ingrese una descripción opcional'
+      placeholder: 'Opcional: qué productos agrupa'
     },
     {
       key: 'activo',

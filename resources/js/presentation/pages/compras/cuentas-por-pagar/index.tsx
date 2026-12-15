@@ -57,48 +57,9 @@ const CuentasPorPagarIndex: React.FC<Props> = ({ cuentasPorPagar }) => {
     // Estados para el modal de pago
     const [mostrarModalPago, setMostrarModalPago] = useState(false);
     const [cuentaSeleccionadaPago, setCuentaSeleccionadaPago] = useState<CuentaPorPagar | null>(null);
-    const [cuentasDelProveedor, setCuentasDelProveedor] = useState<any[]>([]);
-
     const handleAbrirModalPago = (cuenta: CuentaPorPagar) => {
-        // Cargar cuentas del proveedor ANTES de abrir el modal
-        cargarCuentasDelProveedor(cuenta.compra?.proveedor?.id);
-
-        // Esperar un tick para asegurar que cuentasDelProveedor se actualice antes de abrir
-        setTimeout(() => {
-            setCuentaSeleccionadaPago(cuenta);
-            setMostrarModalPago(true);
-            console.log('✅ Modal de pago abierto con cuenta preseleccionada:', {
-                cuenta_id: cuenta.id,
-                proveedor_id: cuenta.compra?.proveedor?.id,
-                saldo: cuenta.saldo_pendiente
-            });
-        }, 50);
-    };
-
-    const cargarCuentasDelProveedor = async (proveedorId?: number) => {
-        if (!proveedorId) return;
-        try {
-            // Filtrar cuentas pendientes del proveedor actual de los datos que ya tenemos
-            const cuentasPendientes = cuentasPorPagar.cuentas_por_pagar.data.filter(
-                (c) => c.compra?.proveedor?.id === proveedorId
-            );
-            const cuentasFormateadas = cuentasPendientes.map((c) => ({
-                id: c.id,
-                venta_id: c.compra_id, // Para compras, usamos compra_id como venta_id
-                numero_venta: c.compra?.numero || `#${c.compra_id}`,
-                referencia_documento: '',
-                fecha_venta: c.compra?.fecha || '',
-                monto_original: c.monto_original,
-                saldo_pendiente: c.saldo_pendiente,
-                fecha_vencimiento: c.fecha_vencimiento,
-                dias_vencido: c.dias_vencido,
-                estado: c.estado,
-            }));
-            setCuentasDelProveedor(cuentasFormateadas);
-            console.log('✅ Cuentas cargadas para proveedor:', { proveedorId, cantidad: cuentasFormateadas.length, cuentas: cuentasFormateadas });
-        } catch (error) {
-            console.error('Error cargando cuentas del proveedor:', error);
-        }
+        setCuentaSeleccionadaPago(cuenta);
+        setMostrarModalPago(true);
     };
 
     const handlePagoRegistrado = () => {
@@ -678,12 +639,23 @@ const CuentasPorPagarIndex: React.FC<Props> = ({ cuentasPorPagar }) => {
                         setCuentaSeleccionadaPago(null);
                     }}
                     clienteId={0}
-                    cuentasPendientes={cuentasDelProveedor}
+                    cuentaPorCobrar={
+                        cuentaSeleccionadaPago
+                            ? {
+                                  id: Number(cuentaSeleccionadaPago.id),
+                                  venta_id: Number(cuentaSeleccionadaPago.compra_id),
+                                  numero_venta: cuentaSeleccionadaPago.compra?.numero || `#${cuentaSeleccionadaPago.compra_id}`,
+                                  monto_original: Number(cuentaSeleccionadaPago.monto_original),
+                                  saldo_pendiente: Number(cuentaSeleccionadaPago.saldo_pendiente),
+                                  fecha_vencimiento: cuentaSeleccionadaPago.fecha_vencimiento,
+                                  dias_vencido: Number(cuentaSeleccionadaPago.dias_vencido ?? 0),
+                                  estado: cuentaSeleccionadaPago.estado,
+                              }
+                            : undefined
+                    }
                     onPagoRegistrado={handlePagoRegistrado}
-                    cuentaIdPreseleccionada={cuentaSeleccionadaPago?.id}
                     tipo="compras"
                     verificarCaja={false}
-                    tipos_pago={cuentasPorPagar?.datosParaFiltros?.tipos_pago || []}
                 />
 
                 {/* Modal de confirmación para anular pago */}

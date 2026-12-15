@@ -6,6 +6,7 @@
 
 import { useEffect, useCallback, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { esImagenReal, mostrarToastConImagen } from '@/presentation/components/notificaciones/NotificacionImagenToast';
 import websocketService from '@/infrastructure/services/websocket.service';
 import {
   BaseNotification,
@@ -358,18 +359,27 @@ export const useUnifiedNotifications = (options: UseUnifiedNotificationsOptions 
 
         // ✅ NUEVO: Show toast in the UI (top right corner)
         // console.log('🍞 Attempting to show toast for:', notification.title);
-        toast(`${notification.title} - ${notification.message}`, {
-          duration: 4000,
-          icon: '🔔',
-        });
+        if (esImagenReal(eventData?.imagen_url)) {
+          mostrarToastConImagen(notification.title, notification.message, eventData.imagen_url);
+        } else {
+          toast(`${notification.title} - ${notification.message}`, {
+            duration: 4000,
+            icon: '🔔',
+          });
+        }
 
         // Show browser notification if permission granted
         if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification(notification.title, {
+          // `image` lo muestran Chrome y Edge en Windows/Android; el resto lo ignora
+          const opciones: NotificationOptions & { image?: string } = {
             body: notification.message,
             icon: '/favicon.ico',
             tag: eventName,
-          });
+          };
+          if (esImagenReal(eventData?.imagen_url)) {
+            opciones.image = new URL(eventData.imagen_url, window.location.origin).href;
+          }
+          new Notification(notification.title, opciones);
         }
       } catch (error) {
         console.error(`Error procesando evento ${eventName}:`, error);

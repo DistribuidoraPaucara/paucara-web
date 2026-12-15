@@ -81,7 +81,7 @@ class PrestamosInertiaController extends Controller
         $prestables = \App\Models\Prestable::where('activo', true)
             ->with([
                 'stocks' => function ($query) {
-                    $query->select('id', 'prestable_id', 'almacenes_prestables_id', 'cantidad_disponible', 'created_at');
+                    $query->select('id', 'prestable_id', 'almacenes_prestables_id', 'cantidad_disponible', 'cantidad_sin_liquido', 'created_at');
                 }
             ])
             ->select('id', 'tipo', 'nombre', 'codigo', 'capacidad', 'prestable_relacionado_id', 'producto_id', 'proveedor_id', 'activo')

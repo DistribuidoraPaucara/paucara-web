@@ -16,16 +16,17 @@ body {
     min-height: 100vh;
 }
 
-/* Prevenir zoom accidental en inputs (evita zoom de 16px+) */
-input,
-textarea,
-select {
-    font-size: 16px;
-}
-
 /* Media query para asegurar que funciona correctamente en mobile */
 @media (max-width: 767px) {
     html {
         font-size: clamp(14px, 2.5vw, 16px);
+    }
+
+    /* Prevenir zoom automático de iOS al enfocar campos (requiere 16px+).
+       Solo en celulares: en escritorio los campos usan su tamaño de Tailwind (text-sm, text-xs…) */
+    input,
+    textarea,
+    select {
+        font-size: 16px;
     }
 }

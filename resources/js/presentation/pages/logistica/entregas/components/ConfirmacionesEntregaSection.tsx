@@ -1,6 +1,6 @@
 import type { EntregaVentaConfirmacion, VentaEntrega } from '@/domain/entities/entregas';
 import { Link } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Download, Maximize2, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, Download, Flag, Maximize2, X } from 'lucide-react';
 import React, { useEffect, useState, type ReactNode } from 'react';
 
 interface ConfirmacionesEntregaSectionProps {
@@ -34,10 +34,42 @@ const CONFIRMACION: Record<string, { tono: Tono; nombre: string }> = {
     CON_NOVEDAD: { tono: 'violet', nombre: 'Con novedad' },
 };
 
+// Franja izquierda de la fila y punto del filtro, con el color del resultado
+const FRANJA: Record<Tono, string> = {
+    emerald: 'shadow-[inset_3px_0_0_0_#10b981]',
+    amber: 'shadow-[inset_3px_0_0_0_#f59e0b]',
+    rose: 'shadow-[inset_3px_0_0_0_#f43f5e]',
+    violet: 'shadow-[inset_3px_0_0_0_#8b5cf6]',
+    slate: '',
+};
+const PUNTO: Record<Tono, string> = {
+    emerald: 'bg-emerald-500',
+    amber: 'bg-amber-500',
+    rose: 'bg-rose-500',
+    violet: 'bg-violet-500',
+    slate: 'bg-slate-400',
+};
+const tonoDe = (tipo?: string | null): Tono => CONFIRMACION[tipo ?? '']?.tono ?? 'slate';
+const NUM = 'font-mono tracking-tight tabular-nums';
+
+const nombreConfirmacion = (tipo: string) =>
+    tipo === 'SIN_DATOS' ? 'Sin datos' : (CONFIRMACION[tipo]?.nombre ?? tipo.replace(/_/g, ' ').toLowerCase());
+
+const chipFiltro = (activo: boolean, tono?: Tono) =>
+    `inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium ring-1 ring-inset transition ${
+        activo
+            ? tono
+                ? PILL[tono]
+                : 'bg-blue-50 text-blue-700 ring-blue-600/30 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30'
+            : 'bg-white text-slate-600 ring-slate-200 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700 dark:hover:bg-blue-500/10 dark:hover:text-blue-300'
+    }`;
+
 function PillConfirmacion({ codigo }: { codigo?: string | null }) {
     const c = CONFIRMACION[codigo ?? ''] ?? { tono: 'slate' as Tono, nombre: codigo ? codigo.replace(/_/g, ' ').toLowerCase() : 'Sin datos' };
     return (
-        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[c.tono]}`}>
+        <span
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ring-1 ring-inset ${PILL[c.tono]}`}
+        >
             {c.nombre}
         </span>
     );
@@ -52,9 +84,27 @@ const fechaHora = (v?: string | null) =>
 const svgFallback = (w: number, h: number, texto: string) =>
     `data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22${w}%22 height=%22${h}%22%3E%3Crect fill=%22%23e5e7eb%22 width=%22${w}%22 height=%22${h}%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22 fill=%22%23999%22 font-size=%2214%22%3E${encodeURIComponent(texto)}%3C/text%3E%3C/svg%3E`;
 
-function Bloque({ titulo, children, className = '' }: { titulo: string; children: ReactNode; className?: string }) {
+const ACENTO_BLOQUE = {
+    sky: 'border-l-sky-500',
+    amber: 'border-l-amber-500',
+    indigo: 'border-l-indigo-500',
+};
+
+function Bloque({
+    titulo,
+    children,
+    className = '',
+    acento = 'sky',
+}: {
+    titulo: string;
+    children: ReactNode;
+    className?: string;
+    acento?: keyof typeof ACENTO_BLOQUE;
+}) {
     return (
-        <div className={`rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 ${className}`}>
+        <div
+            className={`rounded-lg border border-l-2 border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 ${ACENTO_BLOQUE[acento]} ${className}`}
+        >
             <p className={`${EYEBROW} mb-2`}>{titulo}</p>
             {children}
         </div>
@@ -142,7 +192,12 @@ const ImageViewerModal = ({ imagenes, indiceInicial, onClose }: ImageViewerModal
                             <button type="button" onClick={anterior} className={`${BTN} absolute top-1/2 left-3 -translate-y-1/2`} title="Anterior">
                                 <ChevronLeft className="h-5 w-5" />
                             </button>
-                            <button type="button" onClick={siguiente} className={`${BTN} absolute top-1/2 right-3 -translate-y-1/2`} title="Siguiente">
+                            <button
+                                type="button"
+                                onClick={siguiente}
+                                className={`${BTN} absolute top-1/2 right-3 -translate-y-1/2`}
+                                title="Siguiente"
+                            >
                                 <ChevronRight className="h-5 w-5" />
                             </button>
                         </>
@@ -156,19 +211,24 @@ const ImageViewerModal = ({ imagenes, indiceInicial, onClose }: ImageViewerModal
 export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: ConfirmacionesEntregaSectionProps) {
     const [expandidas, setExpandidas] = useState<Record<number, boolean>>({});
     const [imagenSeleccionada, setImagenSeleccionada] = useState<{ imagenes: string[]; indice: number } | null>(null);
+    const [filtroTipo, setFiltroTipo] = useState<string | null>(null);
 
     if (!confirmaciones || confirmaciones.length === 0) {
         return (
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-                Sin confirmaciones todavía. El chofer reporta el estado de cada venta desde la app.
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
+                <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400 ring-1 ring-slate-200 ring-inset dark:bg-slate-800 dark:text-slate-500 dark:ring-slate-700">
+                    <Flag className="h-5 w-5" />
+                </span>
+                <p className="mt-3 text-sm font-medium text-slate-700 dark:text-slate-200">Sin reportes todavía</p>
+                <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">El chofer reporta el estado de cada venta desde la app.</p>
             </div>
         );
     }
 
     const toggle = (id: number) => setExpandidas((p) => ({ ...p, [id]: !p[id] }));
-    const todasAbiertas = confirmaciones.every((c) => expandidas[c.id as number]);
-    const alternarTodas = () =>
-        setExpandidas(todasAbiertas ? {} : Object.fromEntries(confirmaciones.map((c) => [c.id as number, true])));
+    const filtradas = filtroTipo ? confirmaciones.filter((c) => (c.tipo_confirmacion ?? 'SIN_DATOS') === filtroTipo) : confirmaciones;
+    const todasAbiertas = filtradas.every((c) => expandidas[c.id as number]);
+    const alternarTodas = () => setExpandidas(todasAbiertas ? {} : Object.fromEntries(filtradas.map((c) => [c.id as number, true])));
 
     // Resumen por tipo de confirmación
     const conteo = confirmaciones.reduce<Record<string, number>>((acc, c) => {
@@ -179,9 +239,12 @@ export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: Co
     const totalRecibido = confirmaciones.reduce((s, c) => s + (Number(c.total_dinero_recibido) || 0), 0);
 
     return (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-xl border border-t-2 border-slate-200 border-t-blue-500 bg-white dark:border-slate-800 dark:border-t-blue-500 dark:bg-slate-900">
             {/* Barra de resumen */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-blue-100 bg-blue-50/40 px-4 py-2.5 dark:border-slate-800 dark:bg-white/[0.02]">
+                <span className="text-[13px] text-slate-600 dark:text-slate-300">
+                    <span className="font-semibold text-blue-700 tabular-nums dark:text-blue-300">{confirmaciones.length}</span> reportes
+                </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                     {Object.entries(conteo).map(([tipo, n]) => (
                         <span key={tipo} className="inline-flex items-center gap-1">
@@ -191,20 +254,37 @@ export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: Co
                     ))}
                 </div>
                 <span className="text-[13px] text-slate-500 dark:text-slate-400">
-                    Recibido por el chofer: <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">{bs(totalRecibido)}</span>
+                    Recibido por el chofer:{' '}
+                    <span className={`font-semibold text-emerald-600 dark:text-emerald-400 ${NUM}`}>{bs(totalRecibido)}</span>
                 </span>
                 <button
                     type="button"
                     onClick={alternarTodas}
-                    className="ml-auto text-[13px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+                    className="ml-auto text-[13px] font-medium text-slate-600 transition hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-300"
                 >
                     {todasAbiertas ? 'Contraer todo' : 'Expandir todo'}
                 </button>
             </div>
 
+            {/* Filtros por resultado */}
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-blue-100 bg-blue-50/20 px-4 py-2 dark:border-slate-800 dark:bg-white/[0.01]">
+                <span className="mr-1 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400">Filtrar</span>
+                <button type="button" onClick={() => setFiltroTipo(null)} className={chipFiltro(filtroTipo === null)}>
+                    Todos
+                    <span className="tabular-nums">{confirmaciones.length}</span>
+                </button>
+                {Object.entries(conteo).map(([tipo, n]) => (
+                    <button key={tipo} type="button" onClick={() => setFiltroTipo(tipo)} className={chipFiltro(filtroTipo === tipo, tonoDe(tipo))}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${PUNTO[tonoDe(tipo)]}`} />
+                        {nombreConfirmacion(tipo)}
+                        <span className="tabular-nums">{n}</span>
+                    </button>
+                ))}
+            </div>
+
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/40">
+                    <thead className="border-b border-blue-100 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]">
                         <tr>
                             <th className="w-8 px-2 py-2.5" />
                             <th className={TH}>Venta</th>
@@ -217,18 +297,27 @@ export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: Co
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {confirmaciones.map((c) => {
+                        {filtradas.length === 0 && (
+                            <tr>
+                                <td colSpan={8} className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                                    No hay reportes con este resultado.
+                                </td>
+                            </tr>
+                        )}
+                        {filtradas.map((c) => {
                             const id = c.id as number;
                             const abierta = !!expandidas[id];
                             const fotos = (c.fotos ?? []) as string[];
                             const devueltos = c.tipo_confirmacion === 'DEVOLUCION_PARCIAL' ? (c.productos_devueltos ?? []) : [];
                             const nEvidencia = fotos.length + (c.firma_digital_url ? 1 : 0) + (c.foto_comprobante ? 1 : 0);
                             const recibido = c.total_dinero_recibido;
+                            const pendiente = Number(c.monto_pendiente || 0);
+                            const totalVenta = Number(c.venta?.total ?? 0);
 
                             return (
                                 <React.Fragment key={id}>
                                     <tr
-                                        className={`cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${abierta ? 'bg-slate-50/70 dark:bg-slate-800/40' : ''}`}
+                                        className={`cursor-pointer transition-colors hover:bg-blue-50/50 dark:hover:bg-slate-800/40 ${FRANJA[tonoDe(c.tipo_confirmacion)]} ${abierta ? 'bg-blue-50/60 dark:bg-slate-800/40' : ''}`}
                                         onClick={() => toggle(id)}
                                     >
                                         <td className="px-2 py-2.5 align-top">
@@ -239,44 +328,71 @@ export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: Co
                                                 <Link
                                                     href={`/ventas/${c.venta.id}`}
                                                     onClick={(e) => e.stopPropagation()}
-                                                    className="font-medium text-slate-900 hover:underline dark:text-slate-100"
+                                                    className="font-medium text-blue-700 hover:underline dark:text-blue-300"
                                                 >
                                                     #{c.venta.id}
                                                 </Link>
                                             ) : (
                                                 <span className="text-slate-400">—</span>
                                             )}
-                                            {c.venta?.numero && <p className="font-mono text-[12px] text-slate-500 dark:text-slate-400">{c.venta.numero}</p>}
+                                            {c.venta?.numero && (
+                                                <p className="font-mono text-[12px] text-slate-500 dark:text-slate-400">{c.venta.numero}</p>
+                                            )}
                                         </td>
                                         <td className="max-w-[240px] px-3 py-2.5 align-top">
-                                            <p className="truncate text-slate-800 dark:text-slate-200">{c.venta?.cliente?.nombre || 'Cliente desconocido'}</p>
+                                            <p className="truncate text-slate-800 dark:text-slate-200">
+                                                {c.venta?.cliente?.nombre || 'Cliente desconocido'}
+                                            </p>
                                         </td>
-                                        <td className="px-3 py-2.5 text-right align-top whitespace-nowrap text-slate-700 tabular-nums dark:text-slate-300">
+                                        <td className={`px-3 py-2.5 text-right align-top whitespace-nowrap text-slate-700 dark:text-slate-300 ${NUM}`}>
                                             {c.venta?.total != null ? bs(c.venta.total) : '—'}
                                         </td>
-                                        <td className="px-3 py-2.5 text-right align-top font-medium whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                                        <td
+                                            className={`px-3 py-2.5 text-right align-top font-medium whitespace-nowrap ${NUM} ${
+                                                recibido == null
+                                                    ? ''
+                                                    : pendiente > 0
+                                                      ? 'text-amber-600 dark:text-amber-400'
+                                                      : Number(recibido) > 0 && Number(recibido) >= totalVenta - 0.01
+                                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                                        : 'text-slate-900 dark:text-slate-100'
+                                            }`}
+                                        >
                                             {recibido != null ? bs(recibido) : <span className="font-normal text-slate-400">—</span>}
-                                            {Number(c.monto_pendiente || 0) > 0 && (
-                                                <p className="text-[12px] font-normal text-rose-600 dark:text-rose-400">Pend. {bs(c.monto_pendiente)}</p>
+                                            {pendiente > 0 && (
+                                                <p className="text-[12px] font-normal text-rose-600 dark:text-rose-400">
+                                                    Pend. {bs(c.monto_pendiente)}
+                                                </p>
                                             )}
                                         </td>
                                         <td className="px-3 py-2.5 align-top">
                                             <PillConfirmacion codigo={c.tipo_confirmacion} />
                                         </td>
-                                        <td className="px-3 py-2.5 align-top text-[13px] whitespace-nowrap text-slate-500 dark:text-slate-400">
-                                            {nEvidencia > 0 ? `${nEvidencia} ${nEvidencia === 1 ? 'imagen' : 'imágenes'}` : '—'}
+                                        <td className="px-3 py-2.5 align-top text-[13px] whitespace-nowrap">
+                                            {nEvidencia > 0 ? (
+                                                <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[12px] font-medium text-indigo-700 ring-1 ring-indigo-600/15 ring-inset dark:bg-indigo-500/10 dark:text-indigo-300">
+                                                    <Camera className="h-3 w-3" />
+                                                    {nEvidencia}
+                                                </span>
+                                            ) : (
+                                                <span className="text-slate-400 dark:text-slate-500">—</span>
+                                            )}
                                         </td>
                                         <td className="px-3 py-2.5 align-top text-[13px] whitespace-nowrap">
                                             <p className="text-slate-700 dark:text-slate-300">{fechaHora(c.confirmado_en)}</p>
-                                            {c.confirmado_por?.name && <p className="text-[12px] text-slate-500 dark:text-slate-400">{c.confirmado_por.name}</p>}
+                                            {c.confirmado_por?.name && (
+                                                <p className="text-[12px] text-slate-500 dark:text-slate-400">{c.confirmado_por.name}</p>
+                                            )}
                                         </td>
                                     </tr>
 
                                     {abierta && (
-                                        <tr className="bg-slate-50/70 dark:bg-slate-800/30">
+                                        <tr className="bg-blue-50/40 dark:bg-slate-800/30">
                                             <td colSpan={8} className="px-4 pt-1 pb-4 pl-10">
                                                 {devueltos.length === 0 && !c.observaciones_logistica && nEvidencia === 0 ? (
-                                                    <p className="text-[13px] text-slate-500 dark:text-slate-400">Sin observaciones, devoluciones ni imágenes adjuntas.</p>
+                                                    <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                                                        Sin observaciones, devoluciones ni imágenes adjuntas.
+                                                    </p>
                                                 ) : (
                                                     <div className="grid gap-3 md:grid-cols-2">
                                                         {c.observaciones_logistica && (
@@ -288,19 +404,21 @@ export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: Co
                                                         )}
 
                                                         {devueltos.length > 0 && (
-                                                            <Bloque titulo={`Productos devueltos (${devueltos.length})`}>
+                                                            <Bloque titulo={`Productos devueltos (${devueltos.length})`} acento="amber">
                                                                 <table className="w-full text-sm">
                                                                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                                                         {devueltos.map((p, idx) => (
                                                                             <tr key={idx}>
                                                                                 <td className="py-1.5 text-slate-800 dark:text-slate-200">
                                                                                     {p.producto_nombre}
-                                                                                    <span className="ml-1.5 text-[12px] text-slate-500">{bs(p.precio_unitario)} c/u</span>
+                                                                                    <span className="ml-1.5 text-[12px] text-slate-500">
+                                                                                        {bs(p.precio_unitario)} c/u
+                                                                                    </span>
                                                                                 </td>
                                                                                 <td className="py-1.5 text-right font-medium text-amber-700 tabular-nums dark:text-amber-400">
                                                                                     -{p.cantidad}
                                                                                 </td>
-                                                                                <td className="py-1.5 pl-3 text-right text-slate-800 tabular-nums dark:text-slate-200">
+                                                                                <td className={`py-1.5 pl-3 text-right text-slate-800 dark:text-slate-200 ${NUM}`}>
                                                                                     {bs(p.subtotal)}
                                                                                 </td>
                                                                             </tr>
@@ -309,10 +427,13 @@ export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: Co
                                                                     {Number(c.monto_devuelto || 0) > 0 && (
                                                                         <tfoot>
                                                                             <tr className="border-t border-slate-200 dark:border-slate-700">
-                                                                                <td colSpan={2} className="pt-1.5 text-right font-medium text-slate-600 dark:text-slate-300">
+                                                                                <td
+                                                                                    colSpan={2}
+                                                                                    className="pt-1.5 text-right font-medium text-slate-600 dark:text-slate-300"
+                                                                                >
                                                                                     Total devuelto
                                                                                 </td>
-                                                                                <td className="pt-1.5 text-right font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                                                                <td className={`pt-1.5 text-right font-semibold text-amber-700 dark:text-amber-400 ${NUM}`}>
                                                                                     {bs(c.monto_devuelto)}
                                                                                 </td>
                                                                             </tr>
@@ -323,7 +444,7 @@ export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: Co
                                                         )}
 
                                                         {nEvidencia > 0 && (
-                                                            <Bloque titulo="Evidencia" className="md:col-span-2">
+                                                            <Bloque titulo="Evidencia" className="md:col-span-2" acento="indigo">
                                                                 <div className="flex flex-wrap gap-4">
                                                                     {fotos.length > 0 && (
                                                                         <div className="min-w-0 flex-1">
@@ -336,7 +457,9 @@ export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: Co
                                                                                         key={idx}
                                                                                         src={foto}
                                                                                         alt={`Foto ${idx + 1}`}
-                                                                                        onClick={() => setImagenSeleccionada({ imagenes: fotos, indice: idx })}
+                                                                                        onClick={() =>
+                                                                                            setImagenSeleccionada({ imagenes: fotos, indice: idx })
+                                                                                        }
                                                                                     />
                                                                                 ))}
                                                                             </div>
@@ -344,23 +467,37 @@ export default function ConfirmacionesEntregaSection({ confirmaciones = [] }: Co
                                                                     )}
                                                                     {c.firma_digital_url && (
                                                                         <div>
-                                                                            <p className="mb-1.5 text-[12px] text-slate-500 dark:text-slate-400">Firma</p>
+                                                                            <p className="mb-1.5 text-[12px] text-slate-500 dark:text-slate-400">
+                                                                                Firma
+                                                                            </p>
                                                                             <Miniatura
                                                                                 src={c.firma_digital_url}
                                                                                 alt="Firma digital"
                                                                                 className="h-24 w-40"
-                                                                                onClick={() => setImagenSeleccionada({ imagenes: [c.firma_digital_url as string], indice: 0 })}
+                                                                                onClick={() =>
+                                                                                    setImagenSeleccionada({
+                                                                                        imagenes: [c.firma_digital_url as string],
+                                                                                        indice: 0,
+                                                                                    })
+                                                                                }
                                                                             />
                                                                         </div>
                                                                     )}
                                                                     {c.foto_comprobante && (
                                                                         <div>
-                                                                            <p className="mb-1.5 text-[12px] text-slate-500 dark:text-slate-400">Comprobante de pago</p>
+                                                                            <p className="mb-1.5 text-[12px] text-slate-500 dark:text-slate-400">
+                                                                                Comprobante de pago
+                                                                            </p>
                                                                             <Miniatura
                                                                                 src={c.foto_comprobante}
                                                                                 alt="Comprobante"
                                                                                 className="h-24 w-40"
-                                                                                onClick={() => setImagenSeleccionada({ imagenes: [c.foto_comprobante as string], indice: 0 })}
+                                                                                onClick={() =>
+                                                                                    setImagenSeleccionada({
+                                                                                        imagenes: [c.foto_comprobante as string],
+                                                                                        indice: 0,
+                                                                                    })
+                                                                                }
                                                                             />
                                                                         </div>
                                                                     )}

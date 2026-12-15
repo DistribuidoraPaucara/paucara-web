@@ -1,13 +1,11 @@
-import React from 'react';
-import { useForm } from '@inertiajs/react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/presentation/components/ui/dialog';
+import type { Proveedor } from '@/domain/entities/proveedores';
+import { NotificationService } from '@/infrastructure/services/notification.service';
 import { Button } from '@/presentation/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
 import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
-import { Textarea } from '@/presentation/components/ui/textarea';
-import { Checkbox } from '@/presentation/components/ui/checkbox';
-import { NotificationService } from '@/infrastructure/services/notification.service';
-import type { ProveedorFormData, Proveedor } from '@/domain/entities/proveedores';
+import { Loader2, Truck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface ModalCrearProveedorProps {
     isOpen: boolean;
@@ -16,271 +14,205 @@ interface ModalCrearProveedorProps {
     searchQuery?: string; // Para pre-llenar campos basado en la búsqueda
 }
 
-export default function ModalCrearProveedor({
-    isOpen,
-    onClose,
-    onProveedorCreated,
-    searchQuery = ''
-}: ModalCrearProveedorProps) {
-    const { data, setData, processing, errors, reset } = useForm<ProveedorFormData>({
-        nombre: '',
-        razon_social: '',
-        nit: null,
-        telefono: null,
-        email: null,
-        direccion: null,
-        contacto: null,
-        foto_perfil: null,
-        ci_anverso: null,
-        ci_reverso: null,
-        activo: true,
-    });
+/** Solo los datos que se necesitan al crear un proveedor desde una compra */
+interface DatosProveedor {
+    nombre: string;
+    razon_social: string;
+    nit: string;
+    telefono: string;
+}
 
-    // Estado local para manejar la carga durante el envío
-    // const [isSubmitting, setIsSubmitting] = useState(false);
+const VACIO: DatosProveedor = { nombre: '', razon_social: '', nit: '', telefono: '' };
 
-    // Pre-llenar campos basado en la búsqueda
-    React.useEffect(() => {
-        if (searchQuery && isOpen) {
-            // Intentar identificar el tipo de dato basado en el patrón
-            const query = searchQuery.trim();
+export default function ModalCrearProveedor({ isOpen, onClose, onProveedorCreated, searchQuery = '' }: ModalCrearProveedorProps) {
+    const [data, setDatos] = useState<DatosProveedor>(VACIO);
+    const [errors, setErrors] = useState<Partial<Record<keyof DatosProveedor, string>>>({});
+    const [guardando, setGuardando] = useState(false);
+    // La razón social copia el nombre hasta que el usuario la escribe a mano
+    const razonManual = useRef(false);
 
-            // Si parece un email
-            if (query.includes('@') && query.includes('.')) {
-                setData('email', query);
-            }
-            // Si parece un teléfono (solo números, con posibles espacios/guiones)
-            else if (/^[\d\s\-+()]+$/.test(query)) {
-                setData('telefono', query.replace(/\s+/g, ''));
-            }
-            // Si parece un NIT/CI (números con posibles guiones)
-            else if (/^[\d\-.]+$/.test(query)) {
-                setData('nit', query);
-            }
-            // De lo contrario, asumir que es el nombre
-            else {
-                setData('nombre', query);
-                setData('razon_social', query);
-            }
-        }
-    }, [searchQuery, isOpen, setData]);
-
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-
-        if (!data.nombre.trim()) {
-            NotificationService.error('El nombre del proveedor es obligatorio');
-            return;
-        }
-
-        // Usar fetch directamente para evitar problemas con Inertia.js
-        const submitData = async () => {
-            try {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-
-                const response = await fetch('/proveedores', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken || '',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        ...data,
-                        modal: true, // Indicar que viene de un modal
-                    }),
-                });
-
-                const result = await response.json();
-                console.log('Respuesta del servidor:', result);
-
-                if (result.success && result.data.proveedor) {
-                    // Mostrar mensaje de éxito con detalles del proveedor
-                    const proveedorCreado = result.data.proveedor;
-                    const mensajeExito = `✅ Proveedor "${proveedorCreado.nombre}" creado exitosamente${proveedorCreado.nit ? ` (NIT: ${proveedorCreado.nit})` : ''}`;
-                    NotificationService.success(mensajeExito);
-
-                    // Limpiar el formulario
-                    reset();
-
-                    // Cerrar modal
-                    onClose();
-
-                    // Notificar al componente padre con el proveedor creado
-                    onProveedorCreated(proveedorCreado);
-                } else {
-                    // Mostrar errores
-                    const errorMessage = result.message || 'Error al crear el proveedor';
-                    NotificationService.error(errorMessage);
-                }
-            } catch (error) {
-                console.error('Error en la petición:', error);
-                NotificationService.error('Error al crear el proveedor. Intente nuevamente.');
-            }
-        };
-
-        submitData();
+    const setData = (campo: keyof DatosProveedor, valor: string) => {
+        setDatos((prev) => ({ ...prev, [campo]: valor }));
+        if (errors[campo]) setErrors((prev) => ({ ...prev, [campo]: undefined }));
     };
 
-    const handleActivoChange = (checked: boolean | "indeterminate") => {
-        const isChecked = checked === true;
-        setData((prevData) => ({ ...prevData, activo: isChecked }));
-    };
+    // Pre-llenar a partir de lo que se buscó: números → teléfono o NIT, texto → nombre
+    useEffect(() => {
+        if (!isOpen) return;
+        const q = searchQuery.trim();
+        if (!q) return;
+        if (/^[\d\s\-+()]+$/.test(q) && q.replace(/\D/g, '').length >= 7 && q.replace(/\D/g, '').length <= 8) {
+            setDatos({ ...VACIO, telefono: q.replace(/\s+/g, '') });
+        } else if (/^[\d\-.]+$/.test(q)) {
+            setDatos({ ...VACIO, nit: q });
+        } else {
+            setDatos({ ...VACIO, nombre: q, razon_social: q });
+        }
+    }, [searchQuery, isOpen]);
 
-    const handleClose = () => {
-        reset();
+    const cerrar = () => {
+        setDatos(VACIO);
+        setErrors({});
+        razonManual.current = false;
         onClose();
     };
 
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        e.stopPropagation(); // no propagar al formulario de la compra (los portales burbujean en React)
+        if (guardando) return;
+        if (!data.nombre.trim()) {
+            setErrors({ nombre: 'El nombre es obligatorio' });
+            return;
+        }
+
+        setGuardando(true);
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            const response = await fetch('/proveedores', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken || '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify({
+                    nombre: data.nombre.trim(),
+                    razon_social: data.razon_social.trim() || data.nombre.trim(),
+                    nit: data.nit.trim() || null,
+                    telefono: data.telefono.trim() || null,
+                    activo: true,
+                    modal: true,
+                }),
+            });
+            const result = await response.json();
+
+            if (response.status === 422 && result.errors) {
+                const errs: Partial<Record<keyof DatosProveedor, string>> = {};
+                for (const [campo, mensajes] of Object.entries(result.errors as Record<string, string[]>)) {
+                    if (campo in VACIO) errs[campo as keyof DatosProveedor] = mensajes[0];
+                }
+                setErrors(errs);
+                return;
+            }
+
+            if (result.success && result.data?.proveedor) {
+                const proveedor = result.data.proveedor as Proveedor;
+                NotificationService.success(`Proveedor "${proveedor.nombre}" creado${proveedor.nit ? ` (NIT: ${proveedor.nit})` : ''}`);
+                setDatos(VACIO);
+                setErrors({});
+                razonManual.current = false;
+                onClose();
+                onProveedorCreated(proveedor);
+            } else {
+                NotificationService.error(result.message || 'Error al crear el proveedor');
+            }
+        } catch (error) {
+            console.error('Error al crear proveedor:', error);
+            NotificationService.error('Error al crear el proveedor. Intente nuevamente.');
+        } finally {
+            setGuardando(false);
+        }
+    };
+
+    const INPUT_FOCO = 'focus-visible:border-blue-500 focus-visible:ring-blue-500/20 dark:focus-visible:border-blue-400';
+    const campo = (id: keyof DatosProveedor, etiqueta: React.ReactNode, props: React.ComponentProps<typeof Input>) => (
+        <div>
+            <Label htmlFor={`prov_${id}`} className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                {etiqueta}
+            </Label>
+            <Input
+                id={`prov_${id}`}
+                {...props}
+                className={`${INPUT_FOCO} ${props.className ?? ''} ${errors[id] ? 'border-rose-500' : ''}`}
+                aria-invalid={!!errors[id]}
+            />
+            {errors[id] && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors[id]}</p>}
+        </div>
+    );
+
     return (
-        <Dialog open={isOpen} onOpenChange={handleClose}>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <Dialog open={isOpen} onOpenChange={(abierto) => !abierto && !guardando && cerrar()}>
+            <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle className="flex items-center space-x-2">
-                        <span>➕</span>
-                        <span>Crear Nuevo Proveedor</span>
+                    <DialogTitle className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white dark:bg-blue-500">
+                            <Truck className="h-5 w-5" />
+                        </span>
+                        <span>
+                            <span className="block text-[11px] font-semibold tracking-wider text-blue-600 uppercase dark:text-blue-400">
+                                Proveedores
+                            </span>
+                            <span className="block text-base font-semibold text-slate-900 dark:text-white">Nuevo proveedor</span>
+                        </span>
                     </DialogTitle>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Complete la información del proveedor. Los campos marcados con * son obligatorios.
-                    </p>
+                    <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                        Solo el nombre es obligatorio. Podrás completar el resto después.
+                    </DialogDescription>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="space-y-6">
-                    {/* Información básica */}
-                    <div className="space-y-4">
-                        <h3 className="text-lg font-medium text-gray-900 dark:text-white border-b pb-2">
-                            Información Básica
-                        </h3>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <Label htmlFor="nombre">
-                                    Nombre *
-                                </Label>
-                                <Input
-                                    id="nombre"
-                                    value={data.nombre}
-                                    onChange={(e) => setData('nombre', e.target.value)}
-                                    placeholder="Nombre del proveedor"
-                                    className={errors.nombre ? 'border-red-500' : ''}
-                                />
-                                {errors.nombre && (
-                                    <p className="text-sm text-red-600 mt-1">{errors.nombre}</p>
-                                )}
-                            </div>
-
-                            <div>
-                                <Label htmlFor="razon_social">
-                                    Razón Social
-                                </Label>
-                                <Input
-                                    id="razon_social"
-                                    value={data.razon_social || ''}
-                                    onChange={(e) => setData('razon_social', e.target.value)}
-                                    placeholder="Razón social (opcional)"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <Label htmlFor="nit">
-                                    NIT / CI
-                                </Label>
-                                <Input
-                                    id="nit"
-                                    value={data.nit || ''}
-                                    onChange={(e) => setData('nit', e.target.value)}
-                                    placeholder="Número de identificación"
-                                />
-                            </div>
-
-                            <div>
-                                <Label htmlFor="telefono">
-                                    Teléfono
-                                </Label>
-                                <Input
-                                    id="telefono"
-                                    value={data.telefono || ''}
-                                    onChange={(e) => setData('telefono', e.target.value)}
-                                    placeholder="Número de teléfono"
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <Label htmlFor="email">
-                                Email
-                            </Label>
-                            <Input
-                                id="email"
-                                type="email"
-                                value={data.email || ''}
-                                onChange={(e) => setData('email', e.target.value)}
-                                placeholder="correo@ejemplo.com"
-                            />
-                        </div>
+                <form onSubmit={handleSubmit} className="space-y-5">
+                    <div className="grid grid-cols-1 gap-4 border-t-2 border-blue-500 pt-4 sm:grid-cols-2">
+                        {campo(
+                            'nombre',
+                            <>
+                                Nombre <span className="text-rose-500">*</span>
+                            </>,
+                            {
+                                type: 'text',
+                                value: data.nombre,
+                                autoFocus: true,
+                                required: true,
+                                placeholder: 'Nombre del proveedor',
+                                onChange: (e) => {
+                                    const valor = e.target.value;
+                                    setDatos((prev) => ({ ...prev, nombre: valor, razon_social: razonManual.current ? prev.razon_social : valor }));
+                                    if (errors.nombre) setErrors((prev) => ({ ...prev, nombre: undefined }));
+                                },
+                            },
+                        )}
+                        {campo('razon_social', 'Razón social', {
+                            type: 'text',
+                            value: data.razon_social,
+                            placeholder: 'Igual al nombre si se deja así',
+                            onChange: (e) => {
+                                razonManual.current = true;
+                                setData('razon_social', e.target.value);
+                            },
+                        })}
+                        {campo('nit', 'NIT / CI', {
+                            type: 'text',
+                            value: data.nit,
+                            className: 'font-mono',
+                            placeholder: 'Número de identificación',
+                            onChange: (e) => setData('nit', e.target.value),
+                        })}
+                        {campo('telefono', 'Teléfono', {
+                            type: 'tel',
+                            value: data.telefono,
+                            placeholder: 'Número de teléfono',
+                            onChange: (e) => setData('telefono', e.target.value),
+                        })}
                     </div>
 
-                    {/* Información adicional */}
-                    <div className="space-y-4">
-                        <h3 className="text-lg font-medium text-gray-900 dark:text-white border-b pb-2">
-                            Información Adicional
-                        </h3>
-
-                        <div>
-                            <Label htmlFor="contacto">
-                                Persona de Contacto
-                            </Label>
-                            <Input
-                                id="contacto"
-                                value={data.contacto || ''}
-                                onChange={(e) => setData('contacto', e.target.value)}
-                                placeholder="Nombre de la persona de contacto"
-                            />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="direccion">
-                                Dirección
-                            </Label>
-                            <Textarea
-                                id="direccion"
-                                value={data.direccion || ''}
-                                onChange={(e) => setData('direccion', e.target.value)}
-                                placeholder="Dirección completa del proveedor"
-                                rows={3}
-                            />
-                        </div>
-
-                        <div className="flex items-center space-x-2">
-                            <Checkbox
-                                id="activo"
-                                checked={data.activo ?? true}
-                                onCheckedChange={handleActivoChange}
-                            />
-                            <Label htmlFor="activo" className="text-sm">
-                                Proveedor activo
-                            </Label>
-                        </div>
-                    </div>
-
-                    <DialogFooter className="flex justify-end space-x-3 pt-6 border-t">
+                    <DialogFooter className="gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
                         <Button
                             type="button"
                             variant="outline"
-                            onClick={handleClose}
-                            disabled={processing}
+                            onClick={cerrar}
+                            disabled={guardando}
+                            className="hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                         >
                             Cancelar
                         </Button>
                         <Button
                             type="submit"
-                            disabled={processing || !data.nombre.trim()}
-                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                            disabled={guardando || !data.nombre.trim()}
+                            className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400"
                         >
-                            {processing ? 'Creando...' : 'Crear Proveedor'}
+                            {guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Truck className="h-4 w-4" />}
+                            {guardando ? 'Creando…' : 'Crear proveedor'}
                         </Button>
                     </DialogFooter>
                 </form>

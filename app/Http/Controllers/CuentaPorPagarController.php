@@ -100,6 +100,84 @@ class CuentaPorPagarController extends Controller
         return back()->with('success', 'Estado actualizado correctamente.');
     }
 
+    /**
+     * Registra varios pagos (efectivo + transferencia/QR) de una cuenta por pagar
+     * en una sola transacción. Usado por RegistrarPagoModal (tipo="compras").
+     */
+    public function registrarPagos(Request $request, CuentaPorPagar $cuentaPorPagar): JsonResponse
+    {
+        $validated = $request->validate([
+            'pagos'                        => 'required|array|min:1',
+            'pagos.*.tipo_pago_id'         => 'required|integer|exists:tipos_pago,id',
+            'pagos.*.monto'                => 'required|numeric|min:0.01',
+            'pagos.*.fecha_pago'           => 'required|date',
+            'pagos.*.numero_recibo'        => 'nullable|string',
+            'pagos.*.numero_transferencia' => 'nullable|string',
+            'pagos.*.numero_cheque'        => 'nullable|string',
+            'pagos.*.observaciones'        => 'nullable|string',
+        ]);
+
+        $montoTotal = round(array_sum(array_map(fn ($p) => (float) $p['monto'], $validated['pagos'])), 2);
+
+        if ($montoTotal > round((float) $cuentaPorPagar->saldo_pendiente, 2) + 0.001) {
+            return response()->json([
+                'message' => 'El monto total (' . number_format($montoTotal, 2) . ') excede el saldo pendiente (' . number_format((float) $cuentaPorPagar->saldo_pendiente, 2) . ').',
+            ], 422);
+        }
+
+        try {
+            $pagos = DB::transaction(function () use ($validated, $cuentaPorPagar, $montoTotal) {
+                $cuenta = CuentaPorPagar::whereKey($cuentaPorPagar->id)->lockForUpdate()->firstOrFail();
+                $creados = [];
+
+                foreach ($validated['pagos'] as $dato) {
+                    $creados[] = Pago::create([
+                        'numero_pago'          => Pago::generarNumeroPago(),
+                        'cuenta_por_pagar_id'  => $cuenta->id,
+                        'monto'                => $dato['monto'],
+                        'tipo_pago_id'         => $dato['tipo_pago_id'],
+                        'fecha'                => now(),
+                        'fecha_pago'           => $dato['fecha_pago'],
+                        'numero_recibo'        => $dato['numero_recibo'] ?? null,
+                        'numero_transferencia' => $dato['numero_transferencia'] ?? null,
+                        'numero_cheque'        => $dato['numero_cheque'] ?? null,
+                        'observaciones'        => $dato['observaciones'] ?? null,
+                        'usuario_id'           => Auth::id(),
+                        'estado'               => 'REGISTRADO',
+                    ]);
+                }
+
+                $nuevoSaldo = round((float) $cuenta->saldo_pendiente - $montoTotal, 2);
+                $cuenta->update([
+                    'saldo_pendiente' => max(0, $nuevoSaldo),
+                    'estado'          => $nuevoSaldo <= 0 ? 'PAGADO' : 'PARCIAL',
+                ]);
+
+                return $creados;
+            });
+
+            Log::info('✅ [PAGOS CUENTAS POR PAGAR] Pagos registrados', [
+                'cuenta_id'  => $cuentaPorPagar->id,
+                'cantidad'   => count($pagos),
+                'monto'      => $montoTotal,
+                'usuario_id' => Auth::id(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Pagos registrados exitosamente',
+                'data'    => [
+                    'pagos'  => $pagos,
+                    'cuenta' => $cuentaPorPagar->fresh(),
+                ],
+            ]);
+        } catch (\Exception $e) {
+            Log::error('❌ [PAGOS CUENTAS POR PAGAR] Error', ['cuenta_id' => $cuentaPorPagar->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Error al registrar los pagos: ' . $e->getMessage()], 500);
+        }
+    }
+
     public function registrarPago(Request $request, CuentaPorPagar $cuentaPorPagar): JsonResponse
     {
         try {

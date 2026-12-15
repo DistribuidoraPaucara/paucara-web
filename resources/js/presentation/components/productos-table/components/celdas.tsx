@@ -117,7 +117,7 @@ export function CeldaProducto({
     const enlaceProps = { href: enlace, target: '_blank', rel: 'noopener noreferrer' } as const;
 
     return (
-        <td className={`${className} min-w-[240px]`}>
+        <td className={`${className} min-w-[200px]`}>
             <div className="flex items-center gap-2.5">
                 <MiniaturaProducto url={p?.imagen} nombre={p?.nombre} />
                 <div className="min-w-0">
@@ -199,26 +199,36 @@ interface CeldaStockProps {
 
 export function CeldaStock({ detalle, className, modo, oculto = false, children }: CeldaStockProps) {
     const s = stockDeLinea(detalle);
-    const tono =
+    const pedido = Number(detalle.cantidad || 0);
+    // Semáforo. Compras: solo el stock. Ventas: lo pedido frente a lo disponible
+    // (rojo = no alcanza, ámbar = queda poco: menos de lo pedido tras esta venta, verde = sobra).
+    const nivel: 'rojo' | 'ambar' | 'verde' =
         modo === 'compra'
             ? s.disponible <= 0
-                ? 'bg-rose-500'
+                ? 'rojo'
                 : s.disponible < 5
-                  ? 'bg-amber-500'
-                  : 'bg-emerald-500'
+                  ? 'ambar'
+                  : 'verde'
             : s.faltante > 0
-              ? 'bg-rose-500'
-              : s.sobrante < 5
-                ? 'bg-amber-500'
-                : 'bg-emerald-500';
+              ? 'rojo'
+              : s.sobrante < Math.max(pedido, 1)
+                ? 'ambar'
+                : 'verde';
+    const tono = { rojo: 'bg-rose-500', ambar: 'bg-amber-500', verde: 'bg-emerald-500' }[nivel];
+    const tonoNumero = {
+        rojo: 'text-rose-600 dark:text-rose-400',
+        ambar: 'text-amber-600 dark:text-amber-400',
+        verde: 'text-slate-900 dark:text-slate-100',
+    }[nivel];
+    const ayuda = modo === 'venta' && nivel === 'ambar' ? ' · Queda poco stock tras esta venta' : '';
 
     return (
         <td className={`${className} whitespace-nowrap`}>
             {!oculto && (
-                <div title={`Disponible: ${s.disponible} · Reservado: ${s.reservado} · Total: ${s.total}`}>
+                <div title={`Disponible: ${s.disponible} · Reservado: ${s.reservado} · Total: ${s.total}${ayuda}`}>
                     <div className="flex items-center gap-1.5">
                         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tono}`} />
-                        <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">{s.disponible}</span>
+                        <span className={`font-medium tabular-nums ${tonoNumero}`}>{s.disponible}</span>
                     </div>
                     {modo === 'compra' ? (
                         <div className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">

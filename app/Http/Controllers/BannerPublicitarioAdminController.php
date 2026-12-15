@@ -3,7 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\BannerPublicitario;
+use App\Models\Cliente;
+use App\Models\User;
+use App\Services\Firebase\FirebaseNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Carbon\Carbon;
@@ -77,6 +81,9 @@ class BannerPublicitarioAdminController extends Controller
                 'orden' => $banner->orden,
                 'estado_vigencia' => $banner->estadoVigencia,
                 'esta_vigente' => $banner->estaVigente,
+                'producto_id' => $banner->producto_id,
+                'tipo_precio_id' => $banner->tipo_precio_id,
+                'promocion' => $banner->datosPromocion(),
                 'created_at' => $banner->created_at,
                 'updated_at' => $banner->updated_at,
             ];
@@ -114,6 +121,8 @@ class BannerPublicitarioAdminController extends Controller
             'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
             'activo' => 'nullable|boolean',
             'orden' => 'nullable|integer|min:0',
+            'producto_id' => 'nullable|integer|exists:productos,id',
+            'tipo_precio_id' => 'nullable|integer|exists:tipos_precio,id',
         ]);
 
         try {
@@ -135,7 +144,11 @@ class BannerPublicitarioAdminController extends Controller
                 'fecha_fin' => $validated['fecha_fin'] ?? null,
                 'activo' => $validated['activo'] ?? true,
                 'orden' => $validated['orden'] ?? 0,
+                'producto_id' => $validated['producto_id'] ?? null,
+                'tipo_precio_id' => ! empty($validated['producto_id']) ? ($validated['tipo_precio_id'] ?? null) : null,
             ]);
+
+            $this->notificarClientes($banner);
 
             return response()->json([
                 'success' => true,
@@ -173,7 +186,13 @@ class BannerPublicitarioAdminController extends Controller
             'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
             'activo' => 'nullable|boolean',
             'orden' => 'nullable|integer|min:0',
+            'producto_id' => 'nullable|integer|exists:productos,id',
+            'tipo_precio_id' => 'nullable|integer|exists:tipos_precio,id',
         ]);
+
+        // Vacío = sin producto vinculado
+        $validated['producto_id'] = $validated['producto_id'] ?? null;
+        $validated['tipo_precio_id'] = $validated['producto_id'] ? ($validated['tipo_precio_id'] ?? null) : null;
 
         try {
             // Si hay imagen nueva, eliminar la anterior
@@ -223,6 +242,11 @@ class BannerPublicitarioAdminController extends Controller
     {
         try {
             $banner->update(['activo' => !$banner->activo]);
+
+            // Al activarlo, los clientes se enteran igual que al crearlo
+            if ($banner->activo) {
+                $this->notificarClientes($banner);
+            }
 
             return response()->json([
                 'success' => true,
@@ -291,5 +315,52 @@ class BannerPublicitarioAdminController extends Controller
                 'message' => 'Error al eliminar banner: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Envía un push a los clientes cuando hay un banner nuevo visible en la app.
+     *
+     * Solo si está activo y dentro de sus fechas (uno programado a futuro no
+     * avisa hoy). Corre después de enviar la respuesta: un fallo de Firebase
+     * nunca impide guardar el banner.
+     */
+    private function notificarClientes(BannerPublicitario $banner): void
+    {
+        if (! $banner->activo || ! $banner->estaVigente) {
+            return;
+        }
+
+        $bannerId = $banner->id;
+        $titulo = 'Nueva promoción: ' . $banner->titulo;
+        $cuerpo = $banner->descripcion ?: 'Mira la novedad en el inicio de la app.';
+        $imagenUrl = $banner->urlImagen;
+        $productoId = $banner->producto_id;
+
+        dispatch(function () use ($bannerId, $titulo, $cuerpo, $imagenUrl, $productoId) {
+            try {
+                $userIds = User::role('cliente')->pluck('id')
+                    ->merge(Cliente::whereNotNull('user_id')->pluck('user_id'))
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                app(FirebaseNotificationService::class)->enviarAUsuarios(
+                    $userIds,
+                    $titulo,
+                    $cuerpo,
+                    [
+                        'tipo' => 'banner_publicitario',
+                        'banner_id' => $bannerId,
+                        'image_url' => $imagenUrl,
+                    ] + ($productoId ? ['producto_id' => $productoId] : []),
+                    'notificaciones_recurrentes'
+                );
+            } catch (\Throwable $e) {
+                Log::warning('⚠️ No se pudo notificar el banner a los clientes', [
+                    'banner_id' => $bannerId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        })->afterResponse();
     }
 }

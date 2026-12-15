@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import AppLayout from '@/layouts/app-layout';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import type { PrestamoCliente } from '@/domain/entities/prestamos';
 import prestamoClienteService from '@/infrastructure/services/prestamo-cliente.service';
 import { RegistrarDevolucionGenerico } from '@/presentation/components/prestamos/RegistrarDevolucionGenerico';
@@ -23,34 +23,6 @@ export default function RegistrarDevolucionCliente({ prestamoId }: Props) {
         try {
             const data = await prestamoClienteService.getById(prestamoId);
 
-            // 🔍 DEBUG: Ver completo lo que retorna el endpoint
-            console.group('📊 RESPUESTA DEL ENDPOINT GET /api/prestamos-cliente/{id}');
-            console.log('✅ Préstamo:', {
-                id: data.id,
-                estado: data.estado,
-                cliente: data.cliente?.nombre,
-            });
-
-            console.log('🔄 Devoluciones a nivel PRÉSTAMO:', data.devoluciones?.map((dev: any) => ({
-                id: dev.id,
-                estado: dev.estado,
-                fecha_devolucion: dev.fecha_devolucion,
-            })));
-
-            console.log('📦 Detalles con devolucionDetalles:', data.detalles?.map((d: any) => ({
-                id: d.id,
-                prestable: d.prestable?.nombre,
-                cantidad_prestada: d.cantidad_prestada,
-                devolucionDetalles_completo: d.devolucionDetalles,
-                devolucionDetalles_resumido: d.devolucionDetalles?.map((dev: any) => ({
-                    id: dev.id,
-                    estado: dev.estado,
-                    cantidad_devuelta: dev.cantidad_devuelta,
-                    cantidad_dañada_total: dev.cantidad_dañada_total,
-                })),
-            })));
-            console.groupEnd();
-
             setPrestamo(data);
         } catch (err: any) {
             const msg = err.message || 'Error cargando préstamo';
@@ -67,8 +39,9 @@ export default function RegistrarDevolucionCliente({ prestamoId }: Props) {
     if (loading) {
         return (
             <AppLayout>
-                <div className="p-6 text-center">
-                    <p className="text-gray-600 dark:text-gray-400">Cargando información...</p>
+                <div className="flex flex-1 items-center justify-center gap-2 bg-slate-50/60 p-10 text-sm text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Cargando préstamo…
                 </div>
             </AppLayout>
         );
@@ -77,9 +50,9 @@ export default function RegistrarDevolucionCliente({ prestamoId }: Props) {
     if (!prestamo && error) {
         return (
             <AppLayout>
-                <div className="p-6">
-                    <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 px-4 py-3 rounded-lg flex items-center gap-3">
-                        <AlertCircle className="w-5 h-5" />
+                <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
+                    <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
                         <span>{error}</span>
                     </div>
                 </div>
@@ -93,7 +66,7 @@ export default function RegistrarDevolucionCliente({ prestamoId }: Props) {
             tipoDevolucion="cliente"
             prestamoId={prestamoId}
             rutaRetorno="/prestamos/clientes"
-            titulo="Registrar Devolución - Cliente"
+            titulo="Registrar devolución - Cliente"
             registrarDevolucionFn={registrarDevolucionFn}
         />
     );

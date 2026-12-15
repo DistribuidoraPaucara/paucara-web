@@ -195,7 +195,8 @@ class PagoVentaService
                 'observaciones' => "Vuelto/Cambio por venta #{$venta->numero}",
                 'numero_documento' => $venta->numero,
                 'tipo_operacion_id' => $tipoOperacionVuelto->id,
-                'tipo_pago_id' => null,  // El vuelto no tiene tipo de pago específico
+                // ✅ CORREGIDO (2026-12-12): el cambio siempre sale del cajón → EFECTIVO
+                'tipo_pago_id' => \App\Models\TipoPago::where('codigo', 'EFECTIVO')->value('id'),
                 'venta_id' => $venta->id,
             ]);
 

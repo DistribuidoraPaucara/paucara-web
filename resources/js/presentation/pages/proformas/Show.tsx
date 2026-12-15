@@ -1,8 +1,8 @@
 import { useAuth } from '@/application/hooks/use-auth';
-import ResumenCreditoProforma from '@/presentation/components/proformas/ResumenCreditoProforma';
-import { ProformaEstadoBadge } from '@/presentation/components/proforma/ProformaEstadoBadge';
 import AppLayout from '@/layouts/app-layout';
 import ProductosTable, { DetalleProducto } from '@/presentation/components/ProductosTable'; // ✅ NUEVO: Componente centralizado
+import { ProformaEstadoBadge } from '@/presentation/components/proforma/ProformaEstadoBadge';
+import ResumenCreditoProforma from '@/presentation/components/proformas/ResumenCreditoProforma';
 import { Button } from '@/presentation/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
 import { Head } from '@inertiajs/react';
@@ -10,6 +10,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/presentation/components/ui/dropdown-menu';
 import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
 import { Textarea } from '@/presentation/components/ui/textarea';
@@ -22,25 +29,19 @@ import {
     MapPin,
     MessageCircle,
     MoreHorizontal,
-    Package,
     Pencil,
     Printer,
     RefreshCw,
     Save,
     Search,
     ShoppingCart,
+    Store,
+    Truck,
     User,
     Wallet,
     X,
     XCircle,
 } from 'lucide-react';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/presentation/components/ui/dropdown-menu';
 
 // DOMAIN LAYER: Importar tipos desde domain
 import type { Producto } from '@/domain/entities/productos';
@@ -1595,9 +1596,9 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
     };
 
     /* ---------- Presentación ---------- */
-    const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+    const EYEBROW = 'text-[11px] font-medium tracking-wider text-blue-600 uppercase dark:text-blue-400';
     const BTN =
-        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/30 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
     const fmtBs = (v: number) => Number(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const tipoEntrega = (proforma as unknown as { tipo_entrega?: string }).tipo_entrega;
     const nitCliente = (proforma.cliente as unknown as { nit?: string | null }).nit;
@@ -1607,6 +1608,34 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
         CONTRA_ENTREGA: 'Contra entrega',
         MEDIO_MEDIO: '50% / 50%',
     };
+    // Acento visual por estado (borde superior de la cabecera)
+    const ACENTO_ESTADO: Record<string, string> = {
+        BORRADOR: 'border-t-slate-300 dark:border-t-slate-600',
+        PENDIENTE: 'border-t-amber-400 dark:border-t-amber-500',
+        APROBADA: 'border-t-emerald-500 dark:border-t-emerald-500',
+        RECHAZADA: 'border-t-rose-500 dark:border-t-rose-500',
+        CONVERTIDA: 'border-t-sky-500 dark:border-t-sky-500',
+        VENCIDA: 'border-t-orange-500 dark:border-t-orange-500',
+    };
+    const acentoEstado = ACENTO_ESTADO[proforma.estado] ?? 'border-t-slate-300 dark:border-t-slate-600';
+    // Tarjeta del total con el mismo color que el estado (borde superior)
+    const TOTAL_ESTADO: Record<string, { caja: string; etiqueta: string }> = {
+        BORRADOR: { caja: 'bg-slate-50 ring-slate-200 dark:bg-slate-800/60 dark:ring-slate-700', etiqueta: 'text-slate-500 dark:text-slate-400' },
+        PENDIENTE: { caja: 'bg-amber-50 ring-amber-200 dark:bg-amber-500/10 dark:ring-amber-500/30', etiqueta: 'text-amber-700 dark:text-amber-300' },
+        APROBADA: { caja: 'bg-emerald-50 ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-500/30', etiqueta: 'text-emerald-700 dark:text-emerald-300' },
+        RECHAZADA: { caja: 'bg-rose-50 ring-rose-200 dark:bg-rose-500/10 dark:ring-rose-500/30', etiqueta: 'text-rose-700 dark:text-rose-300' },
+        CONVERTIDA: { caja: 'bg-sky-50 ring-sky-200 dark:bg-sky-500/10 dark:ring-sky-500/30', etiqueta: 'text-sky-700 dark:text-sky-300' },
+        VENCIDA: { caja: 'bg-orange-50 ring-orange-200 dark:bg-orange-500/10 dark:ring-orange-500/30', etiqueta: 'text-orange-700 dark:text-orange-300' },
+    };
+    const totalEstado = TOTAL_ESTADO[proforma.estado] ?? TOTAL_ESTADO.BORRADOR;
+    // Semáforo (igual que en Pedidos): rojo = atrasado, ámbar = hoy, cielo = próximo, gris = resto o ya cerrada
+    const TONO_PILL = {
+        rojo: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30',
+        ambar: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30',
+        cielo: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/30',
+        gris: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600/40',
+    };
+
     const vencimiento = (() => {
         if (!proforma.fecha_vencimiento) return null;
         const [anio, mes, dia] = proforma.fecha_vencimiento.split('T')[0].split('-').map(Number);
@@ -1628,9 +1657,60 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                   : dias <= 3
                     ? 'text-amber-600 dark:text-amber-400'
                     : 'text-slate-900 dark:text-slate-100',
+            tono: cerrada ? TONO_PILL.gris : dias < 0 ? TONO_PILL.rojo : dias <= 3 ? TONO_PILL.ambar : TONO_PILL.gris,
             fecha: `${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${anio}`,
         };
     })();
+    const entregaRelativa = (() => {
+        if (!proforma.fecha_entrega_solicitada) return null;
+        const [anio, mes, dia] = proforma.fecha_entrega_solicitada.split('T')[0].split('-').map(Number);
+        const hoy = new Date();
+        const dias = Math.round(
+            (new Date(anio, mes - 1, dia).getTime() - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()) / 86400000,
+        );
+        const cerrada = ['CONVERTIDA', 'RECHAZADA'].includes(proforma.estado);
+        const texto = dias === 0 ? 'Hoy' : dias === 1 ? 'Mañana' : dias === -1 ? 'Ayer' : dias < 0 ? `Atrasada ${-dias} d` : `En ${dias} d`;
+        const tono = cerrada
+            ? TONO_PILL.gris
+            : dias < 0
+              ? TONO_PILL.rojo
+              : dias === 0
+                ? TONO_PILL.ambar
+                : dias === 1
+                  ? TONO_PILL.cielo
+                  : TONO_PILL.gris;
+        return { texto, tono };
+    })();
+    // Etiqueta de la política de pago por significado:
+    // ámbar = se cobra al entregar, verde = pagado antes, violeta = crédito
+    const TONO_PAGO: Record<string, { pill: string; punto: string }> = {
+        CONTRA_ENTREGA: {
+            pill: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30',
+            punto: 'bg-amber-500',
+        },
+        MEDIO_MEDIO: {
+            pill: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30',
+            punto: 'bg-amber-500',
+        },
+        ANTICIPADO_100: {
+            pill: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30',
+            punto: 'bg-emerald-500',
+        },
+        CREDITO: {
+            pill: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30',
+            punto: 'bg-violet-500',
+        },
+    };
+    const TONO_PAGO_DEFECTO = {
+        pill: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+        punto: 'bg-slate-400',
+    };
+    // Entrega: índigo = delivery, gris = retiro en tienda
+    const TONO_ENTREGA =
+        tipoEntrega === 'DELIVERY'
+            ? 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30'
+            : 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700';
+    const NUM = 'font-mono tabular-nums tracking-tight';
 
     return (
         <AppLayout
@@ -1641,10 +1721,10 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
         >
             <Head title={`Proforma ${proforma.numero || '#' + proforma.id}`} />
 
-            <div className="flex flex-col gap-4 p-4 md:p-6">
+            <div className="flex min-h-full flex-1 flex-col gap-4 [&>*]:shrink-0 bg-gradient-to-b from-slate-50 via-white to-sky-50/70 p-4 md:p-6 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
                 {/* ===== Avisos de reservas ===== */}
                 {reservasExpiradasAlCargar && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 dark:border-rose-900/60 dark:bg-rose-950/30">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-l-4 border-rose-200 border-l-rose-500 bg-rose-50 px-4 py-3 dark:border-rose-900/60 dark:border-l-rose-500 dark:bg-rose-950/30">
                         <div className="flex min-w-0 items-start gap-2.5">
                             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                             <div>
@@ -1656,7 +1736,7 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                             type="button"
                             onClick={() => renovarReservas(() => setReservasExpiradasAlCargar(false))}
                             disabled={isRenovandoReservas}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-rose-600 px-3 text-xs font-medium text-white transition hover:bg-rose-700 disabled:opacity-60"
                         >
                             <RefreshCw className={`h-3.5 w-3.5 ${isRenovandoReservas ? 'animate-spin' : ''}`} />
                             {isRenovandoReservas ? 'Renovando…' : 'Renovar por 7 días'}
@@ -1665,11 +1745,11 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                 )}
 
                 {convertErrorState?.code === 'RESERVAS_EXPIRADAS' && (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/30">
+                    <div className="flex items-start gap-2.5 rounded-xl border border-l-4 border-amber-200 border-l-amber-500 bg-amber-50 px-4 py-3 dark:border-amber-900/60 dark:border-l-amber-500 dark:bg-amber-950/30">
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                         <p className="text-xs text-amber-900 dark:text-amber-200">
-                            <span className="font-semibold">{convertErrorState.reservasExpiradas} reserva(s) expiradas.</span> Renuévalas para poder convertir
-                            esta proforma a venta.
+                            <span className="font-semibold">{convertErrorState.reservasExpiradas} reserva(s) expiradas.</span> Renuévalas para poder
+                            convertir esta proforma a venta.
                         </p>
                     </div>
                 )}
@@ -1684,7 +1764,7 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                     alt={proforma.cliente.nombre}
                                     className="max-h-full max-w-full object-contain"
                                 />
-                                <div className="absolute left-4 right-4 top-4 flex items-center justify-between">
+                                <div className="absolute top-4 right-4 left-4 flex items-center justify-between">
                                     <div className="rounded-lg bg-black/70 px-3 py-2 text-white">
                                         <p className="font-semibold">{proforma.cliente.nombre}</p>
                                         {proforma.cliente.telefono && <p className="text-xs opacity-90">{proforma.cliente.telefono}</p>}
@@ -1703,7 +1783,9 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                 )}
 
                 {/* ===== Encabezado ===== */}
-                <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                <section
+                    className={`overflow-hidden rounded-xl border border-t-4 border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${acentoEstado}`}
+                >
                     <div className="flex flex-wrap items-start justify-between gap-4 p-4">
                         <div className="min-w-0">
                             <p className={EYEBROW}>Proforma</p>
@@ -1716,19 +1798,26 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                 <ProformaEstadoBadge estado={proforma.estado} />
                                 {proforma.politica_pago && (
-                                    <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+                                    <span
+                                        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${(TONO_PAGO[proforma.politica_pago] ?? TONO_PAGO_DEFECTO).pill}`}
+                                        title={
+                                            ['CONTRA_ENTREGA', 'MEDIO_MEDIO'].includes(proforma.politica_pago) ? 'Se cobra al entregar' : undefined
+                                        }
+                                    >
+                                        <span className={`h-1.5 w-1.5 rounded-full ${(TONO_PAGO[proforma.politica_pago] ?? TONO_PAGO_DEFECTO).punto}`} />
                                         {POLITICAS_PAGO[proforma.politica_pago] ?? proforma.politica_pago}
                                     </span>
                                 )}
                                 {tipoEntrega && (
-                                    <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+                                    <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${TONO_ENTREGA}`}>
+                                        {tipoEntrega === 'PICKUP' ? <Store className="h-3 w-3" /> : <Truck className="h-3 w-3" />}
                                         {tipoEntrega === 'DELIVERY' ? 'Delivery' : tipoEntrega === 'PICKUP' ? 'Retiro en tienda' : tipoEntrega}
                                     </span>
                                 )}
                                 {proforma.venta && (
                                     <a
                                         href={`/ventas/${proforma.venta.id}`}
-                                        className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-inset ring-sky-200 transition hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/30"
+                                        className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-sky-200 transition ring-inset hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/30"
                                     >
                                         <ShoppingCart className="h-3 w-3" />
                                         Venta #{proforma.venta.id}
@@ -1739,10 +1828,10 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <div className="mr-2 hidden text-right sm:block">
-                                <p className={EYEBROW}>Total</p>
-                                <p className="text-xl font-semibold tabular-nums tracking-tight text-slate-900 dark:text-slate-100">
-                                    <span className="mr-1 text-xs font-normal text-slate-400">Bs</span>
+                            <div className={`mr-2 hidden rounded-lg px-3 py-2 text-right ring-1 ring-inset sm:block ${totalEstado.caja}`}>
+                                <p className={`text-[11px] font-medium tracking-wider uppercase ${totalEstado.etiqueta}`}>Total</p>
+                                <p className={`text-2xl font-semibold text-slate-900 dark:text-slate-100 ${NUM}`}>
+                                    <span className="mr-1 font-sans text-xs font-normal text-slate-400">Bs</span>
                                     {fmtBs(totales.total)}
                                 </p>
                             </div>
@@ -1779,7 +1868,10 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                     {puedeRechazar && (
                                         <>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuItem onClick={() => setShowRechazarDialog(true)} className="text-rose-600 focus:text-rose-700">
+                                            <DropdownMenuItem
+                                                onClick={() => setShowRechazarDialog(true)}
+                                                className="text-rose-600 focus:text-rose-700"
+                                            >
                                                 <X className="mr-2 h-4 w-4" />
                                                 Rechazar
                                             </DropdownMenuItem>
@@ -1805,7 +1897,7 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                 <button
                                     type="button"
                                     onClick={() => setShowAprobarDialog(true)}
-                                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 dark:from-blue-500 dark:to-indigo-500"
                                 >
                                     <ShoppingCart className="h-3.5 w-3.5" />
                                     Convertir a venta
@@ -1815,13 +1907,13 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                     </div>
 
                     {/* Metadatos (bento 1px) */}
-                    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-b-xl border-t border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 sm:grid-cols-2 lg:grid-cols-5">
+                    <div className="grid grid-cols-1 gap-px overflow-hidden rounded-b-xl border-t border-blue-100 bg-blue-50/40 sm:grid-cols-2 lg:grid-cols-5 dark:border-slate-800 dark:bg-white/[0.02]">
                         {/* Cliente */}
-                        <div className="flex items-center gap-3 bg-white p-3 dark:bg-slate-900 lg:col-span-2">
+                        <div className="flex items-center gap-3 bg-gradient-to-b from-white to-blue-50/40 p-3 lg:col-span-2 dark:from-slate-900 dark:to-slate-900">
                             <button
                                 type="button"
                                 onClick={() => proforma.cliente.foto_perfil && setShowImagenModal(true)}
-                                className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200 transition hover:opacity-80 dark:bg-slate-800 dark:ring-slate-700"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-50 ring-1 ring-blue-200 transition hover:opacity-80 dark:bg-blue-500/15 dark:ring-blue-500/30"
                                 title={proforma.cliente.foto_perfil ? 'Ver foto' : undefined}
                             >
                                 {proforma.cliente.foto_perfil && typeof proforma.cliente.foto_perfil === 'string' && imagenCargada ? (
@@ -1857,29 +1949,41 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                         </div>
 
                         {/* Creada por */}
-                        <div className="bg-white p-3 dark:bg-slate-900">
+                        <div className="bg-gradient-to-b from-white to-blue-50/40 p-3 dark:from-slate-900 dark:to-slate-900">
                             <p className={EYEBROW}>Creada</p>
                             <p className="truncate text-xs font-medium text-slate-900 dark:text-slate-100">{proforma.usuario_creador?.name ?? '—'}</p>
-                            <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-                                {new Date(proforma.created_at).toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            <p className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                                {new Date(proforma.created_at).toLocaleString('es-BO', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                })}
                             </p>
                         </div>
 
                         {/* Preventista */}
-                        <div className="bg-white p-3 dark:bg-slate-900">
+                        <div className="bg-gradient-to-b from-white to-blue-50/40 p-3 dark:from-slate-900 dark:to-slate-900">
                             <p className={EYEBROW}>Preventista</p>
-                            <p className={`truncate text-xs font-medium ${proforma.preventista ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400'}`}>
+                            <p
+                                className={`truncate text-xs font-medium ${proforma.preventista ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400'}`}
+                            >
                                 {proforma.preventista?.nombre ?? 'No asignado'}
                             </p>
                         </div>
 
                         {/* Vencimiento */}
-                        <div className="bg-white p-3 dark:bg-slate-900">
+                        <div className="bg-gradient-to-b from-white to-blue-50/40 p-3 dark:from-slate-900 dark:to-slate-900">
                             <p className={EYEBROW}>Vencimiento</p>
                             {vencimiento ? (
                                 <>
-                                    <p className={`text-xs font-semibold ${vencimiento.clase}`}>{vencimiento.texto}</p>
-                                    <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{vencimiento.fecha}</p>
+                                    <span
+                                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${vencimiento.tono}`}
+                                    >
+                                        {vencimiento.texto}
+                                    </span>
+                                    <p className="mt-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">{vencimiento.fecha}</p>
                                 </>
                             ) : (
                                 <p className="text-xs text-slate-400">—</p>
@@ -1888,15 +1992,24 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
 
                         {/* Entrega solicitada */}
                         {(proforma.fecha_entrega_solicitada || proforma.direccion_solicitada) && (
-                            <div className="bg-white p-3 dark:bg-slate-900 sm:col-span-2 lg:col-span-5">
+                            <div className="bg-white p-3 sm:col-span-2 lg:col-span-5 dark:bg-slate-900">
                                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
                                     <p className={EYEBROW}>Entrega solicitada</p>
                                     {proforma.fecha_entrega_solicitada && (
-                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-slate-900 dark:text-slate-100">
+                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-900 tabular-nums dark:text-slate-100">
                                             <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
                                             {proforma.fecha_entrega_solicitada.split('T')[0].split('-').reverse().join('/')}
                                             {proforma.hora_entrega_solicitada && (
-                                                <span className="text-slate-500 dark:text-slate-400">· {proforma.hora_entrega_solicitada.substring(0, 5)}</span>
+                                                <span className="text-slate-500 dark:text-slate-400">
+                                                    · {proforma.hora_entrega_solicitada.substring(0, 5)}
+                                                </span>
+                                            )}
+                                            {entregaRelativa && (
+                                                <span
+                                                    className={`ml-1 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${entregaRelativa.tono}`}
+                                                >
+                                                    {entregaRelativa.texto}
+                                                </span>
                                             )}
                                         </span>
                                     )}
@@ -1906,7 +2019,10 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                             <span className="truncate">
                                                 {proforma.direccion_solicitada.direccion || proforma.direccion_solicitada.observaciones}
                                                 {proforma.direccion_solicitada.localidad && (
-                                                    <span className="text-slate-500 dark:text-slate-400"> · {proforma.direccion_solicitada.localidad.nombre}</span>
+                                                    <span className="text-slate-500 dark:text-slate-400">
+                                                        {' '}
+                                                        · {proforma.direccion_solicitada.localidad.nombre}
+                                                    </span>
                                                 )}
                                             </span>
                                         </span>
@@ -1915,7 +2031,7 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                         <button
                                             type="button"
                                             onClick={() => setShowMapaResumen(true)}
-                                            className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                                            className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/30 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
                                         >
                                             <MapPin className="h-3.5 w-3.5" />
                                             Ver ubicación
@@ -1931,18 +2047,10 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
 
                 {/* ===== Productos ===== */}
                 <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                        <div className="flex items-center gap-2">
-                            <Package className="h-4 w-4 text-slate-400" />
-                            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Productos</h2>
-                            <span className="rounded bg-slate-100 px-1.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                {proforma.items_count ?? editableDetalles.length}
-                            </span>
-                        </div>
-
-                        {haysCambiosSinGuardar && (
+                    {haysCambiosSinGuardar && (
+                        <div className="flex flex-wrap items-center justify-end gap-3 border-b border-amber-100 bg-amber-50/40 px-4 py-2 dark:border-slate-800 dark:bg-white/[0.02]">
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30">
+                                <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
                                     <AlertCircle className="h-3.5 w-3.5" />
                                     Cambios sin guardar · guarda antes de aprobar
                                 </span>
@@ -1951,15 +2059,15 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                         type="button"
                                         onClick={() => actualizarDetallesProforma(true)}
                                         title="Guardar los cambios realizados en los detalles sin aprobar la proforma"
-                                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-amber-600 px-3 text-xs font-medium text-white transition hover:bg-amber-700"
                                     >
                                         <Save className="h-3.5 w-3.5" />
                                         Guardar cambios
                                     </button>
                                 )}
                             </div>
-                        )}
-                    </div>
+                        </div>
+                    )}
 
                     <div className="w-full p-2">
                         <ProductosTable
@@ -1987,7 +2095,7 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                     </div>
 
                     {/* Totales */}
-                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-b-xl border-t border-slate-200 bg-slate-50/60 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/30">
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-b-xl border-t border-blue-100 bg-blue-50/40 px-4 py-3 dark:border-slate-800 dark:bg-white/[0.02]">
                         <div className="min-h-[20px]">
                             {isCalculandoRangos && (
                                 <span className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -1999,11 +2107,11 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                         <dl className="flex items-end gap-8 tabular-nums">
                             <div className="text-right">
                                 <dt className={EYEBROW}>Subtotal</dt>
-                                <dd className="text-sm font-medium text-slate-600 dark:text-slate-300">Bs {fmtBs(totales.subtotal)}</dd>
+                                <dd className={`text-sm font-medium text-slate-600 dark:text-slate-300 ${NUM}`}>Bs {fmtBs(totales.subtotal)}</dd>
                             </div>
                             <div className="text-right">
                                 <dt className={EYEBROW}>Total</dt>
-                                <dd className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Bs {fmtBs(totales.total)}</dd>
+                                <dd className={`text-2xl font-semibold text-slate-900 dark:text-slate-100 ${NUM}`}>Bs {fmtBs(totales.total)}</dd>
                             </div>
                         </dl>
                     </div>
@@ -2011,9 +2119,11 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
 
                 {/* ===== Observaciones ===== */}
                 {proforma.observaciones && (
-                    <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                    <section className="rounded-xl border border-slate-200 bg-white p-4 ring-1 ring-blue-500/5 dark:border-slate-800 dark:bg-slate-900">
                         <p className={EYEBROW}>Observaciones</p>
-                        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">{proforma.observaciones}</p>
+                        <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-slate-700 dark:text-slate-300">
+                            {proforma.observaciones}
+                        </p>
                     </section>
                 )}
             </div>
@@ -2074,7 +2184,13 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                         <div>
                             <p className={EYEBROW}>Motivos frecuentes</p>
                             <div className="mt-2 flex flex-wrap gap-1.5">
-                                {['El cliente desistió', 'Error en precios', 'Sin stock suficiente', 'Proforma duplicada', 'Datos del cliente incorrectos'].map((m) => (
+                                {[
+                                    'El cliente desistió',
+                                    'Error en precios',
+                                    'Sin stock suficiente',
+                                    'Proforma duplicada',
+                                    'Datos del cliente incorrectos',
+                                ].map((m) => (
                                     <button
                                         key={m}
                                         type="button"
@@ -2082,8 +2198,8 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                         onClick={() => setMotivoRechazo(m)}
                                         className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
                                             motivoRechazo === m
-                                                ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                                                ? 'border-transparent bg-gradient-to-r from-blue-600 to-indigo-600 text-white dark:from-blue-500 dark:to-indigo-500'
+                                                : 'border-slate-200 bg-white text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-blue-500/10 dark:hover:text-blue-300'
                                         }`}
                                     >
                                         {m}
@@ -2097,7 +2213,7 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                 <Label htmlFor="motivo" className="text-xs text-slate-600 dark:text-slate-300">
                                     Motivo del rechazo *
                                 </Label>
-                                <span className="text-[10px] tabular-nums text-slate-400">{motivoRechazo.length}/500</span>
+                                <span className="text-[10px] text-slate-400 tabular-nums">{motivoRechazo.length}/500</span>
                             </div>
                             <Textarea
                                 id="motivo"
@@ -2107,7 +2223,7 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                 disabled={isSubmitting}
                                 rows={4}
                                 maxLength={500}
-                                className="resize-none border-slate-200 text-sm focus-visible:ring-slate-900 dark:border-slate-700 dark:bg-slate-900"
+                                className="resize-none border-slate-200 text-sm focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:border-slate-700 dark:bg-slate-900"
                             />
                         </div>
                     </div>

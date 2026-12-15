@@ -42,7 +42,7 @@ class SendDevolucionProveedorRegistradaNotification
                 ]);
             }
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('❌ Error procesando notificación de devolución de préstamo a proveedor', [
                 'devolucion_id' => $event->devolucion->id ?? null,
                 'error' => $e->getMessage(),

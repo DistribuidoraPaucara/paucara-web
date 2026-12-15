@@ -84,9 +84,21 @@ if ! { php artisan package:discover && php artisan optimize; }; then
     php artisan optimize:clear || true
 fi
 
-# --- 4) Permisos de lo que artisan pudo crear como root (logs, caches) --------
-chown -R root:www-data bootstrap/cache storage/logs storage/framework
-chmod -R u=rwX,g=rwX,o= bootstrap/cache storage/logs storage/framework
+# --- 4) Permisos de lo que root creó en los pasos 2 y 3 -----------------------
+# mkdir y artisan corren como root: sin esto, php-fpm (www-data) no puede
+# escribir en esas carpetas (p. ej. ZipArchive::close() en backups/images falla
+# con "Failure to create temporary file: Permission denied").
+chown -R root:www-data bootstrap/cache storage/logs storage/framework \
+    storage/app/private storage/app/backups
+chmod -R u=rwX,g=rwX,o= bootstrap/cache storage/logs storage/framework \
+    storage/app/private storage/app/backups
+# Carpetas nuevas del paso 2 dentro del volumen (sin -R: el paso 1 ya ajustó su contenido).
+for d in storage/app storage/app/public storage/app/public/clientes storage/app/public/clientes/fotos_lugar \
+    storage/app/public/productos storage/app/public/empresas storage/app/public/entregas \
+    storage/app/public/visitas storage/app/public/proveedores storage/app/public/fotos_lugar; do
+    chown root:www-data "$d"
+    chmod u=rwX,g=rwX,o= "$d"
+done
 
 # --- 5) Procesos ---------------------------------------------------------------
 php-fpm -F &

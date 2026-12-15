@@ -358,6 +358,34 @@ class EntregaVentaConfirmacion extends Model
     }
 
     /**
+     * Dinero registrado por el chofer separado en efectivo / transferencia (QR) / otros.
+     * Usa desglose_pagos; si no hay, el monto recibido con el tipo de pago de la confirmación.
+     *
+     * @return array{efectivo: float, transferencia: float, otros: float}
+     */
+    public function montosPorMedio(): array
+    {
+        static $nombresTipo = null;
+        $nombresTipo ??= TipoPago::pluck('nombre', 'id');
+
+        $pagos = $this->montosPorTipoPago();
+        if (! $pagos) {
+            $recibido = (float) ($this->total_dinero_recibido ?? $this->monto_recibido ?? 0);
+            $pagos = $recibido > 0 ? [['tipo_pago_id' => $this->tipo_pago_id, 'tipo_pago' => null, 'monto' => $recibido]] : [];
+        }
+
+        $montos = ['efectivo' => 0.0, 'transferencia' => 0.0, 'otros' => 0.0];
+        foreach ($pagos as $pago) {
+            $nombre = mb_strtoupper(($pago['tipo_pago'] ?? null) ?: ($nombresTipo[$pago['tipo_pago_id'] ?? 0] ?? ''));
+            $clave = str_contains($nombre, 'EFECTIVO') ? 'efectivo'
+                : (str_contains($nombre, 'TRANSF') || str_contains($nombre, 'QR') ? 'transferencia' : 'otros');
+            $montos[$clave] += (float) $pago['monto'];
+        }
+
+        return array_map(fn ($v) => round($v, 2), $montos);
+    }
+
+    /**
      * ✅ NUEVA 2026-02-15: Obtener porcentaje devuelto
      */
     public function obtenerPorcentajeDevuelto(): float

@@ -34,7 +34,7 @@ class ReporteCreditoController extends Controller
         $clientes = Cliente::where('activo', true)
             ->where('puede_tener_credito', true)
             ->with(['cuentasPorCobrar' => function ($q) {
-                $q->where('estado', 'pendiente');
+                $q->whereRaw("UPPER(estado) IN ('PENDIENTE', 'PARCIAL')");
             }])
             ->when($buscar, function ($query) use ($buscar) {
                 $query->where(function ($q) use ($buscar) {
@@ -165,7 +165,7 @@ class ReporteCreditoController extends Controller
         $top10 = Cliente::where('activo', true)
             ->where('puede_tener_credito', true)
             ->with(['cuentasPorCobrar' => function ($q) {
-                $q->where('estado', 'pendiente');
+                $q->whereRaw("UPPER(estado) IN ('PENDIENTE', 'PARCIAL')");
             }])
             ->get()
             ->map(function ($cliente) {
@@ -191,13 +191,13 @@ class ReporteCreditoController extends Controller
 
         foreach (Cliente::where('activo', true)->where('puede_tener_credito', true)->get() as $cliente) {
             $saldoUtilizado = $cliente->cuentasPorCobrar()
-                ->where('estado', 'pendiente')
+                ->whereRaw("UPPER(estado) IN ('PENDIENTE', 'PARCIAL')")
                 ->sum('saldo_pendiente');
 
             $porcentaje = $cliente->limite_credito > 0 ? ($saldoUtilizado / $cliente->limite_credito) * 100 : 0;
 
             $cuentasVencidas = $cliente->cuentasPorCobrar()
-                ->where('estado', 'pendiente')
+                ->whereRaw("UPPER(estado) IN ('PENDIENTE', 'PARCIAL')")
                 ->where('fecha_vencimiento', '<', now())
                 ->exists();
 
@@ -239,7 +239,7 @@ class ReporteCreditoController extends Controller
         // Autorizar acceso
         $this->authorize('viewAny', Cliente::class);
 
-        $clientesVencidos = CuentaPorCobrar::where('estado', 'pendiente')
+        $clientesVencidos = CuentaPorCobrar::whereRaw("UPPER(estado) IN ('PENDIENTE', 'PARCIAL')")
             ->where('fecha_vencimiento', '<', now())
             ->with(['cliente', 'venta'])
             ->get()

@@ -51,7 +51,7 @@ interface Props {
 const TH = 'px-4 py-2 text-left text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
 const TD = 'px-4 py-2.5 align-middle';
 const ICON_BTN =
-    'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200';
+    'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-700 dark:text-slate-500 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
 const PILL = 'inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset';
 
 const TONOS_ESTADO: Record<string, string> = {
@@ -112,12 +112,16 @@ function EncabezadoOrdenable({
     const activo = sortBy === campo;
     const Icono = !activo ? ArrowUpDown : sortDir === 'asc' ? ArrowUp : ArrowDown;
     return (
-        <th scope="col" aria-sort={activo ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} className={`${TH} ${alinear === 'right' ? 'text-right' : ''}`}>
+        <th
+            scope="col"
+            aria-sort={activo ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+            className={`${TH} ${alinear === 'right' ? 'text-right' : ''}`}
+        >
             <button
                 type="button"
                 onClick={() => onSort(campo)}
                 title={activo ? `Ordenado ${sortDir === 'asc' ? 'ascendente' : 'descendente'}. Clic para invertir` : 'Clic para ordenar'}
-                className={`inline-flex items-center gap-1 uppercase transition-colors hover:text-slate-900 dark:hover:text-white ${activo ? 'text-slate-900 dark:text-white' : ''}`}
+                className={`inline-flex items-center gap-1 uppercase transition-colors hover:text-blue-700 dark:hover:text-blue-300 ${activo ? 'text-blue-700 dark:text-blue-300' : ''}`}
             >
                 {children}
                 <Icono className={`h-3 w-3 ${activo ? '' : 'opacity-40'}`} />
@@ -206,16 +210,20 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
     // ── Vacío ────────────────────────────────────────────────────────────
     if (lista.length === 0) {
         return (
-            <div className={`flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900 ${className}`}>
-                <ShoppingCart className="h-8 w-8 text-slate-400" />
+            <div
+                className={`flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900 ${className}`}
+            >
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-600/15 ring-inset dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/20">
+                    <ShoppingCart className="h-5 w-5" />
+                </div>
                 <h3 className="mt-3 text-sm font-medium text-slate-900 dark:text-white">Sin compras</h3>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">No hay compras que coincidan con los filtros aplicados.</p>
                 {can('compras.create') && (
                     <Link
                         href="/compras/create"
-                        className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-sm font-medium text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                        className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-3 text-xs font-medium text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 dark:from-blue-500 dark:to-indigo-500 dark:hover:from-blue-400 dark:hover:to-indigo-400"
                     >
-                        <Plus className="h-4 w-4" />
+                        <Plus className="h-3.5 w-3.5" />
                         Nueva compra
                     </Link>
                 )}
@@ -230,9 +238,12 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
     return (
         <div className={`overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${className}`}>
             {/* Resumen del listado */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 px-3 py-2 text-xs dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-blue-100 bg-blue-50/40 px-3 py-2 text-xs dark:border-slate-800 dark:bg-white/[0.02]">
                 <span className="text-slate-600 dark:text-slate-300">
-                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{(paginacion?.total ?? lista.length).toLocaleString('es-BO')}</span> compras
+                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">
+                        {(paginacion?.total ?? lista.length).toLocaleString('es-BO')}
+                    </span>{' '}
+                    compras
                     {paginacion?.from != null && (
                         <span className="text-slate-400 dark:text-slate-500">
                             {' '}
@@ -241,7 +252,10 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
                     )}
                 </span>
                 <span className="text-slate-500 dark:text-slate-400">
-                    Suma en página <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{formatCurrencyExacto(sumaPagina, monedaPagina)}</span>
+                    Suma en página{' '}
+                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">
+                        {formatCurrencyExacto(sumaPagina, monedaPagina)}
+                    </span>
                     <span className="text-slate-400 dark:text-slate-500"> (sin anuladas)</span>
                 </span>
                 {paginacion && (
@@ -250,7 +264,7 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
                         <select
                             value={paginacion.per_page || 15}
                             onChange={(e) => irCon({ per_page: e.target.value, page: null })}
-                            className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 tabular-nums dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                            className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-xs text-slate-700 tabular-nums transition outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
                         >
                             {[15, 25, 50, 100].map((n) => (
                                 <option key={n} value={n}>
@@ -274,7 +288,7 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
                         <col className="w-[13%]" />
                         <col className="w-[9%]" />
                     </colgroup>
-                    <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50">
+                    <thead className="border-b border-slate-200 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]">
                         <tr>
                             <EncabezadoOrdenable campo="id" {...orden}>
                                 Compra
@@ -311,12 +325,15 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
                             return (
                                 <tr
                                     key={compra.id}
-                                    className={`text-sm transition-colors hover:bg-slate-100/80 dark:hover:bg-slate-800/60 ${fila % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/30' : ''} ${anulada ? 'text-slate-400 dark:text-slate-500' : ''}`}
+                                    className={`text-sm transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] ${fila % 2 === 1 ? 'bg-slate-50/70 dark:bg-slate-800/30' : ''} ${anulada ? 'text-slate-400 dark:text-slate-500' : ''}`}
                                 >
                                     {/* Compra: folio, número y factura */}
                                     <td className={`${TD} whitespace-nowrap`}>
                                         {can('compras.show') ? (
-                                            <Link href={`/compras/${compra.id}`} className="font-semibold text-slate-900 tabular-nums hover:underline dark:text-white">
+                                            <Link
+                                                href={`/compras/${compra.id}`}
+                                                className="font-semibold text-blue-700 tabular-nums hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                                            >
                                                 #{compra.id}
                                             </Link>
                                         ) : (
@@ -324,7 +341,10 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
                                         )}
                                         <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{compra.numero}</div>
                                         {compra.numero_factura && (
-                                            <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400" title="Número de factura del proveedor">
+                                            <div
+                                                className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400"
+                                                title="Número de factura del proveedor"
+                                            >
                                                 <FileText className="h-3 w-3" />
                                                 <span className="font-mono">{compra.numero_factura}</span>
                                             </div>
@@ -333,15 +353,22 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
 
                                     {/* Proveedor y quién la registró */}
                                     <td className={TD}>
-                                        <div className={`truncate font-medium ${anulada ? '' : 'text-slate-900 dark:text-slate-100'}`} title={compra.proveedor?.nombre}>
+                                        <div
+                                            className={`truncate font-medium ${anulada ? '' : 'text-slate-900 dark:text-slate-100'}`}
+                                            title={compra.proveedor?.nombre}
+                                        >
                                             {compra.proveedor?.nombre ?? 'Sin proveedor'}
                                         </div>
-                                        {compra.usuario?.name && <div className="truncate text-xs text-slate-500 dark:text-slate-400">por {compra.usuario.name}</div>}
+                                        {compra.usuario?.name && (
+                                            <div className="truncate text-xs text-slate-500 dark:text-slate-400">por {compra.usuario.name}</div>
+                                        )}
                                     </td>
 
                                     {/* Estado */}
                                     <td className={`${TD} whitespace-nowrap`}>
-                                        <span className={`${PILL} ${TONOS_ESTADO[codigoEstado(compra)] ?? TONOS_ESTADO.BORRADOR}`}>{compra.estado_documento?.nombre ?? 'Sin estado'}</span>
+                                        <span className={`${PILL} ${TONOS_ESTADO[codigoEstado(compra)] ?? TONOS_ESTADO.BORRADOR}`}>
+                                            {compra.estado_documento?.nombre ?? 'Sin estado'}
+                                        </span>
                                     </td>
 
                                     {/* Pago */}
@@ -384,7 +411,12 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
                                         <div className="flex items-center justify-end gap-0.5">
                                             {can('compras.show') && (
                                                 <>
-                                                    <Link href={`/compras/${compra.id}`} className={ICON_BTN} title="Ver detalle" aria-label={`Ver compra ${compra.numero}`}>
+                                                    <Link
+                                                        href={`/compras/${compra.id}`}
+                                                        className={ICON_BTN}
+                                                        title="Ver detalle"
+                                                        aria-label={`Ver compra ${compra.numero}`}
+                                                    >
                                                         <Eye className="h-4 w-4" />
                                                     </Link>
                                                     <button
@@ -403,7 +435,12 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
 
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
-                                                    <button type="button" className={ICON_BTN} title="Más acciones" aria-label={`Más acciones de la compra ${compra.numero}`}>
+                                                    <button
+                                                        type="button"
+                                                        className={ICON_BTN}
+                                                        title="Más acciones"
+                                                        aria-label={`Más acciones de la compra ${compra.numero}`}
+                                                    >
                                                         <MoreHorizontal className="h-4 w-4" />
                                                     </button>
                                                 </DropdownMenuTrigger>
@@ -494,8 +531,8 @@ export default function TablaCompras({ compras, paginacion, sortBy = 'created_at
                                     aria-current={n === paginacion.current_page ? 'page' : undefined}
                                     className={`h-7 min-w-7 rounded-md px-2 font-medium tabular-nums transition ${
                                         n === paginacion.current_page
-                                            ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                                            : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25 dark:from-blue-500 dark:to-indigo-500'
+                                            : 'text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-500/10 dark:hover:text-blue-300'
                                     }`}
                                 >
                                     {n}

@@ -9,6 +9,9 @@ class TipoPrecio extends Model
 {
     use HasFactory, HasActiveScope;
 
+    /** Precio interno: nunca se publica en promociones */
+    public const CODIGO_COSTO = 'COSTO';
+
     protected $table = 'tipos_precio';
 
     protected $fillable = [

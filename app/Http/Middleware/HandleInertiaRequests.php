@@ -147,6 +147,7 @@ class HandleInertiaRequests extends Middleware
                 'caja_id' => null,
                 'numero_caja' => null,
                 'monto_actual' => null,
+                'monto_qr' => null,
                 'apertura_id' => null,
             ];
         }
@@ -163,8 +164,31 @@ class HandleInertiaRequests extends Middleware
             'tiene_caja_abierta' => $cajaAbierta !== null,
             'caja_id' => $cajaAbierta?->caja_id,
             'numero_caja' => $cajaAbierta?->caja?->nombre,
-            'monto_actual' => $cajaAbierta?->monto_apertura,
+            // ✅ 2026-12-09: efectivo esperado en caja (igual que la pantalla de Cajas), no el monto de apertura
+            'monto_actual' => $cajaAbierta ? $this->efectivoEsperado($cajaAbierta) : null,
+            // ✅ 2026-12-12: cobrado por QR/transferencia (y tarjeta), aparte del efectivo
+            'monto_qr' => $cajaAbierta ? $this->noEfectivo($cajaAbierta) : null,
             'apertura_id' => $cajaAbierta?->id,
         ];
+    }
+
+    private function noEfectivo(AperturaCaja $apertura): ?float
+    {
+        try {
+            return app(\App\Services\CierreCajaService::class)->calcularNoEfectivoRapido($apertura);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('No se pudo calcular el monto QR del header', ['apertura_id' => $apertura->id, 'error' => $e->getMessage()]);
+            return null;
+        }
+    }
+
+    private function efectivoEsperado(AperturaCaja $apertura): ?float
+    {
+        try {
+            return app(\App\Services\CierreCajaService::class)->calcularEfectivoEsperadoRapido($apertura);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('No se pudo calcular el efectivo esperado del header', ['apertura_id' => $apertura->id, 'error' => $e->getMessage()]);
+            return (float) $apertura->monto_apertura;
+        }
     }
 }

@@ -6,7 +6,7 @@
  */
 
 import type { StockPorAlmacen } from '@/domain/entities/dashboard-inventario';
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, Loader2, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, Loader2, PackageSearch, Trash2 } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ImprimirStockButton } from '../impresion/ImprimirStockButton';
 import FiltrosStock, { FILTROS_INICIALES, RANGOS_STOCK, type FiltrosState } from './FiltrosStock';
@@ -143,7 +143,17 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
         setOrden((prev) => (prev.campo === campo ? { campo, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { campo, dir: DIR_INICIAL[campo] }));
 
     // Cabecera ordenable
-    const Th = ({ campo, children, alinear = 'left', className = '' }: { campo: CampoOrden; children: string; alinear?: 'left' | 'right'; className?: string }) => {
+    const Th = ({
+        campo,
+        children,
+        alinear = 'left',
+        className = '',
+    }: {
+        campo: CampoOrden;
+        children: string;
+        alinear?: 'left' | 'right';
+        className?: string;
+    }) => {
         const activo = orden.campo === campo;
         const Icono = !activo ? ChevronsUpDown : orden.dir === 'asc' ? ArrowUp : ArrowDown;
         return (
@@ -156,7 +166,7 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
                     type="button"
                     onClick={() => alternarOrden(campo)}
                     title={`Ordenar por ${NOMBRE_CAMPO[campo].toLowerCase()}`}
-                    className={`group inline-flex items-center gap-1 uppercase transition hover:text-slate-900 dark:hover:text-slate-100 ${alinear === 'right' ? 'flex-row-reverse' : ''} ${activo ? 'text-slate-900 dark:text-slate-100' : ''}`}
+                    className={`group inline-flex items-center gap-1 uppercase transition hover:text-blue-700 dark:hover:text-blue-300 ${alinear === 'right' ? 'flex-row-reverse' : ''} ${activo ? 'text-blue-700 dark:text-blue-300' : ''}`}
                 >
                     {children}
                     <Icono className={`h-3 w-3 ${activo ? '' : 'opacity-0 transition group-hover:opacity-60'}`} />
@@ -241,15 +251,20 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
     };
 
     return (
-        <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/[0.07] dark:bg-[#10151c]">
             {/* Encabezado + filtros */}
-            <div className="space-y-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+            <div className="space-y-3 border-b border-slate-200 bg-gradient-to-r from-blue-50/50 to-transparent px-4 py-3 dark:border-white/[0.07] dark:from-blue-500/[0.04] dark:to-transparent">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Stock por almacén</h3>
-                        <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                            {cargando ? 'Filtrando…' : `${stockFiltrado.length.toLocaleString('es-BO')} registros`}
-                        </p>
+                    <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600/10 text-blue-700 ring-1 ring-blue-600/20 ring-inset dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
+                            <PackageSearch className="h-4 w-4" />
+                        </span>
+                        <div>
+                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Stock por almacén</h3>
+                            <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                                {cargando ? 'Filtrando…' : `${stockFiltrado.length.toLocaleString('es-BO')} registros`}
+                            </p>
+                        </div>
                     </div>
                     <ImprimirStockButton
                         stock={stockOrdenado}
@@ -277,7 +292,7 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
             ) : (
                 <div className={`overflow-x-auto transition-opacity ${cargando ? 'opacity-50' : ''}`}>
                     <table className="w-full min-w-[900px] text-sm">
-                        <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50">
+                        <thead className="border-b border-slate-200 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]">
                             <tr className={EYEBROW}>
                                 <th className="w-10 px-2 py-2" />
                                 <Th campo="producto">Producto</Th>
@@ -309,12 +324,12 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
                                 const tieneConversiones = stock.es_fraccionado && conversiones.length > 0;
                                 const expandible = variosLotes || tieneConversiones;
                                 const abierta = expandidas.has(clave);
-                                const fondo = i % 2 === 1 ? 'bg-slate-50/70 dark:bg-slate-800/20' : 'bg-white dark:bg-slate-900';
+                                const fondo = i % 2 === 1 ? 'bg-slate-50/70 dark:bg-white/[0.02]' : '';
 
                                 return (
                                     <Fragment key={clave}>
                                         <tr
-                                            className={`${fondo} border-t border-slate-100 first:border-t-0 hover:bg-slate-100/70 dark:border-slate-800 dark:hover:bg-slate-800/60 ${expandible ? 'cursor-pointer' : ''}`}
+                                            className={`${fondo} border-t border-slate-100 transition-colors first:border-t-0 hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03] ${expandible ? 'cursor-pointer' : ''}`}
                                             onClick={expandible ? () => alternarFila(clave) : undefined}
                                         >
                                             <td className="px-2 py-2 text-center">
@@ -338,11 +353,15 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
                                                     #{stock.producto_id}
                                                     {stock.producto_sku ? ` · ${stock.producto_sku}` : ''}
                                                     {stock.producto_codigo_barra ? ` · ${stock.producto_codigo_barra}` : ''}
-                                                    {stock.unidad_medida_nombre ? <span className="font-sans"> · {stock.unidad_medida_nombre}</span> : null}
+                                                    {stock.unidad_medida_nombre ? (
+                                                        <span className="font-sans"> · {stock.unidad_medida_nombre}</span>
+                                                    ) : null}
                                                 </p>
                                             </td>
                                             <td className="px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-300">{stock.almacen_nombre}</td>
-                                            <td className="px-3 py-2 text-right font-semibold text-slate-900 tabular-nums dark:text-slate-100">{fmt(total)}</td>
+                                            <td className="px-3 py-2 text-right font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                                {fmt(total)}
+                                            </td>
                                             <td
                                                 className={`px-3 py-2 text-right tabular-nums ${disponible > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400'}`}
                                             >
@@ -355,22 +374,26 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
                                             </td>
                                             <td className="px-3 py-2 whitespace-nowrap">
                                                 {variosLotes ? (
-                                                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-blue-200 ring-inset dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/20">
                                                         {lotes.length} lotes
                                                     </span>
                                                 ) : (
-                                                    <span className="font-mono text-xs text-slate-700 dark:text-slate-300">{lotes[0]?.lote || '—'}</span>
+                                                    <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
+                                                        {lotes[0]?.lote || '—'}
+                                                    </span>
                                                 )}
                                             </td>
-                                            <td className={`px-4 py-2 text-xs whitespace-nowrap tabular-nums ${claseVencimiento(stock.fecha_vencimiento_proximo)}`}>
+                                            <td
+                                                className={`px-4 py-2 text-xs whitespace-nowrap tabular-nums ${claseVencimiento(stock.fecha_vencimiento_proximo)}`}
+                                            >
                                                 {stock.fecha_vencimiento_proximo || '—'}
                                             </td>
                                         </tr>
 
                                         {/* Detalle: lotes y conversiones */}
                                         {abierta && expandible && (
-                                            <tr className="border-t border-slate-100 dark:border-slate-800">
-                                                <td colSpan={8} className="bg-slate-50 px-4 py-3 dark:bg-slate-950/40">
+                                            <tr className="border-t border-slate-100 dark:border-white/[0.07]">
+                                                <td colSpan={8} className="bg-blue-50/40 px-4 py-3 dark:bg-white/[0.02]">
                                                     <div className="space-y-4 pl-6">
                                                         {variosLotes && (
                                                             <div>
@@ -386,11 +409,15 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
                                                                             <th className="w-10 px-2 py-1" />
                                                                         </tr>
                                                                     </thead>
-                                                                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                                                                    <tbody className="divide-y divide-slate-200 dark:divide-white/[0.06]">
                                                                         {lotes.map((lote) => (
                                                                             <tr key={lote.id}>
-                                                                                <td className="px-2 py-1.5 font-mono text-slate-900 dark:text-slate-100">{lote.lote || 'Sin lote'}</td>
-                                                                                <td className={`px-2 py-1.5 tabular-nums ${claseVencimiento(lote.fecha_vencimiento)}`}>
+                                                                                <td className="px-2 py-1.5 font-mono text-slate-900 dark:text-slate-100">
+                                                                                    {lote.lote || 'Sin lote'}
+                                                                                </td>
+                                                                                <td
+                                                                                    className={`px-2 py-1.5 tabular-nums ${claseVencimiento(lote.fecha_vencimiento)}`}
+                                                                                >
                                                                                     {lote.fecha_vencimiento || '—'}
                                                                                 </td>
                                                                                 <td className="px-2 py-1.5 text-right font-medium text-slate-900 tabular-nums dark:text-slate-100">
@@ -429,11 +456,14 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
                                                             <div>
                                                                 <p className={`${EYEBROW} mb-1.5`}>Conversiones de unidades</p>
                                                                 <div className="flex flex-wrap gap-2">
-                                                                    <div className="min-w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+                                                                    <div className="min-w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-white/[0.07] dark:bg-[#0f141b]">
                                                                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                                                            {stock.unidad_medida_nombre || 'Unidad base'} <span className="text-slate-400">(base)</span>
+                                                                            {stock.unidad_medida_nombre || 'Unidad base'}{' '}
+                                                                            <span className="text-slate-400">(base)</span>
                                                                         </p>
-                                                                        <p className="text-base font-semibold text-slate-900 tabular-nums dark:text-slate-100">{fmt(total)}</p>
+                                                                        <p className="text-base font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                                                            {fmt(total)}
+                                                                        </p>
                                                                         <p className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                                                                             Disponible {fmt(disponible)}
                                                                         </p>
@@ -441,11 +471,13 @@ export default function StockYProductos({ stockPorAlmacen }: StockYProductosProp
                                                                     {conversiones.map((conv) => (
                                                                         <div
                                                                             key={conv.id}
-                                                                            className="min-w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+                                                                            className="min-w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-white/[0.07] dark:bg-[#0f141b]"
                                                                         >
                                                                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                                                                 {conv.unidad_destino_nombre}{' '}
-                                                                                <span className="text-slate-400">(× {fmt(conv.factor_conversion)})</span>
+                                                                                <span className="text-slate-400">
+                                                                                    (× {fmt(conv.factor_conversion)})
+                                                                                </span>
                                                                             </p>
                                                                             <p className="text-base font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                                                                                 {fmt(conv.cantidad_en_conversion)}

@@ -5,6 +5,7 @@ namespace App\Services\Firebase;
 use App\Models\DispositivoTokenFcm;
 use App\Models\NotificacionEnvio;
 use App\Models\NotificacionRecurrente;
+use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -28,9 +29,9 @@ class FirebaseNotificationService
         ?array $metadata = null
     ): array {
         try {
-            // Si no se especifican tokens, obtener todos los activos
+            // Si no se especifican tokens, usar los de los destinatarios de la notificación
             if (empty($tokens)) {
-                $tokens = DispositivoTokenFcm::tokensActivos();
+                $tokens = $this->tokensDestino($notificacion);
             }
 
             if (empty($tokens)) {
@@ -67,6 +68,12 @@ class FirebaseNotificationService
                     } else {
                         $fallidos++;
                         $this->registrarEnvio($tipo, $usuarioPorToken[$token] ?? null, $token, $notificacion->titulo, $referencia, $response);
+
+                        // Token caducado o de una app desinstalada: desactivarlo para no reintentarlo en cada envío
+                        $errorCode = $response->json('error.details.0.errorCode') ?? $response->json('error.status');
+                        if (in_array($errorCode, ['UNREGISTERED', 'INVALID_ARGUMENT', 'NOT_FOUND'], true)) {
+                            DispositivoTokenFcm::where('token_fcm', $token)->update(['activo' => false]);
+                        }
                         $errores[] = [
                             'token' => $token,
                             'error' => $response->body(),
@@ -116,6 +123,35 @@ class FirebaseNotificationService
     }
 
     /**
+     * Tokens a los que corresponde enviar una notificación recurrente.
+     *
+     * Sin roles: todos los dispositivos activos (incluye los que aún no
+     * tienen usuario). Con roles: solo los dispositivos de usuarios activos
+     * con alguno de esos roles, igual que la bandeja y el WebSocket.
+     *
+     * @return string[]
+     */
+    protected function tokensDestino(NotificacionRecurrente $notificacion): array
+    {
+        $roles = $notificacion->roles()->pluck('name')->all();
+
+        if (empty($roles)) {
+            return DispositivoTokenFcm::tokensActivos();
+        }
+
+        $userIds = User::where('activo', true)
+            ->whereHas('roles', fn ($q) => $q->whereIn('name', $roles))
+            ->pluck('id');
+
+        return DispositivoTokenFcm::where('activo', true)
+            ->whereIn('user_id', $userIds)
+            ->pluck('token_fcm')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Construir payload para FCM
      */
     protected function construirPayload(
@@ -129,6 +165,13 @@ class FirebaseNotificationService
         if (str_starts_with($imageUrl, '/')) {
             $imageUrl = rtrim(config('app.url'), '/') . $imageUrl;
         }
+
+        // Si promociona un producto, la app lo abre al tocar la notificación
+        $promocion = $notificacion->producto_id ? $notificacion->datosPromocion() : null;
+        $datosPromocion = $promocion ? array_filter([
+            'producto_id' => (string) $promocion['producto_id'],
+            'precio_promocion' => $promocion['precio'] !== null ? (string) $promocion['precio'] : null,
+        ], fn ($v) => $v !== null) : [];
 
         return [
             'message' => [
@@ -144,6 +187,7 @@ class FirebaseNotificationService
                     'frecuencia' => $notificacion->frecuencia,
                     'timestamp' => now()->toIso8601String(),
                     'image_url' => $imageUrl, // ✅ NUEVO: Enviar imagen en data también (para Android)
+                    ...$datosPromocion,
                     ...$metadata ?? [],
                 ],
                 'android' => [
@@ -288,6 +332,7 @@ class FirebaseNotificationService
         $referencia = array_filter([
             'proforma_id' => $data['proforma_id'] ?? null,
             'numero'      => $data['numero'] ?? null,
+            'banner_id'   => $data['banner_id'] ?? null,
         ]);
 
         if ($tokens->isEmpty()) {

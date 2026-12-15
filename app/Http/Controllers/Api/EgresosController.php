@@ -25,7 +25,8 @@ class EgresosController extends Controller
     {
         $perPage = $request->input('per_page', 15);
 
-        $egresos = Egreso::with([
+        $egresos = Egreso::when(! Auth::user()?->can('egresos.view-all'), fn ($q) => $q->where('usuario_id', Auth::id()))
+        ->with([
             'tipoOperacion',
             'estadoDocumento',
             'usuario',
@@ -119,7 +120,7 @@ class EgresosController extends Controller
                     'estado_documento_id' => $estadoAprobado,
                     'usuario_id' => Auth::id(),
                     'fecha' => today(),
-                    'descripcion' => $validated['descripcion'],
+                    'descripcion' => $validated['descripcion'] ?? null,
                     'subtotal' => $totalEgreso,
                     'descuento' => 0,
                     'impuesto' => 0,
@@ -127,7 +128,7 @@ class EgresosController extends Controller
                     'estado_pago' => 'PAGADA',
                     'monto_pagado' => $totalEgreso,
                     'monto_pendiente' => 0,
-                    'observaciones' => $validated['observaciones'],
+                    'observaciones' => $validated['observaciones'] ?? null,
                 ]);
 
                 // Asignar número
@@ -274,6 +275,7 @@ class EgresosController extends Controller
      */
     public function show(Egreso $egreso): JsonResponse
     {
+        abort_unless(Auth::user()?->can('egresos.view-all') || (int) $egreso->usuario_id === (int) Auth::id(), 403);
         $egreso->load([
             'tipoOperacion',
             'estadoDocumento',
@@ -293,6 +295,7 @@ class EgresosController extends Controller
      */
     public function anular(Egreso $egreso): JsonResponse
     {
+        abort_unless(Auth::user()?->can('egresos.view-all') || (int) $egreso->usuario_id === (int) Auth::id(), 403, 'Solo puedes anular tus propios egresos.');
         try {
             if ($egreso->estadoDocumento->codigo === 'ANULADO') {
                 return response()->json([
@@ -307,12 +310,10 @@ class EgresosController extends Controller
                 // Contar movimientos antes de eliminar
                 $movimientosCount = MovimientoCaja::where('egreso_id', $egreso->id)->count();
 
-                // Actualizar estado
+                // Solo cambia el estado del documento: el estado de pago queda como estaba
+                // (antes pasaba a PENDIENTE y el anulado aparecía como "pendiente de pago")
                 $egreso->update([
                     'estado_documento_id' => $estadoAnulado->id,
-                    'estado_pago' => 'PENDIENTE',
-                    'monto_pagado' => 0,
-                    'monto_pendiente' => $egreso->total,
                 ]);
 
                 // Eliminar movimientos de caja asociados (pueden ser múltiples por detalle si hay efectivo+transferencia)

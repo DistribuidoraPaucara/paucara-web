@@ -266,6 +266,9 @@ class NotificacionRecurrenteController extends Controller
             'horarios' => $horariosData,
             // ✅ NUEVO: Imagen URL
             'imagen_url' => $notificacionModel->imagen_url,
+            'producto_id' => $notificacionModel->producto_id,
+            'tipo_precio_id' => $notificacionModel->tipo_precio_id,
+            'promocion' => $notificacionModel->datosPromocion(),
             'roles' => $notificacionModel->roles->map(fn($r) => [
                 'id' => $r->id,
                 'name' => $r->name,
@@ -303,6 +306,8 @@ class NotificacionRecurrenteController extends Controller
                 "fecha_fin" => $dto->fecha_fin,
                 "activo" => $dto->activo,
                 "imagen_url" => $dto->imagen_url, // ✅ NUEVO: Guardar imagen_url
+                "producto_id" => $dto->producto_id,
+                "tipo_precio_id" => $dto->tipo_precio_id,
             ]);
 
             // ✅ Actualizar roles (siempre sincronizar, incluso si está vacío)
@@ -494,13 +499,32 @@ class NotificacionRecurrenteController extends Controller
     {
         try {
             $notificacionModel = NotificacionRecurrente::findOrFail($notificacion);
-            $this->service->enviar($notificacionModel);
+            $id = $notificacionModel->id;
+
+            // Se envía después de responder: con muchos dispositivos el envío
+            // uno por uno a Firebase tarda decenas de segundos y la pantalla
+            // quedaba esperando. Un fallo queda en el log.
+            dispatch(function () use ($id) {
+                $notif = NotificacionRecurrente::find($id);
+                if (! $notif) {
+                    return;
+                }
+                try {
+                    app(NotificacionRecurrenteService::class)->enviar($notif);
+                } catch (\Throwable $e) {
+                    Log::error("Error al enviar notificación manual en segundo plano", [
+                        "notificacion_id" => $id,
+                        "error" => $e->getMessage(),
+                    ]);
+                }
+            })->afterResponse();
 
             return response()->json([
                 "success" => true,
-                "message" => "Notificación enviada exitosamente",
+                "message" => "Envío en curso",
                 "data" => $notificacionModel,
-            ]);
+                "en_segundo_plano" => true,
+            ], 202);
         } catch (\Exception $e) {
             Log::error("Error al enviar notificación manualmente", ["error" => $e->getMessage()]);
             return response()->json([

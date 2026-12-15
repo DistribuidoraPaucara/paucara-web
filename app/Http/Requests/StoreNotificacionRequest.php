@@ -30,6 +30,8 @@ class StoreNotificacionRequest extends FormRequest
             "dia_mes" => "nullable|integer|min:1|max:31",
             "activo" => "boolean",
             "imagen_url" => "nullable|string|max:255",
+            "producto_id" => "nullable|integer|exists:productos,id",
+            "tipo_precio_id" => "nullable|integer|exists:tipos_precio,id",
             // ✅ Validación de roles
             "roles" => "nullable|array",
             "roles.*" => "integer|exists:roles,id",

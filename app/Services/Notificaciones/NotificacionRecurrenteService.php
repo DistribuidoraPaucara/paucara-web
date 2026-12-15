@@ -50,6 +50,8 @@ class NotificacionRecurrenteService
                 'activo' => $dto->activo,
                 'usuario_id' => $dto->usuario_id,
                 'imagen_url' => $dto->imagen_url,
+                'producto_id' => $dto->producto_id,
+                'tipo_precio_id' => $dto->tipo_precio_id,
             ]);
 
             Log::info('✅ [NotificacionService::crear] Notificación creada', [
@@ -141,6 +143,7 @@ class NotificacionRecurrenteService
                 'titulo'                     => $notificacion->titulo,
                 'descripcion'                => $notificacion->descripcion,
                 'imagen_url'                 => $notificacion->imagen_url,
+                'producto_id'                => $notificacion->producto_id,
             ]);
         } catch (\Throwable $e) {
             Log::warning('⚠️ No se pudo guardar la notificación recurrente en la bandeja', [

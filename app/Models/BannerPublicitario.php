@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\PromocionaProducto;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -9,7 +10,16 @@ use Carbon\Carbon;
 
 class BannerPublicitario extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, PromocionaProducto;
+
+    /** Los banners vigentes se muestran en el login: al cambiar uno, refrescar esa vitrina */
+    protected static function booted(): void
+    {
+        $limpiar = fn () => \Illuminate\Support\Facades\Cache::forget('login_vitrina');
+        static::saved($limpiar);
+        static::deleted($limpiar);
+        static::restored($limpiar);
+    }
 
     protected $table = 'banners_publicitarios';
 
@@ -22,6 +32,8 @@ class BannerPublicitario extends Model
         'fecha_fin',
         'activo',
         'orden',
+        'producto_id',
+        'tipo_precio_id',
     ];
 
     protected function casts(): array

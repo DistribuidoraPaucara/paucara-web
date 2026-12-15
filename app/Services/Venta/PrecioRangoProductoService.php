@@ -9,6 +9,13 @@ use Illuminate\Support\Facades\Log;
 
 class PrecioRangoProductoService
 {
+    private ?PrecioPromocionService $precioPromocion = null;
+
+    private function precioPromocion(): PrecioPromocionService
+    {
+        return $this->precioPromocion ??= app(PrecioPromocionService::class);
+    }
+
     /**
      * Calcular precio unitario de un producto considerando rango de cantidad
      */
@@ -119,6 +126,20 @@ class PrecioRangoProductoService
                 ]);
             }
 
+            // Promoción vigente (notificación o banner): se cobra si es más barata.
+            // El tipo de precio vuelve en la respuesta para que la app lo mande a la proforma.
+            $promoAplicada = $this->precioPromocion()->aplicar($producto->id, (float) $precioInfo['precio_unitario']);
+            $promocion = $promoAplicada['promocion'];
+            if ($promocion) {
+                $precioInfo['precio_unitario'] = $promoAplicada['precio'];
+                $precioInfo['subtotal']        = round($promoAplicada['precio'] * $cantidad, 2);
+                $tipoPrecioId                  = $promocion['tipo_precio_id'];
+                $tipoPrecioNombre              = $promocion['tipo_precio_nombre'];
+                // El aviso de "siguiente rango" se calculó con el precio sin promoción
+                $precioInfo['proximo_rango']   = null;
+                $precioInfo['ahorro_proximo']  = null;
+            }
+
             $detalle = [
                 // ✅ DATOS PRINCIPALES
                 'producto_id'        => $producto->id,
@@ -138,6 +159,14 @@ class PrecioRangoProductoService
                 'rango_aplicado'     => $precioInfo['rango_aplicado'],
                 'proximo_rango'      => $precioInfo['proximo_rango'],
                 'ahorro_proximo'     => $precioInfo['ahorro_proximo'],
+
+                // PROMOCIÓN (null si no se aplicó)
+                'promocion'          => $promocion ? [
+                    'titulo'       => $promocion['titulo'],
+                    'precio'       => $promocion['precio'],
+                    'precio_normal' => $promocion['precio_normal'],
+                    'ahorro'       => round(max(0, $promocion['precio_normal'] - $promocion['precio']) * $cantidad, 2),
+                ] : null,
             ];
 
             $detalles[] = $detalle;

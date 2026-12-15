@@ -193,10 +193,12 @@ class ReporteVentasController extends Controller
                 $ventas = collect();
             }
 
-            // Obtener usuarios para el filtro
-            $usuarios = User::whereHas('roles', function ($query) {
-                $query->where('name', 'preventista');
-            })->select('id', 'name', 'email')->get();
+            // Usuarios para el filtro: con rol preventista o asignados como preventista en alguna venta
+            // (ventas.preventista_id → users.id; hay usuarios asignados sin el rol)
+            $usuarios = User::where(function ($q) {
+                $q->whereHas('roles', fn ($r) => $r->where('name', 'preventista'))
+                    ->orWhereIn('id', Venta::query()->whereNotNull('preventista_id')->select('preventista_id'));
+            })->select('id', 'name', 'email')->orderBy('name')->get();
 
             // Obtener clientes para el filtro
             $clientes = \App\Models\Cliente::activos()->select('id', 'nombre', 'email')->get();
@@ -218,6 +220,7 @@ class ReporteVentasController extends Controller
                 'fecha_desde' => $fechaDesde->format('Y-m-d'),
                 'fecha_hasta' => $fechaHasta->format('Y-m-d'),
                 'es_preventista' => $user->hasRole('Preventista'),
+                'rechazos' => $reporteProductos['rechazos'] ?? null,
             ]);
 
         } catch (\Exception $e) {
@@ -1051,10 +1054,12 @@ class ReporteVentasController extends Controller
                     'nombre' => $producto['nombre'],
                     'codigo' => $producto['codigo'],
                     'cantidad_total' => $producto['cantidad_total'],
+                    'cantidad_directa' => $producto['cantidad_directa'] ?? $producto['cantidad_total'],
+                    'cantidad_en_combos' => $producto['cantidad_en_combos'] ?? 0,
                     'precio_promedio' => $producto['precio_promedio'],
                     'total_venta' => $producto['total_venta'],
                 ];
-            });
+            })->sortByDesc('cantidad_total')->values(); // lo principal es la cantidad física
 
             // ✅ NUEVO: Agregar datos de movimientos de inventario (anterior y posterior)
             $productos = $productos->map(function ($producto) use ($fechaDesde, $fechaHasta) {
@@ -1118,6 +1123,7 @@ class ReporteVentasController extends Controller
                 'fechaHasta' => $fechaHasta->format('d/m/Y'),
                 'usuarioNombre' => $usuarioNombre,
                 'formato' => $formato,
+                'rechazos' => $reporteProductos['rechazos'] ?? null,
             ])->render();
 
             // Generar PDF

@@ -121,10 +121,11 @@ export default function VentaShow() {
 
     // ── Helpers de presentación ─────────────────────────────
     const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
-    const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
-    const CARD_HEAD = 'flex items-center gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800';
+    const CARD = 'rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/[0.07] dark:bg-[#10151c]';
+    const CARD_HEAD =
+        'flex items-center gap-2 border-b border-slate-200 bg-gradient-to-r from-blue-50/60 to-transparent px-4 py-3 dark:border-white/[0.07] dark:from-blue-500/[0.04] dark:to-transparent';
     const BTN =
-        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+        'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-blue-300';
     const moneda = venta.moneda?.codigo;
     const bs = (v: number | string | null | undefined) => formatCurrencyWith2Decimals(Number(v || 0), moneda);
 
@@ -180,7 +181,13 @@ export default function VentaShow() {
         VENCIDO: tonoEstado.ANULADO,
         ANULADO: tonoNeutro,
     };
-    const etiquetaCxc: Record<string, string> = { PAGADO: 'Pagado', PARCIAL: 'Pago parcial', PENDIENTE: 'Pendiente', VENCIDO: 'Vencido', ANULADO: 'Anulado' };
+    const etiquetaCxc: Record<string, string> = {
+        PAGADO: 'Pagado',
+        PARCIAL: 'Pago parcial',
+        PENDIENTE: 'Pendiente',
+        VENCIDO: 'Vencido',
+        ANULADO: 'Anulado',
+    };
 
     const parsearLista = <T,>(v: unknown): T[] => {
         if (Array.isArray(v)) return v as T[];
@@ -194,6 +201,10 @@ export default function VentaShow() {
         }
         return [];
     };
+    // El backend envía la relación como `tipoPago`; se acepta también `tipo_pago` por compatibilidad
+    const tipoPagoVenta = venta.tipo_pago ?? (venta as unknown as { tipoPago?: { nombre?: string; codigo?: string } | null }).tipoPago ?? null;
+    // A crédito = promesa de pago: no se registran montos al confirmar la entrega
+    const esVentaCredito = tipoPagoVenta?.codigo?.toUpperCase() === 'CREDITO' || venta.politica_pago === 'CREDITO';
     const pagosEntrega = confirmacionEntrega ? parsearLista<{ tipo_pago_nombre?: string; monto?: number }>(confirmacionEntrega.desglose_pagos) : [];
     const devueltos = confirmacionEntrega
         ? parsearLista<{ producto_nombre?: string; cantidad?: number; subtotal?: number }>(confirmacionEntrega.productos_devueltos)
@@ -208,7 +219,7 @@ export default function VentaShow() {
     const telefonoWa = venta.cliente?.telefono ? venta.cliente.telefono.replace(/\D/g, '') : '';
 
     const Dato = ({ etiqueta, children, className = '' }: { etiqueta: string; children: React.ReactNode; className?: string }) => (
-        <div className={`bg-white p-3 dark:bg-slate-900 ${className}`}>
+        <div className={`rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/[0.07] dark:bg-[#10151c] ${className}`}>
             <div className={EYEBROW}>{etiqueta}</div>
             <div className="mt-1 text-sm text-slate-900 dark:text-white">{children}</div>
         </div>
@@ -223,42 +234,55 @@ export default function VentaShow() {
         >
             <Head title={`Venta #${venta.id}`} />
 
-            <div className="flex flex-col gap-4 p-4 md:p-6">
+            <div className="flex flex-col gap-4 bg-gradient-to-b from-slate-50 via-white to-sky-50/70 p-4 md:p-6 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
                 {/* Encabezado */}
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="min-w-0">
-                        <div className={EYEBROW}>Venta</div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                            <h1 className="text-xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white">#{venta.id}</h1>
-                            {venta.numero && <span className="text-sm text-slate-500 tabular-nums dark:text-slate-400">{venta.numero}</span>}
-                            <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tonoEstado[codigoEstado] ?? tonoNeutro}`}>
-                                {venta.estado_documento?.nombre || 'Sin estado'}
-                            </span>
-                            {venta.requiere_envio ? (
-                                venta.estado_logistica ? (
-                                    <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                                        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: venta.estado_logistica.color || '#64748b' }} />
-                                        {venta.estado_logistica.nombre}
-                                    </span>
-                                ) : (
-                                    <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-                                        <Truck className="h-3 w-3" /> Envío sin asignar
-                                    </span>
-                                )
-                            ) : (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                    <Store className="h-3 w-3" /> Retiro en local
-                                </span>
-                            )}
+                    <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm ring-1 shadow-blue-600/30 ring-blue-500/20 ring-inset dark:from-blue-500 dark:to-indigo-500">
+                            <Receipt className="h-5 w-5" />
                         </div>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            Registrada el {fmtDia(venta.created_at)} a las {fmtHora(venta.created_at)} por {venta.usuario?.name || '—'}
-                        </p>
+                        <div className="min-w-0">
+                            <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-blue-600 uppercase dark:text-blue-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                                Comercial · Detalle
+                            </p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                                <h1 className="text-xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white">#{venta.id}</h1>
+                                {venta.numero && <span className="text-sm text-slate-500 tabular-nums dark:text-slate-400">{venta.numero}</span>}
+                                <span
+                                    className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tonoEstado[codigoEstado] ?? tonoNeutro}`}
+                                >
+                                    {venta.estado_documento?.nombre || 'Sin estado'}
+                                </span>
+                                {venta.requiere_envio ? (
+                                    venta.estado_logistica ? (
+                                        <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                            <span
+                                                className="h-1.5 w-1.5 rounded-full"
+                                                style={{ backgroundColor: venta.estado_logistica.color || '#64748b' }}
+                                            />
+                                            {venta.estado_logistica.nombre}
+                                        </span>
+                                    ) : (
+                                        <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                                            <Truck className="h-3 w-3" /> Envío sin asignar
+                                        </span>
+                                    )
+                                ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                        <Store className="h-3 w-3" /> Retiro en local
+                                    </span>
+                                )}
+                            </div>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                Registrada el {fmtDia(venta.created_at)} a las {fmtHora(venta.created_at)} por {venta.usuario?.name || '—'}
+                            </p>
+                        </div>
                     </div>
 
                     <div className="flex flex-col items-end gap-2">
-                        <div className="text-right">
-                            <div className={EYEBROW}>Total</div>
+                        <div className="rounded-xl border border-blue-200/70 bg-gradient-to-br from-blue-50/90 to-white px-4 py-2.5 text-right shadow-sm dark:border-blue-900/60 dark:from-blue-950/40 dark:to-[#10151c]">
+                            <div className="text-[11px] font-medium tracking-wider text-blue-600 uppercase dark:text-blue-400">Total</div>
                             <div
                                 className={`text-2xl font-semibold tracking-tight tabular-nums ${
                                     esAnulada ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-900 dark:text-white'
@@ -315,7 +339,12 @@ export default function VentaShow() {
                                     </DropdownMenuItem>
                                     {can('ventas.create') && (
                                         <DropdownMenuItem asChild>
-                                            <a target="_blank" rel="noopener noreferrer" href={`/ventas/${venta.id}/duplicar`} className="cursor-pointer">
+                                            <a
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                href={`/ventas/${venta.id}/duplicar`}
+                                                className="cursor-pointer"
+                                            >
                                                 <Copy className="mr-2 h-4 w-4" /> Duplicar venta
                                             </a>
                                         </DropdownMenuItem>
@@ -327,7 +356,9 @@ export default function VentaShow() {
                                             </a>
                                         </DropdownMenuItem>
                                     )}
-                                    {esAprobada && (can('ventas.update') || (can('ventas.anular') && can('ventas.create'))) && <DropdownMenuSeparator />}
+                                    {esAprobada && (can('ventas.update') || (can('ventas.anular') && can('ventas.create'))) && (
+                                        <DropdownMenuSeparator />
+                                    )}
                                     {can('ventas.anular') && can('ventas.create') && esAprobada && (
                                         <DropdownMenuItem
                                             onClick={() => setAnularModal({ isOpen: true, duplicarDespues: true })}
@@ -367,12 +398,12 @@ export default function VentaShow() {
                 )}
 
                 {/* Datos generales */}
-                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-4 xl:grid-cols-6 dark:border-slate-800 dark:bg-slate-800">
-                    <div className="col-span-2 flex items-center gap-3 bg-white p-3 dark:bg-slate-900">
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
+                    <div className="col-span-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/[0.07] dark:bg-[#10151c]">
                         <button
                             type="button"
                             onClick={() => venta.cliente?.foto_perfil && setShowImagenModal(true)}
-                            className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-50 text-blue-600 ring-1 ring-blue-600/15 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/20"
                             aria-label="Ver foto del cliente"
                         >
                             {venta.cliente?.foto_perfil && imagenCargada ? (
@@ -383,12 +414,14 @@ export default function VentaShow() {
                                     onError={() => setImagenCargada(false)}
                                 />
                             ) : (
-                                <User className="h-5 w-5 text-slate-400" />
+                                <User className="h-5 w-5" />
                             )}
                         </button>
                         <div className="min-w-0">
                             <div className={EYEBROW}>Cliente</div>
-                            <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{venta.cliente?.nombre || 'Sin cliente'}</div>
+                            <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                {venta.cliente?.nombre || 'Sin cliente'}
+                            </div>
                             <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500 dark:text-slate-400">
                                 {venta.cliente?.nit && <span className="tabular-nums">NIT/CI {venta.cliente.nit}</span>}
                                 {telefonoWa && (
@@ -407,11 +440,16 @@ export default function VentaShow() {
                     </div>
                     <Dato etiqueta="Vendedor">{venta.usuario?.name || '—'}</Dato>
                     <Dato etiqueta="Preventista">{venta.preventista?.name || <span className="text-slate-400">No asignado</span>}</Dato>
-                    <Dato etiqueta="Tipo de pago">{venta.tipo_pago?.nombre || <span className="text-slate-400">No especificado</span>}</Dato>
+                    <Dato etiqueta="Tipo de pago">{tipoPagoVenta?.nombre || <span className="text-slate-400">No especificado</span>}</Dato>
                     <Dato etiqueta="Origen">
                         <span className="flex flex-wrap gap-x-3">
                             {venta.proforma ? (
-                                <a target="_blank" rel="noopener noreferrer" href={`/proformas/${venta.proforma.id}`} className="font-medium hover:underline">
+                                <a
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    href={`/proformas/${venta.proforma.id}`}
+                                    className="font-medium text-blue-700 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                                >
                                     Proforma #{venta.proforma.id}
                                 </a>
                             ) : (
@@ -423,7 +461,12 @@ export default function VentaShow() {
                         <>
                             <Dato etiqueta="Entrega">
                                 {venta.entrega ? (
-                                    <a target="_blank" rel="noopener noreferrer" href={`/logistica/entregas/${venta.entrega.id}`} className="font-medium tabular-nums hover:underline">
+                                    <a
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        href={`/logistica/entregas/${venta.entrega.id}`}
+                                        className="font-medium text-blue-700 tabular-nums hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                                    >
                                         #{venta.entrega.id}
                                     </a>
                                 ) : (
@@ -435,7 +478,10 @@ export default function VentaShow() {
                                     <span className="tabular-nums">
                                         {fmtDia(venta.fecha_entrega_comprometida)}
                                         {venta.hora_entrega_comprometida && (
-                                            <span className="text-slate-500 dark:text-slate-400"> · {venta.hora_entrega_comprometida.substring(0, 5)}</span>
+                                            <span className="text-slate-500 dark:text-slate-400">
+                                                {' '}
+                                                · {venta.hora_entrega_comprometida.substring(0, 5)}
+                                            </span>
                                         )}
                                     </span>
                                 ) : (
@@ -448,13 +494,15 @@ export default function VentaShow() {
                                         <span className="min-w-0">
                                             <span className="block truncate">{venta.direccion_cliente.direccion || 'Sin dirección'}</span>
                                             {venta.direccion_cliente.observaciones && (
-                                                <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{venta.direccion_cliente.observaciones}</span>
+                                                <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                                                    {venta.direccion_cliente.observaciones}
+                                                </span>
                                             )}
                                         </span>
                                         <button
                                             type="button"
                                             onClick={() => setShowMapaUbicacion(true)}
-                                            className="shrink-0 text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
+                                            className="shrink-0 text-xs font-medium text-blue-700 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
                                         >
                                             Ver mapa
                                         </button>
@@ -471,16 +519,20 @@ export default function VentaShow() {
                     {/* Productos */}
                     <section className={`${CARD} overflow-hidden lg:col-span-8`}>
                         <div className={CARD_HEAD}>
-                            <Package className="h-4 w-4 text-slate-400" />
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600/10 text-blue-700 ring-1 ring-blue-600/20 ring-inset dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
+                                <Package className="h-4 w-4" />
+                            </span>
                             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Productos</h2>
-                            <span className="rounded bg-slate-100 px-1.5 text-[11px] font-medium text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                            <span className="rounded-full bg-blue-50 px-1.5 text-[11px] font-medium text-blue-700 tabular-nums ring-1 ring-blue-200 ring-inset dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/20">
                                 {venta.detalles.length}
                             </span>
-                            <span className="ml-auto text-xs text-slate-500 tabular-nums dark:text-slate-400">Peso total {formatearPesoKg(pesoTotal)}</span>
+                            <span className="ml-auto text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                                Peso total {formatearPesoKg(pesoTotal)}
+                            </span>
                         </div>
                         <div className="overflow-x-auto">
                             <table className="w-full text-xs">
-                                <thead className="bg-slate-50 dark:bg-slate-950/50">
+                                <thead className="bg-blue-50/80 dark:bg-[#0e1620]">
                                     <tr className="text-[11px] tracking-wider text-slate-500 uppercase dark:text-slate-400">
                                         <th className="h-9 px-4 text-left font-medium">Producto</th>
                                         <th className="h-9 px-3 text-left font-medium">Unidad</th>
@@ -499,7 +551,7 @@ export default function VentaShow() {
                                         const pesoLinea = Number(detalle.cantidad || 0) * Number(producto?.peso || 0);
                                         return (
                                             <React.Fragment key={detalle.id}>
-                                                <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                                <tr className="hover:bg-blue-50/40 dark:hover:bg-white/[0.03]">
                                                     <td className="px-4 py-2">
                                                         <div className="flex items-center gap-3">
                                                             {imagen ? (
@@ -508,7 +560,11 @@ export default function VentaShow() {
                                                                     onClick={() => window.open(imagen.url, '_blank')}
                                                                     className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-slate-100 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
                                                                 >
-                                                                    <img src={imagen.url} alt={producto.nombre} className="h-full w-full object-cover" />
+                                                                    <img
+                                                                        src={imagen.url}
+                                                                        alt={producto.nombre}
+                                                                        className="h-full w-full object-cover"
+                                                                    />
                                                                 </button>
                                                             ) : (
                                                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 dark:bg-slate-800">
@@ -516,9 +572,11 @@ export default function VentaShow() {
                                                                 </div>
                                                             )}
                                                             <div className="min-w-0">
-                                                                <a target="_blank" rel="noopener noreferrer"
+                                                                <a
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
                                                                     href={`/productos/${producto.id}/edit`}
-                                                                    className="line-clamp-2 font-medium text-slate-900 hover:underline dark:text-white"
+                                                                    className="line-clamp-2 font-medium text-blue-700 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
                                                                 >
                                                                     {producto.nombre}
                                                                 </a>
@@ -526,7 +584,11 @@ export default function VentaShow() {
                                                                     <span className="tabular-nums">#{producto.id}</span>
                                                                     {producto.sku && <span>{producto.sku}</span>}
                                                                     {producto.marca?.nombre && <span>{producto.marca.nombre}</span>}
-                                                                    {esCombo && <span className="font-medium text-violet-600 dark:text-violet-400">Combo</span>}
+                                                                    {esCombo && (
+                                                                        <span className="font-medium text-violet-600 dark:text-violet-400">
+                                                                            Combo
+                                                                        </span>
+                                                                    )}
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -548,13 +610,24 @@ export default function VentaShow() {
                                                 {esCombo &&
                                                     comboItems.map((item, idx) => {
                                                         const cantidadTotal = (item.cantidad || 0) * Number(detalle.cantidad || 1);
-                                                        const precio = item.precio_unitario && item.precio_unitario > 0 ? item.precio_unitario : item.producto?.precio_venta || 0;
+                                                        const precio =
+                                                            item.precio_unitario && item.precio_unitario > 0
+                                                                ? item.precio_unitario
+                                                                : item.producto?.precio_venta || 0;
                                                         return (
-                                                            <tr key={`${detalle.id}-item-${idx}`} className="bg-slate-50/60 text-slate-500 dark:bg-slate-950/30 dark:text-slate-400">
+                                                            <tr
+                                                                key={`${detalle.id}-item-${idx}`}
+                                                                className="bg-blue-50/30 text-slate-500 dark:bg-white/[0.02] dark:text-slate-400"
+                                                            >
                                                                 <td className="py-1.5 pr-4 pl-16">
                                                                     <span className="mr-1.5 text-slate-300 dark:text-slate-600">└</span>
                                                                     {item.producto ? (
-                                                                        <a target="_blank" rel="noopener noreferrer" href={`/productos/${item.producto.id}/edit`} className="hover:underline">
+                                                                        <a
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            href={`/productos/${item.producto.id}/edit`}
+                                                                            className="text-blue-700 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                                                                        >
                                                                             {item.producto.nombre}
                                                                         </a>
                                                                     ) : (
@@ -581,7 +654,9 @@ export default function VentaShow() {
                     <div className="flex flex-col gap-4 lg:col-span-4">
                         <section className={CARD}>
                             <div className={CARD_HEAD}>
-                                <Receipt className="h-4 w-4 text-slate-400" />
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-700 ring-1 ring-indigo-600/20 ring-inset dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/25">
+                                    <Receipt className="h-4 w-4" />
+                                </span>
                                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Resumen</h2>
                             </div>
                             <dl className="space-y-2 px-4 py-3 text-sm">
@@ -595,9 +670,9 @@ export default function VentaShow() {
                                         <dd className="text-rose-600 tabular-nums dark:text-rose-400">−{bs(venta.descuento)}</dd>
                                     </div>
                                 )}
-                                <div className="flex items-baseline justify-between border-t border-slate-200 pt-2 dark:border-slate-800">
+                                <div className="flex items-baseline justify-between border-t border-blue-100 pt-2 dark:border-white/[0.07]">
                                     <dt className="font-medium text-slate-900 dark:text-white">Total</dt>
-                                    <dd className="text-lg font-semibold text-slate-900 tabular-nums dark:text-white">{bs(venta.total)}</dd>
+                                    <dd className="text-lg font-semibold text-blue-700 tabular-nums dark:text-blue-300">{bs(venta.total)}</dd>
                                 </div>
                             </dl>
                             {((venta.detalles_pago_venta && venta.detalles_pago_venta.length > 0) || Number(venta.monto_pagado) > 0) && (
@@ -613,7 +688,9 @@ export default function VentaShow() {
                                         {Number(venta.monto_pagado) > 0 && (
                                             <li className="flex justify-between rounded-md bg-emerald-50 px-2 py-1 dark:bg-emerald-950/30">
                                                 <span className="text-emerald-700 dark:text-emerald-300">Monto pagado</span>
-                                                <span className="font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">{bs(venta.monto_pagado)}</span>
+                                                <span className="font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+                                                    {bs(venta.monto_pagado)}
+                                                </span>
                                             </li>
                                         )}
                                     </ul>
@@ -624,40 +701,48 @@ export default function VentaShow() {
                         {cxc && (
                             <section className={CARD}>
                                 <div className={CARD_HEAD}>
-                                    <CreditCard className="h-4 w-4 text-slate-400" />
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-600/10 text-sky-700 ring-1 ring-sky-600/20 ring-inset dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-400/25">
+                                        <CreditCard className="h-4 w-4" />
+                                    </span>
                                     <a
                                         href={`/ventas/cuentas-por-cobrar/${cxc.id}/show`}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-sm font-semibold text-slate-900 hover:underline dark:text-white"
+                                        className="inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
                                         title="Abrir cuenta por cobrar en una pestaña nueva"
                                     >
                                         Cuenta por cobrar <span className="font-normal text-slate-400 tabular-nums">#{cxc.id}</span>
                                         <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
                                     </a>
-                                    <span className={`ml-auto inline-flex rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tonoCxc[estadoCxc] ?? tonoNeutro}`}>
+                                    <span
+                                        className={`ml-auto inline-flex rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tonoCxc[estadoCxc] ?? tonoNeutro}`}
+                                    >
                                         {etiquetaCxc[estadoCxc] ?? cxc.estado}
                                     </span>
                                 </div>
-                                <dl className="grid grid-cols-2 gap-px bg-slate-200 text-sm dark:bg-slate-800">
-                                    <div className="bg-white p-3 dark:bg-slate-900">
+                                <dl className="grid grid-cols-2 gap-2 p-3 text-sm">
+                                    <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-white/[0.07] dark:bg-[#0f141b]">
                                         <dt className={EYEBROW}>Monto original</dt>
                                         <dd className="mt-1 font-medium text-slate-900 tabular-nums dark:text-white">{bs(cxc.monto_original)}</dd>
                                     </div>
-                                    <div className="bg-white p-3 dark:bg-slate-900">
+                                    <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-white/[0.07] dark:bg-[#0f141b]">
                                         <dt className={EYEBROW}>Saldo pendiente</dt>
                                         <dd
                                             className={`mt-1 font-semibold tabular-nums ${
-                                                parseFloat(cxc.saldo_pendiente) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                                                parseFloat(cxc.saldo_pendiente) > 0
+                                                    ? 'text-rose-600 dark:text-rose-400'
+                                                    : 'text-emerald-600 dark:text-emerald-400'
                                             }`}
                                         >
                                             {bs(cxc.saldo_pendiente)}
                                         </dd>
                                     </div>
                                     {cxc.fecha_vencimiento && (
-                                        <div className="col-span-2 bg-white p-3 dark:bg-slate-900">
+                                        <div className="col-span-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-white/[0.07] dark:bg-[#0f141b]">
                                             <dt className={EYEBROW}>Vencimiento</dt>
-                                            <dd className={`mt-1 tabular-nums ${cxc.dias_vencido > 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
+                                            <dd
+                                                className={`mt-1 tabular-nums ${cxc.dias_vencido > 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}
+                                            >
                                                 {fmtDia(cxc.fecha_vencimiento)}
                                                 {cxc.dias_vencido > 0 && <span className="ml-1 text-xs">· {cxc.dias_vencido} días vencida</span>}
                                             </dd>
@@ -669,7 +754,7 @@ export default function VentaShow() {
                                         href={`/ventas/cuentas-por-cobrar/${cxc.id}/show`}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                                        className="inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-blue-300"
                                     >
                                         Ver cuenta y pagos <ArrowUpRight className="h-3.5 w-3.5" />
                                     </a>
@@ -685,10 +770,14 @@ export default function VentaShow() {
                         {venta.observaciones && (
                             <section className={CARD}>
                                 <div className={CARD_HEAD}>
-                                    <StickyNote className="h-4 w-4 text-slate-400" />
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-600/10 text-amber-700 ring-1 ring-amber-600/20 ring-inset dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/25">
+                                        <StickyNote className="h-4 w-4" />
+                                    </span>
                                     <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Observaciones</h2>
                                 </div>
-                                <p className="px-4 py-3 text-sm break-words whitespace-pre-wrap text-slate-700 dark:text-slate-300">{venta.observaciones}</p>
+                                <p className="px-4 py-3 text-sm break-words whitespace-pre-wrap text-slate-700 dark:text-slate-300">
+                                    {venta.observaciones}
+                                </p>
                             </section>
                         )}
                     </div>
@@ -698,7 +787,9 @@ export default function VentaShow() {
                 {((venta.prestamos_cliente?.length ?? 0) > 0 || (venta.prestamos_evento?.length ?? 0) > 0) && (
                     <section className={CARD}>
                         <div className={CARD_HEAD}>
-                            <Link2 className="h-4 w-4 text-slate-400" />
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-600/10 text-violet-700 ring-1 ring-violet-600/20 ring-inset dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-400/25">
+                                <Link2 className="h-4 w-4" />
+                            </span>
                             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Préstamos relacionados</h2>
                         </div>
                         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -725,7 +816,7 @@ export default function VentaShow() {
                                         href={p.href}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-xs transition hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                                        className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-xs transition hover:bg-blue-50/40 dark:hover:bg-white/[0.03]"
                                     >
                                         <span className="w-14 text-[11px] text-slate-400 uppercase">{p.tipo}</span>
                                         <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{p.titulo}</span>
@@ -735,7 +826,13 @@ export default function VentaShow() {
                                         </span>
                                         <span
                                             className={`inline-flex rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
-                                                p.estado === 'DEVUELTO' ? tonoEstado.APROBADO : p.estado === 'VENCIDO' ? tonoEstado.ANULADO : p.estado === 'ACTIVO' ? tonoCxc.PARCIAL : tonoNeutro
+                                                p.estado === 'DEVUELTO'
+                                                    ? tonoEstado.APROBADO
+                                                    : p.estado === 'VENCIDO'
+                                                      ? tonoEstado.ANULADO
+                                                      : p.estado === 'ACTIVO'
+                                                        ? tonoCxc.PARCIAL
+                                                        : tonoNeutro
                                             }`}
                                         >
                                             {p.estado}
@@ -752,7 +849,9 @@ export default function VentaShow() {
                 {confirmacionEntrega && (
                     <section className={CARD}>
                         <div className={`${CARD_HEAD} flex-wrap`}>
-                            <ClipboardCheck className="h-4 w-4 text-slate-400" />
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700 ring-1 ring-emerald-600/20 ring-inset dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25">
+                                <ClipboardCheck className="h-4 w-4" />
+                            </span>
                             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Confirmación de entrega</h2>
                             {confirmacionEntrega.tipo_confirmacion && (
                                 <span
@@ -760,7 +859,10 @@ export default function VentaShow() {
                                         confirmacionEntrega.tipo_confirmacion === 'COMPLETA' ? tonoEstado.APROBADO : tonoEstado.PENDIENTE
                                     }`}
                                 >
-                                    {String(confirmacionEntrega.tipo_confirmacion).replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}
+                                    {String(confirmacionEntrega.tipo_confirmacion)
+                                        .replace(/_/g, ' ')
+                                        .toLowerCase()
+                                        .replace(/^\w/, (c) => c.toUpperCase())}
                                 </span>
                             )}
                             <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">
@@ -830,7 +932,9 @@ export default function VentaShow() {
                             {confirmacionEntrega.observaciones_logistica && (
                                 <div className="lg:col-span-2">
                                     <div className={`${EYEBROW} mb-1`}>Observaciones de logística</div>
-                                    <p className="text-sm whitespace-pre-wrap text-slate-700 dark:text-slate-300">{confirmacionEntrega.observaciones_logistica}</p>
+                                    <p className="text-sm whitespace-pre-wrap text-slate-700 dark:text-slate-300">
+                                        {confirmacionEntrega.observaciones_logistica}
+                                    </p>
                                 </div>
                             )}
 
@@ -845,8 +949,14 @@ export default function VentaShow() {
                                                 onClick={() => window.open(e.url, '_blank')}
                                                 className="group relative aspect-square overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
                                             >
-                                                <img src={e.url} alt={e.etiqueta} className="h-full w-full object-cover transition group-hover:scale-105" />
-                                                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">{e.etiqueta}</span>
+                                                <img
+                                                    src={e.url}
+                                                    alt={e.etiqueta}
+                                                    className="h-full w-full object-cover transition group-hover:scale-105"
+                                                />
+                                                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                                                    {e.etiqueta}
+                                                </span>
                                             </button>
                                         ))}
                                     </div>
@@ -942,7 +1052,7 @@ export default function VentaShow() {
                 ventaId={venta.id}
                 ventaNumero={venta.numero}
                 entregaId={venta.entrega?.id}
-                politicaPago={venta.tipo_pago?.codigo || ''}
+                politicaPago={esVentaCredito ? 'CREDITO' : tipoPagoVenta?.codigo || ''}
                 detalles={venta.detalles}
                 onClose={() => setShowRegistrarConfirmacionModal(false)}
                 onSuccess={() => {

@@ -15,7 +15,7 @@ import {
     AlertDialogTitle,
 } from '@/presentation/components/ui/alert-dialog';
 import { Link } from '@inertiajs/react';
-import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Trash2, Truck, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, Loader2, Package, ShoppingCart, Trash2, Truck, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import BatchVentaSelector from './BatchVentaSelector';
 import ConsolidacionAutomaticaModal from './ConsolidacionAutomaticaModal';
@@ -54,9 +54,9 @@ interface CreateEntregasUnificadoProps {
 const EYEBROW = 'text-[12px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
 const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
 const BTN_SEC =
-    'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/30 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
 const BTN_PRI =
-    'inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
+    'inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-4 text-sm font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-40 dark:from-blue-500 dark:to-indigo-500 dark:hover:from-blue-400 dark:hover:to-indigo-400';
 
 const pesoDe = (v: VentaConDetalles) => parseFloat(v.peso_total_estimado as any) || parseFloat(v.peso_estimado as any) || 0;
 const montoDe = (v: VentaConDetalles) => parseFloat(v.subtotal as any) || 0;
@@ -95,7 +95,14 @@ export default function CreateEntregasUnificado({
     const [entregaParaImprimir, setEntregaParaImprimir] = useState<any>(null);
     const [searchResults, setSearchResults] = useState<VentaConDetalles[]>([]);
 
-    const { formData, isSubmitting, submitError, successMessage, updateFormData, handleSubmit: handleSubmitBatch } = useEntregaBatch(modo, entrega?.id);
+    const {
+        formData,
+        isSubmitting,
+        submitError,
+        successMessage,
+        updateFormData,
+        handleSubmit: handleSubmitBatch,
+    } = useEntregaBatch(modo, entrega?.id);
 
     const handleSelectVehiculo = useCallback((vehiculoId: Id) => updateFormData({ vehiculo_id: vehiculoId }), [updateFormData]);
     const handleSelectChofer = useCallback((choferId: Id) => updateFormData({ chofer_id: choferId }), [updateFormData]);
@@ -181,6 +188,17 @@ export default function CreateEntregasUnificado({
 
     const selectedVehiculo = vehiculos.find((v) => v.id === formData.vehiculo_id);
     const capacidadInsuficiente = !!selectedVehiculo && totals.pesoTotal > Number(selectedVehiculo.capacidad_kg ?? 0);
+    // Uso de la capacidad del vehículo: verde < 80 %, ámbar 80–100 %, rojo si se pasa
+    const capacidadKg = Number(selectedVehiculo?.capacidad_kg ?? 0);
+    const usoCapacidad = capacidadKg > 0 ? (totals.pesoTotal / capacidadKg) * 100 : null;
+    const tonoCapacidad =
+        usoCapacidad === null
+            ? null
+            : usoCapacidad > 100
+              ? { barra: 'bg-rose-500', texto: 'text-rose-600 dark:text-rose-400' }
+              : usoCapacidad >= 80
+                ? { barra: 'bg-amber-500', texto: 'text-amber-600 dark:text-amber-400' }
+                : { barra: 'bg-emerald-500', texto: 'text-emerald-600 dark:text-emerald-400' };
 
     /* ── Eliminar venta ya asignada (solo edición) ── */
     const [ventasEliminando, setVentasEliminando] = useState<Set<Id>>(new Set());
@@ -270,20 +288,25 @@ export default function CreateEntregasUnificado({
     const nuevas = ventasSeleccionadas.filter((v) => !idsAsignadas.has(v.id));
 
     return (
-        <div className="flex flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
-            {/* Encabezado */}
-            <div className="flex items-center gap-2">
+        <div className="flex flex-1 flex-col gap-3 [&>*]:shrink-0 bg-gradient-to-b from-slate-50 via-white to-sky-50/70 p-4 md:p-6 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+            {/* Encabezado compacto: una sola línea (volver · título · estado) */}
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
                 <Link
                     href={isEditMode && entrega ? `/logistica/entregas/${entrega.id}` : '/logistica/entregas'}
                     title={isEditMode && entrega ? `Volver a la entrega #${entrega.id}` : 'Volver a entregas'}
-                    className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    className="inline-flex items-center gap-1 text-slate-500 transition hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300"
                 >
-                    <ArrowLeft className="h-4 w-4" />
+                    <ArrowLeft className="h-3.5 w-3.5" /> Entregas
                 </Link>
-                <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-                    {isEditMode ? `Editar entrega #${entrega?.id}` : 'Nueva entrega'}
-                </h1>
-                {isEditMode && entrega?.numero_entrega && <span className="font-mono text-[13px] text-slate-500">{entrega.numero_entrega}</span>}
+                <span className="text-slate-300 dark:text-slate-600">/</span>
+                <Truck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                <h1 className="font-semibold text-slate-900 dark:text-slate-100">{isEditMode ? `Editar entrega #${entrega?.id}` : 'Nueva entrega'}</h1>
+                {isEditMode && entrega?.numero_entrega && (
+                    <span className="font-mono text-[12px] text-slate-500 dark:text-slate-400">{entrega.numero_entrega}</span>
+                )}
+                <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-px text-[11px] font-medium text-blue-700 ring-1 ring-blue-600/20 ring-inset dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30">
+                    {isEditMode ? 'Edición' : 'Borrador'}
+                </span>
             </div>
 
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -301,10 +324,10 @@ export default function CreateEntregasUnificado({
 
                     {ventasSeleccionadas.length > 0 && (
                         <div className={`${CARD} overflow-hidden`}>
-                            <div className="flex items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                            <div className="flex items-baseline justify-between gap-2 border-b border-blue-100 bg-blue-50/40 px-4 py-3 dark:border-slate-800 dark:bg-white/[0.02]">
                                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                                     Ventas en la entrega
-                                    <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-[12px] font-medium text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
+                                    <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 text-[12px] font-medium text-blue-700 tabular-nums dark:bg-blue-500/15 dark:text-blue-300">
                                         {ventasSeleccionadas.length}
                                     </span>
                                 </p>
@@ -321,7 +344,7 @@ export default function CreateEntregasUnificado({
                             )}
                             <div className="max-h-80 overflow-auto">
                                 <table className="w-full text-sm">
-                                    <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800">
+                                    <thead className="sticky top-0 border-b border-blue-100 bg-blue-50/80 dark:border-slate-800 dark:bg-[#0e1620]">
                                         <tr className="text-[12px] tracking-wider text-slate-500 uppercase dark:text-slate-400">
                                             <th className="px-4 py-2 text-left font-medium">Venta</th>
                                             <th className="px-3 py-2 text-left font-medium">Cliente</th>
@@ -335,7 +358,7 @@ export default function CreateEntregasUnificado({
                                             const existente = isEditMode && idsAsignadas.has(v.id);
                                             const eliminando = ventasEliminando.has(v.id);
                                             return (
-                                                <tr key={v.id}>
+                                                <tr key={v.id} className="transition-colors hover:bg-blue-50/40 dark:hover:bg-slate-800/40">
                                                     <td className="px-4 py-2 whitespace-nowrap">
                                                         <span className="font-medium text-slate-900 dark:text-slate-100">#{v.id}</span>
                                                         {isEditMode && !existente && (
@@ -353,7 +376,7 @@ export default function CreateEntregasUnificado({
                                                     <td className="px-3 py-2 text-right whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-300">
                                                         {pesoDe(v).toLocaleString('es-BO', { maximumFractionDigits: 1 })} kg
                                                     </td>
-                                                    <td className="px-3 py-2 text-right font-medium whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
+                                                    <td className="px-3 py-2 text-right font-mono font-medium tracking-tight whitespace-nowrap text-slate-900 tabular-nums dark:text-slate-100">
                                                         {bs(montoDe(v))}
                                                     </td>
                                                     <td className="px-2 py-2 text-right">
@@ -365,14 +388,18 @@ export default function CreateEntregasUnificado({
                                                                 title="Quitar de la entrega"
                                                                 className="rounded-md p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/30"
                                                             >
-                                                                {eliminando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                                                                {eliminando ? (
+                                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                                ) : (
+                                                                    <Trash2 className="h-4 w-4" />
+                                                                )}
                                                             </button>
                                                         ) : (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleToggleVenta(v.id)}
                                                                 title="Quitar"
-                                                                className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                                                                className="rounded-md p-1.5 text-slate-400 transition hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
                                                             >
                                                                 <X className="h-4 w-4" />
                                                             </button>
@@ -393,16 +420,57 @@ export default function CreateEntregasUnificado({
                     {/* Resumen */}
                     <div className={`${CARD} overflow-hidden`}>
                         <div className="grid grid-cols-3 gap-px bg-slate-200 dark:bg-slate-800">
-                            {[
-                                { label: 'Ventas', valor: String(totals.count) },
-                                { label: 'Peso', valor: `${totals.pesoTotal.toLocaleString('es-BO', { maximumFractionDigits: 1 })} kg` },
-                                { label: 'Monto', valor: bs(totals.montoTotal) },
-                            ].map((d) => (
-                                <div key={d.label} className="min-w-0 bg-white px-3 py-2.5 dark:bg-slate-900">
-                                    <p className={EYEBROW}>{d.label}</p>
-                                    <p className="mt-0.5 truncate text-[15px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">{d.valor}</p>
+                            <div className="min-w-0 bg-gradient-to-b from-white to-blue-50/50 px-3 py-2.5 dark:from-slate-900 dark:to-slate-900">
+                                <div className="flex items-center gap-1.5">
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-blue-50 text-blue-600 ring-1 ring-blue-600/15 ring-inset dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
+                                        <ShoppingCart className="h-3 w-3" />
+                                    </span>
+                                    <p className={EYEBROW}>Ventas</p>
                                 </div>
-                            ))}
+                                <p
+                                    className={`mt-1 truncate font-mono text-[15px] font-semibold tabular-nums ${totals.count ? 'text-blue-700 dark:text-blue-300' : 'text-slate-300 dark:text-slate-600'}`}
+                                >
+                                    {totals.count}
+                                </p>
+                            </div>
+                            <div className="min-w-0 bg-gradient-to-b from-white to-violet-50/50 px-3 py-2.5 dark:from-slate-900 dark:to-slate-900">
+                                <div className="flex items-center gap-1.5">
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-violet-50 text-violet-600 ring-1 ring-violet-600/15 ring-inset dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-400/25">
+                                        <Package className="h-3 w-3" />
+                                    </span>
+                                    <p className={EYEBROW}>Peso</p>
+                                </div>
+                                <p
+                                    className={`mt-1 truncate font-mono text-[15px] font-semibold tabular-nums ${
+                                        tonoCapacidad ? tonoCapacidad.texto : totals.pesoTotal ? 'text-violet-700 dark:text-violet-300' : 'text-slate-300 dark:text-slate-600'
+                                    }`}
+                                >
+                                    {totals.pesoTotal.toLocaleString('es-BO', { maximumFractionDigits: 1 })} kg
+                                </p>
+                                {tonoCapacidad && usoCapacidad !== null && (
+                                    <div className="mt-1" title={`${usoCapacidad.toFixed(0)} % de ${capacidadKg.toLocaleString('es-BO')} kg`}>
+                                        <div className="h-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                            <div className={`h-full rounded-full ${tonoCapacidad.barra}`} style={{ width: `${Math.min(usoCapacidad, 100)}%` }} />
+                                        </div>
+                                        <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                                            {usoCapacidad.toFixed(0)} % de {capacidadKg.toLocaleString('es-BO')} kg
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                            <div className="min-w-0 bg-gradient-to-b from-white to-emerald-50/50 px-3 py-2.5 dark:from-slate-900 dark:to-slate-900">
+                                <div className="flex items-center gap-1.5">
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-emerald-50 text-emerald-600 ring-1 ring-emerald-600/15 ring-inset dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25">
+                                        <Wallet className="h-3 w-3" />
+                                    </span>
+                                    <p className={EYEBROW}>Monto</p>
+                                </div>
+                                <p
+                                    className={`mt-1 truncate font-mono text-[15px] font-semibold tabular-nums ${totals.montoTotal ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-300 dark:text-slate-600'}`}
+                                >
+                                    {bs(totals.montoTotal)}
+                                </p>
+                            </div>
                         </div>
                     </div>
 
@@ -427,16 +495,23 @@ export default function CreateEntregasUnificado({
                             onSelectEntregador={handleSelectEntregador}
                         />
                     ) : (
-                        <div className={`${CARD} flex items-start gap-3 px-4 py-4 text-[13px] text-slate-500 dark:text-slate-400`}>
-                            <Truck className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                            Marca una o más ventas para ver el vehículo recomendado según el peso total.
+                        <div className="flex items-start gap-3 rounded-xl border border-dashed border-blue-200 bg-blue-50/30 px-4 py-4 dark:border-slate-700 dark:bg-transparent">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-blue-50 text-blue-600 ring-1 ring-blue-600/15 ring-inset dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
+                                <Truck className="h-4 w-4" />
+                            </span>
+                            <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                                Marca una o más ventas para ver el vehículo recomendado según el peso total.
+                            </p>
                         </div>
                     )}
 
                     {/* Programación */}
                     {selectedCount > 0 && (
-                        <div className={`${CARD} px-4 py-3`}>
-                            <label htmlFor="fecha-programada" className={`${EYEBROW} mb-1 block`}>
+                        <div className={`${CARD} border-t-2 border-t-violet-500 px-4 py-3 dark:border-t-violet-500`}>
+                            <label htmlFor="fecha-programada" className={`${EYEBROW} mb-1.5 flex items-center gap-1.5`}>
+                                <span className="flex h-5 w-5 items-center justify-center rounded bg-violet-50 text-violet-600 ring-1 ring-violet-600/15 ring-inset dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-400/25">
+                                    <CalendarClock className="h-3 w-3" />
+                                </span>
                                 Fecha programada
                             </label>
                             <input
@@ -444,7 +519,7 @@ export default function CreateEntregasUnificado({
                                 type="datetime-local"
                                 value={formData.fecha_programada ?? ''}
                                 onChange={(e) => updateFormData({ fecha_programada: e.target.value })}
-                                className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm! text-slate-900 focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark]"
+                                className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm! text-slate-900 focus:border-blue-300 focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:[color-scheme:dark]"
                             />
                         </div>
                     )}
@@ -477,14 +552,18 @@ export default function CreateEntregasUnificado({
                     {/* Acciones */}
                     <div className={`${CARD} space-y-2 px-4 py-3`}>
                         {capacidadInsuficiente && selectedVehiculo && (
-                            <p className="text-[13px] text-rose-600 dark:text-rose-400">
-                                Carga de {totals.pesoTotal.toFixed(1)} kg sobre una capacidad de {Number(selectedVehiculo.capacidad_kg ?? 0).toFixed(0)} kg.
+                            <p className="flex items-start gap-1.5 rounded-md bg-rose-50 px-2.5 py-1.5 text-[13px] text-rose-700 ring-1 ring-rose-600/15 ring-inset dark:bg-rose-500/10 dark:text-rose-300">
+                                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                Carga de {totals.pesoTotal.toFixed(1)} kg sobre una capacidad de{' '}
+                                {Number(selectedVehiculo.capacidad_kg ?? 0).toFixed(0)} kg.
                             </p>
                         )}
                         {motivoBloqueo && !capacidadInsuficiente && <p className="text-[13px] text-slate-500 dark:text-slate-400">{motivoBloqueo}</p>}
                         {!motivoBloqueo && selectedCount > 0 && (
                             <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                                {selectedCount === 1 ? 'Se generará un reporte individual.' : `Se generará un reporte consolidado de ${selectedCount} ventas.`}
+                                {selectedCount === 1
+                                    ? 'Se generará un reporte individual.'
+                                    : `Se generará un reporte consolidado de ${selectedCount} ventas.`}
                             </p>
                         )}
                         <button type="button" className={BTN_PRI} onClick={enviar} disabled={!puedeEnviar}>
@@ -542,8 +621,8 @@ export default function CreateEntregasUnificado({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Quitar venta de la entrega</AlertDialogTitle>
                         <AlertDialogDescription>
-                            La venta <strong>{eliminarConfirmModal.ventaNumero}</strong> dejará de pertenecer a esta entrega y volverá a quedar disponible para
-                            asignarse a otra.
+                            La venta <strong>{eliminarConfirmModal.ventaNumero}</strong> dejará de pertenecer a esta entrega y volverá a quedar
+                            disponible para asignarse a otra.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     {errorEliminar && <p className="text-sm text-rose-600 dark:text-rose-400">{errorEliminar}</p>}

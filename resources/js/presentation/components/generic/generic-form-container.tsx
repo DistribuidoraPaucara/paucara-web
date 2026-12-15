@@ -1,26 +1,27 @@
-// Application Layer: Modern Generic form container with improved design
+// Contenedor genérico de formularios (crear / editar) — estilo enterprise
 import { useGenericForm } from '@/application/hooks/use-generic-form';
-import type { BaseEntity, BaseFormData, BaseService, ModuleConfig } from '@/domain/entities/generic';
+import type { BaseEntity, BaseFormData, BaseService, FormField, ModuleConfig } from '@/domain/entities/generic';
 import GenericFormFields from '@/presentation/components/generic/generic-form-fields';
+import { nuevoONueva } from '@/presentation/components/generic/genero';
 import { Button } from '@/presentation/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/presentation/components/ui/card';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/presentation/components/ui/tooltip';
 import { Head, Link } from '@inertiajs/react';
 import {
-  AlertCircle,
-  ArrowLeft,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  HelpCircle,
-  Image,
-  Loader2,
-  Lock,
-  MapPin,
-  RotateCcw,
-  Save,
-  User,
+    AlertCircle,
+    ArrowLeft,
+    Calendar,
+    CheckCircle2,
+    CreditCard,
+    FilePen,
+    FilePlus2,
+    Image,
+    Keyboard,
+    Loader2,
+    Lock,
+    MapPin,
+    RotateCcw,
+    Save,
+    User,
+    type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -33,120 +34,17 @@ interface GenericFormContainerProps<T extends BaseEntity, F extends BaseFormData
     extraData?: Record<string, unknown>;
 }
 
-// Componente para tabs verticales
-interface TabsVerticalProps<F extends BaseFormData> {
-    sections: Array<{ id: string; title: string; description?: string; icon?: string }>;
-    groupedFields: Record<string, any[]>;
-    data: F;
-    errors: Partial<Record<keyof F, string>>;
-    onChange: (key: keyof F, value: any) => void;
-    disabled: boolean;
-    loadOptions?: (fieldKey: string) => Promise<Array<{ value: string | number; label: string }>>;
-    extraData?: Record<string, unknown>;
-}
+const ICONOS_SECCION: Record<string, LucideIcon> = { User, Lock, CreditCard, MapPin, Calendar, Image };
 
-// Map icon names to lucide-react components
-const iconMap: Record<string, React.ReactNode> = {
-    User: <User className="h-4 w-4" />,
-    Lock: <Lock className="h-4 w-4" />,
-    CreditCard: <CreditCard className="h-4 w-4" />,
-    MapPin: <MapPin className="h-4 w-4" />,
-    Calendar: <Calendar className="h-4 w-4" />,
-    Image: <Image className="h-4 w-4" />,
+const vacio = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+
+const fechaCorta = (v: unknown) => {
+    if (typeof v !== 'string' || !v) return null;
+    const d = new Date(v);
+    return isNaN(d.getTime())
+        ? null
+        : d.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
-
-function TabsVertical<F extends BaseFormData>({
-    sections,
-    groupedFields,
-    data,
-    errors,
-    onChange,
-    disabled,
-    loadOptions,
-    extraData,
-}: TabsVerticalProps<F>) {
-    const [activeTab, setActiveTab] = useState(sections[0]?.id || '');
-    const [isNavVisible, setIsNavVisible] = useState(true);
-
-    return (
-        <div className="flex gap-4 relative">
-            {/* Toggle Button */}
-            <button
-                type="button"
-                onClick={() => setIsNavVisible(!isNavVisible)}
-                className="absolute -left-6 top-1/2 -translate-y-1/2 z-10 p-1 rounded-md bg-gray-200 dark:bg-neutral-700 hover:bg-gray-300 dark:hover:bg-neutral-600 transition-colors"
-                title={isNavVisible ? 'Ocultar menú' : 'Mostrar menú'}
-            >
-                {isNavVisible ? (
-                    <ChevronLeft className="h-4 w-4 text-gray-700 dark:text-gray-300" />
-                ) : (
-                    <ChevronRight className="h-4 w-4 text-gray-700 dark:text-gray-300" />
-                )}
-            </button>
-
-            {/* Navigation - Vertical Tabs List */}
-            <div className={`flex min-w-fit flex-col gap-2 rounded-lg border border-gray-200 bg-gradient-to-b from-gray-50 to-gray-100 p-3 shadow-sm dark:border-neutral-700 dark:from-neutral-900 dark:to-neutral-800 transition-all duration-300 ${
-                isNavVisible ? 'opacity-100 visible' : 'opacity-0 invisible w-0'
-            }`}>
-                {sections.map((section) => (
-                    <button
-                        key={section.id}
-                        type="button"
-                        onClick={() => setActiveTab(section.id)}
-                        className={`flex items-center gap-2 rounded-md border px-4 py-2.5 text-left text-sm font-medium whitespace-nowrap transition-all duration-200 ${
-                            activeTab === section.id
-                                ? 'border-primary/50 text-yellow-500 shadow-md hover:shadow-lg'
-                                : 'border-transparent text-gray-700 hover:border-gray-300 hover:bg-gray-100 dark:border-neutral-600 dark:bg-neutral-700 dark:text-gray-50 dark:hover:border-neutral-500 dark:hover:bg-neutral-600'
-                        }`}
-                    >
-                        {section.icon && iconMap[section.icon]}
-                        {section.title}
-                    </button>
-                ))}
-            </div>
-
-            {/* Content Area */}
-            <div className="flex-1">
-                {sections.map((section) => (
-                    <div
-                        key={section.id}
-                        className={`space-y-8 transition-opacity duration-200 ${activeTab === section.id ? 'block opacity-100' : 'hidden opacity-0'}`}
-                    >
-                        {section.description && (
-                            <div className="flex items-center gap-2">
-                                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">{section.title}</h3>
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <button
-                                                type="button"
-                                                className="text-gray-400 transition-colors hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-400"
-                                            >
-                                                <HelpCircle className="h-4 w-4" />
-                                            </button>
-                                        </TooltipTrigger>
-                                        <TooltipContent className="max-w-xs">
-                                            <p>{section.description}</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            </div>
-                        )}
-                        <GenericFormFields<F>
-                            data={data}
-                            errors={errors}
-                            fields={groupedFields[section.id] || []}
-                            onChange={onChange}
-                            disabled={disabled}
-                            loadOptions={loadOptions}
-                            extraData={extraData}
-                        />
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
-}
 
 export default function GenericFormContainer<T extends BaseEntity, F extends BaseFormData>({
     entity,
@@ -156,26 +54,12 @@ export default function GenericFormContainer<T extends BaseEntity, F extends Bas
     loadOptions,
     extraData,
 }: GenericFormContainerProps<T, F>) {
-    // Logs para debuggear
-    console.log('===== GENERIC FORM CONTAINER DEBUG =====');
-    console.log('entity recibida:', entity);
-    console.log('initialData recibida:', initialData);
-    console.log('extraData recibida:', {
-        has_localidades: !!extraData?.localidades,
-        localidades_count: Array.isArray(extraData?.localidades) ? extraData.localidades.length : 0,
-        has_categorias: !!extraData?.categorias,
-        categorias_count: Array.isArray(extraData?.categorias) ? extraData.categorias.length : 0,
-        localidades: extraData?.localidades,
-        categorias: extraData?.categorias,
-    });
-
-    // 🆕 Aplicar valores por defecto solo en modo creación (cuando no hay entity)
+    // Valores por defecto de cada campo, solo al crear
     const dataWithDefaults = !entity
         ? config.formFields.reduce(
               (acc, field) => {
-                  // Solo aplicar defaultValue si el campo no tiene ya un valor en initialData
                   if (field.defaultValue !== undefined && (acc[field.key] === undefined || acc[field.key] === null)) {
-                      (acc as any)[field.key] = field.defaultValue;
+                      (acc as Record<string, unknown>)[field.key as string] = field.defaultValue;
                   }
                   return acc;
               },
@@ -183,181 +67,309 @@ export default function GenericFormContainer<T extends BaseEntity, F extends Bas
           )
         : initialData;
 
-    console.log('dataWithDefaults:', dataWithDefaults);
-
     const { data, errors, processing, handleSubmit, handleFieldChange, handleReset, isEditing } = useGenericForm(entity, service, dataWithDefaults);
 
-    console.log('data del formulario (hook):', data);
-    console.log('========================================');
-
-    // 🎯 Escuchar evento de detección automática de localidad desde el mapa
+    // Detección automática de localidad desde el mapa
     useEffect(() => {
-        const handleLocalidadDetected = (event: Event) => {
-            const customEvent = event as CustomEvent;
-            const { localidadId } = customEvent.detail;
-
-            if (localidadId) {
-                // Actualizar el campo localidad_id cuando se detecta automáticamente
-                handleFieldChange('localidad_id', localidadId);
-                console.log('🔄 Localidad seleccionada automáticamente:', localidadId);
-            }
+        const alDetectar = (event: Event) => {
+            const { localidadId } = (event as CustomEvent).detail ?? {};
+            if (localidadId) handleFieldChange('localidad_id', localidadId);
         };
-
-        window.addEventListener('localidadDetected', handleLocalidadDetected);
-
-        return () => {
-            window.removeEventListener('localidadDetected', handleLocalidadDetected);
-        };
+        window.addEventListener('localidadDetected', alDetectar);
+        return () => window.removeEventListener('localidadDetected', alDetectar);
     }, [handleFieldChange]);
 
-    const pageTitle = isEditing ? `Editar ${config.singularName}` : `Nuevo ${config.singularName}`;
-    const submitButtonText = isEditing ? 'Actualizar' : 'Crear';
-
-    // Verificar si hay errores
-    const hasErrors = Object.keys(errors).length > 0;
-
-    // 🆕 Agrupar campos por sección si hay formSections en la configuración
-    const shouldShowTabs = config.formSections && config.formSections.length > 0;
-
-    const groupedFields = useMemo(() => {
-        if (!shouldShowTabs) return {};
-
-        const groups: Record<string, typeof config.formFields> = {};
-
-        // Crear grupos para cada sección
-        config.formSections?.forEach((section) => {
-            groups[section.id] = [];
-        });
-
-        // Agrupar campos
-        config.formFields.forEach((field) => {
-            const section = field.section || 'Sin sección';
-            if (!groups[section]) {
-                groups[section] = [];
+    // Ctrl/⌘ + S guarda el formulario
+    useEffect(() => {
+        const alTeclear = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                (document.getElementById('generic-form') as HTMLFormElement | null)?.requestSubmit();
             }
-            groups[section].push(field);
-        });
+        };
+        window.addEventListener('keydown', alTeclear);
+        return () => window.removeEventListener('keydown', alTeclear);
+    }, []);
 
-        // Ordenar secciones por el orden definido en formSections
-        const orderedGroups: Record<string, typeof config.formFields> = {};
-        config.formSections?.forEach((section) => {
-            if (groups[section.id]) {
-                orderedGroups[section.id] = groups[section.id];
-            }
-        });
+    const Icono = config.icon;
+    const titulo = isEditing ? `Editar ${config.singularName}` : nuevoONueva(config.singularName);
+    const nombreEntidad =
+        entity && typeof (entity as Record<string, unknown>).nombre === 'string' ? String((entity as Record<string, unknown>).nombre) : null;
 
-        return orderedGroups;
-    }, [config, shouldShowTabs]);
+    const listaErrores = Object.entries(errors as Record<string, string>);
+    const etiquetaDe = (clave: string) => config.formFields.find((f) => f.key === clave)?.label ?? clave;
+
+    // Avance de campos obligatorios
+    const obligatorios = config.formFields.filter((f) => (typeof f.required === 'function' ? f.required(data) : f.required));
+    const completos = obligatorios.filter((f) => !vacio(data[f.key])).length;
+    const avance = obligatorios.length ? Math.round((completos / obligatorios.length) * 100) : 100;
+
+    // Campos agrupados por sección (si el módulo define secciones)
+    const secciones = useMemo(() => config.formSections ?? [], [config.formSections]);
+    const conSecciones = secciones.length > 0;
+    const camposPorSeccion = useMemo(() => {
+        const grupos: Record<string, FormField<F>[]> = {};
+        secciones.forEach((s) => (grupos[s.id] = []));
+        config.formFields.forEach((f) => {
+            if (f.section && grupos[f.section]) grupos[f.section].push(f);
+        });
+        return grupos;
+    }, [config.formFields, secciones]);
+    const [seccionActiva, setSeccionActiva] = useState(secciones[0]?.id ?? '');
+    const erroresEnSeccion = (id: string) => (camposPorSeccion[id] ?? []).filter((f) => (errors as Record<string, string>)[f.key as string]).length;
+
+    // Al fallar el guardado, ir a la primera sección con errores
+    useEffect(() => {
+        if (!conSecciones || listaErrores.length === 0) return;
+        const conError = secciones.find((s) => erroresEnSeccion(s.id) > 0);
+        if (conError) setSeccionActiva(conError.id);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [errors]);
+
+    const creado = fechaCorta((entity as Record<string, unknown> | null | undefined)?.created_at);
+    const actualizado = fechaCorta((entity as Record<string, unknown> | null | undefined)?.updated_at);
+
+    const campos = (lista: FormField<F>[]) => (
+        <GenericFormFields<F>
+            data={data}
+            errors={errors as Partial<Record<keyof F, string>>}
+            fields={lista}
+            onChange={handleFieldChange}
+            disabled={processing}
+            loadOptions={loadOptions}
+            extraData={extraData}
+        />
+    );
 
     return (
         <>
-            <Head title={pageTitle} />
+            <Head title={titulo} />
 
-            <div className="bg-gradient-to-br from-gray-50 via-gray-100 to-gray-50 p-4 dark:from-neutral-950 dark:via-neutral-900 dark:to-neutral-950">
-                <div>
-                    {/* Error Alert */}
-                    {hasErrors && (
-                        <div className="rounded-lg border border-red-200 bg-red-50 p-4 duration-300 animate-in fade-in slide-in-from-top-2 dark:border-red-900/50 dark:bg-red-950/20">
-                            <div className="flex items-start gap-3">
-                                <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600 dark:text-red-400" />
-                                <div className="flex-1">
-                                    <h3 className="text-sm font-semibold text-red-900 dark:text-red-300">
-                                        Hay {Object.keys(errors).length} error{Object.keys(errors).length > 1 ? 'es' : ''} en el formulario
-                                    </h3>
-                                    <p className="mt-1 text-xs text-red-700 dark:text-red-400">Por favor, revisa los campos marcados en rojo.</p>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Form Card */}
-                    <div className="border-0 bg-yellow/95 shadow-xl ring-1 ring-gray-200/50 backdrop-blur-sm dark:bg-neutral-900/95 dark:ring-neutral-800/50 rounded-lg">
-                        <form id="generic-form" onSubmit={handleSubmit}>
-                            {/* <CardHeader className="border-b border-gray-100 pb-6 dark:border-neutral-800">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-12 w-1 rounded-full bg-primary" />
-                                    <div className="flex-1">
-                                        <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">{config.displayName}</CardTitle>
-                                        {config.description && <p className="mt-1 text-sm text-muted-foreground">{config.description}</p>}
-                                    </div>
-                                </div>
-                            </CardHeader> */}
-
-                            <div className="p-4">
-                                {processing && (
-                                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                                        <span>Guardando...</span>
-                                    </div>
-                                )}
-                                {shouldShowTabs ? (
-                                    // 🆕 Tabs verticales con navegación fuera del formulario
-                                    <TabsVertical
-                                        sections={config.formSections!}
-                                        groupedFields={groupedFields}
-                                        data={data}
-                                        errors={errors as Partial<Record<keyof F, string>>}
-                                        onChange={handleFieldChange}
-                                        disabled={processing}
-                                        loadOptions={loadOptions}
-                                        extraData={extraData}
-                                    />
-                                ) : (
-                                    // Renderizar sin Tabs (compatibilidad hacia atrás)
-                                    <div className="space-y-8">
-                                        <GenericFormFields<F>
-                                            data={data}
-                                            errors={errors as Partial<Record<keyof F, string>>}
-                                            fields={config.formFields}
-                                            onChange={handleFieldChange}
-                                            disabled={processing}
-                                            loadOptions={loadOptions}
-                                            extraData={extraData}
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        </form>
-                    </div>
-
-                    {/* Floating Action Buttons */}
-                    <div className="pointer-events-none fixed right-8 bottom-8 z-40 flex flex-col items-center gap-4">
-                        {/* Clean Button (Secondary FAB) */}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            onClick={handleReset}
-                            disabled={processing}
-                            title="Limpiar formulario"
-                            className="pointer-events-auto h-12 w-12 rounded-full border-2 p-0 shadow-lg transition-all duration-200 hover:scale-110 hover:shadow-xl"
+            <div className="space-y-3 p-3 sm:p-4">
+                {/* Barra superior fija con las acciones */}
+                <header className="sticky top-12 z-20 -mx-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-3 py-2.5 backdrop-blur sm:-mx-4 sm:px-4 dark:border-slate-800 dark:bg-slate-950/90">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <Link
+                            href={service.indexUrl()}
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
+                            title={`Volver a ${config.pluralName}`}
+                            aria-label={`Volver a ${config.pluralName}`}
                         >
-                            <RotateCcw className="h-5 w-5" />
+                            <ArrowLeft className="h-4 w-4" />
+                        </Link>
+                        <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ${
+                                isEditing ? 'bg-gradient-to-br from-amber-500 to-orange-600' : 'bg-gradient-to-br from-blue-500 to-indigo-600'
+                            }`}
+                        >
+                            {Icono ? (
+                                <Icono className="h-4.5 w-4.5" />
+                            ) : isEditing ? (
+                                <FilePen className="h-4.5 w-4.5" />
+                            ) : (
+                                <FilePlus2 className="h-4.5 w-4.5" />
+                            )}
+                        </span>
+                        <div className="min-w-0">
+                            <h1 className="truncate text-base font-semibold text-slate-900 first-letter:uppercase dark:text-white">
+                                {titulo}
+                                {isEditing && entity?.id && <span className="ml-2 font-mono text-xs font-normal text-slate-400">#{entity.id}</span>}
+                            </h1>
+                            <p className="truncate text-xs text-slate-500">{nombreEntidad ?? config.displayName}</p>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        {processing && (
+                            <span className="hidden items-center gap-1.5 text-xs text-slate-500 sm:inline-flex">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Guardando…
+                            </span>
+                        )}
+                        <Button type="button" variant="ghost" size="sm" onClick={handleReset} disabled={processing} title="Deshacer los cambios">
+                            <RotateCcw className="mr-1.5 h-4 w-4" />
+                            <span className="hidden sm:inline">Descartar</span>
                         </Button>
-
-                        {/* Save/Submit Button (Primary FAB) */}
                         <Button
                             type="submit"
                             form="generic-form"
+                            size="sm"
                             disabled={processing}
-                            size="lg"
-                            title={submitButtonText}
-                            className="pointer-events-auto flex h-16 w-16 items-center justify-center gap-2 rounded-full bg-primary p-0 shadow-2xl transition-all duration-200 hover:scale-110 hover:bg-primary/90 hover:shadow-2xl"
+                            className="bg-blue-600 text-white hover:bg-blue-700"
+                            title="Guardar (Ctrl + S)"
                         >
-                            {processing ? <Loader2 className="h-6 w-6 animate-spin" /> : <Save className="h-6 w-6" />}
+                            {processing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
+                            {isEditing ? 'Guardar cambios' : 'Guardar'}
                         </Button>
                     </div>
+                </header>
 
-                    {/* Back to List Link */}
-                    {/* <div className="flex justify-center">
-                        <Link
-                            href={service.indexUrl()}
-                            className="flex items-center gap-2 text-sm text-muted-foreground transition-colors duration-200 hover:text-primary"
-                        >
-                            <ArrowLeft className="h-4 w-4" />
-                            Volver al listado de {config.pluralName}
-                        </Link>
-                    </div> */}
+                {/* Errores: cada uno lleva al campo */}
+                {listaErrores.length > 0 && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-500/30 dark:bg-red-500/10">
+                        <p className="flex items-center gap-2 text-sm font-semibold text-red-800 dark:text-red-300">
+                            <AlertCircle className="h-4 w-4" />
+                            {listaErrores.length === 1 ? 'Hay 1 campo por corregir' : `Hay ${listaErrores.length} campos por corregir`}
+                        </p>
+                        <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                            {listaErrores.map(([clave, msg]) => (
+                                <li key={clave}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const seccion = config.formFields.find((f) => f.key === clave)?.section;
+                                            if (seccion) setSeccionActiva(seccion);
+                                            setTimeout(() => document.getElementById(clave)?.focus(), 50);
+                                        }}
+                                        className="rounded-full bg-white px-2 py-0.5 text-xs text-red-700 ring-1 ring-red-200 hover:bg-red-100 dark:bg-slate-900 dark:text-red-300 dark:ring-red-500/30"
+                                        title={msg}
+                                    >
+                                        {etiquetaDe(clave)}
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+
+                <div className="grid gap-4 xl:grid-cols-[1fr_17rem]">
+                    <form
+                        id="generic-form"
+                        onSubmit={handleSubmit}
+                        className="min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+                    >
+                        {conSecciones ? (
+                            <div className="grid md:grid-cols-[13rem_1fr]">
+                                <nav
+                                    aria-label="Secciones del formulario"
+                                    className="flex gap-1 overflow-x-auto border-b border-slate-100 p-2 md:flex-col md:border-r md:border-b-0 dark:border-slate-800"
+                                >
+                                    {secciones.map((s) => {
+                                        const Ic = s.icon ? ICONOS_SECCION[s.icon] : undefined;
+                                        const activa = seccionActiva === s.id;
+                                        const nErr = erroresEnSeccion(s.id);
+                                        return (
+                                            <button
+                                                key={s.id}
+                                                type="button"
+                                                onClick={() => setSeccionActiva(s.id)}
+                                                aria-current={activa ? 'step' : undefined}
+                                                className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
+                                                    activa
+                                                        ? 'bg-blue-50 font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300'
+                                                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                                                }`}
+                                            >
+                                                {Ic && <Ic className="h-4 w-4 shrink-0" />}
+                                                <span className="flex-1 whitespace-nowrap">{s.title}</span>
+                                                {nErr > 0 && (
+                                                    <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white">
+                                                        {nErr}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </nav>
+                                <div className="min-w-0 p-4 sm:p-5">
+                                    {secciones.map((s) => (
+                                        <div key={s.id} className={seccionActiva === s.id ? 'space-y-5' : 'hidden'}>
+                                            <div>
+                                                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{s.title}</h2>
+                                                {s.description && <p className="text-xs text-slate-500">{s.description}</p>}
+                                            </div>
+                                            {campos(camposPorSeccion[s.id] ?? [])}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+                                    <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Datos generales</h2>
+                                    <p className="text-xs text-slate-500">Los campos con * son obligatorios.</p>
+                                </div>
+                                <div className="p-4 sm:p-5">{campos(config.formFields)}</div>
+                            </>
+                        )}
+                    </form>
+
+                    {/* Recuadro de color: avance y datos del registro */}
+                    <aside className="h-fit space-y-4 rounded-xl bg-gradient-to-br from-blue-50 via-indigo-50 to-violet-50 p-4 dark:from-blue-500/10 dark:via-indigo-500/10 dark:to-violet-500/10">
+                        <div>
+                            <div className="flex items-center justify-between text-xs">
+                                <span className="font-semibold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">Obligatorios</span>
+                                <span className="font-semibold text-slate-700 tabular-nums dark:text-slate-200">
+                                    {completos}/{obligatorios.length}
+                                </span>
+                            </div>
+                            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/80 dark:bg-slate-900/60">
+                                <div
+                                    className={`h-full rounded-full transition-all ${avance === 100 ? 'bg-emerald-500' : 'bg-indigo-500'}`}
+                                    style={{ width: `${avance}%` }}
+                                />
+                            </div>
+                            <p
+                                className={`mt-1.5 flex items-center gap-1 text-xs ${avance === 100 ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500'}`}
+                            >
+                                {avance === 100 ? (
+                                    <>
+                                        <CheckCircle2 className="h-3.5 w-3.5" /> Listo para guardar
+                                    </>
+                                ) : (
+                                    `Faltan ${obligatorios.length - completos} campo${obligatorios.length - completos === 1 ? '' : 's'}`
+                                )}
+                            </p>
+                        </div>
+
+                        {obligatorios.length > 0 && avance < 100 && (
+                            <ul className="space-y-1 text-xs">
+                                {obligatorios
+                                    .filter((f) => vacio(data[f.key]))
+                                    .map((f) => (
+                                        <li key={String(f.key)}>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    if (f.section) setSeccionActiva(f.section);
+                                                    setTimeout(() => document.getElementById(String(f.key))?.focus(), 50);
+                                                }}
+                                                className="text-left text-slate-600 hover:text-indigo-700 hover:underline dark:text-slate-300"
+                                            >
+                                                • {f.label}
+                                            </button>
+                                        </li>
+                                    ))}
+                            </ul>
+                        )}
+
+                        {isEditing && (creado || actualizado) && (
+                            <dl className="space-y-1.5 border-t border-indigo-200/60 pt-3 text-xs dark:border-indigo-500/20">
+                                {creado && (
+                                    <div className="flex justify-between gap-2">
+                                        <dt className="text-slate-500">Creado</dt>
+                                        <dd className="text-right text-slate-700 dark:text-slate-200">{creado}</dd>
+                                    </div>
+                                )}
+                                {actualizado && (
+                                    <div className="flex justify-between gap-2">
+                                        <dt className="text-slate-500">Última edición</dt>
+                                        <dd className="text-right text-slate-700 dark:text-slate-200">{actualizado}</dd>
+                                    </div>
+                                )}
+                            </dl>
+                        )}
+
+                        <p className="flex items-center gap-1.5 border-t border-indigo-200/60 pt-3 text-[11px] text-slate-500 dark:border-indigo-500/20">
+                            <Keyboard className="h-3.5 w-3.5" />
+                            <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[10px] dark:border-slate-600 dark:bg-slate-900">
+                                Ctrl
+                            </kbd>
+                            +
+                            <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[10px] dark:border-slate-600 dark:bg-slate-900">
+                                S
+                            </kbd>
+                            para guardar
+                        </p>
+                    </aside>
                 </div>
             </div>
         </>

@@ -44,7 +44,7 @@ export default defineConfig({
     server: {
         host: process.env.VITE_HOST || 'localhost',  // ✅ Usa localhost para desarrollo, o env var
         port: 5173,
-        strictPort: false,
+        strictPort: true, // si 5173 está ocupado, falla en vez de cambiar de puerto (el firewall/red esperan 5173)
         cors: true,
         // ✅ HMR dinámico: detecta automáticamente el host/puerto desde environment o defaults
         hmr: process.env.VITE_HMR_HOST ? {

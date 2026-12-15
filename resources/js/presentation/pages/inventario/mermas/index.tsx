@@ -1,596 +1,551 @@
-import React, { useState } from 'react';
-import AppLayout from '@/layouts/app-layout';
-import { Head, Link, usePage, router } from '@inertiajs/react';
-import { PageProps as InertiaPageProps } from '@inertiajs/core';
 import { useAuth } from '@/application/hooks/use-auth';
-import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
-import type {
-    MermaInventario,
-    FiltrosMermas,
-    TipoMerma,
-    EstadoMerma
-} from '@/domain/entities/mermas-inventario';
-import type { Almacen } from '@/domain/entities/almacenes';
-import { useTipoMermas } from '@/stores/useTipoMermas';
-import { useEstadoMermas } from '@/stores/useEstadoMermas';
-import { TipoMermaCrudModal } from '@/presentation/components/Inventario/TipoMermaCrudModal';
-import { EstadoMermaCrudModal } from '@/presentation/components/Inventario/EstadoMermaCrudModal';
-import {
-    Plus,
-    Filter,
-    Eye,
-    CheckCircle,
-    XCircle,
-    AlertTriangle,
-    Package,
-    Calendar,
-    User,
-    Printer
-} from 'lucide-react';
-import { NotificationService } from '@/infrastructure/services/notification.service';
+import AppLayout from '@/layouts/app-layout';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
+import { EstadoMermaCrudModal } from '@/presentation/components/Inventario/EstadoMermaCrudModal';
+import { TipoMermaCrudModal } from '@/presentation/components/Inventario/TipoMermaCrudModal';
+import { PageProps as InertiaPageProps } from '@inertiajs/core';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { CalendarRange, ChevronLeft, ChevronRight, Eye, PackageX, Plus, Printer, Search, Settings2, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+
+interface Merma {
+    id: number;
+    numero: string;
+    tipo_merma: string;
+    estado: string;
+    cantidad_productos: number;
+    unidades: number;
+    productos: string[];
+    productos_extra: number;
+    costo_total: number;
+    observacion: string | null;
+    created_at: string | null;
+    almacen: { id: number; nombre: string } | null;
+    user: { id: number; name: string } | null;
+}
+
+interface Paginado<T> {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    from: number | null;
+    to: number | null;
+    total: number;
+    links?: { url: string | null; label: string; active: boolean }[];
+}
+
+interface Filtros {
+    buscar: string;
+    tipo_merma: string;
+    almacen_id: string;
+    fecha_desde: string;
+    fecha_hasta: string;
+}
 
 interface PageProps extends InertiaPageProps {
-    mermas: {
-        data: MermaInventario[];
-        total: number;
-        per_page: number;
-        current_page: number;
-        last_page: number;
-    };
-    filtros: FiltrosMermas;
-    almacenes: Almacen[];
-    estadisticas: {
-        total_mermas: number;
-        total_pendientes: number;
-        total_aprobadas: number;
-        total_rechazadas: number;
-        costo_total_mes: number;
-    };
+    mermas: Paginado<Merma>;
+    almacenes: { id: number; nombre: string }[];
+    tipos: { clave: string; label: string; activo?: boolean }[];
+    filtros?: Partial<Record<keyof Filtros, string | number | null>>;
+    resumen?: { cantidad: number; costo: number; unidades: number; costo_mes: number };
+    por_tipo?: { tipo: string; cantidad: number; costo: number }[];
 }
+
+const NUM = 'font-mono tabular-nums tracking-tight';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-white/[0.07] dark:bg-[#10151c]';
+const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const TH = 'px-3 py-2 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
+const CAMPO =
+    'h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-white/[0.1] dark:bg-white/[0.03] dark:text-slate-100 dark:focus:ring-white/10';
+const BTN_SEC =
+    'inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-white/[0.04]';
+
+/** Paleta fija por posición para la distribución por tipo (de mayor a menor costo) */
+const PALETA = [
+    { barra: 'bg-orange-500', punto: 'bg-orange-500' },
+    { barra: 'bg-rose-500', punto: 'bg-rose-500' },
+    { barra: 'bg-amber-400', punto: 'bg-amber-400' },
+    { barra: 'bg-violet-500', punto: 'bg-violet-500' },
+    { barra: 'bg-sky-500', punto: 'bg-sky-500' },
+    { barra: 'bg-teal-500', punto: 'bg-teal-500' },
+    { barra: 'bg-slate-400', punto: 'bg-slate-400' },
+];
+
+const bs = (n: number | string | null | undefined) =>
+    `Bs ${Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cant = (n: number) => Number(n || 0).toLocaleString('es-BO', { maximumFractionDigits: 2 });
+
+const fecha = (iso: string | null) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+const hora = (iso: string | null) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
+};
+
+const hoyISO = () => new Date().toLocaleDateString('en-CA');
+const inicioMesISO = () => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1).toLocaleDateString('en-CA');
+};
 
 export default function MermasIndex() {
     const { props } = usePage<PageProps>();
-    const { mermas, filtros, almacenes, estadisticas } = props;
     const { can } = useAuth();
-    const { tipos, fetchTipos } = useTipoMermas();
-    const { estados, fetchEstados } = useEstadoMermas();
-    React.useEffect(() => {
-        fetchTipos();
-        fetchEstados();
-    }, [fetchTipos, fetchEstados]);
+    const { mermas, almacenes = [], tipos = [], resumen, por_tipo: porTipo = [] } = props;
 
-    // Validación defensiva para estadísticas
-    const estadisticasSeguras = estadisticas || {
-        total_mermas: 0,
-        total_pendientes: 0,
-        total_aprobadas: 0,
-        total_rechazadas: 0,
-        costo_total_mes: 0
+    const inicial: Filtros = {
+        buscar: String(props.filtros?.buscar ?? ''),
+        tipo_merma: String(props.filtros?.tipo_merma ?? ''),
+        almacen_id: props.filtros?.almacen_id ? String(props.filtros.almacen_id) : '',
+        fecha_desde: String(props.filtros?.fecha_desde ?? ''),
+        fecha_hasta: String(props.filtros?.fecha_hasta ?? ''),
+    };
+    const [filtros, setFiltros] = useState<Filtros>(inicial);
+    const [imprimir, setImprimir] = useState<Merma | null>(null);
+    const [modalTipos, setModalTipos] = useState(false);
+    const [modalEstados, setModalEstados] = useState(false);
+
+    const etiquetaTipo = (clave: string) => tipos.find((t) => t.clave === clave)?.label ?? clave;
+
+    const aplicar = (f: Filtros) => {
+        const params = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '' && v != null));
+        router.get('/inventario/mermas', params, { preserveState: true, preserveScroll: true, replace: true });
+    };
+    const set = (campo: keyof Filtros, valor: string, aplicarYa = false) => {
+        const nuevo = { ...filtros, [campo]: valor };
+        setFiltros(nuevo);
+        if (aplicarYa) aplicar(nuevo);
+    };
+    const buscar = (e: FormEvent) => {
+        e.preventDefault();
+        aplicar(filtros);
+    };
+    const limpiar = () => {
+        const vacio: Filtros = { buscar: '', tipo_merma: '', almacen_id: '', fecha_desde: '', fecha_hasta: '' };
+        setFiltros(vacio);
+        aplicar(vacio);
+    };
+    const rango = (desde: string, hasta: string) => {
+        const nuevo = { ...filtros, fecha_desde: desde, fecha_hasta: hasta };
+        setFiltros(nuevo);
+        aplicar(nuevo);
     };
 
-    const [filtrosLocales, setFiltrosLocales] = useState<FiltrosMermas>(filtros);
-    const [mostrarFiltros, setMostrarFiltros] = useState(false);
-    const [modalTipoMermaOpen, setModalTipoMermaOpen] = useState(false);
-    const [modalEstadoMermaOpen, setModalEstadoMermaOpen] = useState(false);
-    const [mermaParaImprimir, setMermaParaImprimir] = useState<MermaInventario | null>(null);
-    const [mostrarModalImpresion, setMostrarModalImpresion] = useState(false);
+    const hayFiltros = Object.values(inicial).some((v) => v !== '');
+    const esHoy = inicial.fecha_desde === hoyISO() && inicial.fecha_hasta === hoyISO();
+    const esMes = inicial.fecha_desde === inicioMesISO() && inicial.fecha_hasta === hoyISO();
+    const lista = mermas.data ?? [];
+    const costoTotal = resumen?.costo ?? 0;
+    const promedio = resumen?.cantidad ? costoTotal / resumen.cantidad : 0;
 
-    const breadcrumbs = [
+    const kpis = [
         {
-            title: 'Inventario',
-            href: '/inventario',
+            label: 'Costo de mermas',
+            valor: bs(costoTotal),
+            sub: hayFiltros ? 'según los filtros' : 'todas las mermas',
+            borde: 'border-t-orange-500',
+            color: 'text-orange-600 dark:text-orange-400',
         },
         {
-            title: 'Mermas',
-            href: '/inventario/mermas',
+            label: 'Registros',
+            valor: String(resumen?.cantidad ?? mermas.total),
+            sub: `promedio ${bs(promedio)} c/u`,
+            borde: 'border-t-slate-400',
+            color: 'text-slate-900 dark:text-slate-100',
+        },
+        {
+            label: 'Unidades perdidas',
+            valor: cant(resumen?.unidades ?? 0),
+            sub: 'suma de todos los productos',
+            borde: 'border-t-rose-500',
+            color: 'text-rose-600 dark:text-rose-400',
+        },
+        {
+            label: 'Este mes',
+            valor: bs(resumen?.costo_mes ?? 0),
+            sub: new Date().toLocaleDateString('es-BO', { month: 'long', year: 'numeric' }),
+            borde: 'border-t-amber-400',
+            color: 'text-amber-600 dark:text-amber-400',
         },
     ];
 
-    const aplicarFiltros = () => {
-        router.get('/inventario/mermas', filtrosLocales as Record<string, string | number | undefined>, {
-            preserveState: true,
-            preserveScroll: true,
-        });
-    };
-
-    const limpiarFiltros = () => {
-        const filtrosVacios: FiltrosMermas = {};
-        setFiltrosLocales(filtrosVacios);
-        router.get('/inventario/mermas', filtrosVacios as Record<string, string | number | undefined>);
-    };
-
-    const aprobarMerma = async (merma: MermaInventario) => {
-        if (!confirm(`¿Confirmas la aprobación de la merma ${merma.numero}?`)) return;
-
-        try {
-            const response = await fetch(`/inventario/mermas/${merma.id}/aprobar`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                },
-            });
-
-            const result = await response.json();
-
-            if (result.success) {
-                NotificationService.success('Merma aprobada exitosamente');
-                router.reload();
-            } else {
-                NotificationService.error(result.message || 'Error al aprobar merma');
-            }
-        } catch {
-            NotificationService.error('Error al procesar la solicitud');
-        }
-    };
-
-    const rechazarMerma = async (merma: MermaInventario) => {
-        const motivo = prompt('Motivo del rechazo:');
-        if (!motivo || motivo.trim() === '') return;
-
-        try {
-            const response = await fetch(`/inventario/mermas/${merma.id}/rechazar`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                },
-                body: JSON.stringify({ motivo_rechazo: motivo }),
-            });
-
-            const result = await response.json();
-
-            if (result.success) {
-                NotificationService.success('Merma rechazada exitosamente');
-                router.reload();
-            } else {
-                NotificationService.error(result.message || 'Error al rechazar merma');
-            }
-        } catch {
-            NotificationService.error('Error al procesar la solicitud');
-        }
-    };
-
-    const TipoMermaBadge = ({ tipo }: { tipo: TipoMerma }) => {
-        const config = tipos.find(t => t.clave === tipo);
-        if (!config) return null;
-        return (
-            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${config.bg_color} ${config.text_color}`}>
-                {config.label}
-            </span>
-        );
-    };
-
-    const EstadoMermaBadge = ({ estado }: { estado: EstadoMerma }) => {
-        const config = estados.find(e => e.clave === estado);
-        if (!config) return null;
-        return (
-            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${config.bg_color} ${config.text_color}`}>
-                {config.label}
-            </span>
-        );
-    };
-
-    if (!can('inventario.mermas.index')) {
-        return (
-            <AppLayout breadcrumbs={breadcrumbs}>
-                <Head title="Acceso Denegado" />
-                <div className="text-center py-8">
-                    <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                        Acceso Denegado
-                    </h3>
-                    <p className="text-gray-500 dark:text-gray-400 mt-2">
-                        No tienes permisos para ver las mermas de inventario.
-                    </p>
-                </div>
-            </AppLayout>
-        );
-    }
-
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Mermas de Inventario" />
-
-            <div className="flex flex-col gap-6 p-6">
-                {/* Header */}
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                    <div>
-                        <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-                            Mermas de Inventario
-                        </h2>
-                        <p className="text-sm text-gray-700 dark:text-gray-300">
-                            Gestión de productos perdidos, dañados o vencidos
-                        </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <Button
-                            variant="outline"
-                            onClick={() => setMostrarFiltros(!mostrarFiltros)}
-                        >
-                            <Filter className="w-4 h-4" />
-                            <span className="ml-2">Filtros</span>
-                        </Button>
-                        <Button
-                            variant="outline"
-                            onClick={() => setModalTipoMermaOpen(true)}
-                        >
-                            <span className="ml-2">Tipos de Merma</span>
-                        </Button>
-                        <Button
-                            variant="outline"
-                            onClick={() => setModalEstadoMermaOpen(true)}
-                        >
-                            <span className="ml-2">Estados de Merma</span>
-                        </Button>
-                        {can('inventario.mermas.registrar') && (
-                            <Link href="/inventario/mermas/registrar">
-                                <Button>
-                                    <Plus className="w-4 h-4" />
-                                    <span className="ml-2">Nueva Merma</span>
-                                </Button>
-                            </Link>
-                        )}
-                    </div>
-                </div>
-
-                {/* Estadísticas */}
-                <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                    <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                        <div className="flex items-center">
-                            <Package className="w-8 h-8 text-blue-600" />
-                            <div className="ml-4">
-                                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Total Mermas</p>
-                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                                    {estadisticasSeguras.total_mermas}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                        <div className="flex items-center">
-                            <AlertTriangle className="w-8 h-8 text-yellow-600" />
-                            <div className="ml-4">
-                                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Pendientes</p>
-                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                                    {estadisticasSeguras.total_pendientes}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                        <div className="flex items-center">
-                            <CheckCircle className="w-8 h-8 text-green-600" />
-                            <div className="ml-4">
-                                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Aprobadas</p>
-                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                                    {estadisticasSeguras.total_aprobadas}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                        <div className="flex items-center">
-                            <XCircle className="w-8 h-8 text-red-600" />
-                            <div className="ml-4">
-                                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Rechazadas</p>
-                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                                    {estadisticasSeguras.total_rechazadas}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                        <div className="flex items-center">
-                            <div className="w-8 h-8 bg-purple-100 dark:bg-purple-800 rounded-lg flex items-center justify-center">
-                                <span className="text-purple-600 dark:text-purple-300 font-bold">Bs</span>
-                            </div>
-                            <div className="ml-4">
-                                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Costo Mes</p>
-                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                                    {new Intl.NumberFormat('es-BO', {
-                                        style: 'currency',
-                                        currency: 'BOB'
-                                    }).format(estadisticasSeguras.costo_total_mes)}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Filtros */}
-                {mostrarFiltros && (
-                    <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                            Filtros de Búsqueda
-                        </h3>
-
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <AppLayout
+            breadcrumbs={[
+                { title: 'Inventario', href: '/inventario' },
+                { title: 'Mermas', href: '/inventario/mermas' },
+            ]}
+        >
+            <Head title="Mermas de inventario" />
+            <div className="flex flex-col gap-3 p-3 md:p-4">
+                {/* Encabezado + KPIs */}
+                <section className={`${CARD} overflow-hidden`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-white/[0.07]">
+                        <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300">
+                                <PackageX className="h-4.5 w-4.5" />
+                            </span>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                    Tipo de Merma
-                                </label>
-                                <select
-                                    value={filtrosLocales.tipo_merma || ''}
-                                    onChange={(e) => setFiltrosLocales(prev => ({
-                                        ...prev,
-                                        tipo_merma: e.target.value as TipoMerma || undefined
-                                    }))}
-                                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                                <h1 className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100">Mermas de inventario</h1>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                    Productos perdidos, dañados o vencidos que salieron del stock
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" onClick={() => setModalTipos(true)} className={BTN_SEC} title="Configurar tipos de merma">
+                                <Settings2 className="h-4 w-4" /> Tipos
+                            </button>
+                            <button type="button" onClick={() => setModalEstados(true)} className={BTN_SEC} title="Configurar estados de merma">
+                                <Settings2 className="h-4 w-4" /> Estados
+                            </button>
+                            {can('inventario.mermas.registrar') && (
+                                <Link
+                                    href="/inventario/mermas/registrar"
+                                    className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700"
                                 >
-                                    <option value="">Todos los tipos</option>
-                                    {tipos.map(tipo => (
-                                        <option key={tipo.clave} value={tipo.clave}>{tipo.label}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                    Estado
-                                </label>
-                                <select
-                                    value={filtrosLocales.estado || ''}
-                                    onChange={(e) => setFiltrosLocales(prev => ({
-                                        ...prev,
-                                        estado: e.target.value as EstadoMerma || undefined
-                                    }))}
-                                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    <option value="">Todos los estados</option>
-                                    {estados.map(estado => (
-                                        <option key={estado.clave} value={estado.clave}>{estado.label}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                    Almacén
-                                </label>
-                                <select
-                                    value={filtrosLocales.almacen_id || ''}
-                                    onChange={(e) => setFiltrosLocales(prev => ({
-                                        ...prev,
-                                        almacen_id: e.target.value ? parseInt(e.target.value) : undefined
-                                    }))}
-                                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    <option value="">Todos los almacenes</option>
-                                    {almacenes.map(almacen => (
-                                        <option key={almacen.id} value={almacen.id}>
-                                            {almacen.nombre}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                    Fecha Desde
-                                </label>
-                                <Input
-                                    type="date"
-                                    value={filtrosLocales.fecha_desde || ''}
-                                    onChange={(e) => setFiltrosLocales(prev => ({
-                                        ...prev,
-                                        fecha_desde: e.target.value || undefined
-                                    }))}
-                                />
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 mt-4">
-                            <Button onClick={aplicarFiltros}>
-                                Aplicar Filtros
-                            </Button>
-                            <Button variant="outline" onClick={limpiarFiltros}>
-                                Limpiar
-                            </Button>
+                                    <Plus className="h-4 w-4" /> Nueva merma
+                                </Link>
+                            )}
                         </div>
                     </div>
-                )}
+                    <dl className="grid grid-cols-2 gap-px bg-slate-200 lg:grid-cols-4 dark:bg-white/[0.07]">
+                        {kpis.map((k) => (
+                            <div key={k.label} className={`border-t-2 bg-white px-4 py-3 dark:bg-[#10151c] ${k.borde}`}>
+                                <dt className={EYEBROW}>{k.label}</dt>
+                                <dd className={`mt-1 text-xl font-semibold ${NUM} ${k.color}`}>{k.valor}</dd>
+                                <dd className="text-[11px] text-slate-500 first-letter:uppercase dark:text-slate-400">{k.sub}</dd>
+                            </div>
+                        ))}
+                    </dl>
 
-                {/* Tabla de Mermas */}
-                <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                    <div className="overflow-x-auto">
-                        <table className="w-full">
-                            <thead className="bg-gray-50 dark:bg-gray-700">
-                                <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                                        Merma
-                                    </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                                        Tipo
-                                    </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                                        Almacén
-                                    </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                                        Productos
-                                    </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                                        Estado
-                                    </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                                        Fecha
-                                    </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                                        Acciones
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                                {mermas.data.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className="px-6 py-12 text-center">
-                                            <Package className="w-12 h-12 mx-auto mb-4 text-gray-400" />
-                                            <p className="text-gray-500 dark:text-gray-400">
-                                                No se encontraron mermas
-                                            </p>
-                                            {can('inventario.mermas.registrar') && (
-                                                <Link href="/inventario/mermas/registrar">
-                                                    <Button className="mt-4">
-                                                        <Plus className="w-4 h-4 mr-2" />
-                                                        Registrar Primera Merma
-                                                    </Button>
-                                                </Link>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    mermas.data.map((merma) => (
-                                        <tr key={merma.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div>
-                                                    <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                                                        {merma.numero}
-                                                    </div>
-                                                    <div className="text-sm text-gray-500 dark:text-gray-400">
-                                                        {merma.observacion || '-'}
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <TipoMermaBadge tipo={merma.tipo_merma} />
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
-                                                {merma.almacen?.nombre || 'Sin almacén'}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="text-sm text-gray-900 dark:text-gray-100">
-                                                    {merma.cantidad_productos ?? 0} productos
-                                                </div>
-                                                <div className="text-sm text-gray-500 dark:text-gray-400">
-                                                    {merma.movimientos?.reduce((sum: number, mov: any) => sum + Math.abs(mov.cantidad ?? 0), 0) ?? 0} unidades
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <EstadoMermaBadge estado={merma.estado} />
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap">
-                                                <div className="flex items-center text-sm text-gray-500 dark:text-gray-400">
-                                                    <Calendar className="w-4 h-4 mr-1" />
-                                                    {merma.created_at ? new Date(merma.created_at).toLocaleDateString() : '-'}
-                                                </div>
-                                                <div className="flex items-center text-sm text-gray-500 dark:text-gray-400">
-                                                    <User className="w-4 h-4 mr-1" />
-                                                    {merma.user?.name || 'Sistema'}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                                <div className="flex items-center space-x-2">
-                                                    <Link
-                                                        href={`/inventario/mermas/${merma.id}`}
-                                                        className="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
-                                                    >
-                                                        <Eye className="w-4 h-4" />
-                                                    </Link>
-
-                                                    <button
-                                                        onClick={() => {
-                                                            setMermaParaImprimir(merma);
-                                                            setMostrarModalImpresion(true);
-                                                        }}
-                                                        className="text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300"
-                                                        title="Imprimir merma"
-                                                    >
-                                                        <Printer className="w-4 h-4" />
-                                                    </button>
-
-                                                    {merma.estado === 'PENDIENTE' && can('inventario.mermas.aprobar') && (
-                                                        <button
-                                                            onClick={() => aprobarMerma(merma)}
-                                                            className="text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-300 ml-2"
-                                                        >
-                                                            <CheckCircle className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-
-                                                    {merma.estado === 'PENDIENTE' && can('inventario.mermas.rechazar') && (
-                                                        <button
-                                                            onClick={() => rechazarMerma(merma)}
-                                                            className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 ml-2"
-                                                        >
-                                                            <XCircle className="w-4 h-4" />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
+                    {/* Distribución por tipo (clic = filtrar) */}
+                    {porTipo.length > 0 && costoTotal > 0 && (
+                        <div className="border-t border-slate-200 px-4 py-3 dark:border-white/[0.07]">
+                            <div className="mb-2 flex items-center justify-between">
+                                <span className={EYEBROW}>Costo por tipo</span>
+                                {inicial.tipo_merma && (
+                                    <button
+                                        type="button"
+                                        onClick={() => set('tipo_merma', '', true)}
+                                        className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                                    >
+                                        Ver todos los tipos
+                                    </button>
                                 )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* Paginación */}
-                    {mermas.last_page > 1 && (
-                        <div className="px-6 py-3 border-t border-gray-200 dark:border-gray-700">
-                            <div className="flex items-center justify-between">
-                                <div className="text-sm text-gray-700 dark:text-gray-300">
-                                    Mostrando {(mermas.current_page - 1) * mermas.per_page + 1} a {' '}
-                                    {Math.min(mermas.current_page * mermas.per_page, mermas.total)} de {mermas.total} resultados
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                    {mermas.current_page > 1 && (
-                                        <Link
-                                            href={`/inventario/mermas?page=${mermas.current_page - 1}`}
-                                            preserveState
-                                            className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+                            </div>
+                            <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/[0.06]">
+                                {porTipo.map((t, i) => (
+                                    <div
+                                        key={t.tipo}
+                                        className={PALETA[Math.min(i, PALETA.length - 1)].barra}
+                                        style={{ width: `${(t.costo / costoTotal) * 100}%` }}
+                                        title={`${etiquetaTipo(t.tipo)}: ${bs(t.costo)}`}
+                                    />
+                                ))}
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                                {porTipo.map((t, i) => {
+                                    const activo = inicial.tipo_merma === t.tipo;
+                                    return (
+                                        <button
+                                            key={t.tipo}
+                                            type="button"
+                                            onClick={() => set('tipo_merma', activo ? '' : t.tipo, true)}
+                                            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition ${
+                                                activo
+                                                    ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                                                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-white/[0.05]'
+                                            }`}
                                         >
-                                            Anterior
-                                        </Link>
-                                    )}
-                                    {mermas.current_page < mermas.last_page && (
-                                        <Link
-                                            href={`/inventario/mermas?page=${mermas.current_page + 1}`}
-                                            preserveState
-                                            className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
-                                        >
-                                            Siguiente
-                                        </Link>
-                                    )}
-                                </div>
+                                            <span className={`h-2 w-2 rounded-full ${PALETA[Math.min(i, PALETA.length - 1)].punto}`} />
+                                            {etiquetaTipo(t.tipo)}
+                                            <span className={`${NUM} opacity-70`}>
+                                                {bs(t.costo)} · {Math.round((t.costo / costoTotal) * 100)}%
+                                            </span>
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
                     )}
-                </div>
+                </section>
+
+                {/* Filtros */}
+                <form onSubmit={buscar} className={`${CARD} flex flex-wrap items-end gap-2 px-3 py-2.5`}>
+                    <div className="relative min-w-[220px] flex-1">
+                        <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                            type="search"
+                            value={filtros.buscar}
+                            onChange={(e) => set('buscar', e.target.value)}
+                            placeholder="Buscar por número, producto o motivo…"
+                            className={`${CAMPO} w-full pl-8`}
+                        />
+                    </div>
+                    <select
+                        value={filtros.tipo_merma}
+                        onChange={(e) => set('tipo_merma', e.target.value, true)}
+                        className={CAMPO}
+                        aria-label="Tipo de merma"
+                    >
+                        <option value="">Todos los tipos</option>
+                        {tipos.map((t) => (
+                            <option key={t.clave} value={t.clave}>
+                                {t.label}
+                            </option>
+                        ))}
+                    </select>
+                    {almacenes.length > 1 && (
+                        <select
+                            value={filtros.almacen_id}
+                            onChange={(e) => set('almacen_id', e.target.value, true)}
+                            className={CAMPO}
+                            aria-label="Almacén"
+                        >
+                            <option value="">Todos los almacenes</option>
+                            {almacenes.map((a) => (
+                                <option key={a.id} value={a.id}>
+                                    {a.nombre}
+                                </option>
+                            ))}
+                        </select>
+                    )}
+                    <div className="flex items-center gap-1">
+                        <CalendarRange className="h-4 w-4 text-slate-400" />
+                        <input
+                            type="date"
+                            value={filtros.fecha_desde}
+                            onChange={(e) => set('fecha_desde', e.target.value, true)}
+                            className={CAMPO}
+                            aria-label="Desde"
+                        />
+                        <span className="text-xs text-slate-400">–</span>
+                        <input
+                            type="date"
+                            value={filtros.fecha_hasta}
+                            onChange={(e) => set('fecha_hasta', e.target.value, true)}
+                            className={CAMPO}
+                            aria-label="Hasta"
+                        />
+                    </div>
+                    <div className="flex items-center gap-1">
+                        {[
+                            { label: 'Hoy', activo: esHoy, fn: () => rango(hoyISO(), hoyISO()) },
+                            { label: 'Este mes', activo: esMes, fn: () => rango(inicioMesISO(), hoyISO()) },
+                        ].map((r) => (
+                            <button
+                                key={r.label}
+                                type="button"
+                                onClick={r.fn}
+                                className={`h-9 rounded-lg border px-2.5 text-xs font-medium transition ${
+                                    r.activo
+                                        ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                                        : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-white/[0.05]'
+                                }`}
+                            >
+                                {r.label}
+                            </button>
+                        ))}
+                    </div>
+                    <button
+                        type="submit"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-sm font-medium text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                    >
+                        <Search className="h-4 w-4" /> Buscar
+                    </button>
+                    {hayFiltros && (
+                        <button
+                            type="button"
+                            onClick={limpiar}
+                            className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/[0.05]"
+                        >
+                            <X className="h-4 w-4" /> Limpiar
+                        </button>
+                    )}
+                </form>
+
+                {/* Tabla */}
+                <section className={`${CARD} overflow-hidden`}>
+                    {lista.length ? (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="border-b border-slate-200 bg-slate-50 dark:border-white/[0.07] dark:bg-white/[0.02]">
+                                    <tr>
+                                        <th className={`${TH} text-left`}>Merma</th>
+                                        <th className={`${TH} text-left`}>Fecha</th>
+                                        <th className={`${TH} text-left`}>Tipo</th>
+                                        <th className={`${TH} text-left`}>Productos</th>
+                                        <th className={`${TH} hidden text-left xl:table-cell`}>Motivo</th>
+                                        <th className={`${TH} text-right`}>Unidades</th>
+                                        <th className={`${TH} text-right`}>Costo</th>
+                                        <th className={`${TH} sticky right-0 bg-slate-50 text-right dark:bg-[#121820]`}>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                    {lista.map((m) => (
+                                        <tr key={m.id} className="group hover:bg-slate-50 dark:hover:bg-white/[0.03]">
+                                            <td className="px-3 py-2 align-top">
+                                                <Link
+                                                    href={`/inventario/mermas/${m.id}`}
+                                                    className="font-medium whitespace-nowrap text-slate-900 hover:underline dark:text-slate-100"
+                                                >
+                                                    {m.numero}
+                                                </Link>
+                                                <div className="text-[11px] text-slate-400">
+                                                    {m.almacen?.nombre ?? 'Sin almacén'}
+                                                    {m.estado && m.estado !== 'procesado' && (
+                                                        <span className="ml-1.5 rounded bg-amber-50 px-1 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                                                            {m.estado}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="px-3 py-2 align-top whitespace-nowrap">
+                                                <div className={`text-slate-700 dark:text-slate-200 ${NUM}`}>{fecha(m.created_at)}</div>
+                                                <div className="text-[11px] text-slate-400">
+                                                    {hora(m.created_at)} · {m.user?.name ?? 'Sistema'}
+                                                </div>
+                                            </td>
+                                            <td className="px-3 py-2 align-top">
+                                                <span className="inline-flex rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-orange-700 ring-1 ring-orange-200 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-500/25">
+                                                    {etiquetaTipo(m.tipo_merma)}
+                                                </span>
+                                            </td>
+                                            <td className="max-w-[300px] px-3 py-2 align-top">
+                                                <div className="truncate text-slate-700 dark:text-slate-200" title={m.productos.join(', ')}>
+                                                    {m.productos.length ? m.productos.join(', ') : '—'}
+                                                </div>
+                                                <div className="text-[11px] text-slate-400">
+                                                    {m.cantidad_productos} producto{m.cantidad_productos === 1 ? '' : 's'}
+                                                    {m.productos_extra > 0 && <> · +{m.productos_extra} más</>}
+                                                </div>
+                                            </td>
+                                            <td
+                                                className="hidden max-w-[260px] truncate px-3 py-2 align-top text-slate-500 xl:table-cell dark:text-slate-400"
+                                                title={m.observacion ?? ''}
+                                            >
+                                                {m.observacion || '—'}
+                                            </td>
+                                            <td className={`px-3 py-2 text-right align-top text-slate-700 dark:text-slate-200 ${NUM}`}>
+                                                {cant(m.unidades)}
+                                            </td>
+                                            <td
+                                                className={`px-3 py-2 text-right align-top font-semibold whitespace-nowrap text-orange-600 dark:text-orange-400 ${NUM}`}
+                                            >
+                                                {bs(m.costo_total)}
+                                            </td>
+                                            <td className="sticky right-0 bg-white px-3 py-2 align-top group-hover:bg-slate-50 dark:bg-[#10151c] dark:group-hover:bg-[#141a22]">
+                                                <div className="flex justify-end gap-1">
+                                                    <Link
+                                                        href={`/inventario/mermas/${m.id}`}
+                                                        title="Ver detalle"
+                                                        className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-100"
+                                                    >
+                                                        <Eye className="h-4 w-4" />
+                                                    </Link>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setImprimir(m)}
+                                                        title="Imprimir"
+                                                        className="rounded-md p-1.5 text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
+                                                    >
+                                                        <Printer className="h-4 w-4" />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
+                            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-400 dark:bg-white/[0.05]">
+                                {hayFiltros ? <Search className="h-6 w-6" /> : <PackageX className="h-6 w-6" />}
+                            </span>
+                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                {hayFiltros ? 'Ninguna merma coincide con los filtros' : 'Todavía no hay mermas registradas'}
+                            </p>
+                            <p className="max-w-sm text-xs text-slate-500 dark:text-slate-400">
+                                {hayFiltros
+                                    ? 'Prueba con otro rango de fechas o quita algún filtro.'
+                                    : 'Registra aquí los productos dañados, vencidos o perdidos para descontarlos del stock.'}
+                            </p>
+                            {hayFiltros ? (
+                                <button
+                                    type="button"
+                                    onClick={limpiar}
+                                    className="mt-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                                >
+                                    Quitar filtros
+                                </button>
+                            ) : (
+                                can('inventario.mermas.registrar') && (
+                                    <Link
+                                        href="/inventario/mermas/registrar"
+                                        className="mt-2 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                                    >
+                                        <Plus className="h-4 w-4" /> Registrar la primera merma
+                                    </Link>
+                                )
+                            )}
+                        </div>
+                    )}
+
+                    {/* Paginación */}
+                    {mermas.last_page > 1 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs dark:border-white/[0.07]">
+                            <span className="text-slate-500 dark:text-slate-400">
+                                <span className={NUM}>
+                                    {mermas.from}–{mermas.to}
+                                </span>{' '}
+                                de <span className={NUM}>{mermas.total}</span>
+                            </span>
+                            <div className="flex items-center gap-1">
+                                {(mermas.links ?? []).map((l, i) => {
+                                    const esPrev = i === 0;
+                                    const esNext = i === (mermas.links?.length ?? 0) - 1;
+                                    return (
+                                        <button
+                                            key={i}
+                                            type="button"
+                                            disabled={!l.url}
+                                            onClick={() => l.url && router.get(l.url, {}, { preserveScroll: true, preserveState: true })}
+                                            className={`flex h-7 min-w-7 items-center justify-center rounded-md px-2 ${NUM} transition ${
+                                                l.active
+                                                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                                                    : l.url
+                                                      ? 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
+                                                      : 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+                                            }`}
+                                        >
+                                            {esPrev ? <ChevronLeft className="h-4 w-4" /> : esNext ? <ChevronRight className="h-4 w-4" /> : l.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+                </section>
             </div>
 
-            {/* Modal de Impresión */}
-            {mermaParaImprimir && (
+            {imprimir && (
                 <OutputSelectionModal
-                    isOpen={mostrarModalImpresion}
-                    onClose={() => {
-                        setMostrarModalImpresion(false);
-                        setMermaParaImprimir(null);
-                    }}
-                    documentoId={mermaParaImprimir.id}
+                    isOpen={!!imprimir}
+                    onClose={() => setImprimir(null)}
+                    documentoId={imprimir.id}
                     tipoDocumento="merma"
-                    documentoInfo={{
-                        numero: mermaParaImprimir.numero,
-                        fecha: mermaParaImprimir.created_at
-                            ? new Date(mermaParaImprimir.created_at).toLocaleDateString()
-                            : undefined,
-                    }}
+                    documentoInfo={{ numero: imprimir.numero, fecha: fecha(imprimir.created_at), monto: imprimir.costo_total }}
                 />
             )}
 
-            {/* Modales CRUD */}
-            <TipoMermaCrudModal
-                open={modalTipoMermaOpen}
-                onOpenChange={setModalTipoMermaOpen}
-            />
-            <EstadoMermaCrudModal
-                open={modalEstadoMermaOpen}
-                onOpenChange={setModalEstadoMermaOpen}
-            />
+            <TipoMermaCrudModal open={modalTipos} onOpenChange={setModalTipos} />
+            <EstadoMermaCrudModal open={modalEstados} onOpenChange={setModalEstados} />
         </AppLayout>
     );
 }

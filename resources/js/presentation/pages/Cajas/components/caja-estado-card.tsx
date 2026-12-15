@@ -13,7 +13,32 @@
 import type { AperturaCaja } from '@/domain/entities/cajas';
 import { formatCurrency, formatTime } from '@/lib/cajas.utils';
 import EstadoCierreBadge from '@/presentation/components/cajas/EstadoCierreBadge';
-import { useState } from 'react';
+import {
+    AlertTriangle,
+    ArrowLeftRight,
+    Banknote,
+    CheckCircle2,
+    ChevronDown,
+    Clock,
+    Hourglass,
+    Lock,
+    TrendingDown,
+    TrendingUp,
+    Wallet,
+    Wrench,
+} from 'lucide-react';
+import { useAuth } from '@/application/hooks/use-auth';
+import { Link } from '@inertiajs/react';
+import { useState, type ReactNode } from 'react';
+
+const NUM = 'font-mono tabular-nums tracking-tight';
+const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-white/[0.07] dark:bg-[#10151c]';
+const BTN_PRIMARY =
+    'inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium whitespace-nowrap text-white transition hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white';
+const BTN_SOLID =
+    'inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap text-white shadow-sm transition';
+const TH = 'px-2 text-left text-[11px] font-medium tracking-wider uppercase whitespace-nowrap dark:text-slate-400';
 
 interface Cierre {
     id: number;
@@ -87,13 +112,13 @@ interface Props {
     desgloseMovimientos?: DesgloseMovimientos | null; // ✅ NUEVO (2026-07-24): Desglose de movimientos por tipo de pago
     onAbrirClick: () => void;
     onCerrarClick: () => void;
-    onGastoClick?: () => void;
     onCorregirClick?: () => void;
     onConsolidarClick?: () => void; // ✅ NUEVO: Para consolidar cajas
     cierreDatos?: Cierre | null;
     esVistaAdmin?: boolean; // ✅ NUEVO
     cierresPendientes?: number; // ✅ NUEVO: Cantidad de cierres pendientes
     isConsolidating?: boolean; // ✅ NUEVO: Estado de consolidación
+    encabezado?: ReactNode; // Fecha / usuario que antes iba en la cabecera de la página
 }
 
 export function CajaEstadoCard({
@@ -107,14 +132,15 @@ export function CajaEstadoCard({
     desgloseMovimientos = null,
     onAbrirClick,
     onCerrarClick,
-    onGastoClick,
     onCorregirClick,
     onConsolidarClick,
     cierreDatos,
     esVistaAdmin = false,
     cierresPendientes = 0,
     isConsolidating = false,
+    encabezado,
 }: Props) {
+    const { can } = useAuth();
     console.log('Renderizando CajaEstadoCard - cajaAbiertaHoy:', cajaAbiertaHoy);
     console.log('Efectivo esperado:', efectivoEsperado);
 
@@ -197,29 +223,33 @@ export function CajaEstadoCard({
 
     if (!cajaAbiertaHoy) {
         return (
-            <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg dark:bg-gray-800">
-                <div className="p-2">
-                    <div className="mb-6 flex items-center justify-between">
-                        <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">Mi Caja del Día</h3>
-                        <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900 dark:text-red-300">
-                            ⚠️ Sin abrir
+            <div className={CARD}>
+                <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-white/[0.07]">
+                    <div>
+                        <p className={EYEBROW}>Mi caja del día</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Apertura y control de efectivo</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {encabezado}
+                        <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/[0.08] dark:text-slate-300">
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                            Sin abrir
                         </span>
                     </div>
-
-                    <div className="py-8 text-center">
-                        <div className="mx-auto h-12 w-12 text-4xl text-gray-400">💰</div>
-                        <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-gray-100">No tienes caja abierta hoy</h3>
-                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                </div>
+                <div className="p-4 sm:p-6">
+                    <div className="py-6 text-center">
+                        <Wallet className="mx-auto h-6 w-6 text-slate-300 dark:text-slate-600" />
+                        <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">No tienes caja abierta hoy</h3>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                             {isDiaAnterior
-                                ? '💡 Tienes una caja abierta de días anteriores. Verifica el historial.'
+                                ? 'Tienes una caja abierta de días anteriores. Verifica el historial.'
                                 : 'Debes abrir una caja para comenzar a trabajar.'}
                         </p>
-                        <div className="mt-6">
-                            <button
-                                onClick={onAbrirClick}
-                                className="inline-flex items-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:outline-none dark:focus:ring-offset-gray-800"
-                            >
-                                💰 Abrir Caja
+                        <div className="mt-4">
+                            <button onClick={onAbrirClick} className={BTN_PRIMARY}>
+                                <Wallet className="h-4 w-4" />
+                                Abrir Caja
                             </button>
                         </div>
                     </div>
@@ -228,348 +258,314 @@ export function CajaEstadoCard({
         );
     }
 
+    const apertura = datosActualizados?.apertura || cajaAbiertaHoy?.monto_apertura || 0;
+    const efectivoEsp = datosActualizados?.efectivoEsperado || 0;
+    // ✅ 2026-12-09: separación efectivo vs transferencia/QR calculada en CierreCajaService
+    // (misma fuente que el modal de cierre). Fallback al desglose anterior si no viene.
+    const sepEf = datosActualizados?.efectivoSeparado;
+    const sepNo = datosActualizados?.noEfectivo;
+    const medios =
+        sepEf && sepNo
+            ? {
+                  entradas: { efectivo: sepEf.ingresos, transferencia: sepNo.ingresos },
+                  salidas: { efectivo: sepEf.egresos, transferencia: sepNo.egresos },
+                  totales: { efectivo: sepEf.total, transferencia: sepNo.neto },
+              }
+            : desgloseMovimientos;
+    const totalVentasRef = (datosActualizados?.totalDetallesPago || 0) + (datosActualizados?.ventasCreditoTotales || 0);
+
+    const transfNeto = medios ? Number(medios.totales.transferencia || 0) : 0;
+    const cerrada = Boolean(cajaAbiertaHoy.cierre);
+
+    const fila = 'flex items-center justify-between gap-3 py-1 text-xs';
+    const col = 'flex min-w-0 flex-col gap-2 border-t-2 bg-white p-4 dark:bg-[#10151c]';
+    const monto = (n: number, color: string) => `${NUM} text-2xl font-semibold ${Number(n) ? color : 'text-slate-300 dark:text-slate-600'}`;
+    const acento = (n: number, borde: string) => (Number(n) ? borde : 'border-t-transparent');
+    const ICONO = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg';
+
     return (
-        <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg dark:bg-gray-800">
-            <div className="p-4 sm:p-6">
-                <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="flex-1 space-y-6">
-                        <div className="block">
-                            <p className="text-lg font-semibold text-blue-600 dark:text-blue-400">
-                                Apertura: {formatCurrency(datosActualizados?.apertura || cajaAbiertaHoy?.monto_apertura || 0)}
-                            </p>
-                        </div>
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Entradas (Ingresos)</label>
-                                {datosActualizados ? (
-                                    <>
-                                        {/* ✅ REFACTORIZADO (2026-06-20): Mostrar dinámicamente todos los ingresos (ENTRADA) */}
-                                        {desgloseIngresos && desgloseIngresos.length > 0 ? (
-                                            <div className="space-y-1">
-                                                {desgloseIngresos.map((ingreso: DesgloseIngreso, idx: number) => (
-                                                    <div
-                                                        key={idx}
-                                                        className="flex flex-row items-center justify-between rounded bg-green-50 p-1 text-sm dark:bg-green-900/10"
-                                                    >
-                                                        <div>{ingreso.nombre}:</div>
-                                                        <div>{formatCurrency(ingreso.total)}</div>
-                                                    </div>
-                                                ))}
+        <section className={`${CARD} overflow-hidden`}>
+            {/* ── Barra: qué caja, desde cuándo, estado y acciones ── */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-white/[0.07]">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
+                        <Wallet className="h-4 w-4" />
+                    </span>
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{cajaAbiertaHoy.caja.nombre}</p>
+                    <span
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            cerrada
+                                ? 'bg-slate-100 text-slate-600 dark:bg-white/[0.06] dark:text-slate-300'
+                                : isDiaAnterior
+                                  ? 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300'
+                                  : 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300'
+                        }`}
+                    >
+                        <span
+                            className={`h-1.5 w-1.5 rounded-full ${cerrada ? 'bg-slate-400' : isDiaAnterior ? 'bg-orange-500' : 'bg-emerald-500'}`}
+                        />
+                        {cerrada ? 'Cerrada' : isDiaAnterior ? 'Abierta · día anterior' : 'Abierta'}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        desde{' '}
+                        {new Date(cajaAbiertaHoy.fecha).toLocaleDateString('es-BO', {
+                            weekday: 'short',
+                            day: 'numeric',
+                            month: 'short',
+                        })}{' '}
+                        · <span className="tabular-nums">{formatTime(cajaAbiertaHoy.fecha)}</span>
+                    </span>
+                    {encabezado}
+                    {cargandoDatos && <span className="text-[11px] text-slate-400">Actualizando…</span>}
+                </div>
 
-                                                <p className="mt-1 border-t border-gray-300 pt-1 text-right text-lg font-semibold text-green-600 dark:text-green-400">
-                                                    +{formatCurrency(datosActualizados.totalIngresos || 0)}
-                                                </p>
-                                            </div>
-                                        ) : (
-                                            <p className="text-lg font-semibold text-gray-500 dark:text-gray-400">Sin movimientos</p>
-                                        )}
-                                    </>
-                                ) : (
-                                    <p className="text-lg font-semibold text-gray-500 dark:text-gray-400">Sin movimientos</p>
-                                )}
-                                {/* ✅ REFERENCIAL: Total de TODAS las ventas (incluye crédito) */}
-                                {(datosActualizados?.totalVentas || datosActualizados?.ventasCreditoTotales) && (
-                                    <div>
-                                        {/* <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-                                            📊 TOTAL DE VENTAS (Contado + Crédito)
-                                        </label> */}
-                                        {/* mostrar detalles del credito */}
-                                        {(datosActualizados?.ventasCreditoTotales || 0) > 0 && (
-                                            <div className="flex justify-between text-sm">
-                                                <span className="text-gray-600 dark:text-gray-400">Crédito:</span>
-                                                <span className="font-medium text-gray-700 dark:text-gray-300">
-                                                    {formatCurrency(datosActualizados.ventasCreditoTotales)}
-                                                </span>
-                                            </div>
-                                        )}
-                                        {/* mostrar si sumatoria es > 0*/}
-                                        {(datosActualizados.totalDetallesPago || 0) + (datosActualizados.ventasCreditoTotales || 0) > 0 && (
-                                            <div className="space-y-2">
-                                                <div className="flex justify-between border-t border-gray-200 pt-2 text-sm font-bold dark:border-gray-700">
-                                                    <span className="text-gray-900 dark:text-white">TOTAL VENTAS:</span>
-                                                    <span className="text-purple-600 dark:text-purple-400">
-                                                        {/* ✅ ACTUALIZADO (2026-05-03): Sumar totalDetallesPago (efectivo+transferencia) + ventasCreditoTotales */}
-                                                        {formatCurrency(
-                                                            (datosActualizados.totalDetallesPago || 0) +
-                                                                (datosActualizados.ventasCreditoTotales || 0),
-                                                        )}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* SALIDAS */}
-                            <div className="mt-4 border-t border-gray-300 pt-4 md:mt-0 md:border-t-0 md:border-l md:pt-0 md:pl-4 dark:border-gray-700">
-                                <div className="block items-center justify-between">
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Salidas (Egresos Desglosado)</label>
-                                    {cargandoDatos && <span className="text-xs text-blue-600 dark:text-blue-400">Actualizando...</span>}
-                                </div>
-                                {datosActualizados ? (
-                                    <div className="mt-2 space-y-2">
-                                        {/* ✅ REFACTORIZADO (2026-06-20): Mostrar dinámicamente todos los egresos (SALIDA) */}
-                                        {desgloseEgresos && desgloseEgresos.length > 0 ? (
-                                            <>
-                                                {desgloseEgresos.map((egreso: DesgloseEgreso, idx: number) => (
-                                                    <div
-                                                        key={idx}
-                                                        className="flex items-center justify-between rounded bg-red-50 p-2 text-sm dark:bg-red-900/10"
-                                                    >
-                                                        <span className="text-gray-700 dark:text-gray-300">• {egreso.nombre}</span>
-                                                        <span className="font-semibold text-red-600 dark:text-red-400">
-                                                            {formatCurrency(egreso.total)}
-                                                        </span>
-                                                    </div>
-                                                ))}
-
-                                                {/* ✅ Anulaciones - dato referencial */}
-                                                {(datosActualizados?.sumatorialAnulaciones ?? 0) > 0 && (
-                                                    <div className="flex items-center justify-between rounded bg-gray-50 p-2 text-sm dark:bg-gray-900/10">
-                                                        <span className="text-gray-700 dark:text-gray-300">• Anulaciones (Referencial)</span>
-                                                        <span className="font-semibold text-gray-600 dark:text-gray-400">
-                                                            {formatCurrency(datosActualizados.sumatorialAnulaciones)}
-                                                        </span>
-                                                    </div>
-                                                )}
-
-                                                {/* ✅ Vueltos - dato informativo */}
-                                                {(datosActualizados?.sumatorialVueltos ?? 0) > 0 && (
-                                                    <div className="flex items-center justify-between rounded bg-gray-50 p-2 text-sm dark:bg-gray-900/10">
-                                                        <span className="text-gray-700 dark:text-gray-300">• Vueltos / Cambio (Informativo)</span>
-                                                        <span className="font-semibold text-gray-600 dark:text-gray-400">
-                                                            {formatCurrency(datosActualizados.sumatorialVueltos)}
-                                                        </span>
-                                                    </div>
-                                                )}
-
-                                                {/* Total Egresos */}
-                                                <div className="flex items-center justify-between rounded border border-red-200 bg-red-100 p-2 text-sm font-bold dark:border-red-700 dark:bg-red-900/20">
-                                                    <span className="text-red-800 dark:text-red-200">Total Egresos</span>
-                                                    <span className="text-red-700 dark:text-red-300">-{formatCurrency(totalEgresos)}</span>
-                                                </div>
-                                            </>
-                                        ) : (
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">Sin egresos</p>
-                                        )}
-                                    </div>
-                                ) : (
-                                    <p className="text-lg font-semibold text-gray-500 dark:text-gray-400">Sin egresos</p>
-                                )}
-                            </div>
-                            {/* EFECTIVO ESPERADO */}
-                            <div className="mt-4 border-t border-gray-300 pt-4 md:mt-0 md:border-t-0 md:border-l md:pt-0 md:pl-4 dark:border-gray-700">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">💰 Efectivo Esperado</label>
-                                    <p className="text-center text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                                        {/* ✅ Backend calcula: efectivoEsperado = apertura + ingresos - egresos */}
-                                        {formatCurrency(datosActualizados?.efectivoEsperado || 0)}
-                                    </p>
-                                </div>
-                                {/* Totales por tipo */}
-                                {desgloseMovimientos && (
-                                    <div className="mt-4">
-                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                            <div className="rounded-md bg-green-100 p-2 dark:bg-green-900/30">
-                                                <p className="text-xs text-gray-600 dark:text-gray-400">Total Efectivo</p>
-                                                <p className="font-bold text-green-700 dark:text-green-300">
-                                                    {formatCurrency(desgloseMovimientos.totales.efectivo)}
-                                                </p>
-                                            </div>
-                                            <div className="rounded-md bg-blue-100 p-2 dark:bg-blue-900/30">
-                                                <p className="text-xs text-gray-600 dark:text-gray-400">Total Transferencia</p>
-                                                <p className="font-bold text-blue-700 dark:text-blue-300">
-                                                    {formatCurrency(desgloseMovimientos.totales.transferencia)}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                        {/* Montos - EFECTIVO REAL */}
-                        {/* ✅ NUEVO (2026-07-24): Desglose de movimientos por tipo de pago - COLAPSABLE */}
-                        {desgloseMovimientos && (
-                            <div>
-                                {/* Encabezado expandible */}
-                                <button onClick={() => setDesgloseExpanded(!desgloseExpanded)} className="flex w-full items-center justify-between">
-                                    <p className="text-xs font-semibold tracking-widest text-purple-700 uppercase dark:text-purple-300">
-                                        💳 Efectivo Real Esperado
-                                    </p>
-                                </button>
-
-                                {/* Contenido expandible */}
-                                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                    <div className="flex flex-col gap-3">
-                                        <div className="text-xs font-medium text-gray-700 dark:text-gray-300">Entradas:</div>
-                                        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
-                                            {/* Entradas Efectivo */}
-                                            <div className="rounded-md bg-white p-1 text-left shadow-sm dark:bg-slate-800">
-                                                <p className="text-xs text-gray-600 dark:text-gray-400">
-                                                    💵Efectivo: {formatCurrency(desgloseMovimientos.entradas.efectivo)}
-                                                </p>
-                                            </div>
-
-                                            {/* Entradas Transferencia */}
-                                            <div className="rounded-md bg-white p-1 text-left shadow-sm dark:bg-slate-800">
-                                                <p className="text-xs text-gray-600 dark:text-gray-400">
-                                                    🔄Transferencia: {formatCurrency(desgloseMovimientos.entradas.transferencia)}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="flex flex-col gap-3">
-                                        <p className="text-xs font-medium text-gray-700 dark:text-red-300">Salidas:</p>
-                                        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2">
-                                            {/* Salidas Efectivo */}
-                                            <div className="rounded-md bg-white p-1 text-left shadow-sm dark:bg-slate-800">
-                                                <p className="text-xs text-gray-600 dark:text-red-400">
-                                                    💵 Efectivo: {formatCurrency(desgloseMovimientos.salidas.efectivo)}
-                                                </p>
-                                            </div>
-
-                                            {/* Salidas Transferencia */}
-                                            <div className="rounded-md bg-white p-1 text-left shadow-sm dark:bg-slate-800">
-                                                <p className="text-xs text-gray-600 dark:text-red-400">
-                                                    🔄 Transferencia {formatCurrency(desgloseMovimientos.salidas.transferencia)}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                {!esVistaAdmin && !cerrada && (
+                    <div className="flex flex-wrap gap-2">
+                        {can('ingresos.create') && (
+                            <Link
+                                href="/ingresos/create?volver=/cajas"
+                                title="Registrar dinero que entra a la caja"
+                                className={`${BTN_SOLID} bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400`}
+                            >
+                                <TrendingUp className="h-3.5 w-3.5" />
+                                Ingreso
+                            </Link>
                         )}
+                        {can('egresos.create') && (
+                            <Link
+                                href="/egresos/create?volver=/cajas"
+                                title="Registrar gasto, sueldo, anticipo u otra salida"
+                                className={`${BTN_SOLID} bg-orange-600 hover:bg-orange-700 dark:bg-orange-500 dark:hover:bg-orange-400`}
+                            >
+                                <TrendingDown className="h-3.5 w-3.5" />
+                                Egreso
+                            </Link>
+                        )}
+                        <button
+                            onClick={onCerrarClick}
+                            className={`${BTN_SOLID} bg-rose-600 hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-400`}
+                        >
+                            <Lock className="h-3.5 w-3.5" />
+                            Cerrar caja
+                        </button>
                     </div>
+                )}
 
-                    {/* Acciones - Usuario Normal */}
-                    {!esVistaAdmin && (
-                        <div className="mt-6 border-t border-gray-300 pt-6 lg:mt-0 lg:w-auto lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6 dark:border-gray-700">
-                            {/* Información de la Caja */}
-                            <div className="space-y-2">
-                                <div className="mb-2 flex items-center justify-between">
-                                    <div>
-                                        <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                                            Caja {isDiaAnterior ? 'del Día Anterior' : 'del Día'}
-                                        </h3>
-                                        <div>
-                                            {/* <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Caja</label> */}
-                                            <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">{cajaAbiertaHoy.caja.nombre}</p>
-                                            {cajaAbiertaHoy.cierre ? (
-                                                <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-300">
-                                                    ❌ Cerrada
-                                                </span>
-                                            ) : (
-                                                <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${isDiaAnterior ? 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300' : 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'}`}
-                                                >
-                                                    {isDiaAnterior ? '⏳ Abierta (Antigua)' : '✅ Abierta'}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
+                {cerrada && cajaAbiertaHoy.cierre && (
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                        <span>
+                            Cerrada a las <span className="tabular-nums">{formatTime(cajaAbiertaHoy.cierre.created_at)}</span>
+                        </span>
+                        {cajaAbiertaHoy.cierre.diferencia !== 0 && (
+                            <span
+                                className={`font-semibold ${NUM} ${cajaAbiertaHoy.cierre.diferencia > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}
+                            >
+                                Dif. {cajaAbiertaHoy.cierre.diferencia > 0 ? '+' : ''}
+                                {formatCurrency(cajaAbiertaHoy.cierre.diferencia)}
+                            </span>
+                        )}
+                        {cierreDatos && <EstadoCierreBadge estado={cierreDatos.estado as any} size="sm" />}
+                    </div>
+                )}
+            </div>
+
+            {/* Avisos del cierre (solo cuando aplica) */}
+            {cerrada && cierreDatos?.estado === 'RECHAZADA' && cierreDatos.observaciones_rechazo && (
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 bg-rose-50/60 px-4 py-2.5 text-xs dark:border-white/[0.07] dark:bg-rose-500/[0.06]">
+                    <p className="flex items-start gap-1.5 text-rose-800 dark:text-rose-200">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>
+                            <strong>Cierre rechazado:</strong> {cierreDatos.observaciones_rechazo}
+                            {cierreDatos.requiere_reapertura && ' · requiere reapertura de caja'}
+                        </span>
+                    </p>
+                    {onCorregirClick && (
+                        <button onClick={onCorregirClick} className={BTN_PRIMARY}>
+                            <Wrench className="h-3.5 w-3.5" />
+                            Corregir cierre
+                        </button>
+                    )}
+                </div>
+            )}
+            {cerrada && (cierreDatos?.estado === 'CONSOLIDADA' || cierreDatos?.estado === 'PENDIENTE') && (
+                <p className="flex items-center gap-1.5 border-b border-slate-200 px-4 py-2 text-xs text-slate-500 dark:border-white/[0.07] dark:text-slate-400">
+                    {cierreDatos.estado === 'CONSOLIDADA' ? (
+                        <>
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Tu cierre fue consolidado y aprobado
+                        </>
+                    ) : (
+                        <>
+                            <Hourglass className="h-3.5 w-3.5 text-amber-500" /> Tu cierre está pendiente de verificación por el administrador
+                        </>
+                    )}
+                </p>
+            )}
+
+            {/* ── Cuadre: apertura · entradas · salidas · efectivo esperado ── */}
+            <div className="grid grid-cols-1 gap-px bg-slate-200 sm:grid-cols-2 xl:grid-cols-4 dark:bg-white/[0.07]">
+                {/* Apertura */}
+                <div className={`${col} ${acento(apertura, 'border-t-blue-500')}`}>
+                    <div className="flex items-center justify-between">
+                        <p className={EYEBROW}>Apertura</p>
+                        <span className={`${ICONO} bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300`}>
+                            <Wallet className="h-3.5 w-3.5" />
+                        </span>
+                    </div>
+                    <p className={monto(apertura, 'text-blue-700 dark:text-blue-300')}>{formatCurrency(apertura)}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">monto inicial de la caja</p>
+                </div>
+
+                {/* Entradas */}
+                <div className={`${col} ${acento(totalIngresos, 'border-t-emerald-500')}`}>
+                    <div className="flex items-center justify-between">
+                        <p className={EYEBROW}>Entradas</p>
+                        <span className={`${ICONO} bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300`}>
+                            <TrendingUp className="h-3.5 w-3.5" />
+                        </span>
+                    </div>
+                    <p className={monto(totalIngresos, 'text-emerald-600 dark:text-emerald-400')}>
+                        {Number(totalIngresos) ? '+' : ''}
+                        {formatCurrency(totalIngresos)}
+                    </p>
+                    {desgloseIngresos.length > 0 ? (
+                        <div className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-white/[0.05] dark:border-white/[0.05]">
+                            {desgloseIngresos.map((ingreso: DesgloseIngreso, idx: number) => (
+                                <div key={idx} className={fila}>
+                                    <span className="truncate text-slate-600 dark:text-slate-300">{ingreso.nombre}</span>
+                                    <span className={`text-slate-800 dark:text-slate-200 ${NUM}`}>{formatCurrency(ingreso.total)}</span>
                                 </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Abierta desde</label>
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                                        {/* ✅ NUEVO: Mostrar fecha completa si es de otro día */}
-                                        {new Date(cajaAbiertaHoy.fecha).toLocaleDateString('es-BO', {
-                                            weekday: 'long',
-                                            month: 'short',
-                                            day: 'numeric',
-                                        })}{' '}
-                                        a las {formatTime(cajaAbiertaHoy.fecha)}
-                                    </p>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-[11px] text-slate-400">Sin entradas</p>
+                    )}
+                    {(Number(datosActualizados?.ventasCreditoTotales) > 0 || totalVentasRef > 0) && (
+                        <div className="mt-auto rounded-md bg-violet-50/60 px-2.5 py-1.5 dark:bg-violet-500/[0.06]">
+                            {Number(datosActualizados?.ventasCreditoTotales) > 0 && (
+                                <div className={fila}>
+                                    <span className="text-slate-500 dark:text-slate-400">Crédito (no entra a caja)</span>
+                                    <span className={`text-slate-600 dark:text-slate-300 ${NUM}`}>
+                                        {formatCurrency(datosActualizados.ventasCreditoTotales)}
+                                    </span>
                                 </div>
-                            </div>
-                            {!cajaAbiertaHoy.cierre ? (
-                                <div className="mt-6 flex flex-wrap gap-2">
-                                    <button
-                                        onClick={onCerrarClick}
-                                        className="inline-flex items-center justify-center rounded-md border border-transparent bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:ring-2 focus:ring-red-500 focus:ring-offset-2 focus:outline-none dark:focus:ring-offset-gray-800"
-                                    >
-                                        🔒 Cerrar Caja
-                                    </button>
-                                    {onGastoClick && (
-                                        <button
-                                            onClick={onGastoClick}
-                                            className="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:outline-none dark:focus:ring-offset-gray-800"
-                                        >
-                                            💱 Registrar Movimiento
-                                        </button>
-                                    )}
-                                </div>
-                            ) : (
-                                <div className="space-y-3">
-                                    <div className="rounded-lg bg-gray-50 p-4 text-center dark:bg-gray-700">
-                                        <p className="mb-2 text-sm text-gray-600 dark:text-gray-400">
-                                            Caja cerrada a las {formatTime(cajaAbiertaHoy.cierre.created_at)}
-                                        </p>
-                                        {cajaAbiertaHoy.cierre.diferencia !== 0 && (
-                                            <p
-                                                className={`text-sm font-medium ${
-                                                    cajaAbiertaHoy.cierre.diferencia > 0 ? 'text-green-600' : 'text-red-600'
-                                                }`}
-                                            >
-                                                Diferencia: {formatCurrency(cajaAbiertaHoy.cierre.diferencia)}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {/* Estado del Cierre - NUEVO */}
-                                    {cierreDatos && (
-                                        <div className="space-y-2">
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Estado:</span>
-                                                <EstadoCierreBadge estado={cierreDatos.estado as any} size="md" />
-                                            </div>
-
-                                            {cierreDatos.estado === 'RECHAZADA' && cierreDatos.observaciones_rechazo && (
-                                                <div className="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-900/20">
-                                                    <p className="mb-1 text-xs font-semibold text-red-800 dark:text-red-300">
-                                                        ⚠️ Motivo del Rechazo:
-                                                    </p>
-                                                    <p className="text-sm text-red-700 dark:text-red-200">{cierreDatos.observaciones_rechazo}</p>
-                                                    {cierreDatos.requiere_reapertura && (
-                                                        <p className="mt-2 text-xs font-semibold text-red-600 dark:text-red-300">
-                                                            ⚠️ Requiere reapertura de caja
-                                                        </p>
-                                                    )}
-                                                    {onCorregirClick && (
-                                                        <button
-                                                            onClick={onCorregirClick}
-                                                            className="mt-3 w-full rounded bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
-                                                        >
-                                                            🔧 Corregir Cierre
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            )}
-
-                                            {cierreDatos.estado === 'CONSOLIDADA' && (
-                                                <div className="rounded-lg border border-green-200 bg-green-50 p-3 dark:border-green-800 dark:bg-green-900/20">
-                                                    <p className="text-sm text-green-700 dark:text-green-200">
-                                                        ✅ Tu cierre fue consolidado y aprobado
-                                                    </p>
-                                                </div>
-                                            )}
-
-                                            {cierreDatos.estado === 'PENDIENTE' && (
-                                                <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-800 dark:bg-yellow-900/20">
-                                                    <p className="text-sm text-yellow-700 dark:text-yellow-200">
-                                                        ⏳ Tu cierre está pendiente de verificación por el administrador
-                                                    </p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
+                            )}
+                            {totalVentasRef > 0 && (
+                                <div className={`${fila} font-medium`}>
+                                    <span className="text-slate-700 dark:text-slate-200">Total ventas</span>
+                                    <span className={`text-violet-600 dark:text-violet-400 ${NUM}`}>{formatCurrency(totalVentasRef)}</span>
                                 </div>
                             )}
                         </div>
                     )}
                 </div>
+
+                {/* Salidas */}
+                <div className={`${col} ${acento(totalEgresos, 'border-t-rose-500')}`}>
+                    <div className="flex items-center justify-between">
+                        <p className={EYEBROW}>Salidas</p>
+                        <span className={`${ICONO} bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300`}>
+                            <TrendingDown className="h-3.5 w-3.5" />
+                        </span>
+                    </div>
+                    <p className={monto(totalEgresos, 'text-rose-600 dark:text-rose-400')}>
+                        {Number(totalEgresos) ? '−' : ''}
+                        {formatCurrency(totalEgresos)}
+                    </p>
+                    {desgloseEgresos.length > 0 ||
+                    Number(datosActualizados?.sumatorialAnulaciones) > 0 ||
+                    Number(datosActualizados?.sumatorialVueltos) > 0 ? (
+                        <div className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-white/[0.05] dark:border-white/[0.05]">
+                            {desgloseEgresos.map((egreso: DesgloseEgreso, idx: number) => (
+                                <div key={idx} className={fila}>
+                                    <span className="truncate text-slate-600 dark:text-slate-300">{egreso.nombre}</span>
+                                    <span className={`text-rose-600 dark:text-rose-400 ${NUM}`}>{formatCurrency(egreso.total)}</span>
+                                </div>
+                            ))}
+                            {Number(datosActualizados?.sumatorialAnulaciones) > 0 && (
+                                <div className={fila} title="Referencia: no se resta del efectivo">
+                                    <span className="text-slate-400">Anulaciones (ref.)</span>
+                                    <span className={`text-slate-400 ${NUM}`}>{formatCurrency(datosActualizados.sumatorialAnulaciones)}</span>
+                                </div>
+                            )}
+                            {Number(datosActualizados?.sumatorialVueltos) > 0 && (
+                                <div className={fila} title="Referencia: el cambio ya está descontado de las ventas en efectivo">
+                                    <span className="text-slate-400">Cambio dado (ya descontado)</span>
+                                    <span className={`text-slate-400 ${NUM}`}>{formatCurrency(datosActualizados.sumatorialVueltos)}</span>
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <p className="text-[11px] text-slate-400">Sin salidas</p>
+                    )}
+                </div>
+
+                {/* Total esperado (efectivo + transf./QR): el dato que importa al cerrar */}
+                <div className={`${col} border-t-amber-500 !bg-amber-50/50 dark:!bg-amber-500/[0.06]`}>
+                    <div className="flex items-center justify-between">
+                        <p className={`${EYEBROW} !text-amber-700 dark:!text-amber-300`}>Total esperado</p>
+                        <span className={`${ICONO} bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300`}>
+                            <Banknote className="h-3.5 w-3.5" />
+                        </span>
+                    </div>
+                    <p className={`${NUM} text-2xl font-semibold text-amber-700 dark:text-amber-300`}>
+                        {formatCurrency(Number(efectivoEsp || 0) + transfNeto)}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">efectivo + transferencias/QR</p>
+                    <div className={`${fila} border-t border-amber-100 dark:border-amber-500/15`}>
+                        <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                            <Banknote className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Efectivo en caja
+                        </span>
+                        <span className={`${NUM} font-semibold text-emerald-700 dark:text-emerald-300`}>{formatCurrency(efectivoEsp)}</span>
+                    </div>
+                    <div className={fila}>
+                        <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                            <ArrowLeftRight className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" /> Transf./QR (banco)
+                        </span>
+                        <span className={`${NUM} font-semibold ${transfNeto ? 'text-blue-700 dark:text-blue-300' : 'text-slate-400'}`}>
+                            {formatCurrency(transfNeto)}
+                        </span>
+                    </div>
+                    {medios && (
+                        <>
+                            <button
+                                onClick={() => setDesgloseExpanded(!desgloseExpanded)}
+                                className="flex w-full items-center justify-between text-[11px] font-semibold tracking-wider text-violet-700 uppercase hover:text-violet-800 dark:text-violet-300"
+                            >
+                                Entradas / salidas por medio
+                                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${desgloseExpanded ? 'rotate-180' : ''}`} />
+                            </button>
+                            {desgloseExpanded && (
+                                <table className="w-full text-xs">
+                                    <thead>
+                                        <tr>
+                                            <th />
+                                            <th className={`${TH} text-right`}>Efectivo</th>
+                                            <th className={`${TH} text-right`}>Transf.</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                                        {[
+                                            { l: 'Entradas', ef: medios.entradas.efectivo, tr: medios.entradas.transferencia },
+                                            { l: 'Salidas', ef: medios.salidas.efectivo, tr: medios.salidas.transferencia },
+                                        ].map((r) => (
+                                            <tr key={r.l}>
+                                                <td className="py-1 text-slate-600 dark:text-slate-300">{r.l}</td>
+                                                <td className={`py-1 text-right text-slate-700 dark:text-slate-200 ${NUM}`}>
+                                                    {formatCurrency(r.ef)}
+                                                </td>
+                                                <td className={`py-1 text-right text-slate-700 dark:text-slate-200 ${NUM}`}>
+                                                    {formatCurrency(r.tr)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            )}
+                        </>
+                    )}
+                </div>
             </div>
-        </div>
+        </section>
     );
 }

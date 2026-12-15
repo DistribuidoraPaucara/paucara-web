@@ -1,22 +1,18 @@
 /**
  * Page: Cajas/ReportesDiariosDetalle
  *
- * Página de detalle completo de un cierre de caja
- * Muestra todos los movimientos entre apertura y cierre con filtros interactivos
+ * Detalle de un cierre de caja: montos del cierre, estado de revisión, cómo se llega al
+ * efectivo esperado, datos de referencia y todos los movimientos de la apertura con filtros.
  */
 
 import AppLayout from '@/layouts/app-layout';
 import { OutputSelectionModal, type TipoDocumento } from '@/presentation/components/impresion/OutputSelectionModal';
-import { Badge } from '@/presentation/components/ui/badge';
-import { Button } from '@/presentation/components/ui/button';
-import { Card } from '@/presentation/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/presentation/components/ui/table';
 import { type BreadcrumbItem } from '@/types';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Download, Eye, Printer, Search, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ClipboardList, Download, Eye, Landmark, MessageSquare, Printer, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 interface TipoOperacion {
@@ -31,47 +27,31 @@ interface TipoPago {
     nombre: string;
 }
 
+interface Venta {
+    id: number;
+    numero_documento: string;
+    total?: number;
+    monto_pagado?: number;
+    monto_pendiente?: number;
+    tipo_pago_id?: number;
+    estado_documento?: { id: number; codigo: string; nombre: string } | null;
+    cliente?: { id: number; nombre: string } | null;
+    detallesPagoVenta?: Array<{ id: number; monto: number; tipo_pago_id: number; tipoPago?: TipoPago | null }>;
+}
+
 interface Movimiento {
     id: number;
     fecha: string;
-    usuario: {
-        id: number;
-        name: string;
-    };
-    tipo_operacion: {
-        codigo: string;
-        nombre: string;
-    };
+    usuario: { id: number | null; name: string };
+    tipo_operacion: { codigo: string; nombre: string };
     numero_documento: string;
     monto: number;
-    observaciones?: string;
-    venta_id?: number;
-    pago_id?: number;
-    tipo_pago_id?: number;
-    tipo_pago?: TipoPago;
-    venta?: {
-        id: number;
-        numero_documento: string;
-        total?: number;
-        monto_pagado?: number;
-        monto_pendiente?: number;
-        tipo_pago_id?: number;
-        estado_documento?: {
-            id: number;
-            codigo: string;
-            nombre: string;
-        };
-        cliente?: {
-            id: number;
-            nombre: string;
-        };
-        detallesPagoVenta?: Array<{
-            id: number;
-            monto: number;
-            tipo_pago_id: number;
-            tipoPago?: TipoPago;
-        }>;
-    };
+    observaciones?: string | null;
+    venta_id?: number | null;
+    pago_id?: number | null;
+    tipo_pago_id?: number | null;
+    tipo_pago?: TipoPago | null;
+    venta?: Venta | null;
 }
 
 interface TotalPorTipo {
@@ -83,21 +63,52 @@ interface TotalPorTipo {
 
 interface Cierre {
     id: number;
+    apertura_caja_id: number;
     usuario_id: number;
-    usuario: {
-        id: number;
-        name: string;
-    };
-    caja: {
-        id: number;
-        nombre: string;
-    };
+    usuario: { id: number; name: string };
+    caja: { id: number; nombre: string };
     fecha_apertura: string;
     fecha_cierre: string;
     monto_apertura: number;
     monto_esperado: number;
     monto_real: number;
+    monto_transferencias?: number | null;
+    monto_total_esperado?: number | null;
     diferencia: number;
+    observaciones?: string | null;
+    observaciones_apertura?: string | null;
+    estado_cierre?: { codigo: string; nombre: string } | null;
+    verificador?: string | null;
+    fecha_verificacion?: string | null;
+    observaciones_verificacion?: string | null;
+    observaciones_rechazo?: string | null;
+}
+
+interface LineaTipo {
+    codigo: string;
+    nombre: string;
+    total: number;
+    cantidad: number;
+}
+
+interface Cuadre {
+    efectivo: {
+        apertura: number;
+        ingresos: number;
+        egresos: number;
+        total: number;
+        ingresos_por_tipo: LineaTipo[];
+        egresos_por_tipo: LineaTipo[];
+    } | null;
+    no_efectivo: {
+        ingresos: number;
+        egresos: number;
+        neto: number;
+        cantidad: number;
+        por_medio: Array<{ codigo: string; nombre: string; ingresos: number; egresos: number; cantidad: number }>;
+    } | null;
+    total_efectivo: number;
+    total_general: number;
 }
 
 interface DatosResumen {
@@ -112,12 +123,9 @@ interface DatosResumen {
     sumatorialCompras: number;
     sumatorialServicio: number;
     sumatorialDevoluciones: number;
-    detallesPagosVentaPorTipo: Array<{
-        tipo: string;
-        codigo: string;
-        total: number;
-        cantidad: number;
-    }>;
+    detallesPagosVentaPorTipo:
+        | Record<string, { codigo: string; cantidad: number; total: number }>
+        | Array<{ tipo: string; codigo: string; total: number; cantidad: number }>;
 }
 
 interface Props {
@@ -127,864 +135,849 @@ interface Props {
     tipos_operacion: TipoOperacion[];
     tipos_pago?: TipoPago[];
     datosResumen?: DatosResumen;
+    cuadre?: Cuadre;
 }
 
-export default function ReportesDiariosDetalle({ cierre, movimientos, totales_por_tipo, tipos_operacion, tipos_pago = [], datosResumen }: Props) {
-    // ✅ DEBUG: Mostrar qué llega del backend
-    console.log('🔍 [ReportesDiariosDetalle] DATOS DEL BACKEND:', {
-        cierre,
-        movimientos_count: movimientos.length,
-        movimientos_completo: movimientos,
-        totales_por_tipo,
-        tipos_operacion,
-        tipos_pago,
-        datosResumen,
-    });
+// ── Estilo ───────────────────────────────────────────────────────────────────
+const NUM = 'font-mono tabular-nums tracking-tight';
+const EYEBROW = 'text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400';
+const CARD = 'rounded-xl border border-slate-200 bg-white dark:border-white/[0.07] dark:bg-[#10151c]';
+const LABEL = 'mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400';
+const CAMPO =
+    'h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 focus:outline-none dark:border-white/[0.08] dark:bg-[#10151c] dark:text-slate-100 dark:focus:border-blue-400';
+const BTN_GHOST =
+    'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-white/[0.08] dark:bg-transparent dark:text-slate-200 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
+const BTN_ICONO =
+    'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
+const TH = 'px-3 py-2 text-left text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
 
-    // ✅ DEBUG: Mostrar solo los movimientos que tienen venta asociada
-    console.log(
-        '📋 [ReportesDiariosDetalle] MOVIMIENTOS CON VENTA:',
-        movimientos.filter((m) => m.venta_id && m.venta),
+const fmtBs = (n: number) => `Bs ${Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtFecha = (iso: string | null | undefined, patron = 'dd/MM/yyyy HH:mm') => (iso ? format(parseISO(iso), patron, { locale: es }) : '—');
+const normalizar = (s?: string | null) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '').toUpperCase();
+
+function duracion(desde: string, hasta: string) {
+    const min = Math.max(0, Math.round((parseISO(hasta).getTime() - parseISO(desde).getTime()) / 60000));
+    const d = Math.floor(min / 1440);
+    const h = Math.floor((min % 1440) / 60);
+    const m = min % 60;
+    return d > 0 ? `${d} d ${h} h` : h > 0 ? `${h} h ${m} min` : `${m} min`;
+}
+
+const TONO = {
+    green: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900',
+    red: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900',
+    blue: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:ring-blue-900',
+    violet: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:ring-violet-900',
+    slate: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+} as const;
+const DOT = {
+    green: 'bg-emerald-500',
+    red: 'bg-rose-500',
+    amber: 'bg-amber-500',
+    blue: 'bg-blue-500',
+    violet: 'bg-violet-500',
+    slate: 'bg-slate-400',
+} as const;
+type Tono = keyof typeof TONO;
+
+function Pill({ tono, children, title }: { tono: Tono; children: React.ReactNode; title?: string }) {
+    return (
+        <span
+            title={title}
+            className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset ${TONO[tono]}`}
+        >
+            <span className={`h-1.5 w-1.5 rounded-full ${DOT[tono]}`} />
+            {children}
+        </span>
     );
+}
 
-    // ✅ DEBUG: Mostrar movimientos de tipo CREDITO
-    console.log(
-        '💳 [ReportesDiariosDetalle] MOVIMIENTOS TIPO CREDITO:',
-        movimientos.filter((m) => m.tipo_operacion.codigo === 'CREDITO'),
-    );
+const ESTADOS_CIERRE: Record<string, { tono: Tono; texto: string }> = {
+    PENDIENTE: { tono: 'amber', texto: 'Pendiente de revisión' },
+    CONSOLIDADA: { tono: 'green', texto: 'Consolidada' },
+    RECHAZADA: { tono: 'red', texto: 'Rechazada' },
+    CORREGIDA: { tono: 'blue', texto: 'Corregida' },
+};
 
+const tonoPago = (nombre?: string | null): Tono => {
+    const n = normalizar(nombre);
+    if (n.includes('EFECTIVO')) return 'green';
+    if (n.includes('CREDITO')) return 'violet';
+    if (n.includes('TRANSF') || n.includes('QR') || n.includes('TARJETA')) return 'blue';
+    return 'slate';
+};
+
+const estadoVenta = (v?: Venta | null): 'aprobada' | 'anulada' | 'otra' | null => {
+    const c = v?.estado_documento?.codigo?.toUpperCase();
+    if (!c) return null;
+    if (c === 'APROBADO' || c === 'APROBADA') return 'aprobada';
+    if (c === 'ANULADO' || c === 'ANULADA') return 'anulada';
+    return 'otra';
+};
+
+function EstadoVentaPill({ venta }: { venta?: Venta | null }) {
+    const e = estadoVenta(venta);
+    if (!e || !venta?.estado_documento) return null;
+    return <Pill tono={e === 'aprobada' ? 'green' : e === 'anulada' ? 'red' : 'slate'}>{venta.estado_documento.nombre}</Pill>;
+}
+
+/** Venta cuyo movimiento no coincide con el total, o con saldo pendiente sin registrar. */
+const tieneDiscrepancia = (mov: Movimiento) => {
+    if (mov.tipo_operacion.codigo !== 'VENTA' || !mov.venta) return false;
+    const total = Number(mov.venta.total ?? 0);
+    return Math.abs(Number(mov.monto) - total) > 0.01 || Math.abs(total - Number(mov.venta.monto_pagado ?? 0)) > 0.01;
+};
+
+/** Movimientos que se imprimen desde la venta, no desde aquí. */
+const SIN_IMPRESION = new Set(['VENTA', 'CREDITO', 'ANULADO-VENTA', 'ANULACION']);
+
+const TIPO_DOCUMENTO: Record<string, TipoDocumento> = { PAGO: 'pago', COMPRA: 'compra' };
+
+export default function ReportesDiariosDetalle({ cierre, movimientos, totales_por_tipo, tipos_pago = [], datosResumen, cuadre }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Admin', href: '/admin/dashboard' },
         { title: 'Cajas', href: '/cajas' },
-        { title: 'Reportes Diarios', href: '/cajas/admin/reportes-diarios' },
+        { title: 'Reportes diarios', href: '/cajas/admin/reportes-diarios' },
         { title: `Cierre #${cierre.id}`, href: '#' },
     ];
 
-    // ===== HELPER: Obtener ID de tipo_pago 'CRÉDITO' =====
-    const creditoTipoPagoId = tipos_pago.find((tp) => tp.nombre?.toUpperCase().includes('CRÉDIT'))?.id;
+    const creditoTipoPagoId = tipos_pago.find((tp) => normalizar(tp.nombre).includes('CREDIT'))?.id;
 
-    // ===== FILTROS =====
-    const [tipoSeleccionado, setTipoSeleccionado] = useState<string>(''); // ✅ ACTUALIZADO (2026-06-27): Select simple en lugar de array
-    const [tipoPagoSeleccionado, setTipoPagoSeleccionado] = useState<number | ''>(''); // ✅ ACTUALIZADO (2026-06-27): Select simple en lugar de array
+    // ── Filtros ──────────────────────────────────────────────────────────────
+    const [tipoSeleccionado, setTipoSeleccionado] = useState('');
+    const [tipoPagoSeleccionado, setTipoPagoSeleccionado] = useState<number | ''>('');
     const [busqueda, setBusqueda] = useState('');
-    const [montoMin, setMontoMin] = useState<number | null>(null);
-    const [montoMax, setMontoMax] = useState<number | null>(null);
-    const [filtroEstadoVenta, setFiltroEstadoVenta] = useState<string>(''); // ✅ NUEVO: Filtro por estado de venta
+    const [montoMin, setMontoMin] = useState('');
+    const [montoMax, setMontoMax] = useState('');
+    const [filtroEstadoVenta, setFiltroEstadoVenta] = useState('');
 
-    // ===== MODAL DE SALIDA (Impresión/Descarga) =====
-    const [isOutputModalOpen, setIsOutputModalOpen] = useState(false);
     const [movimientoSeleccionado, setMovimientoSeleccionado] = useState<Movimiento | null>(null);
-
-    // ===== MODAL DE IMPRESIÓN DEL CIERRE =====
     const [isImpresionCierreAbierto, setIsImpresionCierreAbierto] = useState(false);
+    const [ventaSeleccionada, setVentaSeleccionada] = useState<Venta | null>(null);
 
-    // ===== MODAL DE DETALLES DE VENTA =====
-    const [isVentaModalOpen, setIsVentaModalOpen] = useState(false);
-    const [ventaSeleccionada, setVentaSeleccionada] = useState<Movimiento['venta'] | null>(null);
+    const variosUsuarios = useMemo(() => new Set(movimientos.map((m) => m.usuario.name)).size > 1, [movimientos]);
 
-    const abrirModalImpresion = (movimiento: Movimiento) => {
-        setMovimientoSeleccionado(movimiento);
-        setIsOutputModalOpen(true);
-    };
+    // Chips por tipo de operación (con cantidad y total), en el orden en que llegan
+    const tipos = useMemo(() => {
+        const mapa = new Map<string, { codigo: string; nombre: string; cantidad: number; total: number }>();
+        movimientos.forEach((m) => {
+            const t = mapa.get(m.tipo_operacion.codigo) ?? {
+                codigo: m.tipo_operacion.codigo,
+                nombre: m.tipo_operacion.nombre,
+                cantidad: 0,
+                total: 0,
+            };
+            t.cantidad += 1;
+            t.total += Number(m.monto);
+            mapa.set(t.codigo, t);
+        });
+        return [...mapa.values()];
+    }, [movimientos]);
 
-    const cerrarModalImpresion = () => {
-        setIsOutputModalOpen(false);
-        setMovimientoSeleccionado(null);
-    };
-
-    const abrirModalVenta = (venta: Movimiento['venta']) => {
-        if (venta) {
-            setVentaSeleccionada(venta);
-            setIsVentaModalOpen(true);
-        }
-    };
-
-    const cerrarModalVenta = () => {
-        setIsVentaModalOpen(false);
-        setVentaSeleccionada(null);
-    };
-
-    // Mapear tipo de operación a TipoDocumento
-    const getTipoDocumento = (tipoOperacion: string): TipoDocumento => {
-        const tipoMap: Record<string, TipoDocumento> = {
-            VENTA: 'movimiento',
-            PAGO: 'pago',
-            GASTO: 'movimiento',
-            AJUSTE: 'movimiento',
-            COMPRA: 'compra',
-            CREDITO: 'movimiento',
-            INGRESO: 'movimiento',
-            EGRESO: 'movimiento',
-        };
-        return tipoMap[tipoOperacion.toUpperCase()] || 'movimiento';
-    };
-
-    // ✅ NUEVO: Detectar discrepancias en movimientos de venta
-    const tieneDiscrepancia = (mov: Movimiento): boolean => {
-        // Solo revisar movimientos de tipo VENTA
-        if (mov.tipo_operacion.codigo !== 'VENTA') return false;
-
-        // Si no hay venta asociada, no hay discrepancia
-        if (!mov.venta) return false;
-
-        const montoMovimiento = Number(mov.monto);
-        const totalVenta = Number(mov.venta.total ?? 0);
-        const montoPagado = Number(mov.venta.monto_pagado ?? 0);
-
-        // Discrepancia 1: El monto del movimiento no coincide con el total de la venta
-        if (Math.abs(montoMovimiento - totalVenta) > 0.01) {
-            return true;
-        }
-
-        // Discrepancia 2: El total no coincide con el monto pagado (hay pendiente no registrado)
-        if (Math.abs(totalVenta - montoPagado) > 0.01) {
-            return true;
-        }
-
-        return false;
-    };
-
-    // Badge para estado de venta
-    const getEstadoVentaBadge = (mov: Movimiento) => {
-        if (!mov.venta || !mov.venta.estado_documento) {
-            return null;
-        }
-
-        const codigo = mov.venta.estado_documento.codigo?.toUpperCase();
-
-        if (codigo === 'APROBADO' || codigo === 'APROBADA') {
-            return (
-                <Badge className="border-green-300 bg-green-100 text-green-800 dark:border-green-700 dark:bg-green-900/30 dark:text-green-300">
-                    ✅ {mov.venta.estado_documento.nombre}
-                </Badge>
-            );
-        } else if (codigo === 'ANULADO' || codigo === 'ANULADA') {
-            return (
-                <Badge className="border-red-300 bg-red-100 text-red-800 dark:border-red-700 dark:bg-red-900/30 dark:text-red-300">
-                    ❌ {mov.venta.estado_documento.nombre}
-                </Badge>
-            );
-        }
-
-        return (
-            <Badge className="border-gray-300 bg-gray-100 text-gray-800 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-300">
-                ⚪ {mov.venta.estado_documento.nombre}
-            </Badge>
-        );
-    };
-
-    // ===== LÓGICA DE FILTRADO =====
     const movimientosFiltrados = useMemo(() => {
+        const min = montoMin === '' ? null : Number(montoMin);
+        const max = montoMax === '' ? null : Number(montoMax);
+        const texto = busqueda.trim().toLowerCase();
         return movimientos.filter((mov) => {
-            // ✅ ACTUALIZADO (2026-06-27): Filtro por tipo de operación (select simple)
-            if (tipoSeleccionado) {
-                if (mov.tipo_operacion.codigo !== tipoSeleccionado) {
-                    return false;
-                }
-            }
-
-            // ✅ ACTUALIZADO (2026-06-27): Filtro por tipo de pago (select simple)
+            if (tipoSeleccionado && mov.tipo_operacion.codigo !== tipoSeleccionado) return false;
             if (tipoPagoSeleccionado !== '') {
-                // Verificar tipo_pago_id del movimiento
-                const tipoPagoDelMovimiento = mov.tipo_pago_id === tipoPagoSeleccionado;
-
-                // Verificar tipo_pago_id de la venta (para ventas a crédito sin detalles_pago_venta)
-                const tipoPagoDelVenta = mov.venta?.tipo_pago_id === tipoPagoSeleccionado;
-
-                // Verificar detalles de pago de la venta
-                const tieneDetalleConTipoPago = mov.venta?.detallesPagoVenta?.some((detalle) => detalle.tipo_pago_id === tipoPagoSeleccionado);
-
-                // Para CREDITO operations (tipo_operacion.codigo = 'CREDITO'), asumir tipo_pago = CREDITO por defecto
-                const esCreditoImplicito = mov.tipo_operacion.codigo === 'CREDITO' && creditoTipoPagoId === tipoPagoSeleccionado;
-
-                // Si no coincide en ningún lugar, excluir
-                if (!tipoPagoDelMovimiento && !tipoPagoDelVenta && !tieneDetalleConTipoPago && !esCreditoImplicito) {
-                    return false;
-                }
+                const coincide =
+                    mov.tipo_pago_id === tipoPagoSeleccionado ||
+                    mov.venta?.tipo_pago_id === tipoPagoSeleccionado ||
+                    mov.venta?.detallesPagoVenta?.some((d) => d.tipo_pago_id === tipoPagoSeleccionado) ||
+                    (mov.tipo_operacion.codigo === 'CREDITO' && creditoTipoPagoId === tipoPagoSeleccionado);
+                if (!coincide) return false;
             }
-
-            // ✅ NUEVO: Filtro por estado de venta
             if (filtroEstadoVenta) {
-                if (!mov.venta || !mov.venta.estado_documento) {
-                    return false;
-                }
-                const codigo = mov.venta.estado_documento.codigo?.toUpperCase();
-                if (filtroEstadoVenta === 'aprobadas' && codigo !== 'APROBADO' && codigo !== 'APROBADA') {
-                    return false;
-                }
-                if (filtroEstadoVenta === 'anuladas' && codigo !== 'ANULADO' && codigo !== 'ANULADA') {
-                    return false;
-                }
+                const e = estadoVenta(mov.venta);
+                if (filtroEstadoVenta === 'aprobadas' && e !== 'aprobada') return false;
+                if (filtroEstadoVenta === 'anuladas' && e !== 'anulada') return false;
             }
-
-            // Filtro por búsqueda (documento)
-            if (busqueda.trim()) {
-                const searchLower = busqueda.toLowerCase();
-                if (!mov.numero_documento.toLowerCase().includes(searchLower)) {
-                    return false;
-                }
-            }
-
-            // Filtro por rango de montos
-            if (montoMin !== null && Math.abs(mov.monto) < montoMin) {
+            if (texto && !mov.numero_documento.toLowerCase().includes(texto) && !(mov.venta?.cliente?.nombre ?? '').toLowerCase().includes(texto))
                 return false;
-            }
-            if (montoMax !== null && Math.abs(mov.monto) > montoMax) {
-                return false;
-            }
-
+            if (min !== null && Math.abs(mov.monto) < min) return false;
+            if (max !== null && Math.abs(mov.monto) > max) return false;
             return true;
         });
-    }, [movimientos, tipoSeleccionado, tipoPagoSeleccionado, busqueda, montoMin, montoMax, filtroEstadoVenta]);
+    }, [movimientos, tipoSeleccionado, tipoPagoSeleccionado, busqueda, montoMin, montoMax, filtroEstadoVenta, creditoTipoPagoId]);
 
-    // ✅ DEBUG: Log de filtrado
-    if (tipoPagoSeleccionado !== '' || tipoSeleccionado) {
-        console.log('🎯 [ReportesDiariosDetalle] FILTROS ACTIVOS:', {
-            tipoSeleccionado,
-            tipoPagoSeleccionado,
-            creditoTipoPagoId,
-            movimientosFiltrados_count: movimientosFiltrados.length,
-            movimientosFiltrados: movimientosFiltrados,
-        });
-    }
-
-    // ===== TOTALES FILTRADOS =====
-    const totalIngresos = movimientosFiltrados.filter((m) => m.monto > 0).reduce((sum, m) => sum + m.monto, 0);
-
-    const totalEgresos = movimientosFiltrados.filter((m) => m.monto < 0).reduce((sum, m) => sum + m.monto, 0);
-
+    const totalIngresos = movimientosFiltrados.filter((m) => m.monto > 0).reduce((s, m) => s + Number(m.monto), 0);
+    const totalEgresos = movimientosFiltrados.filter((m) => m.monto < 0).reduce((s, m) => s + Number(m.monto), 0);
     const totalNeto = totalIngresos + totalEgresos;
+    const conDiscrepancia = movimientos.filter(tieneDiscrepancia).length;
+
+    const hayFiltros =
+        !!tipoSeleccionado || tipoPagoSeleccionado !== '' || !!busqueda.trim() || montoMin !== '' || montoMax !== '' || !!filtroEstadoVenta;
 
     const limpiarFiltros = () => {
         setTipoSeleccionado('');
         setTipoPagoSeleccionado('');
         setBusqueda('');
-        setMontoMin(null);
-        setMontoMax(null);
+        setMontoMin('');
+        setMontoMax('');
         setFiltroEstadoVenta('');
     };
 
-    const descargarFiltrado = () => {
-        // Construir los parámetros de query
-        const params = new URLSearchParams();
-
-        if (tipoSeleccionado) {
-            params.append('tipos', tipoSeleccionado);
-        }
-        if (tipoPagoSeleccionado !== '') {
-            params.append('tipos_pago', tipoPagoSeleccionado.toString());
-        }
-        if (busqueda.trim()) {
-            params.append('busqueda', busqueda.trim());
-        }
-        if (montoMin !== null) {
-            params.append('monto_min', montoMin.toString());
-        }
-        if (montoMax !== null) {
-            params.append('monto_max', montoMax.toString());
-        }
-
-        params.append('formato', 'A4');
-
-        // Redirigir a la descarga
-        window.location.href = `/cajas/admin/reportes-diarios/${cierre.id}/descargar-filtrado?${params.toString()}`;
+    const urlDescargaFiltrada = () => {
+        const params = new URLSearchParams({ formato: 'A4' });
+        if (tipoSeleccionado) params.append('tipos', tipoSeleccionado);
+        if (tipoPagoSeleccionado !== '') params.append('tipos_pago', String(tipoPagoSeleccionado));
+        if (busqueda.trim()) params.append('busqueda', busqueda.trim());
+        if (filtroEstadoVenta) params.append('estado_venta', filtroEstadoVenta);
+        if (montoMin !== '') params.append('monto_min', montoMin);
+        if (montoMax !== '') params.append('monto_max', montoMax);
+        return `/cajas/admin/reportes-diarios/${cierre.id}/descargar-filtrado?${params.toString()}`;
     };
 
-    const tieneFiltrantes =
-        tipoSeleccionado || tipoPagoSeleccionado !== '' || busqueda.trim() || montoMin !== null || montoMax !== null || filtroEstadoVenta;
+    // ── Datos del encabezado ───────────────────────────────────────────────────
+    const dif = Number(cierre.diferencia);
+    const cuadra = Math.abs(dif) < 0.005;
+    const estadoCierre = cierre.estado_cierre ? ESTADOS_CIERRE[cierre.estado_cierre.codigo] : undefined;
+
+    // Antes del 09/12/2026 el esperado guardado incluía transferencias/QR
+    const esperadoConBanco =
+        !!cuadre &&
+        Math.abs(cuadre.total_general - cuadre.total_efectivo) > 0.005 &&
+        Math.abs(Number(cierre.monto_esperado) - cuadre.total_general) < 0.005 &&
+        Math.abs(Number(cierre.monto_esperado) - cuadre.total_efectivo) > 0.005;
+
+    // Total esperado = efectivo del cajón + transferencias/QR (banco)
+    const efectivoEsperadoCajon = cuadre ? cuadre.total_efectivo : Number(cierre.monto_esperado);
+    const transfEsperadas = cierre.monto_transferencias != null ? Number(cierre.monto_transferencias) : Number(cuadre?.no_efectivo?.neto ?? 0);
+    const totalEsperado = cierre.monto_total_esperado != null ? Number(cierre.monto_total_esperado) : efectivoEsperadoCajon + transfEsperadas;
+
+    const credito = totales_por_tipo.find((t) => t.codigo === 'CREDITO');
+    const ventasPorMedio = datosResumen
+        ? Array.isArray(datosResumen.detallesPagosVentaPorTipo)
+            ? datosResumen.detallesPagosVentaPorTipo.map((d) => ({ nombre: d.tipo, total: d.total, cantidad: d.cantidad }))
+            : Object.entries(datosResumen.detallesPagosVentaPorTipo ?? {}).map(([nombre, d]) => ({ nombre, total: d.total, cantidad: d.cantidad }))
+        : [];
+
+    const notas = [
+        cierre.observaciones_rechazo && { titulo: 'Motivo del rechazo', texto: cierre.observaciones_rechazo, rojo: true },
+        cierre.observaciones_verificacion && { titulo: 'Nota de revisión', texto: cierre.observaciones_verificacion, rojo: false },
+        cierre.observaciones && { titulo: 'Nota del cierre', texto: cierre.observaciones, rojo: false },
+        cierre.observaciones_apertura && { titulo: 'Nota de apertura', texto: cierre.observaciones_apertura, rojo: false },
+    ].filter(Boolean) as Array<{ titulo: string; texto: string; rojo: boolean }>;
+
+    const montos = [
+        {
+            label: 'Inicial',
+            valor: fmtBs(cierre.monto_apertura),
+            borde: 'border-t-blue-500',
+            texto: 'text-blue-700 dark:text-blue-300',
+            sub: `apertura #${cierre.apertura_caja_id}`,
+        },
+        {
+            label: 'Efectivo esperado',
+            valor: fmtBs(cierre.monto_esperado),
+            borde: 'border-t-indigo-500',
+            texto: 'text-indigo-700 dark:text-indigo-300',
+            sub: esperadoConBanco ? 'incluye transferencias/QR *' : 'efectivo',
+        },
+        {
+            label: 'Efectivo contado',
+            valor: fmtBs(cierre.monto_real),
+            borde: 'border-t-slate-400',
+            texto: 'text-slate-900 dark:text-slate-100',
+            sub: `por ${cierre.usuario.name}`,
+        },
+        {
+            label: 'Diferencia',
+            valor: cuadra ? fmtBs(0) : `${dif > 0 ? '+' : '−'}${fmtBs(Math.abs(dif))}`,
+            borde: cuadra ? 'border-t-emerald-500' : dif < 0 ? 'border-t-rose-500' : 'border-t-amber-500',
+            texto: cuadra
+                ? 'text-emerald-700 dark:text-emerald-300'
+                : dif < 0
+                  ? 'text-rose-700 dark:text-rose-300'
+                  : 'text-amber-700 dark:text-amber-300',
+            sub: cuadra ? 'cuadra' : dif < 0 ? 'faltante' : 'sobrante',
+        },
+    ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`Cierre de Caja #${cierre.id}`} />
+            <Head title={`Cierre de caja #${cierre.id}`} />
 
-            <div className="py-1">
-                <div className="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
-                    {/* Header */}
-                    <div className="flex items-center justify-between gap-2">
-                        <div>
-                            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Cierre de Caja #{cierre.id}</h1>
-                            <p className="mt-2 text-gray-600 dark:text-gray-400">
-                                {cierre.caja.nombre} • Apertura #{cierre.apertura_caja_id}
-                            </p>
-                        </div>
-                        <Button
-                            onClick={() => setIsImpresionCierreAbierto(true)}
-                            className="bg-blue-600 text-white transition hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800"
+            <div className="mx-auto max-w-7xl space-y-4 p-4 sm:px-6 lg:px-8">
+                {/* Encabezado */}
+                <header className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <Link
+                            href="/cajas/admin/reportes-diarios"
+                            className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
                         >
-                            <Printer className="mr-2 h-4 w-4" />
-                            Imprimir Cierre
-                        </Button>
-                    </div>
-
-                    {/* Información General */}
-                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                        {/* Apertura */}
-                        <Card className="border p-3 dark:border-slate-700 dark:bg-slate-800">
-                            <div className="space-y-1">
-                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Apertura #{cierre.apertura_caja_id}</h3>
-                                <div>
-                                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Fecha/Hora</p>
-                                    <p className="mt-1 text-base font-semibold text-gray-900 dark:text-white">
-                                        {format(parseISO(cierre.fecha_apertura), 'dd/MM/yyyy HH:mm:ss', {
-                                            locale: es,
-                                        })}
-                                    </p>
-                                </div>
-                                <div>
-                                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Monto de Apertura</p>
-                                    <p className="mt-1 text-lg font-bold text-blue-600 dark:text-blue-400">
-                                        Bs. {Number(cierre.monto_apertura).toFixed(2)}
-                                    </p>
-                                </div>
-                            </div>
-                        </Card>
-
-                        {/* Cierre */}
-                        <Card className="border p-3 dark:border-slate-700 dark:bg-slate-800">
-                            <div className="space-y-1">
-                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Cierre</h3>
-                                <div>
-                                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Fecha/Hora</p>
-                                    <p className="mt-1 text-base font-semibold text-gray-900 dark:text-white">
-                                        {format(parseISO(cierre.fecha_cierre), 'dd/MM/yyyy HH:mm:ss', {
-                                            locale: es,
-                                        })}
-                                    </p>
-                                </div>
-                                <div>
-                                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Ejecutado por</p>
-                                    <p className="mt-1 text-base font-semibold text-gray-900 dark:text-white">{cierre.usuario.name}</p>
-                                </div>
-                            </div>
-                        </Card>
-                    </div>
-
-                    {/* Resumen de Montos */}
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                        <Card className="border p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Monto Esperado</p>
-                            <p className="text-2xl font-bold text-gray-900 dark:text-white">Bs. {Number(cierre.monto_esperado).toFixed(2)}</p>
-                        </Card>
-
-                        <Card className="border p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Monto Real</p>
-                            <p className="text-2xl font-bold text-green-600 dark:text-green-400">Bs. {Number(cierre.monto_real).toFixed(2)}</p>
-                        </Card>
-
-                        <Card className="border p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                            {(() => {
-                                const dif = Number(cierre.diferencia);
-                                const cuadra = Math.abs(dif) < 0.005;
-                                const estado = cuadra
-                                    ? { label: 'Cuadra', texto: 'text-green-600 dark:text-green-400', badge: 'bg-green-600 dark:bg-green-700' }
-                                    : dif < 0
-                                      ? { label: 'Faltante', texto: 'text-red-600 dark:text-red-400', badge: 'bg-red-600 dark:bg-red-700' }
-                                      : { label: 'Sobrante', texto: 'text-orange-600 dark:text-orange-400', badge: 'bg-orange-500 dark:bg-orange-600' };
-                                return (
-                                    <>
-                                        <div className="flex items-center justify-between gap-2">
-                                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Diferencia</p>
-                                            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold text-white ${estado.badge}`}>
-                                                {cuadra ? '✓ ' : ''}{estado.label}
-                                            </span>
-                                        </div>
-                                        <p className={`text-2xl font-bold tabular-nums ${estado.texto}`}>
-                                            {dif > 0 ? '+' : ''}Bs. {dif.toFixed(2)}
-                                        </p>
-                                    </>
-                                );
-                            })()}
-                        </Card>
-
-                        <Card className="border p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                            <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Total Movimientos</p>
-                            <p className="text-2xl font-bold text-gray-900 dark:text-white">{movimientosFiltrados.length}</p>
-                        </Card>
-                    </div>
-
-                    {/* Panel de Filtros Mejorado */}
-                    <Card className="border p-6 shadow-lg dark:border-slate-700 dark:bg-slate-800">
-                        <div className="mb-2 flex items-center justify-between">
-                            <div>
-                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Filtros Avanzados</h3>
-                                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                                    Mostrando <span className="font-bold text-blue-600 dark:text-blue-400">{movimientosFiltrados.length}</span> de{' '}
-                                    {movimientos.length} movimientos
-                                </p>
-                            </div>
-                            {tieneFiltrantes && (
-                                <Button
-                                    onClick={limpiarFiltros}
-                                    size="sm"
-                                    variant="outline"
-                                    className="border-red-300 text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"
-                                >
-                                    <X className="mr-2 h-4 w-4" />
-                                    Limpiar
-                                </Button>
+                            <ArrowLeft className="h-3.5 w-3.5" /> Reportes diarios
+                        </Link>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">Cierre #{cierre.id}</h1>
+                            {estadoCierre && <Pill tono={estadoCierre.tono}>{estadoCierre.texto}</Pill>}
+                            {cuadra ? (
+                                <Pill tono="green">Cuadra</Pill>
+                            ) : (
+                                <Pill tono={dif < 0 ? 'red' : 'amber'}>{dif < 0 ? 'Faltante' : 'Sobrante'}</Pill>
                             )}
                         </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {cierre.caja.nombre} · {cierre.usuario.name} · {fmtFecha(cierre.fecha_apertura)} → {fmtFecha(cierre.fecha_cierre)} (
+                            {duracion(cierre.fecha_apertura, cierre.fecha_cierre)})
+                        </p>
+                    </div>
+                    <div className="flex gap-2">
+                        <a href={`/cajas/admin/reportes-diarios/${cierre.id}/descargar?formato=A4`} className={BTN_GHOST}>
+                            <Download className="h-3.5 w-3.5" /> PDF
+                        </a>
+                        <button
+                            type="button"
+                            onClick={() => setIsImpresionCierreAbierto(true)}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white transition hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
+                        >
+                            <Printer className="h-3.5 w-3.5" /> Imprimir cierre
+                        </button>
+                    </div>
+                </header>
 
-                        {/* Tags de Filtros Activos */}
-                        {(tipoSeleccionado ||
-                            tipoPagoSeleccionado !== '' ||
-                            busqueda ||
-                            montoMin !== null ||
-                            montoMax !== null ||
-                            filtroEstadoVenta) && (
-                            <div className="mb-1 border-b pb-1 dark:border-slate-700">
-                                <div className="flex flex-wrap gap-2">
-                                    {tipoSeleccionado && (
-                                        <Badge
-                                            className="cursor-pointer border border-blue-300 bg-blue-100 px-3 py-2 text-blue-800 transition hover:bg-blue-200 dark:border-blue-700 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50"
-                                            onClick={() => setTipoSeleccionado('')}
-                                        >
-                                            {tipos_operacion.find((t) => t.codigo === tipoSeleccionado)?.nombre}
-                                            <X className="ml-2 h-3 w-3" />
-                                        </Badge>
-                                    )}
-                                    {tipoPagoSeleccionado !== '' && (
-                                        <Badge
-                                            className="cursor-pointer border border-purple-300 bg-purple-100 px-3 py-2 text-purple-800 transition hover:bg-purple-200 dark:border-purple-700 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50"
-                                            onClick={() => setTipoPagoSeleccionado('')}
-                                        >
-                                            💳 {tipos_pago.find((t) => t.id === tipoPagoSeleccionado)?.nombre}
-                                            <X className="ml-2 h-3 w-3" />
-                                        </Badge>
-                                    )}
-                                    {busqueda && (
-                                        <Badge
-                                            className="cursor-pointer border border-green-300 bg-green-100 px-3 py-2 text-green-800 transition hover:bg-green-200 dark:border-green-700 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50"
-                                            onClick={() => setBusqueda('')}
-                                        >
-                                            Documento: "{busqueda}"
-                                            <X className="ml-2 h-3 w-3" />
-                                        </Badge>
-                                    )}
-                                    {montoMin !== null && (
-                                        <Badge
-                                            className="cursor-pointer border border-purple-300 bg-purple-100 px-3 py-2 text-purple-800 transition hover:bg-purple-200 dark:border-purple-700 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50"
-                                            onClick={() => setMontoMin(null)}
-                                        >
-                                            Min: Bs. {montoMin}
-                                            <X className="ml-2 h-3 w-3" />
-                                        </Badge>
-                                    )}
-                                    {montoMax !== null && (
-                                        <Badge
-                                            className="cursor-pointer border border-orange-300 bg-orange-100 px-3 py-2 text-orange-800 transition hover:bg-orange-200 dark:border-orange-700 dark:bg-orange-900/30 dark:text-orange-300 dark:hover:bg-orange-900/50"
-                                            onClick={() => setMontoMax(null)}
-                                        >
-                                            Max: Bs. {montoMax}
-                                            <X className="ml-2 h-3 w-3" />
-                                        </Badge>
-                                    )}
-                                    {filtroEstadoVenta && (
-                                        <Badge
-                                            className={`cursor-pointer border px-3 py-2 transition ${
-                                                filtroEstadoVenta === 'aprobadas'
-                                                    ? 'border-green-300 bg-green-100 text-green-800 hover:bg-green-200 dark:border-green-700 dark:bg-green-900/30 dark:text-green-300 dark:hover:bg-green-900/50'
-                                                    : 'border-red-300 bg-red-100 text-red-800 hover:bg-red-200 dark:border-red-700 dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-900/50'
-                                            }`}
-                                            onClick={() => setFiltroEstadoVenta('')}
-                                        >
-                                            {filtroEstadoVenta === 'aprobadas' ? '✅ Aprobadas' : '❌ Anuladas'}
-                                            <X className="ml-2 h-3 w-3" />
-                                        </Badge>
-                                    )}
+                {/* Montos del cierre + revisión + notas */}
+                <section className={`${CARD} overflow-hidden`}>
+                    {/* Total esperado (principal) */}
+                    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-amber-200 bg-amber-50/70 px-4 py-3 dark:border-amber-500/20 dark:bg-amber-500/[0.08]">
+                        <div>
+                            <p className="text-[11px] font-semibold tracking-wider text-amber-700 uppercase dark:text-amber-300">
+                                Total esperado · efectivo + transf./QR
+                            </p>
+                            <p className={`mt-0.5 text-3xl font-bold text-amber-700 dark:text-amber-200 ${NUM}`}>{fmtBs(totalEsperado)}</p>
+                        </div>
+                        <dl className={`flex flex-wrap gap-x-6 gap-y-1 text-xs ${NUM}`}>
+                            <div>
+                                <dt className="text-slate-500 dark:text-slate-400">Efectivo (cajón)</dt>
+                                <dd className="text-sm font-semibold text-slate-900 dark:text-slate-100">{fmtBs(efectivoEsperadoCajon)}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-slate-500 dark:text-slate-400">+ Transf./QR (banco)</dt>
+                                <dd className="text-sm font-semibold text-blue-700 dark:text-blue-300">{fmtBs(transfEsperadas)}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-px bg-slate-200 md:grid-cols-4 dark:bg-white/[0.07]">
+                        {montos.map((m) => (
+                            <div key={m.label} className={`border-t-2 bg-white px-4 py-3 dark:bg-[#10151c] ${m.borde}`}>
+                                <dt className={EYEBROW}>{m.label}</dt>
+                                <dd className={`mt-1 text-xl font-semibold ${NUM} ${m.texto}`}>{m.valor}</dd>
+                                <dd className="text-[11px] text-slate-500 dark:text-slate-400">{m.sub}</dd>
+                            </div>
+                        ))}
+                    </dl>
+
+                    {(cierre.verificador || notas.length > 0) && (
+                        <div className="grid gap-2 border-t border-slate-200 px-4 py-3 text-xs sm:grid-cols-2 lg:grid-cols-4 dark:border-white/[0.07]">
+                            {cierre.verificador && (
+                                <div className="rounded-md bg-slate-50 px-3 py-2 dark:bg-white/[0.03]">
+                                    <span className={`${LABEL} !mb-0.5`}>Revisado por</span>
+                                    <span className="text-slate-700 dark:text-slate-200">
+                                        {cierre.verificador} · {fmtFecha(cierre.fecha_verificacion)}
+                                    </span>
                                 </div>
+                            )}
+                            {notas.map((n) => (
+                                <div
+                                    key={n.titulo}
+                                    className={`rounded-md px-3 py-2 ${n.rojo ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-slate-50 text-slate-700 dark:bg-white/[0.03] dark:text-slate-200'}`}
+                                >
+                                    <span className={`${LABEL} !mb-0.5 flex items-center gap-1`}>
+                                        <MessageSquare className="h-3 w-3" /> {n.titulo}
+                                    </span>
+                                    {n.texto}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </section>
+
+                {/* Cómo se llega al esperado */}
+                {cuadre?.efectivo && (
+                    <section className={`${CARD} overflow-hidden`}>
+                        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-white/[0.07]">
+                            <p className={EYEBROW}>Cómo se llega al efectivo esperado</p>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">solo movimientos en efectivo</span>
+                        </div>
+                        <div className="grid gap-px bg-slate-200 md:grid-cols-3 dark:bg-white/[0.07]">
+                            {/* Entradas */}
+                            <div className="border-t-2 border-t-emerald-500 bg-white px-4 py-3 dark:bg-[#10151c]">
+                                <p className="text-[11px] font-medium tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
+                                    Entradas en efectivo
+                                </p>
+                                <p className={`mt-1 text-lg font-semibold text-emerald-700 dark:text-emerald-300 ${NUM}`}>
+                                    +{fmtBs(cuadre.efectivo.ingresos)}
+                                </p>
+                                <ul className="mt-2 space-y-1 text-xs">
+                                    {cuadre.efectivo.ingresos_por_tipo.map((l) => (
+                                        <li key={l.codigo} className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                                            <span>
+                                                {l.nombre} <span className="text-slate-400">×{l.cantidad}</span>
+                                            </span>
+                                            <span className={NUM}>{fmtBs(l.total)}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                            {/* Salidas */}
+                            <div className="border-t-2 border-t-rose-500 bg-white px-4 py-3 dark:bg-[#10151c]">
+                                <p className="text-[11px] font-medium tracking-wider text-rose-700 uppercase dark:text-rose-400">
+                                    Salidas en efectivo
+                                </p>
+                                <p className={`mt-1 text-lg font-semibold text-rose-700 dark:text-rose-300 ${NUM}`}>
+                                    −{fmtBs(cuadre.efectivo.egresos)}
+                                </p>
+                                <ul className="mt-2 space-y-1 text-xs">
+                                    {cuadre.efectivo.egresos_por_tipo.length === 0 && <li className="text-slate-400">Sin salidas</li>}
+                                    {cuadre.efectivo.egresos_por_tipo.map((l) => (
+                                        <li key={l.codigo} className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                                            <span>
+                                                {l.nombre} <span className="text-slate-400">×{l.cantidad}</span>
+                                            </span>
+                                            <span className={NUM}>{fmtBs(l.total)}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                            {/* Resultado */}
+                            <div className="border-t-2 border-t-indigo-500 !bg-indigo-50/50 px-4 py-3 dark:!bg-indigo-500/[0.06]">
+                                <p className="text-[11px] font-medium tracking-wider text-indigo-700 uppercase dark:text-indigo-400">
+                                    Efectivo esperado
+                                </p>
+                                <p className={`mt-1 text-lg font-semibold text-indigo-700 dark:text-indigo-300 ${NUM}`}>
+                                    {fmtBs(cuadre.total_efectivo)}
+                                </p>
+                                <dl className={`mt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300 ${NUM}`}>
+                                    <div className="flex justify-between">
+                                        <dt>Inicial</dt>
+                                        <dd>{fmtBs(cuadre.efectivo.apertura)}</dd>
+                                    </div>
+                                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                                        <dt>+ Entradas</dt>
+                                        <dd>{fmtBs(cuadre.efectivo.ingresos)}</dd>
+                                    </div>
+                                    <div className="flex justify-between text-rose-700 dark:text-rose-400">
+                                        <dt>− Salidas</dt>
+                                        <dd>{fmtBs(cuadre.efectivo.egresos)}</dd>
+                                    </div>
+                                    <div className="flex justify-between border-t border-indigo-200 pt-1 font-semibold text-indigo-700 dark:border-indigo-500/30 dark:text-indigo-300">
+                                        <dt>= Esperado</dt>
+                                        <dd>{fmtBs(cuadre.total_efectivo)}</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        </div>
+
+                        {/* Va al banco */}
+                        {cuadre.no_efectivo && cuadre.no_efectivo.cantidad > 0 && (
+                            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-slate-200 bg-blue-50/50 px-4 py-2.5 text-xs dark:border-white/[0.07] dark:bg-blue-500/[0.05]">
+                                <span className="inline-flex items-center gap-1.5 font-medium text-blue-700 dark:text-blue-300">
+                                    <Landmark className="h-3.5 w-3.5" /> Va al banco (no se cuenta en caja)
+                                </span>
+                                {cuadre.no_efectivo.por_medio.map((p) => (
+                                    <span key={p.codigo} className={`text-slate-600 dark:text-slate-300 ${NUM}`}>
+                                        {p.nombre}: <span className="text-emerald-700 dark:text-emerald-400">+{fmtBs(p.ingresos)}</span>
+                                        {p.egresos > 0 && <span className="text-rose-700 dark:text-rose-400"> −{fmtBs(p.egresos)}</span>}
+                                    </span>
+                                ))}
+                                <span className={`ml-auto font-semibold text-blue-700 dark:text-blue-300 ${NUM}`}>
+                                    Neto {fmtBs(cuadre.no_efectivo.neto)}
+                                </span>
                             </div>
                         )}
 
-                        <div className="space-y-6">
-                            {/* Filtro por tipo de operación */}
-                            <div className="grid grid-cols-1 gap-5 md:grid-cols-4">
-                                {/* Búsqueda por documento */}
-                                <div>
-                                    <label className="mb-2 block flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                                        <Search className="h-4 w-4 text-blue-500" />
-                                        Buscar por Documento
-                                    </label>
-                                    <input
-                                        type="text"
-                                        placeholder="Ej: FA-001, PC-123, NC-456..."
-                                        value={busqueda}
-                                        onChange={(e) => setBusqueda(e.target.value)}
-                                        className="w-full rounded-lg border-2 border-gray-200 px-4 py-2 text-sm transition focus:border-blue-500 focus:outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:focus:border-blue-400"
-                                    />
-                                </div>
+                        {esperadoConBanco && (
+                            <div className="flex items-start gap-2 border-t border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
+                                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                <span>
+                                    * Este cierre se hizo antes del 09/12/2026: el esperado guardado ({fmtBs(cierre.monto_esperado)}) incluye
+                                    transferencias/QR. Contando solo efectivo serían {fmtBs(cuadre.total_efectivo)}.
+                                </span>
+                            </div>
+                        )}
 
-                                <div>
-                                    <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">Tipo de Operación</label>
-                                    <select
-                                        value={tipoSeleccionado}
-                                        onChange={(e) => setTipoSeleccionado(e.target.value)}
-                                        className="w-full rounded border border-gray-300 px-3 py-2 text-sm transition focus:ring-2 focus:ring-blue-500 focus:outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:focus:ring-blue-400"
-                                    >
-                                        <option value="">Todos</option>
-                                        {tipos_operacion.map((tipo) => (
-                                            <option key={tipo.codigo} value={tipo.codigo}>
-                                                {tipo.nombre} {tipo.direccion ? `(${tipo.direccion})` : ''}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                {/* Filtro por tipo de pago */}
-                                {tipos_pago.length > 0 && (
-                                    <div>
-                                        <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">💳 Tipo de Pago</label>
-                                        <select
-                                            value={tipoPagoSeleccionado}
-                                            onChange={(e) => setTipoPagoSeleccionado(e.target.value === '' ? '' : Number(e.target.value))}
-                                            className="w-full rounded border border-gray-300 px-3 py-2 text-sm transition focus:ring-2 focus:ring-purple-500 focus:outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:focus:ring-purple-400"
-                                        >
-                                            <option value="">Todos</option>
-                                            {tipos_pago.map((tipo) => (
-                                                <option key={tipo.id} value={tipo.id}>
-                                                    {tipo.nombre}
-                                                </option>
-                                            ))}
-                                        </select>
+                        {/* Referencia: ventas */}
+                        {datosResumen && (
+                            <div className="grid grid-cols-2 gap-px border-t border-slate-200 bg-slate-200 sm:grid-cols-4 dark:border-white/[0.07] dark:bg-white/[0.07]">
+                                {[
+                                    {
+                                        label: 'Total ventas',
+                                        valor: fmtBs(datosResumen.totalVentas),
+                                        extra: ventasPorMedio.map((v) => `${v.nombre} ${fmtBs(v.total)}`).join(' · '),
+                                    },
+                                    {
+                                        label: 'Crédito otorgado',
+                                        valor: fmtBs(credito?.total ?? 0),
+                                        extra: credito ? `${credito.cantidad} venta(s), no entra a caja` : 'no entra a caja',
+                                    },
+                                    { label: 'Cobros de crédito', valor: fmtBs(datosResumen.pagosCredito), extra: 'todos los medios' },
+                                    { label: 'Ventas anuladas', valor: fmtBs(datosResumen.ventasAnuladas), extra: 'referencia' },
+                                ].map((r) => (
+                                    <div key={r.label} className="bg-violet-50/40 px-4 py-2.5 dark:bg-violet-500/[0.04]">
+                                        <p className="text-[11px] font-medium tracking-wider text-violet-700 uppercase dark:text-violet-400">
+                                            {r.label}
+                                        </p>
+                                        <p className={`text-sm font-semibold text-slate-800 dark:text-slate-100 ${NUM}`}>{r.valor}</p>
+                                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400" title={r.extra}>
+                                            {r.extra}
+                                        </p>
                                     </div>
-                                )}
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                )}
 
-                                {/* Filtro por estado de venta */}
-                                <div>
-                                    <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">
-                                        Estado de Venta
-                                    </label>
-                                    <select
-                                        value={filtroEstadoVenta}
-                                        onChange={(e) => setFiltroEstadoVenta(e.target.value)}
-                                        className="w-full rounded border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:focus:ring-blue-400 transition"
-                                    >
-                                        <option value="">📋 Todas</option>
-                                        <option value="aprobadas">✅ Aprobadas</option>
-                                        <option value="anuladas">❌ Anuladas</option>
-                                    </select>
-                                </div>
+                {/* Movimientos */}
+                <section className={`${CARD} overflow-hidden`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white dark:bg-blue-500">
+                                <ClipboardList className="h-4 w-4" />
+                            </div>
+                            <div>
+                                <p className={EYEBROW}>Movimientos de la apertura</p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                    <span className="font-semibold text-blue-700 dark:text-blue-400">{movimientosFiltrados.length}</span> de{' '}
+                                    {movimientos.length}
+                                    {conDiscrepancia > 0 && (
+                                        <span className="ml-2 text-rose-600 dark:text-rose-400">
+                                            · {conDiscrepancia} venta(s) con monto que no cuadra
+                                        </span>
+                                    )}
+                                </p>
                             </div>
                         </div>
-                    </Card>
-
-                    {/* Totales Filtrados */}
-                    {tieneFiltrantes && (
-                        <Card className="border p-6 dark:border-slate-700 dark:bg-slate-800">
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                <div className="rounded-lg bg-green-50 p-4 dark:bg-green-900/20">
-                                    <p className="text-xs font-medium tracking-wide text-green-700 uppercase dark:text-green-400">Ingresos</p>
-                                    <p className="mt-2 text-2xl font-bold text-green-600 dark:text-green-400">Bs. {totalIngresos.toFixed(2)}</p>
-                                </div>
-                                <div className="rounded-lg bg-red-50 p-4 dark:bg-red-900/20">
-                                    <p className="text-xs font-medium tracking-wide text-red-700 uppercase dark:text-red-400">Egresos</p>
-                                    <p className="mt-2 text-2xl font-bold text-red-600 dark:text-red-400">Bs. {totalEgresos.toFixed(2)}</p>
-                                </div>
-                                <div
-                                    className={`rounded-lg p-4 ${totalNeto >= 0 ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20'}`}
-                                >
-                                    <p
-                                        className={`text-xs font-medium tracking-wide uppercase ${totalNeto >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}
-                                    >
-                                        Neto
-                                    </p>
-                                    <p
-                                        className={`mt-2 text-2xl font-bold ${
-                                            totalNeto >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                                        }`}
-                                    >
-                                        Bs. {totalNeto.toFixed(2)}
-                                    </p>
-                                </div>
-                                <div className="rounded-lg bg-blue-50 p-4 dark:bg-blue-900/20">
-                                    <p className="text-xs font-medium tracking-wide text-blue-700 uppercase dark:text-blue-400">Movimientos</p>
-                                    <p className="mt-2 text-2xl font-bold text-blue-600 dark:text-blue-400">{movimientosFiltrados.length}</p>
-                                    <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
-                                        {movimientosFiltrados.length === 1 ? 'movimiento' : 'movimientos'}
-                                    </p>
-                                </div>
+                        {hayFiltros && (
+                            <div className="flex gap-2">
+                                <a href={urlDescargaFiltrada()} className={BTN_GHOST}>
+                                    <Download className="h-3.5 w-3.5" /> PDF de lo filtrado
+                                </a>
+                                <button type="button" onClick={limpiarFiltros} className={BTN_GHOST}>
+                                    <X className="h-3.5 w-3.5" /> Limpiar
+                                </button>
                             </div>
-                        </Card>
-                    )}
+                        )}
+                    </div>
 
-                    {/* Tabla de Movimientos */}
-                    <Card className="overflow-hidden border dark:border-slate-700 dark:bg-slate-800">
-                        <Table>
-                            <TableHeader>
-                                <TableRow className="dark:border-slate-700 dark:bg-slate-900">
-                                    <TableHead className="font-semibold dark:text-gray-300">ID</TableHead>
-                                    <TableHead className="font-semibold dark:text-gray-300">Fecha/Hora</TableHead>
-                                    <TableHead className="font-semibold dark:text-gray-300">Usuario</TableHead>
-                                    <TableHead className="font-semibold dark:text-gray-300">Tipo de Operación</TableHead>
-                                    <TableHead className="font-semibold dark:text-gray-300">Documento</TableHead>
-                                    <TableHead className="font-semibold dark:text-gray-300">Tipo de Pago</TableHead>
-                                    {/* <TableHead className="font-semibold dark:text-gray-300">Cliente</TableHead> */}
-                                    <TableHead className="text-right font-semibold dark:text-gray-300">Monto</TableHead>
-                                    {/* <TableHead className="text-right font-semibold dark:text-gray-300">Total Venta</TableHead> */}
-                                    {/* <TableHead className="text-right font-semibold dark:text-gray-300">Monto Pagado</TableHead> */}
-                                    {/* <TableHead className="text-right font-semibold dark:text-gray-300">Monto Pendiente</TableHead> */}
-                                    {/* <TableHead className="font-semibold dark:text-gray-300">Detalles de Pago</TableHead> */}
-                                    {/* <TableHead className="font-semibold dark:text-gray-300">Estado Venta</TableHead> */}
-                                    <TableHead className="font-semibold dark:text-gray-300">Observaciones</TableHead>
-                                    <TableHead className="text-center font-semibold dark:text-gray-300">Acciones</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
+                    {/* Chips por tipo */}
+                    <div className="flex flex-wrap gap-1.5 px-4 pb-3">
+                        <button
+                            type="button"
+                            onClick={() => setTipoSeleccionado('')}
+                            className={`rounded-md px-2.5 py-1 text-xs font-medium ring-1 transition ring-inset ${!tipoSeleccionado ? 'bg-blue-600 text-white ring-blue-600 dark:bg-blue-500' : 'bg-white text-slate-600 ring-slate-200 hover:bg-blue-50 dark:bg-transparent dark:text-slate-300 dark:ring-white/[0.08]'}`}
+                        >
+                            Todos <span className="opacity-70">{movimientos.length}</span>
+                        </button>
+                        {tipos.map((t) => {
+                            const activo = tipoSeleccionado === t.codigo;
+                            return (
+                                <button
+                                    key={t.codigo}
+                                    type="button"
+                                    onClick={() => setTipoSeleccionado(activo ? '' : t.codigo)}
+                                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ring-1 transition ring-inset ${activo ? 'bg-blue-600 text-white ring-blue-600 dark:bg-blue-500' : 'bg-white text-slate-600 ring-slate-200 hover:bg-blue-50 dark:bg-transparent dark:text-slate-300 dark:ring-white/[0.08]'}`}
+                                >
+                                    <span
+                                        className={`h-1.5 w-1.5 rounded-full ${t.total > 0 ? 'bg-emerald-500' : t.total < 0 ? 'bg-rose-500' : 'bg-slate-400'}`}
+                                    />
+                                    {t.nombre} <span className="opacity-70">{t.cantidad}</span>
+                                    <span
+                                        className={`${NUM} ${activo ? '' : t.total > 0 ? 'text-emerald-700 dark:text-emerald-400' : t.total < 0 ? 'text-rose-700 dark:text-rose-400' : ''}`}
+                                    >
+                                        {fmtBs(Math.abs(t.total))}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* Filtros */}
+                    <div className="grid grid-cols-2 gap-3 border-y border-slate-200 bg-blue-50/40 px-4 py-3 md:grid-cols-5 dark:border-white/[0.07] dark:bg-white/[0.02]">
+                        <div className="col-span-2 md:col-span-1">
+                            <label className={LABEL}>Buscar</label>
+                            <div className="relative">
+                                <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    type="text"
+                                    placeholder="Documento o cliente"
+                                    value={busqueda}
+                                    onChange={(e) => setBusqueda(e.target.value)}
+                                    className={`${CAMPO} pl-7`}
+                                />
+                            </div>
+                        </div>
+                        <div>
+                            <label className={LABEL}>Medio de pago</label>
+                            <select
+                                value={tipoPagoSeleccionado}
+                                onChange={(e) => setTipoPagoSeleccionado(e.target.value === '' ? '' : Number(e.target.value))}
+                                className={CAMPO}
+                            >
+                                <option value="">Todos</option>
+                                {tipos_pago.map((t) => (
+                                    <option key={t.id} value={t.id}>
+                                        {t.nombre}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label className={LABEL}>Estado de la venta</label>
+                            <select value={filtroEstadoVenta} onChange={(e) => setFiltroEstadoVenta(e.target.value)} className={CAMPO}>
+                                <option value="">Todas</option>
+                                <option value="aprobadas">Aprobadas</option>
+                                <option value="anuladas">Anuladas</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className={LABEL}>Monto mín.</label>
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="0"
+                                value={montoMin}
+                                onChange={(e) => setMontoMin(e.target.value)}
+                                className={CAMPO}
+                            />
+                        </div>
+                        <div>
+                            <label className={LABEL}>Monto máx.</label>
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="Sin límite"
+                                value={montoMax}
+                                onChange={(e) => setMontoMax(e.target.value)}
+                                className={CAMPO}
+                            />
+                        </div>
+                    </div>
+
+                    {/* Totales de lo filtrado */}
+                    <div className={`flex flex-wrap gap-x-6 gap-y-1 border-b border-slate-200 px-4 py-2 text-xs dark:border-white/[0.07] ${NUM}`}>
+                        <span className="text-slate-500 dark:text-slate-400">{hayFiltros ? 'Filtrado:' : 'Total:'}</span>
+                        <span className="text-emerald-700 dark:text-emerald-400">Entradas +{fmtBs(totalIngresos)}</span>
+                        <span className="text-rose-700 dark:text-rose-400">Salidas −{fmtBs(Math.abs(totalEgresos))}</span>
+                        <span
+                            className={`font-semibold ${totalNeto >= 0 ? 'text-slate-900 dark:text-slate-100' : 'text-rose-700 dark:text-rose-400'}`}
+                        >
+                            Neto {fmtBs(totalNeto)}
+                        </span>
+                        <span className="text-slate-400">todos los medios, incluye anulaciones</span>
+                    </div>
+
+                    {/* Tabla */}
+                    <div className="max-h-[70vh] overflow-auto">
+                        <table className="w-full text-xs">
+                            <thead className="sticky top-0 z-10 bg-blue-50 dark:bg-[#0e1620]">
+                                <tr>
+                                    <th className={TH}>#</th>
+                                    <th className={TH}>Fecha</th>
+                                    {variosUsuarios && <th className={TH}>Usuario</th>}
+                                    <th className={TH}>Tipo</th>
+                                    <th className={TH}>Documento / cliente</th>
+                                    <th className={TH}>Pago</th>
+                                    <th className={`${TH} text-right`}>Monto</th>
+                                    <th className={TH}>Observaciones</th>
+                                    <th className={`${TH} text-right`} />
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
                                 {movimientosFiltrados.length > 0 ? (
-                                    movimientosFiltrados.map((mov) => (
-                                        <TableRow
-                                            key={mov.id}
-                                            className={`transition-colors dark:border-slate-700 ${
-                                                tieneDiscrepancia(mov)
-                                                    ? 'border-l-4 border-l-red-500 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30'
-                                                    : 'dark:hover:bg-slate-700'
-                                            }`}
-                                        >
-                                            <TableCell className="text-sm dark:text-gray-300">{mov.id}</TableCell>
-                                            <TableCell className="text-xs dark:text-gray-300">
-                                                {format(parseISO(mov.fecha), 'dd/MM/yyyy HH:mm:ss', { locale: es })}
-                                            </TableCell>
-                                            <TableCell className="dark:text-gray-300">{mov.usuario.name}</TableCell>
-                                            <TableCell className="dark:text-gray-300">
-                                                <Badge
-                                                    variant={mov.monto > 0 ? 'default' : 'secondary'}
-                                                    className={
-                                                        mov.monto > 0
-                                                            ? 'bg-green-600 text-white dark:bg-green-700'
-                                                            : mov.monto < 0
-                                                              ? 'bg-red-600 text-white dark:bg-red-700'
-                                                              : ''
-                                                    }
-                                                >
-                                                    {mov.tipo_operacion.nombre}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="text-xs dark:text-gray-300">{mov.numero_documento}</TableCell>
-                                            <TableCell className="text-xs dark:text-gray-300">
-                                                {mov.tipo_pago ? (
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="border-purple-300 bg-purple-100 text-purple-800 dark:border-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
-                                                    >
-                                                        💳 {mov.tipo_pago.nombre}
-                                                    </Badge>
-                                                ) : (
-                                                    <span className="text-gray-400">-</span>
-                                                )}
-                                            </TableCell>
-                                            {/* <TableCell className="text-sm dark:text-gray-300">{mov.venta?.cliente?.nombre || '-'}</TableCell> */}
-                                            <TableCell
-                                                className={`text-right font-semibold ${
-                                                    mov.monto > 0
-                                                        ? 'text-green-600 dark:text-green-400'
-                                                        : mov.monto < 0
-                                                          ? 'text-red-600 dark:text-red-400'
-                                                          : 'text-gray-900 dark:text-white'
-                                                }`}
+                                    movimientosFiltrados.map((mov) => {
+                                        const alerta = tieneDiscrepancia(mov);
+                                        const monto = Number(mov.monto);
+                                        return (
+                                            <tr
+                                                key={mov.id}
+                                                title={alerta ? 'El monto no coincide con el total de la venta o hay saldo pendiente' : undefined}
+                                                className={`transition-colors ${alerta ? 'bg-rose-50/70 shadow-[inset_3px_0_0_#f43f5e] dark:bg-rose-500/[0.06]' : 'hover:bg-blue-50/40 dark:hover:bg-white/[0.03]'}`}
                                             >
-                                                {mov.monto > 0 ? '+' : ''}
-                                                Bs. {Number(mov.monto).toFixed(2)}
-                                            </TableCell>
-
-                                            {/* ✅ NUEVO: Total Venta */}
-                                            {/* <TableCell className="text-right text-sm font-semibold dark:text-gray-300">
-                                                {mov.venta?.total ? `Bs. ${Number(mov.venta.total).toFixed(2)}` : '-'}
-                                            </TableCell> */}
-                                            {/* ✅ NUEVO: Monto Pagado */}
-                                            {/* <TableCell className="text-right text-sm font-semibold dark:text-gray-300">
-                                                {mov.venta?.monto_pagado ? `Bs. ${Number(mov.venta.monto_pagado).toFixed(2)}` : '-'}
-                                            </TableCell> */}
-                                            {/* ✅ NUEVO: Monto Pendiente (desde BD) */}
-                                            {/* <TableCell className="text-right text-sm font-semibold dark:text-gray-300">
-                                                {mov.venta?.monto_pendiente !== undefined && mov.venta?.monto_pendiente !== null ? (
-                                                    <span
-                                                        className={
-                                                            Number(mov.venta.monto_pendiente) > 0
-                                                                ? 'text-orange-600 dark:text-orange-400'
-                                                                : 'text-green-600 dark:text-green-400'
-                                                        }
-                                                    >
-                                                        Bs. {Number(mov.venta.monto_pendiente).toFixed(2)}
-                                                    </span>
-                                                ) : (
-                                                    '-'
+                                                <td className={`px-3 py-1.5 text-blue-700 dark:text-blue-400 ${NUM}`}>{mov.id}</td>
+                                                <td className={`px-3 py-1.5 whitespace-nowrap text-slate-600 dark:text-slate-300 ${NUM}`}>
+                                                    {fmtFecha(mov.fecha, 'dd/MM HH:mm')}
+                                                </td>
+                                                {variosUsuarios && (
+                                                    <td className="px-3 py-1.5 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                                                        {mov.usuario.name}
+                                                    </td>
                                                 )}
-                                            </TableCell> */}
-                                            {/* <TableCell className="text-sm dark:text-gray-300">
-                                                {mov.venta?.detallesPagoVenta && mov.venta.detallesPagoVenta.length > 0 ? (
-                                                    <div className="space-y-1">
-                                                        {mov.venta.detallesPagoVenta.map((detalle, idx) => (
-                                                            <div key={idx} className="flex items-center gap-1">
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className="bg-gray-100 px-2 py-0 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-300"
-                                                                >
-                                                                    {detalle.tipoPago?.nombre || 'Sin tipo'}
-                                                                </Badge>
-                                                                <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">
-                                                                    Bs. {Number(detalle.monto).toFixed(2)}
-                                                                </span>
-                                                            </div>
-                                                        ))}
+                                                <td className="px-3 py-1.5">
+                                                    <Pill tono={monto > 0 ? 'green' : monto < 0 ? 'red' : 'slate'}>{mov.tipo_operacion.nombre}</Pill>
+                                                </td>
+                                                <td className="px-3 py-1.5">
+                                                    <span className={`text-slate-800 dark:text-slate-100 ${NUM}`}>{mov.numero_documento}</span>
+                                                    {estadoVenta(mov.venta) === 'anulada' && (
+                                                        <span className="ml-1.5">
+                                                            <EstadoVentaPill venta={mov.venta} />
+                                                        </span>
+                                                    )}
+                                                    {mov.venta?.cliente && (
+                                                        <span
+                                                            className="block max-w-[14rem] truncate text-[11px] text-slate-500 dark:text-slate-400"
+                                                            title={mov.venta.cliente.nombre}
+                                                        >
+                                                            {mov.venta.cliente.nombre}
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-1.5">
+                                                    {mov.tipo_pago ? (
+                                                        <Pill tono={tonoPago(mov.tipo_pago.nombre)}>{mov.tipo_pago.nombre}</Pill>
+                                                    ) : (
+                                                        <span className="text-slate-400">—</span>
+                                                    )}
+                                                </td>
+                                                <td
+                                                    className={`px-3 py-1.5 text-right font-semibold whitespace-nowrap ${NUM} ${monto > 0 ? 'text-emerald-600 dark:text-emerald-400' : monto < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`}
+                                                >
+                                                    {monto > 0 ? '+' : monto < 0 ? '−' : ''}
+                                                    {fmtBs(Math.abs(monto))}
+                                                </td>
+                                                <td
+                                                    className="max-w-[16rem] truncate px-3 py-1.5 text-slate-500 dark:text-slate-400"
+                                                    title={mov.observaciones ?? undefined}
+                                                >
+                                                    {mov.observaciones || '—'}
+                                                </td>
+                                                <td className="px-3 py-1.5">
+                                                    <div className="flex justify-end gap-0.5">
+                                                        {mov.venta && (
+                                                            <button
+                                                                type="button"
+                                                                title="Ver venta"
+                                                                className={BTN_ICONO}
+                                                                onClick={() => setVentaSeleccionada(mov.venta ?? null)}
+                                                            >
+                                                                <Eye className="h-4 w-4" />
+                                                            </button>
+                                                        )}
+                                                        {!SIN_IMPRESION.has(mov.tipo_operacion.codigo) && (
+                                                            <button
+                                                                type="button"
+                                                                title="Imprimir movimiento"
+                                                                className={BTN_ICONO}
+                                                                onClick={() => setMovimientoSeleccionado(mov)}
+                                                            >
+                                                                <Printer className="h-4 w-4" />
+                                                            </button>
+                                                        )}
                                                     </div>
-                                                ) : (
-                                                    <span className="text-gray-400">-</span>
-                                                )}
-                                            </TableCell> */}
-                                            {/* <TableCell className="text-sm dark:text-gray-300">{getEstadoVentaBadge(mov) || '-'}</TableCell> */}
-                                            <TableCell className="text-xs dark:text-gray-300">{mov.observaciones || '-'}</TableCell>
-                                            <TableCell className="text-center">
-                                                <div className="flex items-center justify-center gap-2">
-                                                    {/* Botón de Ver Detalles de Venta */}
-                                                    {mov.venta && (
-                                                        <button
-                                                            onClick={() => abrirModalVenta(mov.venta)}
-                                                            className="inline-flex items-center justify-center rounded-lg p-2 text-purple-600 transition hover:bg-purple-100 dark:text-purple-400 dark:hover:bg-purple-900/30"
-                                                            title="Ver detalles de venta"
-                                                        >
-                                                            <Eye className="h-4 w-4" />
-                                                        </button>
-                                                    )}
-                                                    {/* Botón de Imprimir - solo para movimientos que no sean VENTA ni CREDITO */}
-                                                    {mov.tipo_operacion.codigo !== 'VENTA' && mov.tipo_operacion.codigo !== 'CREDITO' && (
-                                                        <button
-                                                            onClick={() => abrirModalImpresion(mov)}
-                                                            className="inline-flex items-center justify-center rounded-lg p-2 text-blue-600 transition hover:bg-blue-100 dark:text-blue-400 dark:hover:bg-blue-900/30"
-                                                            title="Imprimir/Descargar movimiento"
-                                                        >
-                                                            <Printer className="h-4 w-4" />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 ) : (
-                                    <TableRow className="dark:border-slate-700">
-                                        <TableCell colSpan={15} className="py-8 text-center text-gray-500 dark:text-gray-400">
-                                            No hay movimientos que coincidan con los filtros seleccionados
-                                        </TableCell>
-                                    </TableRow>
+                                    <tr>
+                                        <td colSpan={9} className="px-4 py-12 text-center">
+                                            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                                                No hay movimientos con estos filtros
+                                            </p>
+                                            {hayFiltros && (
+                                                <button
+                                                    type="button"
+                                                    onClick={limpiarFiltros}
+                                                    className="mt-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                                                >
+                                                    Limpiar filtros
+                                                </button>
+                                            )}
+                                        </td>
+                                    </tr>
                                 )}
-                            </TableBody>
-                        </Table>
-                    </Card>
-
-                    {/* Botones de descarga */}
-                </div>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
 
-            {/* Modal de Impresión del Cierre */}
+            {/* Impresión del cierre */}
             <OutputSelectionModal
                 isOpen={isImpresionCierreAbierto}
                 onClose={() => setIsImpresionCierreAbierto(false)}
                 documentoId={cierre.apertura_caja_id}
                 tipoDocumento="caja"
                 printType="cierre"
-                documentoInfo={{
-                    numero: `Cierre #${cierre.id}`,
-                    fecha: format(parseISO(cierre.fecha_cierre), 'dd/MM/yyyy HH:mm', { locale: es }),
-                }}
+                documentoInfo={{ numero: `Cierre #${cierre.id}`, fecha: fmtFecha(cierre.fecha_cierre) }}
             />
 
-            {/* Modal de Salida/Impresión para cada movimiento */}
+            {/* Impresión de un movimiento */}
             {movimientoSeleccionado && (
                 <OutputSelectionModal
-                    isOpen={isOutputModalOpen}
-                    onClose={cerrarModalImpresion}
+                    isOpen
+                    onClose={() => setMovimientoSeleccionado(null)}
                     documentoId={movimientoSeleccionado.id}
-                    tipoDocumento={getTipoDocumento(movimientoSeleccionado.tipo_operacion.codigo)}
+                    tipoDocumento={TIPO_DOCUMENTO[movimientoSeleccionado.tipo_operacion.codigo.toUpperCase()] ?? 'movimiento'}
                     documentoInfo={{
                         numero: movimientoSeleccionado.numero_documento,
-                        fecha: format(parseISO(movimientoSeleccionado.fecha), 'dd/MM/yyyy HH:mm'),
+                        fecha: fmtFecha(movimientoSeleccionado.fecha),
                         monto: movimientoSeleccionado.monto,
                     }}
                 />
             )}
 
-            {/* Modal de Detalles de Venta */}
-            <Dialog open={isVentaModalOpen} onOpenChange={cerrarModalVenta}>
-                <DialogContent className="max-w-2xl dark:border-slate-700 dark:bg-slate-800">
+            {/* Detalle de venta */}
+            <Dialog open={!!ventaSeleccionada} onOpenChange={(abierto) => !abierto && setVentaSeleccionada(null)}>
+                <DialogContent className="max-w-lg dark:border-white/[0.07] dark:bg-[#10151c]">
                     <DialogHeader>
-                        <DialogTitle className="dark:text-white">Detalles de Venta</DialogTitle>
+                        <DialogTitle className="flex items-center gap-2 text-base dark:text-slate-100">
+                            Venta <span className={`text-blue-700 dark:text-blue-400 ${NUM}`}>{ventaSeleccionada?.numero_documento}</span>
+                            <EstadoVentaPill venta={ventaSeleccionada} />
+                        </DialogTitle>
                     </DialogHeader>
-
                     {ventaSeleccionada && (
-                        <div className="space-y-6 py-4">
-                            {/* Información General */}
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Número de Venta</p>
-                                    <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{ventaSeleccionada.numero_documento}</p>
-                                </div>
-                                <div>
-                                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Estado</p>
-                                    <p className="mt-1">
-                                        {getEstadoVentaBadge({
-                                            venta: ventaSeleccionada,
-                                            tipo_operacion: { codigo: 'VENTA', nombre: 'VENTA' },
-                                        } as Movimiento) || '-'}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Montos */}
-                            <div className="grid grid-cols-3 gap-4 rounded-lg bg-gray-50 p-4 dark:bg-slate-900/50">
-                                <div>
-                                    <p className="text-xs font-medium text-gray-600 uppercase dark:text-gray-400">Total</p>
-                                    <p className="mt-2 text-xl font-bold text-gray-900 dark:text-white">
-                                        Bs. {Number(ventaSeleccionada.total ?? 0).toFixed(2)}
-                                    </p>
-                                </div>
-                                <div>
-                                    <p className="text-xs font-medium text-gray-600 uppercase dark:text-gray-400">Pagado</p>
-                                    <p className="mt-2 text-xl font-bold text-green-600 dark:text-green-400">
-                                        Bs. {Number(ventaSeleccionada.monto_pagado ?? 0).toFixed(2)}
-                                    </p>
-                                </div>
-                                <div>
-                                    <p className="text-xs font-medium text-gray-600 uppercase dark:text-gray-400">Pendiente</p>
-                                    <p
-                                        className={`mt-2 text-xl font-bold ${Number(ventaSeleccionada.monto_pendiente ?? 0) > 0 ? 'text-orange-600 dark:text-orange-400' : 'text-green-600 dark:text-green-400'}`}
-                                    >
-                                        Bs. {Number(ventaSeleccionada.monto_pendiente ?? 0).toFixed(2)}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Detalles de Pago */}
+                        <div className="space-y-4 text-xs">
+                            {ventaSeleccionada.cliente && (
+                                <p className="text-slate-600 dark:text-slate-300">
+                                    <span className={`${LABEL} !mb-0.5`}>Cliente</span>
+                                    {ventaSeleccionada.cliente.nombre}
+                                </p>
+                            )}
+                            <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-white/[0.07] dark:bg-white/[0.07]">
+                                {[
+                                    {
+                                        label: 'Total',
+                                        valor: ventaSeleccionada.total,
+                                        clase: 'border-t-violet-500 text-violet-700 dark:text-violet-300',
+                                    },
+                                    {
+                                        label: 'Pagado',
+                                        valor: ventaSeleccionada.monto_pagado,
+                                        clase: 'border-t-emerald-500 text-emerald-700 dark:text-emerald-300',
+                                    },
+                                    {
+                                        label: 'Pendiente',
+                                        valor: ventaSeleccionada.monto_pendiente,
+                                        clase:
+                                            Number(ventaSeleccionada.monto_pendiente ?? 0) > 0
+                                                ? 'border-t-amber-500 text-amber-700 dark:text-amber-300'
+                                                : 'border-t-slate-300 text-slate-500 dark:text-slate-400',
+                                    },
+                                ].map((x) => (
+                                    <div key={x.label} className={`border-t-2 bg-white px-3 py-2 dark:bg-[#10151c] ${x.clase}`}>
+                                        <dt className={EYEBROW}>{x.label}</dt>
+                                        <dd className={`mt-0.5 text-base font-semibold ${NUM}`}>{fmtBs(Number(x.valor ?? 0))}</dd>
+                                    </div>
+                                ))}
+                            </dl>
                             {ventaSeleccionada.detallesPagoVenta && ventaSeleccionada.detallesPagoVenta.length > 0 && (
                                 <div>
-                                    <h3 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Desglose de Pagos</h3>
-                                    <div className="space-y-2">
-                                        {ventaSeleccionada.detallesPagoVenta.map((detalle, idx) => (
-                                            <div key={idx} className="flex items-center justify-between rounded bg-gray-50 p-3 dark:bg-slate-900/50">
-                                                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                    {detalle.tipoPago?.nombre || 'Sin tipo'}
-                                                </span>
-                                                <span className="font-semibold text-gray-900 dark:text-white">
-                                                    Bs. {Number(detalle.monto).toFixed(2)}
-                                                </span>
-                                            </div>
+                                    <p className={EYEBROW}>Cómo se pagó</p>
+                                    <ul className="mt-1.5 divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-white/[0.05] dark:border-white/[0.07]">
+                                        {ventaSeleccionada.detallesPagoVenta.map((d) => (
+                                            <li key={d.id} className="flex items-center justify-between px-3 py-1.5">
+                                                <Pill tono={tonoPago(d.tipoPago?.nombre)}>{d.tipoPago?.nombre || 'Sin tipo'}</Pill>
+                                                <span className={`font-semibold text-slate-800 dark:text-slate-100 ${NUM}`}>{fmtBs(d.monto)}</span>
+                                            </li>
                                         ))}
-                                    </div>
+                                    </ul>
                                 </div>
                             )}
-
-                            {/* Cliente */}
-                            {ventaSeleccionada.cliente && (
-                                <div>
-                                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Cliente</p>
-                                    <p className="mt-1 text-gray-900 dark:text-white">{ventaSeleccionada.cliente.nombre}</p>
-                                </div>
-                            )}
-
-                            {/* Acciones */}
-                            <div className="flex justify-end gap-2 border-t pt-4 dark:border-slate-700">
-                                <Button onClick={cerrarModalVenta} variant="outline" className="dark:border-slate-600 dark:hover:bg-slate-700">
-                                    Cerrar
-                                </Button>
-                            </div>
                         </div>
                     )}
                 </DialogContent>

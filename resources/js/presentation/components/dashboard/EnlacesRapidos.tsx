@@ -15,7 +15,7 @@ interface EnlacesRapidosProps {
 }
 
 const BTN =
-    'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+    'inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50/60 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-blue-300';
 
 export default function EnlacesRapidos({ canViewStockBajo, canViewMovimientos, canAdjust, canViewReportes }: EnlacesRapidosProps) {
     return (
@@ -41,7 +41,7 @@ export default function EnlacesRapidos({ canViewStockBajo, canViewMovimientos, c
             {canAdjust && (
                 <Link
                     href="/inventario/ajuste"
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-medium text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-gradient-to-r from-blue-600 to-indigo-600 px-3 text-xs font-medium text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-700 hover:to-indigo-700 dark:from-blue-500 dark:to-indigo-500 dark:hover:from-blue-400 dark:hover:to-indigo-400"
                 >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     Ajustar stock

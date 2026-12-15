@@ -8,9 +8,9 @@
  * ✅ Manejo de estados de carga
  */
 
-import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/presentation/components/ui/card';
-import { Loader2, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { useState } from 'react';
 
 interface VentaPorTipoPago {
     tipo: string;
@@ -28,12 +28,12 @@ interface DatosResumen {
     totalEgresos: number;
     efectivoEsperado: number;
     ventasPorTipoPago: VentaPorTipoPago[];
-    sumatorialGastos?: number;  // ✅ NUEVO: Desglose de gastos
-    sumatorialPagosSueldo?: number;  // ✅ NUEVO: Desglose de sueldos
-    sumatorialAnticipos?: number;  // ✅ NUEVO: Desglose de anticipos
-    sumatorialCompras?: number;  // ✅ NUEVO: Desglose de compras
-    sumatorialAnulaciones?: number;  // ✅ NUEVO: Desglose de anulaciones
-    totalDetallesPago?: number;  // ✅ NUEVO: Dinero real de ventas (desde detalles_pago_venta)
+    sumatorialGastos?: number; // ✅ NUEVO: Desglose de gastos
+    sumatorialPagosSueldo?: number; // ✅ NUEVO: Desglose de sueldos
+    sumatorialAnticipos?: number; // ✅ NUEVO: Desglose de anticipos
+    sumatorialCompras?: number; // ✅ NUEVO: Desglose de compras
+    sumatorialAnulaciones?: number; // ✅ NUEVO: Desglose de anulaciones
+    totalDetallesPago?: number; // ✅ NUEVO: Dinero real de ventas (desde detalles_pago_venta)
 }
 
 interface ResumenCajaCardProps {
@@ -55,14 +55,14 @@ export function ResumenCajaCard({ datosResumen, cargando = false }: ResumenCajaC
 
     if (cargando) {
         return (
-            <Card className="border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+            <Card className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/[0.07] dark:bg-[#10151c]">
                 <CardHeader>
-                    <CardTitle className="text-gray-900 dark:text-white">📊 Resumen de Cajass</CardTitle>
+                    <CardTitle className="text-slate-900 dark:text-white">📊 Resumen de Caja</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div className="flex items-center justify-center py-12">
                         <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
-                        <span className="ml-2 text-gray-600 dark:text-gray-400">Cargando datos...</span>
+                        <span className="ml-2 text-slate-600 dark:text-slate-400">Cargando datos...</span>
                     </div>
                 </CardContent>
             </Card>
@@ -71,37 +71,33 @@ export function ResumenCajaCard({ datosResumen, cargando = false }: ResumenCajaC
 
     if (!datosResumen) {
         return (
-            <Card className="border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+            <Card className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/[0.07] dark:bg-[#10151c]">
                 <CardHeader>
-                    <CardTitle className="text-gray-900 dark:text-white">📊 Resumen de Cajasss</CardTitle>
+                    <CardTitle className="text-slate-900 dark:text-white">📊 Resumen de Caja</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-gray-500 dark:text-gray-400 text-center py-8">
-                        No hay datos disponibles
-                    </p>
+                    <p className="py-8 text-center text-slate-500 dark:text-slate-400">No hay datos disponibles</p>
                 </CardContent>
             </Card>
         );
     }
 
     return (
-        <Card className="border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+        <Card className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/[0.07] dark:bg-[#10151c]">
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle className="text-gray-900 dark:text-white">📊 Resumen de Caja</CardTitle>
-                        <CardDescription>
-                            Detalles financieros de la apertura actual
-                        </CardDescription>
+                        <CardTitle className="text-slate-900 dark:text-white">📊 Resumen de Caja</CardTitle>
+                        <CardDescription>Detalles financieros de la apertura actual</CardDescription>
                     </div>
                     <button
                         onClick={() => setIsExpanded(!isExpanded)}
-                        className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
+                        className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
                     >
                         {isExpanded ? (
-                            <ChevronUp className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+                            <ChevronUp className="h-5 w-5 text-slate-700 dark:text-slate-300" />
                         ) : (
-                            <ChevronDown className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+                            <ChevronDown className="h-5 w-5 text-slate-700 dark:text-slate-300" />
                         )}
                     </button>
                 </div>
@@ -114,75 +110,99 @@ export function ResumenCajaCard({ datosResumen, cargando = false }: ResumenCajaC
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead>
-                                    <tr className="border-b border-gray-300 dark:border-gray-600">
-                                        <th className="text-left py-2 px-4 font-semibold text-gray-900 dark:text-white">Concepto</th>
-                                        <th className="text-right py-2 px-4 font-semibold text-gray-900 dark:text-white">Monto</th>
+                                    <tr className="border-b border-slate-100 bg-blue-50/60 dark:border-white/[0.06] dark:bg-white/[0.02]">
+                                        <th className="px-4 py-2 text-left font-semibold text-slate-900 dark:text-white">Concepto</th>
+                                        <th className="px-4 py-2 text-right font-semibold text-slate-900 dark:text-white">Monto</th>
                                     </tr>
                                 </thead>
                                 <tbody className="space-y-1">
-                                    <tr className="border-b border-gray-200 dark:border-gray-700">
-                                        <td className="py-2 px-4 text-gray-700 dark:text-gray-300">Apertura</td>
-                                        <td className="text-right py-2 px-4 font-semibold text-blue-600 dark:text-blue-400">{formatCurrency(datosResumen.apertura)}</td>
+                                    <tr className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                                        <td className="px-4 py-2 text-slate-700 dark:text-slate-300">Apertura</td>
+                                        <td className="px-4 py-2 text-right font-semibold text-blue-600 dark:text-blue-400">
+                                            {formatCurrency(datosResumen.apertura)}
+                                        </td>
                                     </tr>
-                                    <tr className="border-b border-gray-200 dark:border-gray-700">
-                                        <td className="py-2 px-4 text-gray-700 dark:text-gray-300">Dinero Pagado (Ventas)</td>
-                                        <td className="text-right py-2 px-4 font-semibold text-green-600 dark:text-green-400">{formatCurrency(datosResumen.totalDetallesPago ?? 0)}</td>
+                                    <tr className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                                        <td className="px-4 py-2 text-slate-700 dark:text-slate-300">Dinero Pagado (Ventas)</td>
+                                        <td className="px-4 py-2 text-right font-semibold text-green-600 dark:text-green-400">
+                                            {formatCurrency(datosResumen.totalDetallesPago ?? 0)}
+                                        </td>
                                     </tr>
                                     {datosResumen.ventasAnuladas > 0 && (
-                                        <tr className="border-b border-gray-200 dark:border-gray-700">
-                                            <td className="py-2 px-4 text-gray-700 dark:text-gray-300">Ventas Anuladas</td>
-                                            <td className="text-right py-2 px-4 font-semibold text-red-600 dark:text-red-400">{formatCurrency(datosResumen.ventasAnuladas)}</td>
+                                        <tr className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                                            <td className="px-4 py-2 text-slate-700 dark:text-slate-300">Ventas Anuladas</td>
+                                            <td className="px-4 py-2 text-right font-semibold text-red-600 dark:text-red-400">
+                                                {formatCurrency(datosResumen.ventasAnuladas)}
+                                            </td>
                                         </tr>
                                     )}
                                     {datosResumen.pagosCredito > 0 && (
-                                        <tr className="border-b border-gray-200 dark:border-gray-700">
-                                            <td className="py-2 px-4 text-gray-700 dark:text-gray-300">Pagos Crédito</td>
-                                            <td className="text-right py-2 px-4 font-semibold text-green-600 dark:text-green-400">{formatCurrency(datosResumen.pagosCredito)}</td>
+                                        <tr className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                                            <td className="px-4 py-2 text-slate-700 dark:text-slate-300">Pagos Crédito</td>
+                                            <td className="px-4 py-2 text-right font-semibold text-green-600 dark:text-green-400">
+                                                {formatCurrency(datosResumen.pagosCredito)}
+                                            </td>
                                         </tr>
                                     )}
-                                    <tr className="border-t-2 border-b border-gray-300 dark:border-gray-600 font-bold bg-green-50 dark:bg-green-900/20">
-                                        <td className="py-2 px-4 text-gray-900 dark:text-white">Total Ingresos</td>
-                                        <td className="text-right py-2 px-4 text-green-700 dark:text-green-300">{formatCurrency(datosResumen.totalIngresos)}</td>
+                                    <tr className="border-y-2 border-emerald-200 bg-emerald-50/70 font-bold dark:border-emerald-500/25 dark:bg-emerald-500/[0.08]">
+                                        <td className="px-4 py-2 text-slate-900 dark:text-white">Total Ingresos</td>
+                                        <td className="px-4 py-2 text-right text-green-700 dark:text-green-300">
+                                            {formatCurrency(datosResumen.totalIngresos)}
+                                        </td>
                                     </tr>
 
                                     {datosResumen.sumatorialGastos > 0 && (
-                                        <tr className="border-b border-gray-200 dark:border-gray-700">
-                                            <td className="py-2 px-4 text-gray-700 dark:text-gray-300">Gastos</td>
-                                            <td className="text-right py-2 px-4 font-semibold text-red-600 dark:text-red-400">{formatCurrency(datosResumen.sumatorialGastos)}</td>
+                                        <tr className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                                            <td className="px-4 py-2 text-slate-700 dark:text-slate-300">Gastos</td>
+                                            <td className="px-4 py-2 text-right font-semibold text-red-600 dark:text-red-400">
+                                                {formatCurrency(datosResumen.sumatorialGastos)}
+                                            </td>
                                         </tr>
                                     )}
                                     {datosResumen.sumatorialPagosSueldo > 0 && (
-                                        <tr className="border-b border-gray-200 dark:border-gray-700">
-                                            <td className="py-2 px-4 text-gray-700 dark:text-gray-300">Sueldos</td>
-                                            <td className="text-right py-2 px-4 font-semibold text-red-600 dark:text-red-400">{formatCurrency(datosResumen.sumatorialPagosSueldo)}</td>
+                                        <tr className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                                            <td className="px-4 py-2 text-slate-700 dark:text-slate-300">Sueldos</td>
+                                            <td className="px-4 py-2 text-right font-semibold text-red-600 dark:text-red-400">
+                                                {formatCurrency(datosResumen.sumatorialPagosSueldo)}
+                                            </td>
                                         </tr>
                                     )}
                                     {datosResumen.sumatorialAnticipos > 0 && (
-                                        <tr className="border-b border-gray-200 dark:border-gray-700">
-                                            <td className="py-2 px-4 text-gray-700 dark:text-gray-300">Anticipos</td>
-                                            <td className="text-right py-2 px-4 font-semibold text-red-600 dark:text-red-400">{formatCurrency(datosResumen.sumatorialAnticipos)}</td>
+                                        <tr className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                                            <td className="px-4 py-2 text-slate-700 dark:text-slate-300">Anticipos</td>
+                                            <td className="px-4 py-2 text-right font-semibold text-red-600 dark:text-red-400">
+                                                {formatCurrency(datosResumen.sumatorialAnticipos)}
+                                            </td>
                                         </tr>
                                     )}
                                     {datosResumen.sumatorialCompras > 0 && (
-                                        <tr className="border-b border-gray-200 dark:border-gray-700">
-                                            <td className="py-2 px-4 text-gray-700 dark:text-gray-300">Compras</td>
-                                            <td className="text-right py-2 px-4 font-semibold text-red-600 dark:text-red-400">{formatCurrency(datosResumen.sumatorialCompras)}</td>
+                                        <tr className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                                            <td className="px-4 py-2 text-slate-700 dark:text-slate-300">Compras</td>
+                                            <td className="px-4 py-2 text-right font-semibold text-red-600 dark:text-red-400">
+                                                {formatCurrency(datosResumen.sumatorialCompras)}
+                                            </td>
                                         </tr>
                                     )}
                                     {datosResumen.sumatorialAnulaciones > 0 && (
-                                        <tr className="border-b border-gray-200 dark:border-gray-700">
-                                            <td className="py-2 px-4 text-gray-700 dark:text-gray-300">Anulaciones</td>
-                                            <td className="text-right py-2 px-4 font-semibold text-red-600 dark:text-red-400">{formatCurrency(datosResumen.sumatorialAnulaciones)}</td>
+                                        <tr className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                                            <td className="px-4 py-2 text-slate-700 dark:text-slate-300">Anulaciones</td>
+                                            <td className="px-4 py-2 text-right font-semibold text-red-600 dark:text-red-400">
+                                                {formatCurrency(datosResumen.sumatorialAnulaciones)}
+                                            </td>
                                         </tr>
                                     )}
-                                    <tr className="border-t-2 border-b border-gray-300 dark:border-gray-600 font-bold bg-red-50 dark:bg-red-900/20">
-                                        <td className="py-2 px-4 text-gray-900 dark:text-white">Total Egresos</td>
-                                        <td className="text-right py-2 px-4 text-red-700 dark:text-red-300">{formatCurrency(datosResumen.totalEgresos)}</td>
+                                    <tr className="border-y-2 border-rose-200 bg-rose-50/70 font-bold dark:border-rose-500/25 dark:bg-rose-500/[0.08]">
+                                        <td className="px-4 py-2 text-slate-900 dark:text-white">Total Egresos</td>
+                                        <td className="px-4 py-2 text-right text-red-700 dark:text-red-300">
+                                            {formatCurrency(datosResumen.totalEgresos)}
+                                        </td>
                                     </tr>
 
-                                    <tr className="border-t-2 border-gray-400 dark:border-gray-500 font-bold text-base bg-blue-50 dark:bg-blue-900/20">
-                                        <td className="py-3 px-4 text-blue-900 dark:text-blue-100">Efectivo Esperado</td>
-                                        <td className="text-right py-3 px-4 text-blue-900 dark:text-blue-100">{formatCurrency(datosResumen.efectivoEsperado)}</td>
+                                    <tr className="border-t-2 border-blue-200 bg-gradient-to-r from-blue-50/80 to-indigo-50/40 text-base font-bold dark:border-blue-500/25 dark:from-blue-500/[0.08] dark:to-indigo-500/[0.04]">
+                                        <td className="px-4 py-3 text-blue-900 dark:text-blue-100">Efectivo Esperado</td>
+                                        <td className="px-4 py-3 text-right text-blue-900 dark:text-blue-100">
+                                            {formatCurrency(datosResumen.efectivoEsperado)}
+                                        </td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -191,22 +211,27 @@ export function ResumenCajaCard({ datosResumen, cargando = false }: ResumenCajaC
                         {/* Desglose de Ventas por Tipo */}
                         {datosResumen.ventasPorTipoPago.length > 0 && (
                             <div>
-                                <h5 className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Ventas por Tipo de Pago</h5>
+                                <h5 className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">Ventas por Tipo de Pago</h5>
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-sm">
                                         <thead>
-                                            <tr className="border-b border-gray-300 dark:border-gray-600">
-                                                <th className="text-left py-2 px-4 font-semibold text-gray-900 dark:text-white">Tipo</th>
-                                                <th className="text-center py-2 px-4 font-semibold text-gray-900 dark:text-white">Cant.</th>
-                                                <th className="text-right py-2 px-4 font-semibold text-gray-900 dark:text-white">Monto</th>
+                                            <tr className="border-b border-slate-100 bg-blue-50/60 dark:border-white/[0.06] dark:bg-white/[0.02]">
+                                                <th className="px-4 py-2 text-left font-semibold text-slate-900 dark:text-white">Tipo</th>
+                                                <th className="px-4 py-2 text-center font-semibold text-slate-900 dark:text-white">Cant.</th>
+                                                <th className="px-4 py-2 text-right font-semibold text-slate-900 dark:text-white">Monto</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             {datosResumen.ventasPorTipoPago.map((venta, index) => (
-                                                <tr key={index} className="border-b border-gray-200 dark:border-gray-700">
-                                                    <td className="py-2 px-4 text-gray-700 dark:text-gray-300">{venta.tipo}</td>
-                                                    <td className="text-center py-2 px-4 text-gray-600 dark:text-gray-400">{venta.cantidad}</td>
-                                                    <td className="text-right py-2 px-4 font-semibold text-green-600 dark:text-green-400">{formatCurrency(venta.total)}</td>
+                                                <tr
+                                                    key={index}
+                                                    className="border-b border-slate-100 transition-colors hover:bg-blue-50/40 dark:border-white/[0.06] dark:hover:bg-white/[0.03]"
+                                                >
+                                                    <td className="px-4 py-2 text-slate-700 dark:text-slate-300">{venta.tipo}</td>
+                                                    <td className="px-4 py-2 text-center text-slate-600 dark:text-slate-400">{venta.cantidad}</td>
+                                                    <td className="px-4 py-2 text-right font-semibold text-green-600 dark:text-green-400">
+                                                        {formatCurrency(venta.total)}
+                                                    </td>
                                                 </tr>
                                             ))}
                                         </tbody>

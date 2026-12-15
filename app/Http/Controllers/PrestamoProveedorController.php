@@ -160,6 +160,7 @@ class PrestamoProveedorController extends Controller
                         'prestable.condiciones',
                         'almacenes.almacen',
                         'devolucionDetalles.devolucion',
+                        'devolucionDetalles.devolucionesAlmacenes',
                     ]);
                 },
                 'proveedor',
@@ -169,6 +170,7 @@ class PrestamoProveedorController extends Controller
                 'devoluciones' => fn($q) => $q
                     ->with([
                         'detalles.detallePrestamoProveedor.prestable',
+                        'detalles.devolucionesAlmacenes.almacen',
                         'creador', // ✅ Usuario que creó la devolución
                         'anulador', // ✅ Usuario que anuló la devolución
                     ]),
@@ -224,7 +226,7 @@ class PrestamoProveedorController extends Controller
                 ], 403);
             }
 
-            // ✅ SIMPLIFICADO: cantidad_devuelta es el TOTAL, cantidad_dañada_total es solo información
+            // cantidad_devuelta = unidades en buen estado; cantidad_dañada_total va aparte (igual que cliente/evento)
             $validated = $request->validate([
                 'fecha_devolucion' => 'required|date',
                 'monto_cobrado_daño_total' => 'nullable|numeric|min:0',
@@ -233,6 +235,10 @@ class PrestamoProveedorController extends Controller
                 'detalles.*.prestamo_proveedor_detalle_id' => 'required|exists:prestamo_proveedor_detalle,id',
                 'detalles.*.cantidad_devuelta' => 'required|integer|min:0',
                 'detalles.*.cantidad_dañada_total' => 'nullable|integer|min:0',
+                'detalles.*.devolucion_almacenes' => 'nullable|array',
+                'detalles.*.devolucion_almacenes.*.almacenes_prestables_id' => 'required|integer',
+                'detalles.*.devolucion_almacenes.*.cantidad_devuelta' => 'nullable|integer|min:0',
+                'detalles.*.devolucion_almacenes.*.cantidad_dañada_total' => 'nullable|integer|min:0',
             ]);
 
             // Validar que todos los detalles pertenecen a este préstamo
@@ -256,12 +262,15 @@ class PrestamoProveedorController extends Controller
             if (!$devolución) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Error registrando devolución',
-                ], 500);
+                    'message' => $this->prestamoService->ultimoError ?: 'Error registrando devolución',
+                ], 422);
             }
 
             // Cargar relaciones
-            $devolución->load(['detalles.detallePrestamoProveedor.prestable']);
+            $devolución->load(['detalles.detallePrestamoProveedor.prestable', 'detalles.devolucionesAlmacenes.almacen']);
+
+            // Notificar (después de confirmar la transacción)
+            event(new \App\Events\DevolucionProveedorRegistrada($devolución));
 
             return response()->json([
                 'success' => true,

@@ -169,6 +169,15 @@ export interface Venta extends BaseEntity {
     pagos?: Pago[];
     cuenta_por_cobrar?: CuentaPorCobrar;
     direccionCliente?: DireccionCliente;  // ✅ NUEVO: Relación con DireccionCliente
+    /** Dinero registrado por el chofer en la última confirmación de entrega */
+    montosEntregados?: {
+        efectivo: number;
+        transferencia: number;
+        otros: number;
+        tipo_confirmacion?: string | null;
+        tipo_entrega?: string | null;
+        confirmado_en?: string | null;
+    } | null;
     entregaConfirmacion?: {  // ✅ NUEVO: Confirmación de entrega (EXPANDIDO)
         id: Id;
         entrega_id?: Id;
@@ -286,6 +295,8 @@ export interface FiltrosVentas {
     estado_pago?: string | null;  // ✅ NUEVO: Filtro por estado de pago
     estado_logistico?: string | null;  // ✅ NUEVO: Filtro por estado logístico
     preventista_id?: Id | null;  // ✅ NUEVO (2026-03-01): Filtro por preventista
+    /** 'caja' = registradas en mi caja abierta · 'usuario' = hechas por mí */
+    mis_ventas?: 'caja' | 'usuario' | null;
     fecha_desde?: string;
     fecha_hasta?: string;
     monto_min?: number;

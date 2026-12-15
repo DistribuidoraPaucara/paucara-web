@@ -11,7 +11,7 @@ import ModalCrearCliente from '@/presentation/components/ui/modal-crear-cliente'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/presentation/components/ui/select';
 import { Textarea } from '@/presentation/components/ui/textarea';
 import { Head } from '@inertiajs/react';
-import { AlertCircle, Check, CreditCard, Loader2, Package, Truck, User } from 'lucide-react';
+import { AlertCircle, Check, CreditCard, Loader2, Truck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
@@ -855,25 +855,8 @@ export default function ProformasCreate({
                 <Head title={tituloPagina} />
 
                 <form onSubmit={handleCrearProforma} className="flex min-h-full flex-col gap-4 p-4 md:p-6">
-                    {/* ===== Encabezado ===== */}
-                    <header>
-                        <p className={EYEBROW}>Proformas</p>
-                        <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">{tituloPagina}</h1>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {modo === 'editar'
-                                ? 'Modifica los datos y productos de la proforma'
-                                : proforma_duplicar
-                                  ? 'Copia de una proforma existente: revisa los datos antes de guardar'
-                                  : 'Cotización para un cliente con reserva de stock'}
-                        </p>
-                    </header>
-
                     {/* ===== Cliente y condiciones ===== */}
                     <section className={CARD}>
-                        <div className={CARD_HEAD}>
-                            <User className="h-4 w-4 text-slate-400" />
-                            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Cliente y condiciones</h2>
-                        </div>
                         <div className="space-y-4 p-4">
                             <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2 xl:grid-cols-4">
                                 <div
@@ -1101,19 +1084,6 @@ export default function ProformasCreate({
 
                     {/* ===== Productos ===== */}
                     <section className={CARD}>
-                        <div className={CARD_HEAD}>
-                            <Package className="h-4 w-4 text-slate-400" />
-                            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Productos</h2>
-                            <span className="rounded bg-slate-100 px-1.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                {detalles.length}
-                            </span>
-                            {isCalculandoRangos && (
-                                <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    Recalculando precios…
-                                </span>
-                            )}
-                        </div>
                         <div className="p-2">
                             <ProductosTable 
                                 productos={productosDisponibles}

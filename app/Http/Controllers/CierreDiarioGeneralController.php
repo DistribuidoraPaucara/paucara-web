@@ -23,99 +23,91 @@ class CierreDiarioGeneralController extends Controller
      */
     public function index(Request $request)
     {
-        // ✅ Obtener cierres directamente de cierres_caja
-        $query = \App\Models\CierreCaja::with(['usuario', 'caja', 'apertura'])
-            ->orderBy('fecha', 'desc');
+        $query = \App\Models\CierreCaja::query();
 
-        // ✅ NUEVO (2026-06-27): Búsqueda por ID, apertura_caja_id o usuario
+        // Búsqueda: número de cierre o de apertura (exacto, con o sin #) o nombre de usuario (sin distinguir mayúsculas)
         if ($request->filled('busqueda')) {
-            $busqueda = $request->busqueda;
-            $query->where(function ($q) use ($busqueda) {
-                // Buscar en ID del cierre
-                $q->where('id', 'like', "%{$busqueda}%")
-                  // Buscar en apertura_caja_id
-                  ->orWhere('apertura_caja_id', 'like', "%{$busqueda}%")
-                  // Buscar en nombre del usuario
-                  ->orWhereHas('usuario', function ($subQuery) use ($busqueda) {
-                      $subQuery->where('name', 'like', "%{$busqueda}%");
-                  });
+            $busqueda = trim($request->busqueda);
+            $numero = ltrim($busqueda, '#');
+            $query->where(function ($q) use ($busqueda, $numero) {
+                if (ctype_digit($numero)) {
+                    $q->where('id', (int) $numero)->orWhere('apertura_caja_id', (int) $numero);
+                }
+                $q->orWhereHas('usuario', fn ($u) => $u->where('name', 'ilike', "%{$busqueda}%"));
             });
         }
 
-        // Filtro por rango de fechas (Desde - Hasta)
-        if ($request->filled('desde') && $request->filled('hasta')) {
-            $query->whereBetween('fecha', [
-                $request->desde . ' 00:00:00',
-                $request->hasta . ' 23:59:59'
-            ]);
-        } elseif ($request->filled('desde')) {
-            // Si solo está "Desde", incluir desde esa fecha hacia adelante
+        if ($request->filled('desde')) {
             $query->where('fecha', '>=', $request->desde . ' 00:00:00');
-        } elseif ($request->filled('hasta')) {
-            // Si solo está "Hasta", incluir hasta esa fecha hacia atrás
+        }
+        if ($request->filled('hasta')) {
             $query->where('fecha', '<=', $request->hasta . ' 23:59:59');
         }
-
-        // Filtro por usuario
         if ($request->filled('usuario_id')) {
             $query->where('user_id', $request->usuario_id);
         }
-
-        // Filtro por discrepancias
         if ($request->boolean('solo_discrepancias')) {
             $query->where('diferencia', '!=', 0);
         }
+        if ($request->filled('estado')) {
+            $query->whereHas('estadoCierre', fn ($q) => $q->where('codigo', $request->estado));
+        }
 
-        $cierres = $query->paginate(20);
+        // Estadísticas del resultado filtrado (no de toda la tabla)
+        $totales = (clone $query)->toBase()->selectRaw('
+            COUNT(*) AS total,
+            COALESCE(SUM(monto_esperado), 0) AS esperado,
+            COALESCE(SUM(monto_real), 0) AS contado,
+            COUNT(*) FILTER (WHERE diferencia < 0) AS con_faltante,
+            COALESCE(SUM(diferencia) FILTER (WHERE diferencia < 0), 0) AS faltante,
+            COUNT(*) FILTER (WHERE diferencia > 0) AS con_sobrante,
+            COALESCE(SUM(diferencia) FILTER (WHERE diferencia > 0), 0) AS sobrante
+        ')->first();
+        $pendientes = (clone $query)->whereHas('estadoCierre', fn ($q) => $q->where('codigo', 'PENDIENTE'))->count();
 
-        // ✅ Transformar datos para el frontend
-        $cierresFormateados = $cierres->getCollection()->map(function ($cierre) {
-            return [
-                'id' => $cierre->id,
-                'apertura_caja_id' => $cierre->apertura_caja_id,
-                'usuario_id' => $cierre->user_id,
-                // created_at = momento real del cierre (fecha puede ser endOfDay si se cerró con fecha pasada)
-                'fecha_ejecucion' => ($cierre->created_at ?? $cierre->fecha)?->toIso8601String(),
-                'total_cajas_procesadas' => 1,
-                'total_cajas_cerradas' => 1,
-                'total_cajas_con_discrepancia' => $cierre->diferencia != 0 ? 1 : 0,
-                'total_monto_esperado' => (float) $cierre->monto_esperado,
-                'total_monto_real' => (float) $cierre->monto_real,
-                'total_diferencias' => (float) $cierre->diferencia,
-                'usuario' => [
-                    'id' => $cierre->usuario->id,
-                    'name' => $cierre->usuario->name,
-                ],
-                'caja' => [
-                    'id' => $cierre->caja->id,
-                    'nombre' => $cierre->caja->nombre ?? 'Caja ' . $cierre->caja_id,
-                ],
-                'apertura_monto' => (float) $cierre->apertura?->monto_apertura,
-            ];
-        });
+        $cierres = $query->with(['usuario:id,name', 'caja:id,nombre', 'apertura:id,fecha,monto_apertura', 'estadoCierre:id,codigo,nombre', 'verificador:id,name'])
+            ->orderBy('fecha', 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate(20)
+            ->withQueryString();
 
-        $cierres->setCollection($cierresFormateados);
+        $cierres->setCollection($cierres->getCollection()->map(fn ($cierre) => [
+            'id' => $cierre->id,
+            'apertura_caja_id' => $cierre->apertura_caja_id,
+            'usuario_id' => $cierre->user_id,
+            // created_at = momento real del cierre (fecha puede ser endOfDay si se cerró con fecha pasada)
+            'fecha_ejecucion' => ($cierre->created_at ?? $cierre->fecha)?->toIso8601String(),
+            'fecha_apertura' => $cierre->apertura?->fecha?->toIso8601String(),
+            'apertura_monto' => (float) ($cierre->apertura?->monto_apertura ?? 0),
+            'total_monto_esperado' => (float) $cierre->monto_esperado,
+            'total_monto_real' => (float) $cierre->monto_real,
+            'total_diferencias' => (float) $cierre->diferencia,
+            'observaciones' => $cierre->observaciones,
+            'usuario' => ['id' => $cierre->usuario?->id, 'name' => $cierre->usuario?->name ?? 'N/A'],
+            'caja' => ['id' => $cierre->caja_id, 'nombre' => $cierre->caja?->nombre ?? 'Caja ' . $cierre->caja_id],
+            'estado_cierre' => $cierre->estadoCierre ? ['codigo' => $cierre->estadoCierre->codigo, 'nombre' => $cierre->estadoCierre->nombre] : null,
+            'verificador' => $cierre->verificador?->name,
+            'fecha_verificacion' => $cierre->fecha_verificacion?->toIso8601String(),
+            'observaciones_verificacion' => $cierre->observaciones_verificacion,
+            'observaciones_rechazo' => $cierre->observaciones_rechazo,
+        ]));
 
-        // ✅ Estadísticas generales calculadas desde cierres_caja
-        $allCierres = \App\Models\CierreCaja::query();
-
-        $estadisticas = [
-            'total_cierres' => $allCierres->count(),
-            'total_cajas_cerradas' => $allCierres->count(),
-            'total_monto_procesado' => (float) $allCierres->sum('monto_real'),
-            'cierres_con_discrepancias' => $allCierres->where('diferencia', '!=', 0)->count(),
-        ];
-
-        // Usuarios disponibles para filtro
-        $usuarios = \App\Models\User::whereIn('id',
-                \App\Models\CierreCaja::distinct()->pluck('user_id')
-            )
+        $usuarios = \App\Models\User::whereIn('id', \App\Models\CierreCaja::distinct()->pluck('user_id'))
             ->orderBy('name')
             ->get(['id', 'name']);
 
         return Inertia::render('Cajas/ReportesDiarios', [
             'cierres' => $cierres,
-            'estadisticas' => $estadisticas,
+            'estadisticas' => [
+                'total_cierres' => (int) $totales->total,
+                'total_esperado' => (float) $totales->esperado,
+                'total_contado' => (float) $totales->contado,
+                'con_faltante' => (int) $totales->con_faltante,
+                'total_faltante' => (float) $totales->faltante,
+                'con_sobrante' => (int) $totales->con_sobrante,
+                'total_sobrante' => (float) $totales->sobrante,
+                'pendientes' => $pendientes,
+            ],
             'usuarios' => $usuarios,
             'filtros' => [
                 'busqueda' => $request->busqueda,
@@ -123,6 +115,7 @@ class CierreDiarioGeneralController extends Controller
                 'hasta' => $request->hasta,
                 'usuario_id' => $request->usuario_id,
                 'solo_discrepancias' => $request->boolean('solo_discrepancias'),
+                'estado' => $request->estado,
             ],
         ]);
     }
@@ -133,6 +126,8 @@ class CierreDiarioGeneralController extends Controller
      */
     public function debug($id)
     {
+        abort_unless(config('app.debug'), 404);
+
         try {
             $cierre = \App\Models\CierreCaja::with(['usuario', 'caja', 'apertura'])->findOrFail($id);
 
@@ -183,7 +178,7 @@ class CierreDiarioGeneralController extends Controller
     {
         try {
             // ✅ Obtener cierre directamente de cierres_caja
-            $cierre = \App\Models\CierreCaja::with(['usuario', 'caja', 'apertura'])->findOrFail($id);
+            $cierre = \App\Models\CierreCaja::with(['usuario', 'caja', 'apertura', 'estadoCierre', 'verificador'])->findOrFail($id);
 
             // ✅ ACTUALIZADO (2026-05-04): Usar apertura_id directamente para garantizar que solo se muestren movimientos de ESTA apertura
             // Antes: Filtraba por rango de fechas, lo que podía incluir movimientos de aperturas anteriores
@@ -279,14 +274,6 @@ class CierreDiarioGeneralController extends Controller
             $cierreCajaService = new \App\Services\CierreCajaService();
             $datosCalculados = $cierreCajaService->calcularDatos($cierre->apertura);
 
-            // ✅ Logging para debug
-            \Log::info('CierreDiarioGeneralController::show', [
-                'cierre_id' => $cierre->id,
-                'caja_id' => $cierre->caja_id,
-                'movimientos_count' => $movimientos->count(),
-                'totales_count' => $totalesPorTipo->count(),
-            ]);
-
             return Inertia::render('Cajas/ReportesDiariosDetalle', [
                 'cierre' => [
                     'id' => $cierre->id,
@@ -306,7 +293,23 @@ class CierreDiarioGeneralController extends Controller
                     'monto_apertura' => (float) $cierre->apertura->monto_apertura,
                     'monto_esperado' => (float) $cierre->monto_esperado,
                     'monto_real' => (float) $cierre->monto_real,
+                    'monto_transferencias' => $cierre->monto_transferencias !== null ? (float) $cierre->monto_transferencias : null,
+                    'monto_total_esperado' => $cierre->monto_total_esperado !== null ? (float) $cierre->monto_total_esperado : null,
                     'diferencia' => (float) $cierre->diferencia,
+                    'observaciones' => $cierre->observaciones,
+                    'observaciones_apertura' => $cierre->apertura->observaciones,
+                    'estado_cierre' => $cierre->estadoCierre ? ['codigo' => $cierre->estadoCierre->codigo, 'nombre' => $cierre->estadoCierre->nombre] : null,
+                    'verificador' => $cierre->verificador?->name,
+                    'fecha_verificacion' => $cierre->fecha_verificacion?->toIso8601String(),
+                    'observaciones_verificacion' => $cierre->observaciones_verificacion,
+                    'observaciones_rechazo' => $cierre->observaciones_rechazo,
+                ],
+                // Cómo se llega al esperado: solo efectivo (desde 2026-12-09) y aparte lo que va al banco
+                'cuadre' => [
+                    'efectivo' => $datosCalculados['efectivoEsperado']['efectivo'] ?? null,
+                    'no_efectivo' => $datosCalculados['efectivoEsperado']['no_efectivo'] ?? null,
+                    'total_efectivo' => (float) ($datosCalculados['efectivoEsperado']['total'] ?? 0),
+                    'total_general' => (float) ($datosCalculados['efectivoEsperado']['total_general'] ?? 0),
                 ],
                 'movimientos' => $movimientosFormateados,
                 'totales_por_tipo' => $totalesPorTipo->toArray(),
@@ -392,11 +395,9 @@ class CierreDiarioGeneralController extends Controller
 
             // Obtener movimientos (igual que en show())
             // ✅ Ordenamiento: por ID ascendente (menor a mayor)
-            $movimientos = \App\Models\MovimientoCaja::where('caja_id', $cierre->caja_id)
-                ->where('user_id', $cierre->user_id)
-                ->where('fecha', '>=', $cierre->apertura->fecha)
-                ->where('fecha', '<=', $cierre->fecha)
-                ->with(['tipoOperacion', 'tipoPago', 'usuario'])
+            // Solo los movimientos de ESTA apertura (igual que show()); el rango de fechas mezclaba otras cajas
+            $movimientos = \App\Models\MovimientoCaja::where('apertura_caja_id', $cierre->apertura_caja_id)
+                ->with(['tipoOperacion', 'tipoPago', 'usuario', 'venta.cliente', 'venta.estadoDocumento', 'venta.detallesPagoVenta'])
                 ->orderBy('id', 'asc')
                 ->get();
 
@@ -419,16 +420,30 @@ class CierreDiarioGeneralController extends Controller
             if ($tiposPago) {
                 $tiposPagoArray = is_array($tiposPago) ? $tiposPago : explode(',', $tiposPago);
                 $tiposPagoIds = array_map('intval', $tiposPagoArray);
-                $movimientos = $movimientos->filter(function ($mov) use ($tiposPagoIds) {
-                    return $mov->tipo_pago_id && in_array($mov->tipo_pago_id, $tiposPagoIds);
+                $creditoId = \App\Models\TipoPago::whereRaw("upper(nombre) like '%CR_DIT%'")->value('id');
+                $movimientos = $movimientos->filter(function ($mov) use ($tiposPagoIds, $creditoId) {
+                    // Igual que la pantalla: medio del movimiento, de la venta, de sus pagos, o crédito implícito
+                    return in_array($mov->tipo_pago_id, $tiposPagoIds)
+                        || in_array($mov->venta?->tipo_pago_id, $tiposPagoIds)
+                        || ($mov->venta?->detallesPagoVenta ?? collect())->contains(fn ($d) => in_array($d->tipo_pago_id, $tiposPagoIds))
+                        || ($mov->tipoOperacion?->codigo === 'CREDITO' && $creditoId && in_array($creditoId, $tiposPagoIds));
                 });
+            }
+
+            // Estado de la venta (aprobadas / anuladas)
+            $estadoVenta = $request->query('estado_venta');
+            if (in_array($estadoVenta, ['aprobadas', 'anuladas'], true)) {
+                $codigos = $estadoVenta === 'aprobadas' ? ['APROBADO', 'APROBADA'] : ['ANULADO', 'ANULADA'];
+                $movimientos = $movimientos->filter(fn ($mov) => in_array(strtoupper($mov->venta?->estadoDocumento?->codigo ?? ''), $codigos));
             }
 
             // Filtro por búsqueda de documento
             if ($busqueda) {
-                $searchLower = strtolower($busqueda);
+                $searchLower = mb_strtolower($busqueda);
                 $movimientos = $movimientos->filter(function ($mov) use ($searchLower) {
-                    return strpos(strtolower($mov->numero_documento ?? ''), $searchLower) !== false;
+                    // Documento o cliente, como en la pantalla
+                    return str_contains(mb_strtolower($mov->numero_documento ?? ''), $searchLower)
+                        || str_contains(mb_strtolower($mov->venta?->cliente?->nombre ?? ''), $searchLower);
                 });
             }
 
@@ -470,6 +485,7 @@ class CierreDiarioGeneralController extends Controller
                     'tipos' => $tipos ? (is_array($tipos) ? $tipos : explode(',', $tipos)) : [],
                     'tipos_pago' => $tiposPago ? (is_array($tiposPago) ? $tiposPago : explode(',', $tiposPago)) : [],  // ✅ NUEVO
                     'busqueda' => $busqueda,
+                    'estado_venta' => $estadoVenta,
                     'monto_min' => $montoMin,
                     'monto_max' => $montoMax,
                 ],

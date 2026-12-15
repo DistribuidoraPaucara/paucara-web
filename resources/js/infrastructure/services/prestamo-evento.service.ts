@@ -133,15 +133,17 @@ export const prestamoEventoService = {
         // Manejar respuesta paginada de Laravel
         // data = {success: true, data: {data: [...], links, meta}}
         if (data.data?.data && Array.isArray(data.data.data)) {
+            // El paginador de Laravel trae los datos de página al mismo nivel que `data` (sin `meta`)
+            const pag = data.data.meta ?? data.data;
             return {
                 data: data.data.data,
                 pagination: {
-                    current_page: data.data.meta?.current_page || 1,
-                    last_page: data.data.meta?.last_page || 1,
-                    per_page: data.data.meta?.per_page || 15,
-                    total: data.data.meta?.total || 0,
-                    from: data.data.meta?.from || 1,
-                    to: data.data.meta?.to || 0,
+                    current_page: pag.current_page || 1,
+                    last_page: pag.last_page || 1,
+                    per_page: pag.per_page || 15,
+                    total: pag.total || 0,
+                    from: pag.from || 0,
+                    to: pag.to || 0,
                 },
             };
         }
@@ -189,14 +191,17 @@ export const prestamoEventoService = {
     ): Promise<DevolucionEvento> {
         const response = await fetch(`${BASE_URL}/${id}/devolver`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify(datos),
         });
 
         const data: ApiResponse<DevolucionEvento> = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.message || 'Error registrando devolución');
+            // Conserva la respuesta (incluye `errores` de validación) con la misma forma que un error de axios
+            const err = new Error(data.message || 'Error registrando devolución') as Error & { response?: { status: number; data: unknown } };
+            err.response = { status: response.status, data };
+            throw err;
         }
 
         return data.data;

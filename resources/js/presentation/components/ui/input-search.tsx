@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Camera, X, Plus } from 'lucide-react';
+import { AlertCircle, Search, Camera, X, Plus, ScanBarcode } from 'lucide-react';
 
 interface SearchOption {
     value: string | number;
@@ -359,7 +359,7 @@ export default function InputSearch({
                         <label
                             htmlFor={id}
                             className={`absolute left-9 transition-all duration-200 pointer-events-none ${query || isOpen
-                                ? 'top-[-6px] text-xs font-medium text-primary'
+                                ? 'top-[-6px] text-xs font-medium text-blue-600 dark:text-blue-400'
                                 : 'top-1/2 -translate-y-1/2 text-base text-muted-foreground'
                                 }`}
                         >
@@ -383,12 +383,12 @@ export default function InputSearch({
                             border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground
                             flex h-9 w-full min-w-0 rounded-md border bg-transparent pl-9 pr-9 text-base shadow-xs
                             transition-[color,box-shadow] outline-none
-                            focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]
+                            focus-visible:border-blue-500 focus-visible:ring-blue-500/20 focus-visible:ring-[3px] dark:focus-visible:border-blue-400
                             disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50
                             md:text-sm
                             aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive
                             ${label ? 'pt-2' : ''}
-                            ${isSelected ? 'border-green-500 dark:border-green-400' : ''}
+                            ${isSelected ? 'border-emerald-500 dark:border-emerald-500/70' : ''}
                         `}
                     />
 
@@ -441,24 +441,24 @@ export default function InputSearch({
                         )}
 
                         {loading && (
-                            <div className="animate-spin rounded-full h-4 w-4 border-2 border-primary border-t-transparent"></div>
+                            <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-600 border-t-transparent dark:border-blue-400"></div>
                         )}
                     </div>
                 </div>
 
                 {/* Dropdown de opciones mejorado */}
                 {isOpen && (
-                    <div className="absolute z-[2147483647] mt-1 w-full bg-background shadow-lg border border-border rounded-md overflow-hidden transform transition-all duration-200 ease-out">
+                    <div className="absolute z-[2147483647] mt-1 w-full bg-background shadow-lg border border-blue-200 dark:border-slate-700 rounded-lg overflow-hidden transform transition-all duration-200 ease-out">
                         {/* Header del dropdown */}
-                        <div className="px-3 py-1.5 bg-muted border-b border-border">
+                        <div className="px-3 py-1.5 bg-blue-50/80 border-b border-blue-100 dark:bg-[#0e1620] dark:border-slate-800">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center space-x-1.5">
-                                    <Search className="h-3.5 w-3.5 text-muted-foreground" />
+                                    <Search className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                                     <span className="text-xs font-medium text-foreground">
                                         Resultados
                                     </span>
                                 </div>
-                                <span className="text-xs text-muted-foreground bg-background px-1.5 py-0.5 rounded">
+                                <span className="text-xs font-mono font-semibold tabular-nums text-blue-700 bg-white ring-1 ring-blue-200 px-1.5 py-0.5 rounded dark:bg-slate-900 dark:text-blue-300 dark:ring-blue-900">
                                     {options.length}
                                 </span>
                             </div>
@@ -473,12 +473,12 @@ export default function InputSearch({
                                         <div
                                             className={
                                                 compact
-                                                    ? 'mb-2 px-2 py-1.5 bg-destructive/5 border-l-2 border-destructive rounded-r'
-                                                    : 'mb-3 p-2.5 bg-destructive/5 border-l-4 border-destructive rounded-r'
+                                                    ? 'mb-2 px-2 py-1.5 bg-amber-50 border-l-2 border-amber-500 rounded-r dark:bg-amber-950/30'
+                                                    : 'mb-3 p-2.5 bg-amber-50 border-l-4 border-amber-500 rounded-r dark:bg-amber-950/30'
                                             }
                                         >
                                             <div className="flex items-start space-x-2">
-                                                {!compact && <div className="text-lg">⚠️</div>}
+                                                {!compact && <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />}
                                                 <div className="flex-1 text-left">
                                                     <p className={`${compact ? 'text-[11px]' : 'text-xs'} font-semibold text-foreground truncate`}>
                                                         No encontramos "{query}"
@@ -491,8 +491,8 @@ export default function InputSearch({
                                         </div>
                                     )}
                                     {!compact && (
-                                        <div className="w-10 h-10 mx-auto mb-2 bg-muted rounded-full flex items-center justify-center">
-                                            <Search className="h-5 w-5 text-muted-foreground" />
+                                        <div className="w-10 h-10 mx-auto mb-2 bg-blue-50 rounded-lg flex items-center justify-center dark:bg-blue-950/40">
+                                            <Search className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                                         </div>
                                     )}
                                     {/* En modo compacto, el banner ya dice que no hubo resultados: no repetir el texto genérico */}
@@ -512,13 +512,10 @@ export default function InputSearch({
                                         <div className={compact ? 'mt-2 pt-2 border-t border-border' : 'mt-3 pt-3 border-t border-border'}>
                                             <button
                                                 type="button"
-                                                onClick={() => {
-                                                    console.log('🖱️ Botón crear clickeado con query:', query);
-                                                    onCreateClick(query);
-                                                }}
-                                                className={`w-full inline-flex items-center justify-center font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-md transition-colors duration-150 ${compact ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'}`}
+                                                onClick={() => onCreateClick(query)}
+                                                className={`w-full inline-flex items-center justify-center gap-1 font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400 rounded-md transition-colors duration-150 ${compact ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'}`}
                                             >
-                                                <span className="mr-1">➕</span>
+                                                <Plus className="h-3.5 w-3.5" />
                                                 {createButtonText}
                                             </button>
                                             {!compact && (
@@ -537,20 +534,20 @@ export default function InputSearch({
                                             type="button"
                                             onClick={() => handleSelectOption(option)}
                                             className={`w-full text-left px-3 py-2 transition-colors duration-150 group ${selectedIndex === index
-                                                ? 'bg-accent border-l-4 border-primary'
-                                                : 'hover:bg-accent'
+                                                ? 'bg-blue-50 border-l-2 border-blue-500 dark:bg-blue-950/40'
+                                                : 'hover:bg-blue-50/60 dark:hover:bg-blue-950/20'
                                                 }`}
                                         >
                                             <div className="flex items-start justify-between space-x-2">
                                                 {/* Información principal del producto */}
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center space-x-1.5">
-                                                        <h4 className="text-xs font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                                                        <h4 className="text-xs font-semibold text-foreground truncate group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors">
                                                             {option.label}
                                                         </h4>
                                                         {option.codigos_barras && (
-                                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary whitespace-nowrap">
-                                                                <span className="mr-0.5">📱</span>
+                                                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-mono font-medium bg-blue-50 text-blue-700 ring-1 ring-blue-200 whitespace-nowrap dark:bg-blue-950/40 dark:text-blue-300 dark:ring-blue-900">
+                                                                <ScanBarcode className="h-3 w-3" />
                                                                 {option.codigos_barras}
                                                             </span>
                                                         )}
@@ -576,13 +573,13 @@ export default function InputSearch({
                                                         {option.stock_total !== undefined && (
                                                             <div className="flex items-center space-x-1">
                                                                 <span className="text-muted-foreground">Stock:</span>
-                                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${option.stock_total > 10
-                                                                    ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
+                                                                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-mono font-medium tabular-nums ring-1 ring-inset ${option.stock_total > 10
+                                                                    ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/40 dark:text-emerald-300'
                                                                     : option.stock_total > 0
-                                                                        ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300'
-                                                                        : 'bg-destructive/10 text-destructive'
+                                                                        ? 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950/40 dark:text-amber-300'
+                                                                        : 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950/40 dark:text-rose-300'
                                                                     }`}>
-                                                                    {option.stock_total > 10 ? '✅' : option.stock_total > 0 ? '⚠️' : '❌'}
+                                                                    <span className={`h-1.5 w-1.5 rounded-full ${option.stock_total > 10 ? 'bg-emerald-500' : option.stock_total > 0 ? 'bg-amber-500' : 'bg-rose-500'}`} />
                                                                     {option.stock_total}
                                                                 </span>
                                                             </div>
@@ -594,11 +591,11 @@ export default function InputSearch({
                                                 <div className={`flex-shrink-0 transition-opacity ${selectedIndex === index ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                                                     }`}>
                                                     <div className={`w-5 h-5 rounded-full flex items-center justify-center ${selectedIndex === index
-                                                        ? 'bg-primary'
+                                                        ? 'bg-blue-600 dark:bg-blue-500'
                                                         : 'bg-muted'
                                                         }`}>
                                                         {selectedIndex === index && (
-                                                            <svg className="w-3 h-3 text-primary-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                                                             </svg>
                                                         )}
@@ -613,7 +610,7 @@ export default function InputSearch({
 
                         {/* Footer con información adicional */}
                         {options.length > 0 && (
-                            <div className="px-3 py-1 bg-muted border-t border-border">
+                            <div className="px-3 py-1 bg-slate-50 border-t border-border dark:bg-slate-900/60">
                                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                                     <span>Enter o click para seleccionar</span>
                                     <span>↑↓ navegar</span>
@@ -649,7 +646,7 @@ export default function InputSearch({
                                 <p className="text-destructive mb-4">{scannerError}</p>
                                 <button
                                     onClick={stopScanner}
-                                    className="px-4 py-2 bg-primary text-primary-foreground rounded hover:bg-primary/90 transition-colors"
+                                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
                                 >
                                     Cerrar
                                 </button>

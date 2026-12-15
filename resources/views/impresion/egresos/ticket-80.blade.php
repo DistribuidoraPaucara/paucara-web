@@ -1,94 +1,84 @@
 @extends('impresion.layouts.base-ticket')
 
-@section('titulo', 'Egreso #' . $egreso->id)
+@section('titulo', 'Egreso ' . ($egreso->numero ?? '#' . $egreso->id))
 
 @section('contenido')
-
-<div class="separador"></div>
-
-{{-- ==================== INFO DEL EGRESO ==================== --}}
-<div class="documento-titulo">EGRESO DE CAJA N°{{ $egreso->id }}</div>
-<div class="documento-numero">Folio: #{{ $egreso->id ?? 'S/N' }}</div>
-<div class="center" style="margin-top: 3px;">
-    <p style="margin: 2px 0;"><strong>Fecha:</strong> {{ $egreso->fecha->format('d/m/Y H:i') }}</p>
-    <p style="margin: 2px 0;"><strong>Usuario:</strong> {{ $egreso->usuario->name ?? 'Sin usuario' }}</p>
-    <!-- @if($egreso->tipoOperacion)
-    <p style="margin: 2px 0;"><strong>Tipo:</strong> {{ $egreso->tipoOperacion->nombre }}</p>
-    @endif -->
-</div>
-
-<div class="separador"></div>
-
-{{-- ==================== DESCRIPCIÓN ==================== --}}
-@if($egreso->descripcion)
-<div class="documento-info" style="margin-top: 4px; padding-top: 4px;">
-    <p style="margin: 2px 0;"><strong>Descripción:</strong> {{ $egreso->descripcion }}</p>
-</div>
-
-<div class="separador"></div>
-@endif
-
-{{-- ==================== DETALLES DEL EGRESO ==================== --}}
-@if($egreso->detalles && $egreso->detalles->count() > 0)
-<div class="documento-info">
-    <p style="margin: 2px 0; font-weight: bold;">DETALLES DE EGRESOS</p>
-
-    @foreach($egreso->detalles as $detalle)
-        @php
-            $montoUnitario = $detalle->monto_efectivo + $detalle->monto_transferencia;
-        @endphp
-    <div style="margin: 5px 0; padding: 3px; border: 1px solid #ddd; border-radius: 3px; background-color: #fafafa;">
-        @if($detalle->concepto)
-        <p style="margin: 2px 0;"><strong>{{ $detalle->concepto }}</strong></p>
-        @endif
-        @if($detalle->tipoOperacion)
-        <p style="margin: 2px 0; background-color: #e8f4f8; padding: 2px 4px; display: inline-block; border-radius: 2px;">{{ $detalle->tipoOperacion->nombre }}</p>
-        @endif
-
-        <table style="width: 100%; margin-top: 3px; border-collapse: collapse;">
-            <tr style="border-bottom: 1px solid #eee;">
-                <td style="padding: 2px 0; width: 33%;"><strong>Efectivo:</strong> Bs {{ number_format($detalle->monto_efectivo, 2) }}</td>
-                <td style="padding: 2px 0; width: 33%;"><strong>QR:</strong> Bs {{ number_format($detalle->monto_transferencia, 2) }}</td>
-                <td style="padding: 2px 0; width: 34%; text-align: right;"><strong>Subt.:</strong> Bs {{ number_format($montoUnitario, 2) }}</td>
-            </tr>
-        </table>
-    </div>
-    @endforeach
-</div>
-
-<div class="separador"></div>
-@endif
-
-{{-- ==================== RESUMEN DE PAGOS ==================== --}}
 @php
-    $totalEfectivo = $egreso->detalles->sum('monto_efectivo') ?? 0;
-    $totalTransferencia = $egreso->detalles->sum('monto_transferencia') ?? 0;
-    $totalGeneral = $totalEfectivo + $totalTransferencia;
+    $detallesEg = $egreso->detalles ?? collect();
+    $totEf = (float) $detallesEg->sum('monto_efectivo');
+    $totQr = (float) $detallesEg->sum('monto_transferencia');
+    $totalEg = $totEf + $totQr ?: (float) $egreso->total;
+    $fechaEg = $egreso->created_at ?? $egreso->fecha;
+    $anuladoEg = optional($egreso->estadoDocumento)->codigo === 'ANULADO';
+    $cajaEg = $anuladoEg ? null : \App\Models\MovimientoCaja::with('apertura.caja:id,nombre')
+        ->where('egreso_id', $egreso->id)->get()
+        ->map(fn ($m) => optional(optional($m->apertura)->caja)->nombre)->filter()->unique()->implode(', ');
+    $bs = fn ($n) => number_format((float) $n, 2);
+    $medio = function ($d) use ($bs) {
+        $ef = (float) $d->monto_efectivo; $qr = (float) $d->monto_transferencia;
+        if ($ef > 0 && $qr > 0) return 'Efec. ' . $bs($ef) . ' + QR ' . $bs($qr);
+        return $qr > 0 ? 'Transf./QR' : 'Efectivo';
+    };
 @endphp
-
-<div class="centro" style="font-weight: bold;">
-    <!-- @if($totalEfectivo > 0)
-    <p style="margin: 2px 0;">Efectivo: Bs {{ number_format($totalEfectivo, 2) }}</p>
-    @endif
-    @if($totalTransferencia > 0)
-    <p style="margin: 2px 0;">Transferencia: Bs {{ number_format($totalTransferencia, 2) }}</p>
-    @endif -->
-    <p style="margin: 3px 0; border-top: 2px solid #000; padding-top: 2px; text-align: right;">
-        <strong>TOTAL: Bs {{ number_format($totalGeneral, 2) }}</strong>
-    </p>
-</div>
-
 <div class="separador"></div>
 
-{{-- ==================== OBSERVACIONES ==================== --}}
-@if($egreso->observaciones)
-<div class="documento-info" style="font-size:11px;">
-    <p style="margin: 2px 0; font-weight: bold;">OBSERVACIONES:</p>
-    <p style="margin: 2px 0; line-height: 1.2;">{{ $egreso->observaciones }}</p>
-</div>
-
-<div class="separador"></div>
+<div class="center" style="font-weight: bold; font-size: 14px; letter-spacing: 1px;">EGRESO DE CAJA</div>
+<div class="center" style="font-weight: bold;">{{ $egreso->numero ?? 'S/N' }}</div>
+<div class="center">{{ optional($fechaEg)->format('d/m/Y H:i') }} &middot; Folio #{{ $egreso->id }}</div>
+@if($anuladoEg)
+<div class="center" style="margin-top: 3px; border: 2px solid #000; font-weight: bold; padding: 1px 0;">*** ANULADO ***</div>
 @endif
 
+<div class="separador"></div>
 
+<table style="width: 100%; border-collapse: collapse;">
+    <tr><td style="width: 32%; vertical-align: top;"><strong>Registró:</strong></td><td>{{ optional($egreso->usuario)->name ?? 'Sin usuario' }}</td></tr>
+    @if(!$anuladoEg)
+    <tr><td style="vertical-align: top;"><strong>Caja:</strong></td><td>{{ $cajaEg ?: 'Sin caja abierta' }}</td></tr>
+    @endif
+    @if($egreso->descripcion)
+    <tr><td style="vertical-align: top;"><strong>Motivo:</strong></td><td>{{ $egreso->descripcion }}</td></tr>
+    @endif
+</table>
+
+<div class="separador"></div>
+
+<table style="width: 100%; border-collapse: collapse;">
+    <tr style="border-bottom: 1px solid #000;">
+        <td style="font-weight: bold; padding-bottom: 2px;">DETALLE</td>
+        <td style="font-weight: bold; text-align: right; padding-bottom: 2px;">Bs</td>
+    </tr>
+    @foreach($detallesEg as $i => $d)
+    <tr>
+        <td style="padding-top: 4px; vertical-align: top;"><strong>{{ $i + 1 }}. {{ $d->concepto ?: '-' }}</strong></td>
+        <td style="padding-top: 4px; text-align: right; vertical-align: top; white-space: nowrap; font-weight: bold;">{{ $bs((float) $d->monto_efectivo + (float) $d->monto_transferencia) }}</td>
+    </tr>
+    <tr>
+        <td colspan="2" style="font-size: 11px; padding-left: 10px; border-bottom: 1px dotted #999; padding-bottom: 3px;">
+            {{ optional($d->tipoOperacion)->nombre ?? '' }}{{ optional($d->tipoOperacion)->nombre ? ' · ' : '' }}{{ $medio($d) }}
+        </td>
+    </tr>
+    @endforeach
+</table>
+
+<div class="separador"></div>
+
+<table style="width: 100%; border-collapse: collapse;">
+    <tr><td>Efectivo (cajón)</td><td style="text-align: right; white-space: nowrap;">Bs {{ $bs($totEf) }}</td></tr>
+    <tr><td>Transf./QR (banco)</td><td style="text-align: right; white-space: nowrap;">Bs {{ $bs($totQr) }}</td></tr>
+    <tr>
+        <td style="border-top: 2px solid #000; padding-top: 3px; font-weight: bold; font-size: 14px;">TOTAL EGRESO</td>
+        <td style="border-top: 2px solid #000; padding-top: 3px; font-weight: bold; font-size: 14px; text-align: right; white-space: nowrap;">Bs {{ $bs($totalEg) }}</td>
+    </tr>
+</table>
+
+<div style="margin-top: 3px; font-size: 11px;"><strong>Son:</strong> {{ \App\Helpers\FormatHelper::montoEnLetras($totalEg) }}</div>
+
+@if($egreso->observaciones)
+<div class="separador"></div>
+<div><strong>Obs.:</strong> {{ $egreso->observaciones }}</div>
+@endif
+
+<div class="separador"></div>
+<div class="center" style="font-size: 10px;">Impreso: {{ now()->format('d/m/Y H:i') }}</div>
 @endsection

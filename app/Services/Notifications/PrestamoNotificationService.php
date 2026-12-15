@@ -4,9 +4,9 @@ namespace App\Services\Notifications;
 use App\Models\PrestamoCliente;
 use App\Models\PrestamoEvento;
 use App\Models\PrestamoProveedor;
-use App\Models\DevolucionPrestamo;
-use App\Models\DevolucionPrestamoEvento;
-use App\Models\DevolucionPrestamoProveedor;
+use App\Models\DevolucionCliente;
+use App\Models\DevolucionEvento;
+use App\Models\DevolucionProveedor;
 use App\Services\WebSocket\PrestamoWebSocketService;
 
 /**
@@ -330,7 +330,7 @@ class PrestamoNotificationService
      * - Guarda en BD para todos los usuarios relevantes
      * - Envía notificación en tiempo real vía WebSocket
      */
-    public function notifyDevolucionClienteRegistrada(DevolucionPrestamo $devolucion): bool
+    public function notifyDevolucionClienteRegistrada(DevolucionCliente $devolucion): bool
     {
         // 1. Obtener usuarios a notificar (admins, cajeros, creador del préstamo)
         $userIds = [];
@@ -371,7 +371,7 @@ class PrestamoNotificationService
      * - Guarda en BD para todos los usuarios relevantes
      * - Envía notificación en tiempo real vía WebSocket
      */
-    public function notifyDevolucionClienteAnulada(DevolucionPrestamo $devolucion, ?string $razonAnulacion = null): bool
+    public function notifyDevolucionClienteAnulada(DevolucionCliente $devolucion, ?string $razonAnulacion = null): bool
     {
         // 1. Obtener usuarios a notificar
         $userIds = [];
@@ -411,7 +411,7 @@ class PrestamoNotificationService
     /**
      * ✅ NUEVO: Notificar cuando se registra una devolución de préstamo a evento
      */
-    public function notifyDevolucionEventoRegistrada(DevolucionPrestamoEvento $devolucion): bool
+    public function notifyDevolucionEventoRegistrada(DevolucionEvento $devolucion): bool
     {
         $userIds = [];
         $prestamo = $devolucion->prestamoEvento;
@@ -446,7 +446,7 @@ class PrestamoNotificationService
     /**
      * ✅ NUEVO: Notificar cuando se anula una devolución de préstamo a evento
      */
-    public function notifyDevolucionEventoAnulada(DevolucionPrestamoEvento $devolucion, ?string $razonAnulacion = null): bool
+    public function notifyDevolucionEventoAnulada(DevolucionEvento $devolucion, ?string $razonAnulacion = null): bool
     {
         $userIds = [];
         $prestamo = $devolucion->prestamoEvento;
@@ -482,7 +482,7 @@ class PrestamoNotificationService
     /**
      * ✅ NUEVO: Notificar cuando se registra una devolución de préstamo a proveedor
      */
-    public function notifyDevolucionProveedorRegistrada(DevolucionPrestamoProveedor $devolucion): bool
+    public function notifyDevolucionProveedorRegistrada(DevolucionProveedor $devolucion): bool
     {
         $userIds = [];
         $prestamo = $devolucion->prestamoProveedor;
@@ -517,7 +517,7 @@ class PrestamoNotificationService
     /**
      * ✅ NUEVO: Notificar cuando se anula una devolución de préstamo a proveedor
      */
-    public function notifyDevolucionProveedorAnulada(DevolucionPrestamoProveedor $devolucion, ?string $razonAnulacion = null): bool
+    public function notifyDevolucionProveedorAnulada(DevolucionProveedor $devolucion, ?string $razonAnulacion = null): bool
     {
         $userIds = [];
         $prestamo = $devolucion->prestamoProveedor;

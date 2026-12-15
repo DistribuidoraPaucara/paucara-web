@@ -23,6 +23,7 @@ interface Props extends PageProps {
     entregadores?: Array<{ id: number; nombre: string }>;
     localidades?: Array<{ id: number; nombre: string; codigo: string }>;
     estadosLogisticos?: Array<{ id: number; codigo: string; nombre: string; color?: string; icono?: string }>;
+    miCaja?: { apertura_id: number; nombre: string | null; desde: string } | null;
 }
 
 /**
@@ -44,6 +45,7 @@ export default function EntregasIndex({
     entregadores = [],
     localidades = [],
     estadosLogisticos = [],
+    miCaja = null,
 }: Props) {
     // Estado de vista (inicializado desde filtros o 'simple' por defecto)
     const [view, setView] = useState<'simple' | 'dashboard'>((filtros?.view as 'simple' | 'dashboard') || 'simple');
@@ -62,7 +64,7 @@ export default function EntregasIndex({
         <AppLayout>
             <Head title={'Entregas'} />
 
-            <div className="flex min-h-full flex-1 flex-col gap-4 bg-slate-50/60 p-4 md:p-6 dark:bg-slate-950">
+            <div className="flex min-h-full flex-1 flex-col gap-4 [&>*]:shrink-0 bg-gradient-to-b from-slate-50 via-white to-sky-50/70 p-4 md:p-6 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
                 {/* Header con toggle */}
                 <EntregasHeader view={view} onChangeView={handleChangeView} />
                 <EntregasTableView
@@ -72,6 +74,7 @@ export default function EntregasIndex({
                     entregadores={entregadores}
                     localidades={localidades}
                     estadosLogisticos={estadosLogisticos}
+                    miCaja={miCaja}
                 />
             </div>
         </AppLayout>

@@ -4,10 +4,12 @@ import type { BaseEntity, BaseFormData, BaseService, ModuleConfig } from '@/doma
 import type { Pagination } from '@/domain/entities/shared';
 import GenericPagination from '@/presentation/components/generic/generic-pagination';
 import GenericTable from '@/presentation/components/generic/generic-table';
+import { nuevoONueva } from '@/presentation/components/generic/genero';
 import ModernFilters from '@/presentation/components/generic/modern-filters';
 import { Button } from '@/presentation/components/ui/button';
-import { Card, CardContent, CardFooter, CardTitle } from '@/presentation/components/ui/card';
+import { Card, CardContent } from '@/presentation/components/ui/card';
 import { Head, Link } from '@inertiajs/react';
+import { Database, LayoutGrid, Plus, Rows3 } from 'lucide-react';
 import { useState } from 'react';
 
 interface GenericContainerProps<T extends BaseEntity, F extends BaseFormData> {
@@ -52,11 +54,11 @@ export default function GenericContainer<T extends BaseEntity, F extends BaseFor
         if (!config.cardRenderer) return null;
         if (!entities.data.length) {
             return (
-                <div className="rounded-lg border border-dashed border-border py-12 text-center">
-                    <h3 className="mb-2 text-lg font-semibold text-foreground">No hay {config.pluralName}</h3>
-                    <p className="mb-4 text-muted-foreground">Agrega tu primer {config.singularName} para empezar.</p>
+                <div className="rounded-xl border border-dashed border-slate-200 py-12 text-center dark:border-slate-700">
+                    <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">No hay {config.pluralName}</h3>
+                    <p className="mt-1 mb-4 text-xs text-slate-500">Agrega tu primer {config.singularName} para empezar.</p>
                     <Button asChild className="bg-blue-600 hover:bg-blue-700">
-                        <Link href={service.createUrl()}>Nuevo {config.singularName}</Link>
+                        <Link href={service.createUrl()}>{nuevoONueva(config.singularName)}</Link>
                     </Button>
                 </div>
             );
@@ -70,142 +72,118 @@ export default function GenericContainer<T extends BaseEntity, F extends BaseFor
         );
     };
 
+    const Icono = config.icon ?? Database;
+    const total = entities.total || 0;
+
     return (
         <>
             <Head title={config.displayName} />
-            <div>
-                <div className="shadow-sm">
-                    <div className="flex flex-col gap-1 p-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-1 text-2xl font-bold text-foreground">
-                                <div className="rounded-lg bg-blue-600 p-2">
-                                    <svg className="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            strokeWidth={2}
-                                            d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-                                        />
-                                    </svg>
-                                </div>
-                                {config.displayName}
+            <div className="space-y-3 p-3 sm:p-4">
+                {/* Encabezado */}
+                <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm">
+                            <Icono className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                                <h1 className="truncate text-lg font-semibold text-slate-900 dark:text-white">{config.displayName}</h1>
+                                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 tabular-nums dark:bg-blue-500/10 dark:text-blue-300">
+                                    {total.toLocaleString('es-BO')}
+                                </span>
                             </div>
-                            <div className="flex items-center gap-4 p-1 text-sm text-muted-foreground">
-                                <span>{config.description}</span>
-                                <div className="flex items-center gap-1">
-                                    <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:border-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
-                                        {entities?.total || 0} total
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            {/* Acciones adicionales (si las hay) */}
-                            {extraData?.headerActions && (
-                                <>
-                                    {extraData.headerActions}
-                                </>
-                            )}
-                            {config.enableCardView && (
-                                <div className="flex divide-x divide-border overflow-hidden rounded-md border border-border bg-card">
-                                    <button
-                                        type="button"
-                                        onClick={() => setViewMode('cards')}
-                                        className={`flex items-center gap-1 px-3 py-2 text-xs font-medium transition-colors hover:bg-secondary ${viewMode === 'cards' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
-                                        title="Vista de tarjetas"
-                                    >
-                                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                strokeWidth={2}
-                                                d="M4 6h7V4H4a2 2 0 00-2 2v3h2V6zm9 0h7V4h-7v2zm0 0v3h2V8h-2zM4 13h7v-2H4v2zm9 0h7v-2h-7v2zm0 0v3h2v-1h-2zM4 20h7v-2H4v2zm9 0h7v-2h-7v2z"
-                                            />
-                                        </svg>
-                                        Tarjetas
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setViewMode('table')}
-                                        className={`flex items-center gap-1 px-3 py-2 text-xs font-medium transition-colors hover:bg-secondary ${viewMode === 'table' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
-                                        title="Vista de tabla"
-                                    >
-                                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                strokeWidth={2}
-                                                d="M3 10h18M3 14h18M4 6h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7a1 1 0 011-1z"
-                                            />
-                                        </svg>
-                                        Tabla
-                                    </button>
-                                </div>
-                            )}
-                            <Button asChild className="bg-blue-600 text-white shadow-md transition-all duration-200 hover:bg-blue-700">
-                                <Link href={service.createUrl()}>
-                                    <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                    </svg>
-                                    Nuevo {config.singularName}
-                                </Link>
-                            </Button>
+                            {config.description && <p className="truncate text-xs text-slate-500 dark:text-slate-400">{config.description}</p>}
                         </div>
                     </div>
-
-                    <div className="space-y-2 p-2">
-                        {/* Modern Filters */}
-                        {config.indexFilters && (
-                            <ModernFilters
-                                config={config.indexFilters}
-                                currentFilters={filters as Record<string, string | number | boolean | undefined>}
-                                onApplyFilters={(newFilters) => searchEntities(newFilters)}
-                                onResetFilters={clearFilters}
-                                extraData={extraData}
-                                isLoading={isLoading}
-                                searchPlaceholder={config.searchPlaceholder}
-                            />
+                    <div className="flex flex-wrap items-center gap-2">
+                        {extraData?.headerActions ? <>{extraData.headerActions as React.ReactNode}</> : null}
+                        {config.enableCardView && (
+                            <div
+                                className="inline-flex h-9 items-center rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800"
+                                role="group"
+                                aria-label="Vista"
+                            >
+                                {(
+                                    [
+                                        ['cards', LayoutGrid, 'Tarjetas'],
+                                        ['table', Rows3, 'Tabla'],
+                                    ] as const
+                                ).map(([modo, Ic, texto]) => (
+                                    <button
+                                        key={modo}
+                                        type="button"
+                                        onClick={() => setViewMode(modo)}
+                                        aria-pressed={viewMode === modo}
+                                        title={`Vista de ${texto.toLowerCase()}`}
+                                        className={`inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition ${
+                                            viewMode === modo
+                                                ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                                                : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                                        }`}
+                                    >
+                                        <Ic className="h-3.5 w-3.5" />
+                                        <span className="hidden sm:inline">{texto}</span>
+                                    </button>
+                                ))}
+                            </div>
                         )}
-
-                        {/* Mientras busca se mantienen los resultados previos atenuados: sin parpadeo de skeletons en cada tecla */}
-                        <div aria-busy={isLoading} className={`transition-opacity duration-150 ${isLoading ? 'pointer-events-none opacity-60' : ''}`}>
-                            {viewMode === 'table' && (
-                                <GenericTable<T>
-                                    entities={entities.data}
-                                    columns={config.tableColumns}
-                                    onEdit={navigateToEdit}
-                                    onDelete={handleDelete}
-                                    entityName={config.singularName}
-                                    puedeEditar={(extraData as any)?.puedeEditar ?? true}
-                                    puedeEliminar={(extraData as any)?.puedeEliminar ?? true}
-                                />
-                            )}
-
-                            {viewMode === 'cards' && renderCards()}
-                        </div>
+                        <Button asChild className="h-9 bg-blue-600 text-white hover:bg-blue-700">
+                            <Link href={service.createUrl()}>
+                                <Plus className="mr-1.5 h-4 w-4" />
+                                {nuevoONueva(config.singularName)}
+                            </Link>
+                        </Button>
                     </div>
+                </header>
 
-                    {entities.links && entities.total > 0 && (
-                        <CardFooter className="border-t border-border bg-secondary py-2">
-                            <div className="flex w-full flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                                <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                                    <span>
-                                        Mostrando <span className="font-semibold text-foreground">{entities.from}</span> a{' '}
-                                        <span className="font-semibold text-foreground">{entities.to}</span> de{' '}
-                                        <span className="font-semibold text-foreground">{entities.total}</span> resultados
-                                    </span>
-                                    {entities.total > 10 && <div className="h-4 w-px bg-border"></div>}
-                                    {entities.total > 10 && (
-                                        <span className="text-xs text-muted-foreground">
-                                            Página {entities.current_page} de {entities.last_page}
-                                        </span>
-                                    )}
-                                </div>
-                                <GenericPagination links={entities.links} isLoading={isLoading} />
-                            </div>
-                        </CardFooter>
+                {/* Filtros */}
+                {config.indexFilters && (
+                    <ModernFilters
+                        config={config.indexFilters}
+                        currentFilters={filters as Record<string, string | number | boolean | undefined>}
+                        onApplyFilters={(newFilters) => searchEntities(newFilters)}
+                        onResetFilters={clearFilters}
+                        extraData={extraData}
+                        isLoading={isLoading}
+                        searchPlaceholder={config.searchPlaceholder}
+                    />
+                )}
+
+                {/* Mientras busca se mantienen los resultados previos atenuados: sin parpadeo de skeletons en cada tecla */}
+                <div aria-busy={isLoading} className={`transition-opacity duration-150 ${isLoading ? 'pointer-events-none opacity-60' : ''}`}>
+                    {viewMode === 'table' && (
+                        <GenericTable<T>
+                            entities={entities.data}
+                            columns={config.tableColumns}
+                            onEdit={navigateToEdit}
+                            onDelete={handleDelete}
+                            entityName={config.singularName}
+                            puedeEditar={(extraData as { puedeEditar?: boolean } | undefined)?.puedeEditar ?? true}
+                            puedeEliminar={(extraData as { puedeEliminar?: boolean } | undefined)?.puedeEliminar ?? true}
+                        />
                     )}
+
+                    {viewMode === 'cards' && renderCards()}
                 </div>
+
+                {/* Paginación */}
+                {entities.links && total > 0 && (
+                    <footer className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+                        <p className="text-xs text-slate-500">
+                            <b className="font-semibold text-slate-700 tabular-nums dark:text-slate-200">
+                                {entities.from}–{entities.to}
+                            </b>{' '}
+                            de <b className="font-semibold text-slate-700 tabular-nums dark:text-slate-200">{total.toLocaleString('es-BO')}</b>{' '}
+                            {config.pluralName}
+                            {entities.last_page > 1 && (
+                                <span className="ml-2 text-slate-400">
+                                    · página {entities.current_page} de {entities.last_page}
+                                </span>
+                            )}
+                        </p>
+                        <GenericPagination links={entities.links} isLoading={isLoading} />
+                    </footer>
+                )}
             </div>
         </>
     );

@@ -50,10 +50,10 @@ export default function ComboExpandedRows({
     const obligatorios = itemsAMostrar.filter((i) => i.es_obligatorio);
     // Mismas columnas que la fila padre: así cada dato cae bajo su encabezado
     const esCompra = tipo === 'compra';
-    const columnasPeso = !esCompra && mostrarPesoEnvio ? 2 : 0;
+    const columnasPeso = !esCompra && mostrarPesoEnvio ? 1 : 0;
     const columnasDatos = !esCompra && !resumirDatosProducto ? 3 : 0;
     const totalColumnas = (esCompra ? 8 : 7) + columnasPeso + columnasDatos;
-    const celda = 'px-3 py-1.5 align-middle';
+    const celda = 'px-2 py-1.5 align-middle';
 
     const alternarItem = (itemIndex: number, incluido: boolean) => {
         const nuevosItems = itemsAMostrar.map((it, i) => (i === itemIndex ? { ...it, _isChecked: incluido } : it));
@@ -65,7 +65,7 @@ export default function ComboExpandedRows({
         <Fragment key={`combo-${index}`}>
             {/* Resumen del combo */}
             <tr className={fondoFila(index)}>
-                <td colSpan={totalColumnas} className="border-l-2 border-slate-300 py-1.5 pr-3 pl-8 dark:border-slate-600">
+                <td colSpan={totalColumnas} className="border-l-2 border-blue-300 py-1.5 pr-3 pl-8 dark:border-blue-800">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
                         <span className="inline-flex items-center gap-1 font-medium text-slate-900 dark:text-slate-100">
                             <Boxes className="h-3.5 w-3.5 text-slate-400" />
@@ -103,7 +103,7 @@ export default function ComboExpandedRows({
                         className={`text-sm ${fondoFila(index)} ${incluido ? '' : 'text-slate-400 dark:text-slate-500'}`}
                     >
                         {/* Producto */}
-                        <td className={`${celda} border-l-2 border-slate-300 pl-8 dark:border-slate-600`}>
+                        <td className={`${celda} border-l-2 border-blue-300 pl-8 dark:border-blue-800`}>
                             <div className="flex items-center gap-2">
                                 {item.es_obligatorio === false ? (
                                     <input
@@ -111,7 +111,7 @@ export default function ComboExpandedRows({
                                         checked={incluido}
                                         disabled={readOnly}
                                         onChange={(e) => alternarItem(itemIndex, e.target.checked)}
-                                        className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-slate-300 accent-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:accent-slate-100"
+                                        className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-slate-300 accent-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:accent-slate-100"
                                         title={readOnly ? (incluido ? 'Incluido' : 'No incluido') : incluido ? 'Quitar del combo' : 'Incluir en el combo'}
                                     />
                                 ) : (
@@ -175,12 +175,7 @@ export default function ComboExpandedRows({
                             {incluido ? formatCurrencyWith2Decimals(cantidadTotal * Number(item.precio_unitario || 0)) : '—'}
                         </td>
 
-                        {columnasPeso > 0 && (
-                            <>
-                                <td className={celda} />
-                                <td className={celda} />
-                            </>
-                        )}
+                        {columnasPeso > 0 && <td className={celda} />}
 
                         {columnasDatos > 0 && (
                             <>

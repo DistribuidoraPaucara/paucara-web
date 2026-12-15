@@ -147,6 +147,13 @@ const ProductCard: React.FC<{
           {(puedeEditar || puedeEliminar) && (
             <div className="hidden md:flex flex-col gap-1">
               <a
+                href={`/productos/${p.id}`}
+                className="inline-flex items-center justify-center bg-slate-600 hover:bg-slate-700 text-white rounded p-1.5 text-xs font-medium transition-colors"
+                title="Ver ficha: precios, stock y promociones"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+              </a>
+              <a
                 href={`/codigos-barra?producto_id=${p.id}`}
                 className="inline-flex items-center justify-center bg-green-600 hover:bg-green-700 text-white rounded p-1.5 text-xs font-medium transition-colors"
                 title="Ver códigos de barras"
@@ -189,6 +196,14 @@ const ProductCard: React.FC<{
 
               {isMenuOpen && (
                 <div className="absolute right-0 bottom-full mb-2 w-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-50">
+                  <a
+                    href={`/productos/${p.id}`}
+                    className="flex items-center gap-2 px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900/20 border-b border-gray-100 dark:border-gray-700"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                    Ver ficha
+                  </a>
                   <a
                     href={`/codigos-barra?producto_id=${p.id}`}
                     className="flex items-center gap-2 px-3 py-2 text-xs text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 border-b border-gray-100 dark:border-gray-700"
@@ -265,7 +280,17 @@ export const productosConfig: ModuleConfig<Producto, ProductoFormData> = {
           </div>
         ),
     },
-    { key: 'nombre', label: 'Nombre', type: 'text', sortable: true },
+    {
+      key: 'nombre',
+      label: 'Nombre',
+      type: 'custom',
+      sortable: true,
+      render: (value, entity) => (
+        <a href={`/productos/${entity.id}`} className="font-medium text-foreground hover:text-blue-600 hover:underline" title="Ver ficha: precios, stock y promociones">
+          {String(value ?? entity.nombre)}
+        </a>
+      ),
+    },
     {
       key: 'sku',
       label: 'SKU',

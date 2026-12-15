@@ -359,6 +359,7 @@ class ValidacionPrestamosService
 
                             // Calcular cuánto ya ha sido devuelto
                             $cantidadYaDevuelta = $detallePrestamoEvento->devolucionDetalles()
+                                ->whereHas('devolucionEvento', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))  // sin devoluciones anuladas
                                 ->sum(\Illuminate\Support\Facades\DB::raw('cantidad_devuelta + cantidad_dañada_total'));
 
                             $cantidadRestante = $detallePrestamoEvento->cantidad_prestada - $cantidadYaDevuelta;
@@ -378,6 +379,7 @@ class ValidacionPrestamosService
 
                             // Calcular cuánto ya ha sido devuelto
                             $cantidadYaDevuelta = $detallePrestamoCliente->devolucionDetalles()
+                                ->whereHas('devolucion', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))  // sin devoluciones anuladas
                                 ->sum(\Illuminate\Support\Facades\DB::raw('cantidad_devuelta + cantidad_dañada_total'));
 
                             $cantidadRestante = $detallePrestamoCliente->cantidad_prestada - $cantidadYaDevuelta;

@@ -131,29 +131,30 @@ class CajaController extends Controller
         }
 
         // Obtener historial de aperturas del usuario destino
-        $historicoAperturas = AperturaCaja::where('user_id', $usuarioDestino->id)
+        $aperturasUsuario = AperturaCaja::where('user_id', $usuarioDestino->id)
             ->with(['caja', 'cierre'])
             ->orderBy('id', 'desc')  // ✅ ACTUALIZADO: Ordenar por ID descendente
             ->limit(50)
+            ->get();
+
+        // ✅ 2026-12-12: ventas por apertura en UNA consulta, a partir de los movimientos de esa
+        // apertura (cada venta queda ligada a su apertura_caja_id). Antes eran 2 consultas por fila
+        // y comparaban ventas.fecha (DATE, sin hora) contra la hora de apertura, lo que contaba mal.
+        $ventasPorApertura = DB::table('movimientos_caja as m')
+            ->join('ventas as v', 'v.id', '=', 'm.venta_id')
+            ->join('estados_documento as e', 'e.id', '=', 'v.estado_documento_id')
+            ->whereIn('m.apertura_caja_id', $aperturasUsuario->pluck('id'))
+            ->groupBy('m.apertura_caja_id')
+            ->selectRaw("m.apertura_caja_id,
+                COUNT(DISTINCT v.id) FILTER (WHERE e.codigo IN ('APROBADO', 'APROBADA')) AS aprobadas,
+                COUNT(DISTINCT v.id) FILTER (WHERE e.codigo IN ('ANULADO', 'ANULADA')) AS anuladas")
             ->get()
-            ->map(function ($apertura) {
-                // ✅ NUEVO: Calcular cantidad de ventas aprobadas y anuladas
-                $fechaApertura = $apertura->fecha;
-                $fechaCierre = $apertura->cierre?->created_at ?? now();
+            ->keyBy('apertura_caja_id');
 
-                $ventasAprobadas = DB::table('ventas')
-                    ->join('estados_documento', 'ventas.estado_documento_id', '=', 'estados_documento.id')
-                    ->whereBetween('ventas.fecha', [$fechaApertura, $fechaCierre])
-                    ->where('ventas.caja_id', $apertura->caja_id)
-                    ->whereIn('estados_documento.codigo', ['APROBADO', 'APROBADA'])
-                    ->count();
-
-                $ventasAnuladas = DB::table('ventas')
-                    ->join('estados_documento', 'ventas.estado_documento_id', '=', 'estados_documento.id')
-                    ->whereBetween('ventas.fecha', [$fechaApertura, $fechaCierre])
-                    ->where('ventas.caja_id', $apertura->caja_id)
-                    ->where('estados_documento.codigo', 'ANULADO')
-                    ->count();
+        $historicoAperturas = $aperturasUsuario
+            ->map(function ($apertura) use ($ventasPorApertura) {
+                $ventasAprobadas = (int) ($ventasPorApertura[$apertura->id]->aprobadas ?? 0);
+                $ventasAnuladas = (int) ($ventasPorApertura[$apertura->id]->anuladas ?? 0);
 
                 return [
                     'id'                     => $apertura->id,
@@ -164,6 +165,8 @@ class CajaController extends Controller
                     'observaciones_apertura' => $apertura->observaciones,
                     'fecha_cierre'           => $apertura->cierre?->created_at,
                     'monto_esperado'         => $apertura->cierre?->monto_esperado,
+                    'monto_transferencias'   => $apertura->cierre?->monto_transferencias, // Transf./QR (banco)
+                    'monto_total_esperado'   => $apertura->cierre?->monto_total_esperado, // efectivo + transf./QR
                     'monto_real'             => $apertura->cierre?->monto_real,
                     'diferencia'             => $apertura->cierre?->diferencia,
                     'observaciones_cierre'   => $apertura->cierre?->observaciones,
@@ -356,7 +359,12 @@ class CajaController extends Controller
                 'totalSalidas'          => $totalEgresosFinal,     // ✅ REFACTORIZADO: Usa total dinámico
                 'totalIngresos'         => $totalIngresosFinal,    // ✅ REFACTORIZADO: Usa total dinámico (incluye DEVOLUCION-INGRESO)
                 'totalEgresos'          => $totalEgresosFinal,     // ✅ REFACTORIZADO: Usa total dinámico
-                'efectivoEsperado'      => $efectivoEsperadoFinal, // ✅ REFACTORIZADO: Usa total dinámico
+                // ✅ ACTUALIZADO (2026-12-09): efectivo esperado = SOLO efectivo (lo que se cuenta).
+                // Transferencias/QR van aparte en 'noEfectivo' (se verifican en el banco).
+                'efectivoEsperado'      => (float) ($datosCalculados['efectivoEsperado']['total'] ?? $efectivoEsperadoFinal),
+                'totalGeneral'          => $efectivoEsperadoFinal, // Apertura + ingresos - egresos de todos los medios
+                'efectivoSeparado'      => $datosCalculados['efectivoEsperado']['efectivo'] ?? null,
+                'noEfectivo'            => $datosCalculados['efectivoEsperado']['no_efectivo'] ?? null,
                 'ventasPorTipoPago'     => $detallesPagoDesglosado, // ✅ ACTUALIZADO: Ahora usa detalles_pago_venta (datos REALES)
                 'pagosCreditoPorTipoPago' => $sumatoriaPagosCreditoPorTipo,  // Desglose de pagos de crédito por tipo de pago
                 'totalPagosCreditoPorTipos' => (float) $totalPagosCreditoPorTipos,  // ✅ NUEVO: Sumatoria total de pagos por tipos
@@ -630,6 +638,7 @@ class CajaController extends Controller
             $cierreCajaService = new CierreCajaService();
             $datosCalculados = $cierreCajaService->calcularDatos($apertura);
             $montoEsperado = $datosCalculados['efectivoEsperado']['total'] ?? 0;
+            $montoTransferencias = round((float) ($datosCalculados['efectivoEsperado']['no_efectivo']['neto'] ?? 0), 2); // Transf./QR (banco)
 
             Log::info('💰 [cerrarCaja] Monto esperado calculado', [
                 'apertura_id' => $apertura->id,
@@ -655,6 +664,8 @@ class CajaController extends Controller
                 'apertura_caja_id' => $apertura->id,
                 'fecha'            => $fechaCierre,
                 'monto_esperado'   => $montoEsperado,
+                'monto_transferencias' => $montoTransferencias,
+                'monto_total_esperado' => round((float) $montoEsperado + $montoTransferencias, 2),
                 'monto_real'       => $request->monto_real,
                 'diferencia'       => $diferencia,
                 'observaciones'    => $request->observaciones,
@@ -855,6 +866,25 @@ class CajaController extends Controller
     }
 
     /**
+     * Resumen REFERENCIAL de las ventas aprobadas de una apertura de caja que salieron en una entrega,
+     * con lo que el chofer registró en la confirmación de entrega (efectivo / transferencia).
+     * Solo lectura: no crea movimientos ni afecta el efectivo esperado de la caja.
+     * GET /cajas/ventas-en-entregas?apertura_id=ID
+     */
+    public function ventasEnEntregas(Request $request)
+    {
+        $request->validate(['apertura_id' => 'required|integer']);
+        $apertura = AperturaCaja::with('caja:id,nombre')->findOrFail($request->integer('apertura_id'));
+        $usuario = Auth::user();
+
+        if ($apertura->user_id !== $usuario->id && ! $usuario->can('cajas.ver-otros')) {
+            abort(403, 'No puedes ver la caja de otro usuario.');
+        }
+
+        return response()->json(app(\App\Services\VentasEntregasCajaService::class)->resumen($apertura));
+    }
+
+    /**
      * Obtener movimientos de caja del día
      * ✅ MODIFICADO: Soporta obtener movimientos del usuario o de otro usuario (si es admin)
      */
@@ -982,215 +1012,94 @@ class CajaController extends Controller
      */
     public function dashboard(Request $request)
     {
-        // ✅ NUEVO (2026-07-22): Filtro por estado de caja
-        $filtroEstado = $request->query('estado', 'abierta'); // Por defecto: abierta
+        $inicioHoy = today();
 
-        // Obtener aperturas según filtro
-        if ($filtroEstado === 'cerrada') {
-            // Aperturas CON cierre (cajas cerradas)
-            $aperturasColleccion = AperturaCaja::with(['cierre.estadoCierre', 'caja.usuario'])
-                ->whereHas('cierre') // Solo aperturas CON cierre (cerradas)
-                ->orderBy('fecha', 'desc')
-                ->get()
-                ->groupBy('caja_id')
-                ->map(fn($grupo) => $grupo->first()); // Tomar la más reciente por caja
-        } else {
-            // Aperturas SIN cierre (cajas abiertas) - DEFAULT
-            $aperturasColleccion = AperturaCaja::with(['cierre.estadoCierre', 'caja.usuario'])
-                ->whereDoesntHave('cierre') // Solo aperturas SIN cierre (abiertas)
-                ->orderBy('fecha', 'desc')
-                ->get()
-                ->groupBy('caja_id')
-                ->map(fn($grupo) => $grupo->first()); // Tomar la más reciente por caja
-        }
-
-        // ✅ NUEVO (2026-08-07): Obtener TODAS las cajas, no solo las que tienen aperturas
-        // Esto permite que el admin vea cajas sin aperturas también
-        $cajas = Caja::with(['usuario'])
-            ->get();
-
-        // Obtener IDs de cajas según filtro (para compatibilidad con cajas_abiertas)
-        $cajaIds = $aperturasColleccion->pluck('caja_id')->toArray();
-
-        // ✅ NUEVO (2026-08-07): Obtener aperturas para la tabla del Dashboard
-        // Considerar:
-        // 1. Cajas ABIERTAS hace días (sin cierre, cualquier fecha anterior)
-        // 2. Cajas CERRADAS hoy (con cierre, fecha = hoy)
-        $aperturasAbriertasAntiguos = AperturaCaja::with(['cierre.estadoCierre', 'caja.usuario'])
-            ->whereDoesntHave('cierre')  // SIN cierre = abierta
+        // Turnos a mostrar: los abiertos (de cualquier día) y los cerrados HOY (por fecha de cierre,
+        // aunque se hayan abierto días antes)
+        $aperturas = AperturaCaja::with(['cierre.estadoCierre', 'caja.usuario'])
+            ->where(function ($q) use ($inicioHoy) {
+                $q->whereDoesntHave('cierre')
+                  ->orWhereHas('cierre', fn ($c) => $c->where('created_at', '>=', $inicioHoy));
+            })
             ->orderBy('fecha', 'desc')
             ->get();
 
-        $aperturasCerradasHoy = AperturaCaja::with(['cierre.estadoCierre', 'caja.usuario'])
-            ->whereHas('cierre')  // CON cierre = cerrada
-            ->whereDate('fecha', today())  // Cerrada HOY
-            ->orderBy('fecha', 'desc')
-            ->get();
+        // Un solo cálculo por apertura (antes se repetía 2-3 veces)
+        $turnos = $aperturas->map(function ($apertura) {
+            $datos = $this->cierreCajaService->calcularDatos($apertura);
+            $esperado = $datos['efectivoEsperado'] ?? [];
+            $efectivo = $esperado['efectivo'] ?? [];
+            $cierre = $apertura->cierre;
 
-        // ✅ Fusionar ambas colecciones para la tabla
-        $aperturasParaTabla = $aperturasAbriertasAntiguos->concat($aperturasCerradasHoy);
+            return [
+                'id'                => $apertura->id,
+                'caja_id'           => $apertura->caja_id,
+                'caja_nombre'       => $apertura->caja?->nombre ?? 'Caja ' . $apertura->caja_id,
+                'user_id'           => $apertura->user_id,
+                'usuario'           => $apertura->caja?->usuario?->name ?? 'N/A',
+                'fecha'             => $apertura->fecha?->toIso8601String(),
+                'monto_apertura'    => (float) $apertura->monto_apertura,
+                // Solo efectivo (regla desde 2026-12-09); lo que va al banco, aparte
+                'entradas_efectivo' => (float) ($efectivo['ingresos'] ?? 0),
+                'salidas_efectivo'  => (float) ($efectivo['egresos'] ?? 0),
+                'efectivo_esperado' => (float) ($esperado['total'] ?? 0),
+                'banco_neto'        => (float) ($esperado['no_efectivo']['neto'] ?? 0),
+                'total_ventas'      => (float) ($datos['totalVentas'] ?? 0),
+                'cierre'            => $cierre ? [
+                    'id'             => $cierre->id,
+                    'fecha'          => ($cierre->created_at ?? $cierre->fecha)?->toIso8601String(),
+                    'monto_esperado' => (float) $cierre->monto_esperado,
+                    'monto_real'     => (float) $cierre->monto_real,
+                    'diferencia'     => (float) $cierre->diferencia,
+                    'estado'         => $cierre->estadoCierre?->codigo,
+                ] : null,
+            ];
+        })->values();
 
-        // ✅ Para mantener compatibilidad con filtros existentes, también fusionar con colección original
-        $aperturasDiarias = AperturaCaja::with(['cierre.estadoCierre'])
-            ->whereDate('fecha', today())
-            ->get();
+        $abiertos = $turnos->whereNull('cierre');
+        $cerradosHoy = $turnos->whereNotNull('cierre');
 
-        // ✅ Fusionar aperturas (mantener compatibilidad)
-        $aperturasColleccion = $aperturasColleccion->union($aperturasDiarias)->unique('id');
-
-        // ✅ NUEVO (2026-07-22): Métricas solo de cajas abiertas
-        $cajas_abiertas = $cajas->count(); // Ya solo tiene cajas abiertas
-
-        // ✅ NUEVO: Obtener información de cierres pendientes por usuario
-        $cierresPendientesPorUsuario = CierreCaja::where('estado_cierre_id', \App\Models\EstadoCierre::obtenerIdPendiente())
+        // Todas las cajas con su situación actual
+        $pendientesPorUsuario = CierreCaja::where('estado_cierre_id', \App\Models\EstadoCierre::obtenerIdPendiente())
             ->groupBy('user_id')
             ->selectRaw('user_id, COUNT(*) as cantidad')
-            ->get()
-            ->keyBy('user_id');
+            ->pluck('cantidad', 'user_id');
+        $ultimoCierrePorCaja = CierreCaja::groupBy('caja_id')->selectRaw('caja_id, MAX(created_at) as ultimo')->pluck('ultimo', 'caja_id');
 
-        // ✅ NUEVO: Enriquecer cajas con información de cierres pendientes
-        $cajasEnriquecidas = $cajas->map(function ($caja) use ($cierresPendientesPorUsuario) {
-            $cierresPendientes = $cierresPendientesPorUsuario->get($caja->user_id);
+        $cajas = Caja::with('usuario:id,name')->orderBy('nombre')->get()->map(function ($caja) use ($abiertos, $cerradosHoy, $pendientesPorUsuario, $ultimoCierrePorCaja) {
+            $abierta = $abiertos->firstWhere('caja_id', $caja->id);
+            $cerradaHoy = $cerradosHoy->firstWhere('caja_id', $caja->id);
             return [
                 'id'                 => $caja->id,
                 'user_id'            => $caja->user_id,
                 'nombre'             => $caja->nombre,
-                'ubicacion'          => $caja->ubicacion ?? '',
-                'usuario'            => $caja->usuario,
-                'cierres_pendientes' => $cierresPendientes ? $cierresPendientes->cantidad : 0,
+                'usuario'            => $caja->usuario?->name ?? 'Sin usuario',
+                'estado'             => $abierta ? 'abierta' : ($cerradaHoy ? 'cerrada_hoy' : 'sin_actividad'),
+                'abierta_desde'      => $abierta['fecha'] ?? null,
+                'efectivo_esperado'  => $abierta['efectivo_esperado'] ?? null,
+                'ultimo_cierre'      => isset($ultimoCierrePorCaja[$caja->id]) ? \Carbon\Carbon::parse($ultimoCierrePorCaja[$caja->id])->toIso8601String() : null,
+                'cierres_pendientes' => (int) ($pendientesPorUsuario[$caja->user_id] ?? 0),
             ];
-        });
-
-        // ✅ NUEVO (2026-08-07): Transformar aperturas para tabla (cajas abiertas antiguos + cerradas hoy)
-        $aperturas_hoy = $aperturasParaTabla->map(function ($apertura) {
-            // Usar el mismo servicio para calcular ingresos/egresos
-            $datosCalculados = $this->cierreCajaService->calcularDatos($apertura);
-
-            $ingresosApertura = (float) ($datosCalculados['totalIngresos'] ?? 0);
-            $egresosApertura = (float) ($datosCalculados['totalEgresos'] ?? 0);
-            $efectivoEsperadoApertura = $apertura->monto_apertura + $ingresosApertura - $egresosApertura;
-
-            return [
-                'id'                    => $apertura->id,
-                'caja_id'               => $apertura->caja_id,
-                'user_id'               => $apertura->user_id,
-                'monto_apertura'        => $apertura->monto_apertura,
-                'ingresos'              => $ingresosApertura,
-                'egresos'               => $egresosApertura,
-                'efectivo_esperado'     => $efectivoEsperadoApertura,
-                'fecha'                 => $apertura->fecha,
-                'created_at'            => $apertura->created_at,
-                'cierre'                => $apertura->cierre ? [
-                    'id'           => $apertura->cierre->id,
-                    'monto_real'   => $apertura->cierre->monto_real,
-                    'diferencia'   => $apertura->cierre->diferencia,
-                    'fecha_cierre' => $apertura->cierre->fecha,
-                    'estado'       => $apertura->cierre->estadoCierre?->nombre,
-                    'created_at'   => $apertura->cierre->created_at,
-                ] : null,
-            ];
-        });
-
-        // ✅ NUEVO (2026-08-07): Usar CierreCajaService para calcular ingresos/egresos (IGUAL que endpoint cajas/user/{userId})
-        // ✅ CORREGIDO (2026-08-08): Evitar doble-conteo de trasferencias entre turnos
-        $aperturasAbiertas = $aperturasColleccion->filter(fn($a) => !$a->cierre);
-
-        $totalIngresos = (float) 0;
-        $totalEgresos = (float) 0;
-        $montosApertura = (float) 0;
-
-        // ✅ NUEVO: Obtener PRIMERA apertura abierta para evitar doble-conteo
-        $primeraAperturaAbierta = $aperturasAbiertas
-            ->sortBy('fecha')
-            ->first();
-
-        foreach ($aperturasAbiertas as $apertura) {
-            // Usar el mismo servicio que en index() para consistencia
-            $datosCalculados = $this->cierreCajaService->calcularDatos($apertura);
-
-            $ingresosApertura = (float) ($datosCalculados['totalIngresos'] ?? 0);
-            $egresosApertura = (float) ($datosCalculados['totalEgresos'] ?? 0);
-
-            // ✅ CORREGIDO: Solo contar monto_apertura de la PRIMERA apertura
-            if ($apertura->id === $primeraAperturaAbierta?->id) {
-                $montosApertura += (float) $apertura->monto_apertura;
-            }
-
-            // Sumar ingresos y egresos de TODAS las aperturas
-            $totalIngresos += $ingresosApertura;
-            $totalEgresos += $egresosApertura;
-        }
-
-        $efectivoEsperado = $montosApertura + $totalIngresos - $totalEgresos;
-
-        // ✅ NUEVO (2026-08-07): Calcular RESUMEN DIARIO consolidado
-        // ✅ CORREGIDO (2026-08-08): Evitar doble-conteo de trasferencias entre turnos
-        // CONSIDERA:
-        // - Cajas ABIERTAS (sin cierre) hace días + hoy
-        // - Cajas CERRADAS hoy (con cierre, fecha = hoy)
-        // IMPORTANTE: Solo contar monto_apertura de la PRIMERA apertura del día
-        // Las aperturas posteriores usan dinero del turno anterior (ya contado como ingreso)
-        $resumenDiarioTotal = [
-            'total_montos_apertura' => (float) 0,
-            'total_ingresos'        => (float) 0,
-            'total_egresos'         => (float) 0,
-            'efectivo_esperado'     => (float) 0,
-            'turnos_count'          => 0,
-            'turnos_abiertos'       => 0,
-            'turnos_cerrados'       => 0,
-        ];
-
-        // ✅ NUEVO: Obtener PRIMERA apertura del día para evitar doble-conteo
-        $primeraAperturaDelDia = $aperturasParaTabla
-            ->sortBy('fecha')
-            ->first();
-        $primerMontoDia = $primeraAperturaDelDia ? (float) $primeraAperturaDelDia->monto_apertura : 0;
-
-        foreach ($aperturasParaTabla as $apertura) {
-            $datosCalculados = $this->cierreCajaService->calcularDatos($apertura);
-            $ingresosApertura = (float) ($datosCalculados['totalIngresos'] ?? 0);
-            $egresosApertura = (float) ($datosCalculados['totalEgresos'] ?? 0);
-
-            // ✅ CORREGIDO: Solo contar monto_apertura de la PRIMERA apertura
-            // Las aperturas posteriores no se cuentan porque su monto viene del turno anterior
-            if ($apertura->id === $primeraAperturaDelDia?->id) {
-                $resumenDiarioTotal['total_montos_apertura'] += $primerMontoDia;
-            }
-
-            // Sumar ingresos y egresos de TODOS los turnos
-            $resumenDiarioTotal['total_ingresos'] += $ingresosApertura;
-            $resumenDiarioTotal['total_egresos'] += $egresosApertura;
-            $resumenDiarioTotal['turnos_count']++;
-
-            if ($apertura->cierre) {
-                $resumenDiarioTotal['turnos_cerrados']++;
-            } else {
-                $resumenDiarioTotal['turnos_abiertos']++;
-            }
-        }
-
-        $resumenDiarioTotal['efectivo_esperado'] =
-            $resumenDiarioTotal['total_montos_apertura'] +
-            $resumenDiarioTotal['total_ingresos'] -
-            $resumenDiarioTotal['total_egresos'];
+        })->values();
 
         $metricas = [
-            'total_cajas'            => $cajas->count(),
-            'cajas_abiertas'         => $cajas_abiertas,
-            'total_ingresos'         => $totalIngresos,
-            'total_egresos'          => $totalEgresos,
-            'efectivo_esperado'      => $efectivoEsperado,
-            'montos_apertura'        => $montosApertura,
-            'diferencias_detectadas' => CierreCaja::whereDate('fecha', today())
-                ->where('diferencia', '!=', 0)
-                ->count(),
+            'total_cajas'           => $cajas->count(),
+            'cajas_abiertas'        => $abiertos->count(),
+            'abiertas_dias_previos' => $abiertos->filter(fn ($t) => \Carbon\Carbon::parse($t['fecha'])->lt(today()))->count(),
+            'efectivo_en_cajas'     => (float) $abiertos->sum('efectivo_esperado'),
+            'banco_en_cajas'        => (float) $abiertos->sum('banco_neto'),
+            'ventas_en_cajas'       => (float) $abiertos->sum('total_ventas'),
+            'cierres_hoy'           => $cerradosHoy->count(),
+            'contado_hoy'           => (float) $cerradosHoy->sum(fn ($t) => $t['cierre']['monto_real']),
+            'faltante_hoy'          => (float) $cerradosHoy->sum(fn ($t) => min(0, $t['cierre']['diferencia'])),
+            'sobrante_hoy'          => (float) $cerradosHoy->sum(fn ($t) => max(0, $t['cierre']['diferencia'])),
+            'cierres_pendientes'    => (int) $pendientesPorUsuario->sum(),
         ];
 
         return Inertia::render('Cajas/Dashboard', [
-            'cajas'                 => $cajasEnriquecidas->values(),
-            'aperturas_hoy'         => $aperturas_hoy->values(), // ✅ Convertir Collection a array
-            'metricas'              => $metricas,
-            'resumen_diario_total'  => $resumenDiarioTotal, // ✅ NUEVO (2026-08-07): Consolidado de todos los turnos
+            'cajas'    => $cajas,
+            'turnos'   => $turnos,
+            'metricas' => $metricas,
         ]);
     }
 
@@ -1513,6 +1422,7 @@ class CajaController extends Controller
                         $cierreCajaService = new CierreCajaService();
                         $datosCalculados = $cierreCajaService->calcularDatos($apertura);
                         $montoEsperado = $datosCalculados['efectivoEsperado']['total'] ?? 0;
+            $montoTransferencias = round((float) ($datosCalculados['efectivoEsperado']['no_efectivo']['neto'] ?? 0), 2); // Transf./QR (banco)
 
                         // El monto real será igual al esperado (sin diferencias)
                         $montoReal  = $montoEsperado;
@@ -1528,6 +1438,8 @@ class CajaController extends Controller
                             'apertura_caja_id' => $apertura->id,
                             'fecha'            => now(),
                             'monto_esperado'   => $montoEsperado,
+                'monto_transferencias' => $montoTransferencias,
+                'monto_total_esperado' => round((float) $montoEsperado + $montoTransferencias, 2),
                             'monto_real'       => $montoReal,
                             'diferencia'       => $diferencia,
                             'observaciones'    => 'Cierre automático diario general',
@@ -1693,6 +1605,7 @@ class CajaController extends Controller
                         $cierreCajaService = new CierreCajaService();
                         $datosCalculados = $cierreCajaService->calcularDatos($apertura);
                         $montoEsperado = $datosCalculados['efectivoEsperado']['total'] ?? 0;
+            $montoTransferencias = round((float) ($datosCalculados['efectivoEsperado']['no_efectivo']['neto'] ?? 0), 2); // Transf./QR (banco)
 
                         // El monto real será igual al esperado (sin diferencias)
                         $montoReal  = $montoEsperado;
@@ -1708,6 +1621,8 @@ class CajaController extends Controller
                             'apertura_caja_id' => $apertura->id,
                             'fecha'            => now(),
                             'monto_esperado'   => $montoEsperado,
+                'monto_transferencias' => $montoTransferencias,
+                'monto_total_esperado' => round((float) $montoEsperado + $montoTransferencias, 2),
                             'monto_real'       => $montoReal,
                             'diferencia'       => $diferencia,
                             'observaciones'    => 'Cierre automático diario general',
@@ -2111,9 +2026,42 @@ class CajaController extends Controller
         $cierreCajaService = new CierreCajaService();
         $datos             = $cierreCajaService->calcularDatos($aperturaCaja);
 
+        // Resumen referencial de las ventas de esta caja que salieron en entregas
+        try {
+            $datos['ventasEntregas'] = app(\App\Services\VentasEntregasCajaService::class)->resumen($aperturaCaja);
+        } catch (\Throwable $e) {
+            Log::warning('No se pudo calcular el resumen de entregas para la impresión del cierre', ['apertura_id' => $aperturaCaja->id, 'error' => $e->getMessage()]);
+            $datos['ventasEntregas'] = null;
+        }
+
         // Usar ImpresionService para generar el PDF
         $impresionService = app(\App\Services\ImpresionService::class);
         $pdf              = $impresionService->generarPDF('cierre_caja', $datos, $formato, ['fuente' => $fuente]);
+
+        // Ticket 80mm: el alto del papel se ajusta al contenido (rollo continuo, sin hojas en blanco)
+        if ($formato === 'TICKET_80') {
+            try {
+                $medicion = $impresionService->generarPDF('cierre_caja', $datos, $formato, ['fuente' => $fuente]);
+                $medicion->setPaper([0, 0, 227, 6000]);
+                $dompdf = $medicion->getDomPDF();
+                $alto = 0;
+                $dompdf->setCallbacks([[
+                    'event' => 'end_frame',
+                    'f'     => function ($frame) use (&$alto) {
+                        $caja = $frame->get_border_box();
+                        if (is_numeric($caja['y']) && is_numeric($caja['h'])) {
+                            $alto = max($alto, (float) $caja['y'] + (float) $caja['h']);
+                        }
+                    },
+                ]]);
+                $dompdf->render();
+                if ($alto > 0) {
+                    $pdf->setPaper([0, 0, 227, max(500, ceil($alto) + 15)]);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('No se pudo ajustar el alto del ticket de cierre', ['error' => $e->getMessage()]);
+            }
+        }
 
         if ($accion === 'stream') {
             return $pdf->stream();
