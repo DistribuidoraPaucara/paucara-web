@@ -187,7 +187,7 @@ export default function CreateEgreso() {
         >
             <Head title="Nuevo egreso" />
 
-            <form onSubmit={guardar} className="mx-auto w-full max-w-6xl space-y-3 p-3 sm:p-4">
+            <form onSubmit={guardar} className="mx-auto w-full space-y-3 p-3 sm:p-4 lg:w-[min(100%,80vw_+_2rem)]">
                 {/* Cabecera */}
                 <div className={`${CARD} flex flex-wrap items-center gap-3 p-4`}>
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">

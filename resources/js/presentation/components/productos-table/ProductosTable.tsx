@@ -3,6 +3,7 @@ import type { Producto } from '@/domain/entities/ventas';
 import { TOLERANCIA_COSTO, formatearCosto } from '@/lib/precios.utils';
 import { formatCurrencyMinimalDecimals } from '@/lib/utils';
 import { ModalComprasDiferenciaCostoComponent } from '@/presentation/components/precios/modal-compras-diferencia-costo';
+import { Kbd } from '@/presentation/components/ui/kbd';
 import { Loader2, Package } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import FarmaciaMedicamentoModal from './components/FarmaciaMedicamentoModal';
@@ -61,27 +62,67 @@ export default function ProductosTable({
 }: ProductosTableProps) {
     // ── Foco: al agregar un producto desde el buscador, pasa a la cantidad de la fila nueva ──
     const tablaRef = useRef<HTMLDivElement>(null);
-    const enfocarNuevaFila = useRef(false);
-    const clavesPrevias = useRef(new Set(detalles.map(claveLinea)));
+    const filaPorEnfocar = useRef<{ clave: string; indice?: number } | null>(null);
+    const detallesPrevios = useRef(detalles);
     const handleAddProduct = useCallback(
         (producto: Producto) => {
-            enfocarNuevaFila.current = true;
+            const pedido = { clave: String(producto.id) };
+            filaPorEnfocar.current = pedido;
             onAddProduct(producto);
+            // Si la página no lo agregó, no robar el cursor más tarde
+            setTimeout(() => {
+                if (filaPorEnfocar.current === pedido) filaPorEnfocar.current = null;
+            }, 1500);
         },
         [onAddProduct],
     );
-    // La fila nueva se busca por su clave: ventas la agrega al inicio y compras al final
+    // La fila se busca por su clave y por ser la que cambió: cada página agrega en otro lugar,
+    // suma a la que ya existía (ventas) o repite el producto en otra línea (compras)
     useEffect(() => {
-        const claves = detalles.map(claveLinea);
-        const nueva = claves.find((c) => !clavesPrevias.current.has(c));
-        clavesPrevias.current = new Set(claves);
-        if (!nueva || !enfocarNuevaFila.current || readOnly) return;
-        enfocarNuevaFila.current = false;
-        const fila = Array.from(tablaRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-fila-producto]') ?? []).find(
-            (tr) => tr.dataset.filaProducto === nueva,
-        );
+        const previos = detallesPrevios.current;
+        detallesPrevios.current = detalles;
+        const pedido = filaPorEnfocar.current;
+        if (!pedido || readOnly) return;
+        const cambiada = detalles.findIndex((d) => claveLinea(d) === pedido.clave && !previos.includes(d));
+        const indice = pedido.indice ?? (cambiada >= 0 ? cambiada : detalles.findIndex((d) => claveLinea(d) === pedido.clave));
+        if (indice < 0) return;
+        filaPorEnfocar.current = null;
+        const fila = tablaRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-fila-producto]')[indice];
         fila?.querySelector<HTMLInputElement>('[data-campo-fila]:not(:disabled)')?.focus();
     }, [detalles, readOnly]);
+
+    // ── Teclado en la tabla: ↑ ↓ cambian de fila en la misma columna, Ctrl+Supr quita la fila ──
+    // (Enter pasa al siguiente campo: ver avanzarConEnter)
+    const manejarTeclas = (e: React.KeyboardEvent<HTMLTableSectionElement>) => {
+        if (readOnly) return;
+        const campo = e.target as HTMLElement;
+        const fila = campo.closest<HTMLTableRowElement>('tr[data-fila-producto]');
+        if (!fila) return;
+        const filas = Array.from(e.currentTarget.querySelectorAll<HTMLTableRowElement>('tr[data-fila-producto]'));
+        const indice = filas.indexOf(fila);
+
+        if (e.ctrlKey && e.key === 'Delete') {
+            e.preventDefault();
+            if (e.repeat) return;
+            if (filas.length > 1) {
+                // Queda en la fila que ocupa su lugar o, si era la última, en la anterior
+                filaPorEnfocar.current = { clave: '', indice: Math.min(indice, filas.length - 2) };
+            } else {
+                document.querySelector<HTMLInputElement>('[data-buscador-productos]')?.focus();
+            }
+            onRemoveDetail(indice);
+            return;
+        }
+
+        // En las fechas las flechas cambian el día; en las listas, la opción
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !campo.matches('input[data-campo-fila]:not([type="date"])')) return;
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const destino = filas[indice + (e.key === 'ArrowDown' ? 1 : -1)];
+        const mismaColumna = destino?.querySelector<HTMLInputElement>(`[data-campo-fila][aria-label="${campo.getAttribute('aria-label')}"]:not(:disabled)`);
+        mismaColumna?.focus();
+        mismaColumna?.select();
+    };
 
     // ── Miniaturas faltantes ─────────────────────────────────────────────
     // Las líneas que no vienen del buscador (borradores, proformas, ediciones) no traen la imagen:
@@ -329,7 +370,7 @@ export default function ProductosTable({
                                 </th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
+                        <tbody onKeyDown={manejarTeclas} className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
                             {detalles.map((original, index) => {
                                 // Costo y precios guardados desde el modal de cascada se reflejan en la fila
                                 const costoGuardado = costosActualizados[String(original.producto_id)];
@@ -429,6 +470,21 @@ export default function ProductosTable({
                         {readOnly ? 'Este documento no tiene productos.' : 'Busca un producto arriba y presiona Enter para agregarlo.'}
                     </p>
                 </div>
+            )}
+
+            {!readOnly && detalles.length > 0 && (
+                <p className="mt-1.5 hidden flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-slate-500 lg:flex dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1">
+                        <Kbd>Enter</Kbd> siguiente campo
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                        <Kbd>↑</Kbd>
+                        <Kbd>↓</Kbd> cambiar de fila
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                        <Kbd>Ctrl + Supr</Kbd> quitar la fila
+                    </span>
+                </p>
             )}
 
             <ModalComprasDiferenciaCostoComponent

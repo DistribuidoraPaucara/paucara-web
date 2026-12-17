@@ -4,28 +4,27 @@ import AppLayout from '@/layouts/app-layout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/presentation/components/ui/card'
 import { Badge } from '@/presentation/components/ui/badge'
 import { ModuloForm } from '@/presentation/pages/ModulosSidebar/ModuloForm'
+import { actualizarMenu } from '@/presentation/components/menu-compartido'
+import RolBadge from '@/presentation/components/usuarios/RolBadge'
 import toast from 'react-hot-toast'
 import { type BreadcrumbItem } from '@/types'
 import { type ModuloSidebar, type ModuloFormData } from '@/domain/entities/admin-permisos'
 import { modulosService } from '@/infrastructure/services/modulos.service'
-import { Folders, ChevronRight, Users, Lock } from 'lucide-react'
+import { Folders, ChevronRight, Users } from 'lucide-react'
 
-interface UsuarioAcceso {
-    id: number
-    name: string
-    email: string
-    directo: boolean
-    roles: string[]
-    tipoAcceso: string
+interface Acceso {
+    total: number
+    loVenTodos: boolean
+    permisosPadre: string[]
+    roles: { name: string; total: number }[]
+    usuarios: { id: number; name: string; usernick: string | null; roles: string[] }[]
 }
 
 interface PageProps {
     modulo: ModuloSidebar
     modulosPadre: ModuloSidebar[]
     submodulos?: ModuloSidebar[]
-    usuariosConAcceso?: UsuarioAcceso[]
-    totalUsuariosAcceso?: number
-    permisoRequerido?: string
+    acceso: Acceso
     [key: string]: unknown
 }
 
@@ -35,8 +34,12 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: '/permisos',
     },
     {
+        title: 'Módulos del menú',
+        href: '/modulos-sidebar',
+    },
+    {
         title: 'Editar Módulo',
-        href: '/admin/permisos/modulos/edit',
+        href: '#',
     },
 ]
 
@@ -44,9 +47,7 @@ export default function Edit({
     modulo,
     modulosPadre,
     submodulos = [],
-    usuariosConAcceso = [],
-    totalUsuariosAcceso = 0,
-    permisoRequerido = 'admin.config',
+    acceso,
 }: PageProps) {
     const { data, setData, put, processing, errors } = useForm<ModuloFormData>({
         titulo: modulo.titulo,
@@ -69,7 +70,7 @@ export default function Edit({
         put(modulosService.updateUrl(modulo.id), {
             onSuccess: () => {
                 toast.success('Módulo actualizado exitosamente.')
-                router.visit('/modulos-sidebar')
+                actualizarMenu()
             },
             onError: () => {
                 toast.error('Error al actualizar el módulo.')
@@ -90,6 +91,13 @@ export default function Edit({
         router.visit('/modulos-sidebar')
     }
 
+    const padreGuardado = modulosPadre.find((m) => m.id === modulo.padre?.id)
+    const motivoOculto = !modulo.activo
+        ? 'Ahora no se ve en el menú porque está inactivo.'
+        : padreGuardado?.activo === false
+          ? `Ahora no se ve en el menú porque ${padreGuardado.titulo} está inactivo.`
+          : null
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Editar Módulo: ${modulo.titulo}`} />
@@ -107,26 +115,17 @@ export default function Edit({
                 <div className="grid gap-6 lg:grid-cols-3">
                     {/* Formulario principal */}
                     <div className="lg:col-span-2">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Información del Módulo</CardTitle>
-                                <CardDescription>
-                                    Modifique la información del módulo según sea necesario.
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <ModuloForm
-                                    data={data}
-                                    errors={errors}
-                                    processing={processing}
-                                    onSubmit={handleSubmit}
-                                    onChange={handleChange}
-                                    onCancel={handleCancel}
-                                    submitLabel="Actualizar Módulo"
-                                    modulosPadre={modulosPadre}
-                                />
-                            </CardContent>
-                        </Card>
+                        <ModuloForm
+                            data={data}
+                            errors={errors}
+                            processing={processing}
+                            onSubmit={handleSubmit}
+                            onChange={handleChange}
+                            onCancel={handleCancel}
+                            submitLabel="Actualizar Módulo"
+                            modulosPadre={modulosPadre}
+                            tieneSubmodulos={submodulos.length > 0}
+                        />
                     </div>
 
                     {/* Panel lateral con información contextual */}
@@ -173,76 +172,71 @@ export default function Edit({
                             </CardContent>
                         </Card>
 
-                        {/* Usuarios con Acceso */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-sm flex items-center gap-2">
+                        {/* Quién lo ve en el menú, con la configuración guardada */}
+                        <section className="rounded-xl border border-t-2 border-slate-200 border-t-emerald-500 bg-white p-3.5 dark:border-slate-800 dark:border-t-emerald-500 dark:bg-slate-900">
+                            <header className="mb-3 flex items-center gap-2.5">
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
                                     <Users className="h-4 w-4" />
-                                    Acceso a esta ruta
-                                </CardTitle>
-                                <CardDescription>
-                                    Permiso requerido: <code className="bg-gray-100 dark:bg-slate-700 px-1 rounded text-xs">{permisoRequerido}</code>
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-3">
-                                {usuariosConAcceso.length > 0 ? (
-                                    <>
-                                        <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
-                                            <p className="text-xs font-semibold text-blue-900 dark:text-blue-300">
-                                                👥 {totalUsuariosAcceso} usuario{totalUsuariosAcceso !== 1 ? 's' : ''} con acceso
-                                            </p>
-                                        </div>
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <h2 className="text-sm leading-tight font-semibold text-slate-900 dark:text-white">Quién lo ve hoy</h2>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">Según lo guardado</p>
+                                </div>
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 tabular-nums dark:bg-emerald-500/10 dark:text-emerald-300">
+                                    {acceso.total} {acceso.total === 1 ? 'usuario' : 'usuarios'}
+                                </span>
+                            </header>
 
-                                        <div className="space-y-2 max-h-96 overflow-y-auto">
-                                            {usuariosConAcceso.map((usuario) => (
-                                                <div
-                                                    key={usuario.id}
-                                                    className="p-3 rounded-lg border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors"
-                                                >
-                                                    <div className="flex items-start gap-2">
-                                                        <div className="flex-1 min-w-0">
-                                                            <div className="flex items-center gap-2">
-                                                                <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                                                                    {usuario.name}
-                                                                </p>
-                                                                {usuario.directo && (
-                                                                    <Badge variant="outline" className="text-xs flex-shrink-0">
-                                                                        <Lock className="h-2.5 w-2.5 mr-1" />
-                                                                        Directo
-                                                                    </Badge>
-                                                                )}
-                                                            </div>
-                                                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                                                                {usuario.email}
-                                                            </p>
-                                                            {usuario.roles.length > 0 && (
-                                                                <div className="flex flex-wrap gap-1 mt-2">
-                                                                    {usuario.roles.map((rol) => (
-                                                                        <Badge
-                                                                            key={rol}
-                                                                            variant="secondary"
-                                                                            className="text-xs"
-                                                                        >
-                                                                            🔗 {rol}
-                                                                        </Badge>
-                                                                    ))}
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </>
-                                ) : (
-                                    <div className="p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800">
-                                        <p className="text-xs text-yellow-900 dark:text-yellow-300">
-                                            ⚠️ No hay usuarios con acceso a esta ruta
-                                        </p>
-                                    </div>
+                            <div className="space-y-3">
+                                {motivoOculto && (
+                                    <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                                        {motivoOculto} Al activarlo lo verían estos usuarios.
+                                    </p>
                                 )}
-                            </CardContent>
-                        </Card>
+                                {acceso.loVenTodos && (
+                                    <p className="text-xs text-slate-600 dark:text-slate-300">No pide permisos: lo ven todos los usuarios.</p>
+                                )}
+                                {modulo.padre && acceso.permisosPadre.length > 0 && (
+                                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                                        También deben poder ver {modulo.padre.titulo} (
+                                        <span className="font-mono break-all">{acceso.permisosPadre.join(', ')}</span>).
+                                    </p>
+                                )}
+                                {acceso.total === 0 ? (
+                                    <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                                        Ningún usuario activo tiene los permisos necesarios.
+                                    </p>
+                                ) : (
+                                    <>
+                                        <ul className="flex flex-wrap gap-1.5">
+                                            {acceso.roles.map((rol) => (
+                                                <li key={rol.name} className="flex items-center gap-1 text-xs text-slate-600 tabular-nums dark:text-slate-300">
+                                                    <RolBadge nombre={rol.name} />
+                                                    {rol.total}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
+                                            {acceso.usuarios.map((usuario) => (
+                                                <li key={usuario.id} className="py-1.5 pr-2">
+                                                    <p className="truncate text-sm text-slate-900 dark:text-white">{usuario.name}</p>
+                                                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                                                        {[usuario.usernick && `@${usuario.usernick}`, usuario.roles.join(', ') || 'Sin roles']
+                                                            .filter(Boolean)
+                                                            .join(' · ')}
+                                                    </p>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        {acceso.total > acceso.usuarios.length && (
+                                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                                                y {acceso.total - acceso.usuarios.length} usuarios más
+                                            </p>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                        </section>
 
                         {/* Submódulos (solo si es módulo principal) */}
                         {!modulo.es_submenu && submodulos.length > 0 && (

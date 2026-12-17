@@ -33,6 +33,7 @@ class FirebaseNotificationService
             if (empty($tokens)) {
                 $tokens = $this->tokensDestino($notificacion);
             }
+            $tokens = $this->tokensPermitidos($tokens);
 
             if (empty($tokens)) {
                 Log::warning('⚠️ No hay dispositivos registrados para recibir notificación', [
@@ -149,6 +150,36 @@ class FirebaseNotificationService
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * En local deja solo los tokens de los usuarios de prueba
+     * (firebase.fcm.solo_usuarios); en los demás entornos no filtra.
+     *
+     * @param  string[]  $tokens
+     * @return string[]
+     */
+    protected function tokensPermitidos(array $tokens): array
+    {
+        $soloUsuarios = config('firebase.fcm.solo_usuarios');
+        if ($soloUsuarios === null) {
+            return $tokens;
+        }
+
+        $permitidos = DispositivoTokenFcm::whereIn('token_fcm', $tokens)
+            ->whereIn('user_id', $soloUsuarios)
+            ->pluck('token_fcm')
+            ->unique()
+            ->values()
+            ->all();
+
+        Log::info('🧪 FCM local: envío limitado a usuarios de prueba', [
+            'usuarios'   => $soloUsuarios,
+            'permitidos' => count($permitidos),
+            'omitidos'   => count($tokens) - count($permitidos),
+        ]);
+
+        return $permitidos;
     }
 
     /**
@@ -319,6 +350,12 @@ class FirebaseNotificationService
     ): array {
         $resultado = ['enviados' => 0, 'fallidos' => 0];
 
+        // En local, solo a los usuarios de prueba
+        $soloUsuarios = config('firebase.fcm.solo_usuarios');
+        if ($soloUsuarios !== null) {
+            $userIds = array_values(array_intersect($userIds, $soloUsuarios));
+        }
+
         if (empty($userIds) || ! config('firebase.fcm.enabled', true)) {
             return $resultado;
         }
@@ -464,6 +501,10 @@ class FirebaseNotificationService
      */
     public function enviarPrueba(string $token, string $titulo = "Prueba", string $descripcion = "Notificación de prueba"): bool
     {
+        if (empty($this->tokensPermitidos([$token]))) {
+            return false;
+        }
+
         try {
             $accessToken = $this->obtenerAccessToken();
 

@@ -305,12 +305,12 @@ export function ClienteDireccionesMap({
     };
 
     return (
-        <div className={`flex gap-4 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-white dark:bg-gray-900 transition-all ${
-            isFullscreen ? 'fixed inset-0 h-screen w-screen z-50' : 'h-[500px]'
+        <div className={`flex flex-col md:flex-row rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900 transition-all ${
+            isFullscreen ? 'fixed inset-0 h-screen w-screen z-50' : 'h-[560px] md:h-[420px]'
         }`}>
             {/* Mapa */}
-            <div className="flex-1 relative">
-                <div className="absolute top-3 left-3 z-10 flex gap-2">
+            <div className="flex-1 min-h-0 min-w-0 relative">
+                <div className="absolute top-3 left-14 z-10 flex gap-2">
                     <button
                         type="button"
                         onClick={() => setTipoMapa('osm')}
@@ -364,8 +364,8 @@ export function ClienteDireccionesMap({
 
             {/* Lista de direcciones - Ocultar en pantalla completa */}
             {!isFullscreen && (
-            <div className="w-80 flex flex-col border-l border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-                <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <div className="h-52 md:h-auto md:w-64 flex flex-col border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+                <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
                     <span className="text-sm font-semibold">Direcciones ({direcciones.length})</span>
                     <button
                         type="button"
@@ -387,16 +387,16 @@ export function ClienteDireccionesMap({
                             Haz clic en el mapa o en el botón (+) para agregar una dirección
                         </div>
                     ) : (
-                        <div className="space-y-2 p-3">
+                        <div className="divide-y divide-slate-200 dark:divide-slate-700">
                             {direcciones.map((d, idx) => (
                                 <div
                                     key={idx}
-                                    className="p-3 bg-white dark:bg-gray-700 rounded border border-gray-200 dark:border-gray-600 hover:shadow-sm transition-shadow"
+                                    className="px-3 py-2 hover:bg-white dark:hover:bg-slate-800 transition-colors"
                                 >
-                                    <div className="flex items-start justify-between mb-2">
+                                    <div className="flex items-center justify-between mb-1">
                                         <div className="flex items-center gap-2">
                                             <div
-                                                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white ${
+                                                className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white ${
                                                     d.es_principal ? 'bg-blue-600' : 'bg-green-600'
                                                 }`}
                                                 title={`ID: ${d.id}`}
@@ -434,7 +434,7 @@ export function ClienteDireccionesMap({
                                             </button>
                                         </div>
                                     </div>
-                                    <div className="text-xs text-gray-600 dark:text-gray-300 space-y-1">
+                                    <div className="text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
                                         {/* <div className="font-medium">{d.direccion || 'Sin descripción'}</div> */}
                                         {d.localidad && <div className="text-blue-600 dark:text-blue-400 font-medium">📍 {d.localidad.nombre}</div>}
                                         {d.observaciones && <div className="text-gray-500 italic">{d.observaciones}</div>}

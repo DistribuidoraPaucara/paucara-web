@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Models\Prestable;
 use App\Models\PrestableStock;
 use App\Models\Proveedor;
@@ -77,9 +78,9 @@ class PrestableController extends Controller
             if ($request->has('q')) {
                 $searchTerm = $request->string('q');
                 $query->where(function ($q) use ($searchTerm) {
-                    $q->where('nombre', 'like', "%{$searchTerm}%")
-                        ->orWhere('codigo', 'like', "%{$searchTerm}%")
-                        ->orWhere('descripcion', 'like', "%{$searchTerm}%");
+                    $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$searchTerm}%"])
+                        ->orWhereRaw(SearchHelper::contiene('codigo'), ["%{$searchTerm}%"])
+                        ->orWhereRaw(SearchHelper::contiene('descripcion'), ["%{$searchTerm}%"]);
                 });
             }
 
@@ -1085,8 +1086,8 @@ class PrestableController extends Controller
             if ($request->filled('buscar')) {
                 $buscar = $request->input('buscar');
                 $query->whereHas('prestable', function ($q) use ($buscar) {
-                    $q->where('nombre', 'ilike', "%{$buscar}%")
-                        ->orWhere('codigo', 'ilike', "%{$buscar}%");
+                    $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$buscar}%"])
+                        ->orWhereRaw(SearchHelper::contiene('codigo'), ["%{$buscar}%"]);
                 });
             }
 
@@ -1208,8 +1209,8 @@ class PrestableController extends Controller
             if ($request->filled('buscar')) {
                 $buscar = $request->input('buscar');
                 $query->whereHas('prestableStock.prestable', function ($q) use ($buscar) {
-                    $q->where('nombre', 'ilike', "%{$buscar}%")
-                        ->orWhere('codigo', 'ilike', "%{$buscar}%");
+                    $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$buscar}%"])
+                        ->orWhereRaw(SearchHelper::contiene('codigo'), ["%{$buscar}%"]);
                 });
             }
 

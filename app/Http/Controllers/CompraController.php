@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Http\Requests\StoreCompraRequest;
 use App\Http\Requests\UpdateCompraRequest;
 use App\Models\Almacen;
@@ -1727,9 +1728,9 @@ class CompraController extends Controller
             $query->where(function ($q) use ($searchTerm) {
                 $q->where('numero', 'ilike', "%{$searchTerm}%")
                     ->orWhere('numero_factura', 'ilike', "%{$searchTerm}%")
-                    ->orWhere('observaciones', 'ilike', "%{$searchTerm}%")
+                    ->orWhereRaw(SearchHelper::contiene('observaciones'), ["%{$searchTerm}%"])
                     ->orWhereHas('proveedor', function ($qq) use ($searchTerm) {
-                        $qq->where('nombre', 'ilike', "%{$searchTerm}%");
+                        $qq->whereRaw(SearchHelper::contiene('nombre'), ["%{$searchTerm}%"]);
                     });
             });
         }
@@ -2316,7 +2317,7 @@ class CompraController extends Controller
                 $q->where('numero', 'ilike', "%{$searchTerm}%")
                     ->orWhere('numero_factura', 'ilike', "%{$searchTerm}%")
                     ->orWhereHas('proveedor', function ($qq) use ($searchTerm) {
-                        $qq->where('nombre', 'ilike', "%{$searchTerm}%");
+                        $qq->whereRaw(SearchHelper::contiene('nombre'), ["%{$searchTerm}%"]);
                     });
             });
         }
@@ -2379,7 +2380,7 @@ class CompraController extends Controller
                     $q->where('numero', 'ilike', "%{$searchTerm}%")
                         ->orWhere('numero_factura', 'ilike', "%{$searchTerm}%")
                         ->orWhereHas('proveedor', function ($qq) use ($searchTerm) {
-                            $qq->where('nombre', 'ilike', "%{$searchTerm}%");
+                            $qq->whereRaw(SearchHelper::contiene('nombre'), ["%{$searchTerm}%"]);
                         });
                 });
             }
@@ -2558,9 +2559,9 @@ class CompraController extends Controller
             ->where(function ($q) use ($query) {
                 $q->where('numero', 'ilike', "%{$query}%")
                   ->orWhereHas('proveedor', function ($qq) use ($query) {
-                      $qq->where('nombre', 'ilike', "%{$query}%")
-                         ->orWhere('razon_social', 'ilike', "%{$query}%")
-                         ->orWhere('nit', 'ilike', "%{$query}%");
+                      $qq->whereRaw(SearchHelper::contiene('nombre'), ["%{$query}%"])
+                         ->orWhereRaw(SearchHelper::contiene('razon_social'), ["%{$query}%"])
+                         ->orWhereRaw(SearchHelper::contiene('nit'), ["%{$query}%"]);
                   });
             })
             ->orderByDesc('id')

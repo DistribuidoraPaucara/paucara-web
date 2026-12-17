@@ -3,6 +3,7 @@ import type { ModuleConfig } from '@/domain/entities/generic';
 import type { Proveedor, ProveedorFormData } from '@/domain/entities/proveedores';
 import FileUploadPreview from '@/presentation/components/generic/FileUploadPreview';
 import MapPicker from '@/presentation/components/maps/MapPicker';
+import { IdCard, Mail, Phone, User } from 'lucide-react';
 import { createElement } from 'react';
 
 export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
@@ -22,23 +23,32 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
             title: 'Información Personal',
             description: 'Datos básicos del proveedor',
             order: 1,
+            icon: 'User',
+            accent: 'blue',
+            columns: 3,
+            gridClassName: 'md:col-span-2 xl:col-span-8',
         },
         {
             id: 'Ubicación',
             title: 'Ubicación',
             description: 'Dirección y ubicación en el mapa',
             order: 2,
+            icon: 'MapPin',
+            accent: 'sky',
+            columns: 1,
+            gridClassName: 'md:col-span-2 xl:col-span-8',
         },
         {
             id: 'Fotos',
             title: 'Fotos',
-            description: 'Imágenes y documentos del proveedor',
+            description: 'JPG, PNG o GIF, hasta 1 MB. Opcionales',
             order: 3,
+            icon: 'Image',
+            accent: 'pink',
+            columns: 2,
+            gridClassName: 'md:col-span-2 xl:col-span-4 xl:col-start-9 xl:row-span-2 xl:row-start-1',
         },
     ],
-
-    // 🆕 Form layout (controla el diseño del formulario)
-    formLayout: 'auto', // Responsive automático
 
     // Table configuration
     tableColumns: [
@@ -95,7 +105,7 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
             validation: { maxLength: 255 },
             colSpan: 1,
             section: 'Información Personal',
-            prefix: '🆔',
+            prefix: createElement(IdCard, { className: 'h-4 w-4 text-blue-500' }),
         },
         {
             key: 'telefono',
@@ -104,7 +114,7 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
             placeholder: '(01) 234-5678',
             colSpan: 1,
             section: 'Información Personal',
-            prefix: '📱',
+            prefix: createElement(Phone, { className: 'h-4 w-4 text-emerald-500' }),
         },
         {
             key: 'email',
@@ -113,7 +123,7 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
             placeholder: 'proveedor@empresa.com',
             colSpan: 1,
             section: 'Información Personal',
-            prefix: '✉️',
+            prefix: createElement(Mail, { className: 'h-4 w-4 text-violet-500' }),
         },
         {
             key: 'contacto',
@@ -122,7 +132,7 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
             placeholder: 'Nombre del contacto principal',
             colSpan: 1,
             section: 'Información Personal',
-            prefix: '👤',
+            prefix: createElement(User, { className: 'h-4 w-4 text-amber-500' }),
         },
         {
             key: 'activo',
@@ -221,7 +231,7 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
         // 📷 SECCIÓN DE FOTOS
         {
             key: 'foto_perfil',
-            label: 'Foto de perfil (opcional)',
+            label: 'Foto de perfil',
             type: 'file',
             colSpan: 3,
             section: 'Fotos',
@@ -233,12 +243,13 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
                     value: value as File | string | null,
                     onChange: onChange as (file: File | null) => void,
                     previewType: 'circle',
+                    helperText: '',
                     disabled,
                 }),
         },
         {
             key: 'ci_anverso',
-            label: 'CI - Anverso (opcional)',
+            label: 'CI - Anverso',
             type: 'file',
             colSpan: 1,
             section: 'Fotos',
@@ -250,12 +261,13 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
                     value: value as File | string | null,
                     onChange: onChange as (file: File | null) => void,
                     previewType: 'rect',
+                    helperText: '',
                     disabled,
                 }),
         },
         {
             key: 'ci_reverso',
-            label: 'CI - Reverso (opcional)',
+            label: 'CI - Reverso',
             type: 'file',
             colSpan: 1,
             section: 'Fotos',
@@ -267,6 +279,7 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
                     value: value as File | string | null,
                     onChange: onChange as (file: File | null) => void,
                     previewType: 'rect',
+                    helperText: '',
                     disabled,
                 }),
         },

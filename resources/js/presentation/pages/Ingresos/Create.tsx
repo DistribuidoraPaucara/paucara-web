@@ -167,7 +167,7 @@ export default function CreateIngreso() {
         >
             <Head title="Nuevo ingreso" />
 
-            <form onSubmit={guardar} className="mx-auto w-full max-w-6xl space-y-3 p-3 sm:p-4">
+            <form onSubmit={guardar} className="mx-auto w-full space-y-3 p-3 sm:p-4 lg:w-[min(100%,80vw_+_2rem)]">
                 {/* Cabecera */}
                 <div className={`${CARD} flex flex-wrap items-center gap-3 p-4`}>
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">

@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatCurrencyWith2Decimals } from '@/lib/utils';
 import BarcodeScannerModal from './BarcodeScannerModal';
+import { Kbd } from '@/presentation/components/ui/kbd';
 import { MiniaturaProducto } from './celdas';
 import type { Producto } from '@/domain/entities/ventas';
 import { useProductSearch } from '../hooks/useProductSearch';
@@ -38,6 +39,7 @@ export default function ProductSearchBar({
         productSearch,
         setProductSearch,
         productosDisponibles,
+        terminoResultados,
         isLoading,
         searchError,
         isFocused,
@@ -62,6 +64,40 @@ export default function ProductSearchBar({
             setShowSuggestions(true);
         }
     }, [productosDisponibles.length]);
+
+    // Resultado resaltado: el del código exacto si lo hay; si no, el primero
+    const [activo, setActivo] = useState(0);
+    useEffect(() => {
+        const exacto = productosDisponibles.findIndex(
+            (p) => !!terminoResultados && [p.codigo, p.codigo_barras].some((c) => String(c ?? '').toLowerCase() === terminoResultados.toLowerCase()),
+        );
+        setActivo(Math.max(exacto, 0));
+    }, [productosDisponibles, terminoResultados]);
+
+    // Mantenerlo a la vista (scroll-mt en cada fila: la cabecera fija tapa las primeras)
+    const filasRef = useRef<HTMLTableSectionElement>(null);
+    useEffect(() => {
+        filasRef.current?.children[activo]?.scrollIntoView({ block: 'nearest' });
+    }, [activo]);
+
+    const alPulsarTecla = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.ctrlKey || e.metaKey) return; // Ctrl+Enter es "guardar"
+        const total = productosDisponibles.length;
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            if (e.repeat) return;
+            const listaAlDia = total > 0 && terminoResultados === productSearch.trim();
+            if (!listaAlDia) buscarProductos(undefined, true);
+            else if (!showSuggestions) setShowSuggestions(true);
+            else handleSelectProducto(productosDisponibles[activo] ?? productosDisponibles[0]);
+        } else if (e.key === 'Escape') {
+            setShowSuggestions(false);
+        } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && total > 0) {
+            e.preventDefault();
+            if (!showSuggestions) setShowSuggestions(true);
+            else setActivo((i) => (i + (e.key === 'ArrowDown' ? 1 : total - 1)) % total);
+        }
+    };
 
     // ✅ Manejadores del modal escáner
     const openScannerModal = () => {
@@ -127,7 +163,7 @@ export default function ProductSearchBar({
     const stockDe = (p: Producto) => Number((p as any).stock ?? (p as any).stock_disponible ?? 0);
     const hayResultados = !isLoading && productosDisponibles.length > 0;
     const mostrarPanel =
-        showSuggestions && (productosDisponibles.length > 0 || !!searchError || (!!productSearch && !isLoading && productosDisponibles.length === 0));
+        showSuggestions && (productosDisponibles.length > 0 || !!searchError || (!isLoading && terminoResultados !== null && terminoResultados === productSearch.trim()));
     const BTN_ICONO =
         'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
     const TH = 'px-3 py-2 text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
@@ -143,30 +179,30 @@ export default function ProductSearchBar({
                             type="text"
                             data-buscador-productos
                             value={productSearch}
-                            onChange={(e) => setProductSearch(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    buscarProductos();
-                                }
-                                if (e.key === 'Escape') setShowSuggestions(false);
+                            onChange={(e) => {
+                                setProductSearch(e.target.value);
+                                setShowSuggestions(true);
                             }}
+                            onKeyDown={alPulsarTecla}
                             onFocus={() => setIsFocused(true)}
                             onBlur={() => setIsFocused(false)}
                             autoComplete="off"
                             disabled={readOnly}
                             aria-label="Buscar productos"
-                            placeholder="Buscar producto por nombre, SKU o código de barras y presionar Enter"
+                            placeholder="Buscar producto por nombre, SKU o código de barras"
                             className={`h-9 w-full rounded-md border bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 ${
                                 isFocused ? 'border-blue-500 dark:border-blue-400' : 'border-slate-200 dark:border-slate-700'
                             }`}
                         />
+                        {!isLoading && !productSearch && !readOnly && (
+                            <Kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2">F2</Kbd>
+                        )}
                         {isLoading && <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />}
                     </div>
                     <button
                         type="button"
                         disabled={readOnly || isLoading}
-                        onClick={() => buscarProductos()}
+                        onClick={() => buscarProductos(undefined, true)}
                         className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
                         title="Buscar producto"
                     >
@@ -209,7 +245,7 @@ export default function ProductSearchBar({
                                     <p className="text-xs text-slate-600 dark:text-slate-300">
                                         <span className="font-semibold text-blue-700 tabular-nums dark:text-blue-300">{productosDisponibles.length}</span>{' '}
                                         {productosDisponibles.length === 1 ? 'producto encontrado' : 'productos encontrados'}
-                                        <span className="ml-2 text-slate-400">· clic en una fila para agregar · Esc para cerrar</span>
+                                        <span className="ml-2 text-slate-400">· <span className="hidden lg:inline">↑ ↓ para moverte, Enter o </span>clic para agregar<span className="hidden lg:inline"> · Esc para cerrar</span></span>
                                     </p>
                                     <button
                                         type="button"
@@ -234,14 +270,19 @@ export default function ProductSearchBar({
                                                 <th className={`${TH} hidden text-left lg:table-cell`}>Categoría</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                            {productosDisponibles.map((producto) => {
+                                        <tbody ref={filasRef} className="divide-y divide-slate-100 dark:divide-slate-800">
+                                            {productosDisponibles.map((producto, indice) => {
                                                 const stock = stockDe(producto);
                                                 return (
                                                     <tr
                                                         key={producto.id}
                                                         onClick={() => handleSelectProducto(producto)}
-                                                        className="cursor-pointer transition-colors hover:bg-blue-50/70 dark:hover:bg-blue-950/30"
+                                                        data-activo={indice === activo}
+                                                        className={`scroll-mt-9 cursor-pointer transition-colors ${
+                                                            indice === activo
+                                                                ? 'bg-blue-100/80 shadow-[inset_3px_0_0] shadow-blue-500 dark:bg-blue-900/40'
+                                                                : 'hover:bg-blue-50/70 dark:hover:bg-blue-950/30'
+                                                        }`}
                                                     >
                                                         <td className="px-3 py-1.5 font-medium text-slate-900 dark:text-slate-100">
                                                             <div className="flex items-center gap-2.5">

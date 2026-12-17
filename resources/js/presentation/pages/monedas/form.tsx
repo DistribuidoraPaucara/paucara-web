@@ -1,6 +1,6 @@
 // Pages: Monedas form page using generic components
 import AppLayout from '@/layouts/app-layout';
-import GenericForm from '@/presentation/components/generic/generic-form';
+import GenericFormContainer from '@/presentation/components/generic/generic-form-container';
 import { monedasConfig } from '@/config/modules/monedas.config';
 import monedasService from '@/infrastructure/services/monedas.service';
 import type { Moneda, MonedaFormData } from '@/domain/entities/monedas';
@@ -9,6 +9,15 @@ interface MonedasFormProps {
   moneda?: Moneda;
   isEdit?: boolean;
 }
+
+const initialMonedaData: MonedaFormData = {
+  nombre: '',
+  codigo: '',
+  simbolo: '',
+  tasa_cambio: null as unknown as number, // Vacío hasta que se escriba
+  es_moneda_base: false,
+  activo: true,
+};
 
 export default function MonedasForm({ moneda, isEdit = false }: MonedasFormProps) {
   const title = isEdit ? 'Editar Moneda' : 'Nueva Moneda';
@@ -21,12 +30,11 @@ export default function MonedasForm({ moneda, isEdit = false }: MonedasFormProps
 
     return (
     <AppLayout breadcrumbs={breadcrumbs}>
-      <GenericForm<Moneda, MonedaFormData>
+      <GenericFormContainer<Moneda, MonedaFormData>
         entity={moneda}
         config={monedasConfig}
         service={monedasService}
-        isEdit={isEdit}
-        title={title}
+        initialData={initialMonedaData}
       />
     </AppLayout>
   );

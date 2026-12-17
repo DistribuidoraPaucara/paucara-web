@@ -5,6 +5,7 @@ use App\DTOs\Venta\CrearProformaDTO;
 use App\Exceptions\DomainException;
 use App\Exceptions\Stock\StockInsuficientException;
 use App\Exceptions\Venta\EstadoInvalidoException;
+use App\Helpers\SearchHelper;
 use App\Http\Requests\StoreProformaRequest;
 use App\Http\Traits\ApiInertiaUnifiedResponse;
 use App\Models\Almacen;
@@ -76,11 +77,11 @@ class ProformaController extends Controller
                     $q->whereRaw('CAST(id AS TEXT) like ?', [$search])
                       ->orWhereRaw('LOWER(numero) like ?', [$search])
                       ->orWhereHas('cliente', function ($c) use ($search) {
-                          $c->whereRaw('LOWER(nombre) like ?', [$search])
-                            ->orWhereRaw('LOWER(razon_social) like ?', [$search])
-                            ->orWhereRaw('LOWER(nit) like ?', [$search])
-                            ->orWhereRaw('LOWER(telefono) like ?', [$search])
-                            ->orWhereRaw('LOWER(codigo_cliente) like ?', [$search]);
+                          $c->whereRaw(SearchHelper::contiene('nombre'), [$search])
+                            ->orWhereRaw(SearchHelper::contiene('razon_social'), [$search])
+                            ->orWhereRaw(SearchHelper::contiene('nit'), [$search])
+                            ->orWhereRaw(SearchHelper::contiene('telefono'), [$search])
+                            ->orWhereRaw(SearchHelper::contiene('codigo_cliente'), [$search]);
                       });
                 });
             }

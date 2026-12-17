@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::indexJson
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:18
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:19
  * @route '/api/almacenes-prestables/index-json'
  */
 export const indexJson = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ indexJson.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::indexJson
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:18
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:19
  * @route '/api/almacenes-prestables/index-json'
  */
 indexJson.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ indexJson.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::indexJson
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:18
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:19
  * @route '/api/almacenes-prestables/index-json'
  */
 indexJson.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ indexJson.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::indexJson
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:18
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:19
  * @route '/api/almacenes-prestables/index-json'
  */
 indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::indexJson
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:18
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:19
  * @route '/api/almacenes-prestables/index-json'
  */
     const indexJsonForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::indexJson
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:18
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:19
  * @route '/api/almacenes-prestables/index-json'
  */
         indexJsonForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::indexJson
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:18
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:19
  * @route '/api/almacenes-prestables/index-json'
  */
         indexJsonForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     indexJson.form = indexJsonForm
 /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::prestables
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:63
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:64
  * @route '/api/almacenes-prestables/{almacen}/prestables'
  */
 export const prestables = (args: { almacen: number | { id: number } } | [almacen: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ prestables.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::prestables
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:63
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:64
  * @route '/api/almacenes-prestables/{almacen}/prestables'
  */
 prestables.url = (args: { almacen: number | { id: number } } | [almacen: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -127,7 +127,7 @@ prestables.url = (args: { almacen: number | { id: number } } | [almacen: number 
 
 /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::prestables
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:63
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:64
  * @route '/api/almacenes-prestables/{almacen}/prestables'
  */
 prestables.get = (args: { almacen: number | { id: number } } | [almacen: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -136,7 +136,7 @@ prestables.get = (args: { almacen: number | { id: number } } | [almacen: number 
 })
 /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::prestables
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:63
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:64
  * @route '/api/almacenes-prestables/{almacen}/prestables'
  */
 prestables.head = (args: { almacen: number | { id: number } } | [almacen: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -146,7 +146,7 @@ prestables.head = (args: { almacen: number | { id: number } } | [almacen: number
 
     /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::prestables
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:63
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:64
  * @route '/api/almacenes-prestables/{almacen}/prestables'
  */
     const prestablesForm = (args: { almacen: number | { id: number } } | [almacen: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -156,7 +156,7 @@ prestables.head = (args: { almacen: number | { id: number } } | [almacen: number
 
             /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::prestables
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:63
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:64
  * @route '/api/almacenes-prestables/{almacen}/prestables'
  */
         prestablesForm.get = (args: { almacen: number | { id: number } } | [almacen: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -165,7 +165,7 @@ prestables.head = (args: { almacen: number | { id: number } } | [almacen: number
         })
             /**
 * @see \App\Http\Controllers\Api\AlmacenPrestableController::prestables
- * @see app/Http/Controllers/Api/AlmacenPrestableController.php:63
+ * @see app/Http/Controllers/Api/AlmacenPrestableController.php:64
  * @route '/api/almacenes-prestables/{almacen}/prestables'
  */
         prestablesForm.head = (args: { almacen: number | { id: number } } | [almacen: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

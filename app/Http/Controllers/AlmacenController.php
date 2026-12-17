@@ -40,6 +40,8 @@ class AlmacenController extends Controller
         return [
             'nombre' => ['required', 'string', 'max:255'],
             'direccion' => ['nullable', 'string', 'max:255'],
+            'ubicacion_fisica' => ['nullable', 'string', 'max:255'],
+            'requiere_transporte_externo' => ['boolean'],
             'responsable' => ['nullable', 'string', 'max:255'],
             'telefono' => ['nullable', 'string', 'max:50'],
             'activo' => ['boolean'],

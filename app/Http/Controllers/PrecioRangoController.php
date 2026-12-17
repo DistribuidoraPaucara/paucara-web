@@ -21,43 +21,59 @@ class PrecioRangoController extends Controller
     }
 
     /**
-     * Mostrar listado de rangos de precios
-     * GET /precio-rango
+     * Listado de productos con sus rangos de precio activos, y los productos que todavía no tienen.
+     * GET /precio-rango  (?producto_id= abre ese producto en la lista)
      */
     public function index(Request $request): Response
     {
-        $empresaId = auth()->user()->empresa_id ?? 1;
-        $productoId = $request->query('producto_id');
+        $empresaId   = auth()->user()->empresa_id ?? 1;
+        $hoy         = now()->toDateString();
+        $rangoActivo = fn ($query) => $query->where('empresa_id', $empresaId)->where('activo', true);
 
-        // Obtener todos los productos activos
-        $productos = Producto::where('activo', true)
+        $conRangos = Producto::whereHas('rangosPrecios', $rangoActivo)
+            ->select('id', 'nombre', 'sku', 'activo')
+            ->with([
+                'rangosPrecios' => fn ($query) => $rangoActivo($query)->orderBy('cantidad_minima')->orderBy('orden'),
+                'rangosPrecios.tipoPrecio:id,nombre,codigo',
+                'precios'       => fn ($query) => $query->where('activo', true)->select('id', 'producto_id', 'tipo_precio_id', 'precio'),
+                'imagenes'      => fn ($query) => $query->orderByDesc('es_principal')->orderBy('orden'),
+            ])
+            ->orderBy('nombre')
+            ->get()
+            ->map(fn (Producto $producto) => [
+                'id'     => $producto->id,
+                'nombre' => $producto->nombre,
+                'sku'    => $producto->sku,
+                'activo' => (bool) $producto->activo,
+                'imagen' => $producto->imagenes->first()?->url,
+                'rangos' => $producto->rangosPrecios->map(function ($rango) use ($producto, $hoy) {
+                    $precio = $producto->precios->firstWhere('tipo_precio_id', $rango->tipo_precio_id);
+                    $inicio = $rango->fecha_vigencia_inicio?->toDateString();
+                    $fin    = $rango->fecha_vigencia_fin?->toDateString();
+
+                    return [
+                        'id'              => $rango->id,
+                        'cantidad_minima' => $rango->cantidad_minima,
+                        'cantidad_maxima' => $rango->cantidad_maxima,
+                        'tipo_precio'     => $rango->tipoPrecio?->only('id', 'nombre', 'codigo'),
+                        'precio_unitario' => $precio ? (float) $precio->precio : null,
+                        'vigencia_inicio' => $inicio,
+                        'vigencia_fin'    => $fin,
+                        'vigente'         => (! $inicio || $inicio <= $hoy) && (! $fin || $fin >= $hoy),
+                    ];
+                })->values(),
+            ]);
+
+        $sinRangos = Producto::where('activo', true)
+            ->whereDoesntHave('rangosPrecios', $rangoActivo)
             ->select('id', 'nombre', 'sku')
             ->orderBy('nombre')
             ->get();
 
-        $rangos = [];
-        $integridad = [
-            'es_valido' => true,
-            'problemas' => [],
-            'cantidad_rangos' => 0,
-        ];
-
-        if ($productoId) {
-            $producto = Producto::findOrFail($productoId);
-
-            // Obtener resumen de rangos
-            $resumenRangos = $this->service->obtenerResumenRangos($producto, $empresaId);
-            $rangos = $resumenRangos;
-
-            // Validar integridad
-            $integridad = $this->service->validarIntegridad($producto, $empresaId);
-        }
-
         return Inertia::render('precio-rango/index', [
-            'productos' => $productos,
-            'productoSeleccionadoId' => $productoId ? (int) $productoId : null,
-            'rangos' => $rangos,
-            'integridad' => $integridad,
+            'conRangos'              => $conRangos,
+            'sinRangos'              => $sinRangos,
+            'productoSeleccionadoId' => $request->integer('producto_id') ?: null,
         ]);
     }
 

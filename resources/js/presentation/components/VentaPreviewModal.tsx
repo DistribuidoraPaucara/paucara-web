@@ -3,7 +3,7 @@ import type { Id } from '@/domain/entities/shared';
 import type { Cliente, Moneda } from '@/domain/entities/ventas';
 import { Dialog, Transition } from '@headlessui/react';
 import { Check, Loader2, ShoppingCart } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useRef } from 'react';
 
 // Confirmación compacta antes de crear/actualizar una venta: resumen corto y dos botones.
 // Mantiene las mismas props que la vista previa anterior.
@@ -61,6 +61,8 @@ export default function VentaPreviewModal({
     processing,
     isEditing,
 }: VentaPreviewModalProps) {
+    // El foco empieza en Confirmar: la venta se guarda con Enter
+    const confirmarRef = useRef<HTMLButtonElement>(null);
     const simbolo = moneda?.simbolo ?? '';
     const unidades = detallesWithProducts.reduce((acc, d) => acc + Number(d.cantidad || 0), 0);
     const total = Number(data.total || 0);
@@ -68,7 +70,7 @@ export default function VentaPreviewModal({
 
     return (
         <Transition appear show={isOpen} as={Fragment}>
-            <Dialog as="div" className="relative z-50" onClose={processing ? () => {} : onClose}>
+            <Dialog as="div" className="relative z-50" onClose={processing ? () => {} : onClose} initialFocus={confirmarRef}>
                 <Transition.Child
                     as={Fragment}
                     enter="ease-out duration-200"
@@ -143,10 +145,13 @@ export default function VentaPreviewModal({
                                     Cancelar
                                 </button>
                                 <button
+                                    ref={confirmarRef}
                                     type="button"
                                     onClick={onConfirm}
+                                    // Mantener apretado Ctrl+Enter no debe confirmar sin querer: hace falta otro Enter
+                                    onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
                                     disabled={processing}
-                                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-50 dark:focus-visible:ring-offset-slate-900 dark:bg-blue-500 dark:hover:bg-blue-400"
                                 >
                                     {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                                     {processing ? 'Guardando…' : isEditing ? 'Actualizar' : 'Confirmar'}

@@ -5,6 +5,7 @@ use App\DTOs\Venta\CrearVentaDTO;
 use App\DTOs\Venta\VentaResponseDTO;
 use App\Exceptions\Stock\StockInsuficientException;
 use App\Exceptions\Venta\EstadoInvalidoException;
+use App\Helpers\SearchHelper;
 use App\Models\EstadoDocumento;
 use App\Models\Venta;
 use App\Services\Stock\StockService;
@@ -640,11 +641,11 @@ class VentaService
                 $like = '%' . mb_strtolower($search) . '%';
                 $subQuery->whereRaw('LOWER(numero) like ?', [$like])
                     ->orWhereHas('cliente', fn($qCli) =>
-                        $qCli->whereRaw('LOWER(nombre) like ?', [$like])
-                            ->orWhereRaw('LOWER(razon_social) like ?', [$like])
-                            ->orWhereRaw('LOWER(nit) like ?', [$like])
-                            ->orWhereRaw('LOWER(telefono) like ?', [$like])
-                            ->orWhereRaw('LOWER(codigo_cliente) like ?', [$like])
+                        $qCli->whereRaw(SearchHelper::contiene('nombre'), [$like])
+                            ->orWhereRaw(SearchHelper::contiene('razon_social'), [$like])
+                            ->orWhereRaw(SearchHelper::contiene('nit'), [$like])
+                            ->orWhereRaw(SearchHelper::contiene('telefono'), [$like])
+                            ->orWhereRaw(SearchHelper::contiene('codigo_cliente'), [$like])
                     );
             }
         });
@@ -712,10 +713,10 @@ class VentaService
                         ? $q->where('cliente_id', (int)$clienteId)
                         // ✅ PRIORIDAD 2: Si no es numérico, buscar por campos textuales (case insensitive)
                         : $q->whereHas('cliente', fn($qCli) =>
-                            $qCli->whereRaw('LOWER(codigo_cliente) like ?', ['%' . strtolower($clienteId) . '%'])
-                                ->orWhereRaw('LOWER(nombre) like ?', ['%' . strtolower($clienteId) . '%'])
-                                ->orWhereRaw('LOWER(nit) like ?', ['%' . strtolower($clienteId) . '%'])
-                                ->orWhereRaw('LOWER(telefono) like ?', ['%' . strtolower($clienteId) . '%'])
+                            $qCli->whereRaw(SearchHelper::contiene('codigo_cliente'), ['%' . strtolower($clienteId) . '%'])
+                                ->orWhereRaw(SearchHelper::contiene('nombre'), ['%' . strtolower($clienteId) . '%'])
+                                ->orWhereRaw(SearchHelper::contiene('nit'), ['%' . strtolower($clienteId) . '%'])
+                                ->orWhereRaw(SearchHelper::contiene('telefono'), ['%' . strtolower($clienteId) . '%'])
                         )
                 )
                 ->when($filtros['busqueda_cliente'] ?? null, fn($q, $busqueda) =>
@@ -724,10 +725,10 @@ class VentaService
                         ? $q->where('cliente_id', (int)$busqueda)
                         // ✅ PRIORIDAD 2: Si no es numérico, buscar por campos textuales (case insensitive)
                         : $q->whereHas('cliente', fn($qCli) =>
-                            $qCli->whereRaw('LOWER(codigo_cliente) like ?', ['%' . strtolower($busqueda) . '%'])
-                                ->orWhereRaw('LOWER(nombre) like ?', ['%' . strtolower($busqueda) . '%'])
-                                ->orWhereRaw('LOWER(nit) like ?', ['%' . strtolower($busqueda) . '%'])
-                                ->orWhereRaw('LOWER(telefono) like ?', ['%' . strtolower($busqueda) . '%'])
+                            $qCli->whereRaw(SearchHelper::contiene('codigo_cliente'), ['%' . strtolower($busqueda) . '%'])
+                                ->orWhereRaw(SearchHelper::contiene('nombre'), ['%' . strtolower($busqueda) . '%'])
+                                ->orWhereRaw(SearchHelper::contiene('nit'), ['%' . strtolower($busqueda) . '%'])
+                                ->orWhereRaw(SearchHelper::contiene('telefono'), ['%' . strtolower($busqueda) . '%'])
                         )
                 )
                 ->when($filtros['usuario_id'] ?? null, fn($q, $usuarioId) =>

@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::index
- * @see app/Http/Controllers/PrestamoVendidoController.php:25
+ * @see app/Http/Controllers/PrestamoVendidoController.php:26
  * @route '/api/prestamos-vendidos'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::index
- * @see app/Http/Controllers/PrestamoVendidoController.php:25
+ * @see app/Http/Controllers/PrestamoVendidoController.php:26
  * @route '/api/prestamos-vendidos'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::index
- * @see app/Http/Controllers/PrestamoVendidoController.php:25
+ * @see app/Http/Controllers/PrestamoVendidoController.php:26
  * @route '/api/prestamos-vendidos'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::index
- * @see app/Http/Controllers/PrestamoVendidoController.php:25
+ * @see app/Http/Controllers/PrestamoVendidoController.php:26
  * @route '/api/prestamos-vendidos'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::index
- * @see app/Http/Controllers/PrestamoVendidoController.php:25
+ * @see app/Http/Controllers/PrestamoVendidoController.php:26
  * @route '/api/prestamos-vendidos'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::index
- * @see app/Http/Controllers/PrestamoVendidoController.php:25
+ * @see app/Http/Controllers/PrestamoVendidoController.php:26
  * @route '/api/prestamos-vendidos'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::index
- * @see app/Http/Controllers/PrestamoVendidoController.php:25
+ * @see app/Http/Controllers/PrestamoVendidoController.php:26
  * @route '/api/prestamos-vendidos'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::store
- * @see app/Http/Controllers/PrestamoVendidoController.php:121
+ * @see app/Http/Controllers/PrestamoVendidoController.php:122
  * @route '/api/prestamos-vendidos'
  */
 export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -94,7 +94,7 @@ store.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::store
- * @see app/Http/Controllers/PrestamoVendidoController.php:121
+ * @see app/Http/Controllers/PrestamoVendidoController.php:122
  * @route '/api/prestamos-vendidos'
  */
 store.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ store.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::store
- * @see app/Http/Controllers/PrestamoVendidoController.php:121
+ * @see app/Http/Controllers/PrestamoVendidoController.php:122
  * @route '/api/prestamos-vendidos'
  */
 store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -113,7 +113,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::store
- * @see app/Http/Controllers/PrestamoVendidoController.php:121
+ * @see app/Http/Controllers/PrestamoVendidoController.php:122
  * @route '/api/prestamos-vendidos'
  */
     const storeForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -123,7 +123,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::store
- * @see app/Http/Controllers/PrestamoVendidoController.php:121
+ * @see app/Http/Controllers/PrestamoVendidoController.php:122
  * @route '/api/prestamos-vendidos'
  */
         storeForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -134,7 +134,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     store.form = storeForm
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::show
- * @see app/Http/Controllers/PrestamoVendidoController.php:99
+ * @see app/Http/Controllers/PrestamoVendidoController.php:100
  * @route '/api/prestamos-vendidos/{venta}'
  */
 export const show = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -149,7 +149,7 @@ show.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::show
- * @see app/Http/Controllers/PrestamoVendidoController.php:99
+ * @see app/Http/Controllers/PrestamoVendidoController.php:100
  * @route '/api/prestamos-vendidos/{venta}'
  */
 show.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -182,7 +182,7 @@ show.url = (args: { venta: number | { id: number } } | [venta: number | { id: nu
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::show
- * @see app/Http/Controllers/PrestamoVendidoController.php:99
+ * @see app/Http/Controllers/PrestamoVendidoController.php:100
  * @route '/api/prestamos-vendidos/{venta}'
  */
 show.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -191,7 +191,7 @@ show.get = (args: { venta: number | { id: number } } | [venta: number | { id: nu
 })
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::show
- * @see app/Http/Controllers/PrestamoVendidoController.php:99
+ * @see app/Http/Controllers/PrestamoVendidoController.php:100
  * @route '/api/prestamos-vendidos/{venta}'
  */
 show.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -201,7 +201,7 @@ show.head = (args: { venta: number | { id: number } } | [venta: number | { id: n
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::show
- * @see app/Http/Controllers/PrestamoVendidoController.php:99
+ * @see app/Http/Controllers/PrestamoVendidoController.php:100
  * @route '/api/prestamos-vendidos/{venta}'
  */
     const showForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -211,7 +211,7 @@ show.head = (args: { venta: number | { id: number } } | [venta: number | { id: n
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::show
- * @see app/Http/Controllers/PrestamoVendidoController.php:99
+ * @see app/Http/Controllers/PrestamoVendidoController.php:100
  * @route '/api/prestamos-vendidos/{venta}'
  */
         showForm.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -220,7 +220,7 @@ show.head = (args: { venta: number | { id: number } } | [venta: number | { id: n
         })
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::show
- * @see app/Http/Controllers/PrestamoVendidoController.php:99
+ * @see app/Http/Controllers/PrestamoVendidoController.php:100
  * @route '/api/prestamos-vendidos/{venta}'
  */
         showForm.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -236,7 +236,7 @@ show.head = (args: { venta: number | { id: number } } | [venta: number | { id: n
     show.form = showForm
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::agregarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:179
+ * @see app/Http/Controllers/PrestamoVendidoController.php:180
  * @route '/api/prestamos-vendidos/{venta}/agregar-detalle'
  */
 export const agregarDetalle = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -251,7 +251,7 @@ agregarDetalle.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::agregarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:179
+ * @see app/Http/Controllers/PrestamoVendidoController.php:180
  * @route '/api/prestamos-vendidos/{venta}/agregar-detalle'
  */
 agregarDetalle.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -284,7 +284,7 @@ agregarDetalle.url = (args: { venta: number | { id: number } } | [venta: number 
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::agregarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:179
+ * @see app/Http/Controllers/PrestamoVendidoController.php:180
  * @route '/api/prestamos-vendidos/{venta}/agregar-detalle'
  */
 agregarDetalle.post = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -294,7 +294,7 @@ agregarDetalle.post = (args: { venta: number | { id: number } } | [venta: number
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::agregarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:179
+ * @see app/Http/Controllers/PrestamoVendidoController.php:180
  * @route '/api/prestamos-vendidos/{venta}/agregar-detalle'
  */
     const agregarDetalleForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -304,7 +304,7 @@ agregarDetalle.post = (args: { venta: number | { id: number } } | [venta: number
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::agregarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:179
+ * @see app/Http/Controllers/PrestamoVendidoController.php:180
  * @route '/api/prestamos-vendidos/{venta}/agregar-detalle'
  */
         agregarDetalleForm.post = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -315,7 +315,7 @@ agregarDetalle.post = (args: { venta: number | { id: number } } | [venta: number
     agregarDetalle.form = agregarDetalleForm
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::eliminarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:229
+ * @see app/Http/Controllers/PrestamoVendidoController.php:230
  * @route '/api/prestamos-vendidos/{venta}/detalles/{detalle}'
  */
 export const eliminarDetalle = (args: { venta: number | { id: number }, detalle: number | { id: number } } | [venta: number | { id: number }, detalle: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -330,7 +330,7 @@ eliminarDetalle.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::eliminarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:229
+ * @see app/Http/Controllers/PrestamoVendidoController.php:230
  * @route '/api/prestamos-vendidos/{venta}/detalles/{detalle}'
  */
 eliminarDetalle.url = (args: { venta: number | { id: number }, detalle: number | { id: number } } | [venta: number | { id: number }, detalle: number | { id: number } ], options?: RouteQueryOptions) => {
@@ -360,7 +360,7 @@ eliminarDetalle.url = (args: { venta: number | { id: number }, detalle: number |
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::eliminarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:229
+ * @see app/Http/Controllers/PrestamoVendidoController.php:230
  * @route '/api/prestamos-vendidos/{venta}/detalles/{detalle}'
  */
 eliminarDetalle.delete = (args: { venta: number | { id: number }, detalle: number | { id: number } } | [venta: number | { id: number }, detalle: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -370,7 +370,7 @@ eliminarDetalle.delete = (args: { venta: number | { id: number }, detalle: numbe
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::eliminarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:229
+ * @see app/Http/Controllers/PrestamoVendidoController.php:230
  * @route '/api/prestamos-vendidos/{venta}/detalles/{detalle}'
  */
     const eliminarDetalleForm = (args: { venta: number | { id: number }, detalle: number | { id: number } } | [venta: number | { id: number }, detalle: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -385,7 +385,7 @@ eliminarDetalle.delete = (args: { venta: number | { id: number }, detalle: numbe
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::eliminarDetalle
- * @see app/Http/Controllers/PrestamoVendidoController.php:229
+ * @see app/Http/Controllers/PrestamoVendidoController.php:230
  * @route '/api/prestamos-vendidos/{venta}/detalles/{detalle}'
  */
         eliminarDetalleForm.delete = (args: { venta: number | { id: number }, detalle: number | { id: number } } | [venta: number | { id: number }, detalle: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -401,7 +401,7 @@ eliminarDetalle.delete = (args: { venta: number | { id: number }, detalle: numbe
     eliminarDetalle.form = eliminarDetalleForm
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::confirmar
- * @see app/Http/Controllers/PrestamoVendidoController.php:264
+ * @see app/Http/Controllers/PrestamoVendidoController.php:265
  * @route '/api/prestamos-vendidos/{venta}/confirmar'
  */
 export const confirmar = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -416,7 +416,7 @@ confirmar.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::confirmar
- * @see app/Http/Controllers/PrestamoVendidoController.php:264
+ * @see app/Http/Controllers/PrestamoVendidoController.php:265
  * @route '/api/prestamos-vendidos/{venta}/confirmar'
  */
 confirmar.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -449,7 +449,7 @@ confirmar.url = (args: { venta: number | { id: number } } | [venta: number | { i
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::confirmar
- * @see app/Http/Controllers/PrestamoVendidoController.php:264
+ * @see app/Http/Controllers/PrestamoVendidoController.php:265
  * @route '/api/prestamos-vendidos/{venta}/confirmar'
  */
 confirmar.post = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -459,7 +459,7 @@ confirmar.post = (args: { venta: number | { id: number } } | [venta: number | { 
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::confirmar
- * @see app/Http/Controllers/PrestamoVendidoController.php:264
+ * @see app/Http/Controllers/PrestamoVendidoController.php:265
  * @route '/api/prestamos-vendidos/{venta}/confirmar'
  */
     const confirmarForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -469,7 +469,7 @@ confirmar.post = (args: { venta: number | { id: number } } | [venta: number | { 
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::confirmar
- * @see app/Http/Controllers/PrestamoVendidoController.php:264
+ * @see app/Http/Controllers/PrestamoVendidoController.php:265
  * @route '/api/prestamos-vendidos/{venta}/confirmar'
  */
         confirmarForm.post = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -480,7 +480,7 @@ confirmar.post = (args: { venta: number | { id: number } } | [venta: number | { 
     confirmar.form = confirmarForm
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::cancelar
- * @see app/Http/Controllers/PrestamoVendidoController.php:292
+ * @see app/Http/Controllers/PrestamoVendidoController.php:293
  * @route '/api/prestamos-vendidos/{venta}/cancelar'
  */
 export const cancelar = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -495,7 +495,7 @@ cancelar.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::cancelar
- * @see app/Http/Controllers/PrestamoVendidoController.php:292
+ * @see app/Http/Controllers/PrestamoVendidoController.php:293
  * @route '/api/prestamos-vendidos/{venta}/cancelar'
  */
 cancelar.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -528,7 +528,7 @@ cancelar.url = (args: { venta: number | { id: number } } | [venta: number | { id
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::cancelar
- * @see app/Http/Controllers/PrestamoVendidoController.php:292
+ * @see app/Http/Controllers/PrestamoVendidoController.php:293
  * @route '/api/prestamos-vendidos/{venta}/cancelar'
  */
 cancelar.post = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -538,7 +538,7 @@ cancelar.post = (args: { venta: number | { id: number } } | [venta: number | { i
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::cancelar
- * @see app/Http/Controllers/PrestamoVendidoController.php:292
+ * @see app/Http/Controllers/PrestamoVendidoController.php:293
  * @route '/api/prestamos-vendidos/{venta}/cancelar'
  */
     const cancelarForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -548,7 +548,7 @@ cancelar.post = (args: { venta: number | { id: number } } | [venta: number | { i
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::cancelar
- * @see app/Http/Controllers/PrestamoVendidoController.php:292
+ * @see app/Http/Controllers/PrestamoVendidoController.php:293
  * @route '/api/prestamos-vendidos/{venta}/cancelar'
  */
         cancelarForm.post = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -559,7 +559,7 @@ cancelar.post = (args: { venta: number | { id: number } } | [venta: number | { i
     cancelar.form = cancelarForm
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::imprimir
- * @see app/Http/Controllers/PrestamoVendidoController.php:326
+ * @see app/Http/Controllers/PrestamoVendidoController.php:327
  * @route '/api/prestamos-vendidos/{venta}/imprimir'
  */
 export const imprimir = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -574,7 +574,7 @@ imprimir.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::imprimir
- * @see app/Http/Controllers/PrestamoVendidoController.php:326
+ * @see app/Http/Controllers/PrestamoVendidoController.php:327
  * @route '/api/prestamos-vendidos/{venta}/imprimir'
  */
 imprimir.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -607,7 +607,7 @@ imprimir.url = (args: { venta: number | { id: number } } | [venta: number | { id
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::imprimir
- * @see app/Http/Controllers/PrestamoVendidoController.php:326
+ * @see app/Http/Controllers/PrestamoVendidoController.php:327
  * @route '/api/prestamos-vendidos/{venta}/imprimir'
  */
 imprimir.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -616,7 +616,7 @@ imprimir.get = (args: { venta: number | { id: number } } | [venta: number | { id
 })
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::imprimir
- * @see app/Http/Controllers/PrestamoVendidoController.php:326
+ * @see app/Http/Controllers/PrestamoVendidoController.php:327
  * @route '/api/prestamos-vendidos/{venta}/imprimir'
  */
 imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -626,7 +626,7 @@ imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { i
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::imprimir
- * @see app/Http/Controllers/PrestamoVendidoController.php:326
+ * @see app/Http/Controllers/PrestamoVendidoController.php:327
  * @route '/api/prestamos-vendidos/{venta}/imprimir'
  */
     const imprimirForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -636,7 +636,7 @@ imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { i
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::imprimir
- * @see app/Http/Controllers/PrestamoVendidoController.php:326
+ * @see app/Http/Controllers/PrestamoVendidoController.php:327
  * @route '/api/prestamos-vendidos/{venta}/imprimir'
  */
         imprimirForm.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -645,7 +645,7 @@ imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { i
         })
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::imprimir
- * @see app/Http/Controllers/PrestamoVendidoController.php:326
+ * @see app/Http/Controllers/PrestamoVendidoController.php:327
  * @route '/api/prestamos-vendidos/{venta}/imprimir'
  */
         imprimirForm.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -661,7 +661,7 @@ imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { i
     imprimir.form = imprimirForm
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::descargarPdf
- * @see app/Http/Controllers/PrestamoVendidoController.php:357
+ * @see app/Http/Controllers/PrestamoVendidoController.php:358
  * @route '/api/prestamos-vendidos/{venta}/descargar-pdf'
  */
 export const descargarPdf = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -676,7 +676,7 @@ descargarPdf.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::descargarPdf
- * @see app/Http/Controllers/PrestamoVendidoController.php:357
+ * @see app/Http/Controllers/PrestamoVendidoController.php:358
  * @route '/api/prestamos-vendidos/{venta}/descargar-pdf'
  */
 descargarPdf.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -709,7 +709,7 @@ descargarPdf.url = (args: { venta: number | { id: number } } | [venta: number | 
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::descargarPdf
- * @see app/Http/Controllers/PrestamoVendidoController.php:357
+ * @see app/Http/Controllers/PrestamoVendidoController.php:358
  * @route '/api/prestamos-vendidos/{venta}/descargar-pdf'
  */
 descargarPdf.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -718,7 +718,7 @@ descargarPdf.get = (args: { venta: number | { id: number } } | [venta: number | 
 })
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::descargarPdf
- * @see app/Http/Controllers/PrestamoVendidoController.php:357
+ * @see app/Http/Controllers/PrestamoVendidoController.php:358
  * @route '/api/prestamos-vendidos/{venta}/descargar-pdf'
  */
 descargarPdf.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -728,7 +728,7 @@ descargarPdf.head = (args: { venta: number | { id: number } } | [venta: number |
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::descargarPdf
- * @see app/Http/Controllers/PrestamoVendidoController.php:357
+ * @see app/Http/Controllers/PrestamoVendidoController.php:358
  * @route '/api/prestamos-vendidos/{venta}/descargar-pdf'
  */
     const descargarPdfForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -738,7 +738,7 @@ descargarPdf.head = (args: { venta: number | { id: number } } | [venta: number |
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::descargarPdf
- * @see app/Http/Controllers/PrestamoVendidoController.php:357
+ * @see app/Http/Controllers/PrestamoVendidoController.php:358
  * @route '/api/prestamos-vendidos/{venta}/descargar-pdf'
  */
         descargarPdfForm.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -747,7 +747,7 @@ descargarPdf.head = (args: { venta: number | { id: number } } | [venta: number |
         })
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::descargarPdf
- * @see app/Http/Controllers/PrestamoVendidoController.php:357
+ * @see app/Http/Controllers/PrestamoVendidoController.php:358
  * @route '/api/prestamos-vendidos/{venta}/descargar-pdf'
  */
         descargarPdfForm.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -763,7 +763,7 @@ descargarPdf.head = (args: { venta: number | { id: number } } | [venta: number |
     descargarPdf.form = descargarPdfForm
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::showWeb
- * @see app/Http/Controllers/PrestamoVendidoController.php:78
+ * @see app/Http/Controllers/PrestamoVendidoController.php:79
  * @route '/prestamos/ventas/{venta}'
  */
 export const showWeb = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -778,7 +778,7 @@ showWeb.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::showWeb
- * @see app/Http/Controllers/PrestamoVendidoController.php:78
+ * @see app/Http/Controllers/PrestamoVendidoController.php:79
  * @route '/prestamos/ventas/{venta}'
  */
 showWeb.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -811,7 +811,7 @@ showWeb.url = (args: { venta: number | { id: number } } | [venta: number | { id:
 
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::showWeb
- * @see app/Http/Controllers/PrestamoVendidoController.php:78
+ * @see app/Http/Controllers/PrestamoVendidoController.php:79
  * @route '/prestamos/ventas/{venta}'
  */
 showWeb.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -820,7 +820,7 @@ showWeb.get = (args: { venta: number | { id: number } } | [venta: number | { id:
 })
 /**
 * @see \App\Http\Controllers\PrestamoVendidoController::showWeb
- * @see app/Http/Controllers/PrestamoVendidoController.php:78
+ * @see app/Http/Controllers/PrestamoVendidoController.php:79
  * @route '/prestamos/ventas/{venta}'
  */
 showWeb.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -830,7 +830,7 @@ showWeb.head = (args: { venta: number | { id: number } } | [venta: number | { id
 
     /**
 * @see \App\Http\Controllers\PrestamoVendidoController::showWeb
- * @see app/Http/Controllers/PrestamoVendidoController.php:78
+ * @see app/Http/Controllers/PrestamoVendidoController.php:79
  * @route '/prestamos/ventas/{venta}'
  */
     const showWebForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -840,7 +840,7 @@ showWeb.head = (args: { venta: number | { id: number } } | [venta: number | { id
 
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::showWeb
- * @see app/Http/Controllers/PrestamoVendidoController.php:78
+ * @see app/Http/Controllers/PrestamoVendidoController.php:79
  * @route '/prestamos/ventas/{venta}'
  */
         showWebForm.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -849,7 +849,7 @@ showWeb.head = (args: { venta: number | { id: number } } | [venta: number | { id
         })
             /**
 * @see \App\Http\Controllers\PrestamoVendidoController::showWeb
- * @see app/Http/Controllers/PrestamoVendidoController.php:78
+ * @see app/Http/Controllers/PrestamoVendidoController.php:79
  * @route '/prestamos/ventas/{venta}'
  */
         showWebForm.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

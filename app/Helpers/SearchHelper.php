@@ -10,16 +10,33 @@ namespace App\Helpers;
  *
  * Uso:
  * User::query()
- *     ->when($q, fn($query) => SearchHelper::byNameOrFields($query, $q, ['nombre', 'email']))
+ *     ->when($q, fn($query) => SearchHelper::byFields($query, $q, ['nombre', 'email']))
  *     ->paginate()
  */
 class SearchHelper
 {
+    /** Letras con acento y su equivalente sin acento, en el mismo orden */
+    private const CON_ACENTO = 'áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ';
+    private const SIN_ACENTO = 'aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC';
+
     /**
-     * Búsqueda sensible a mayúsculas en un solo campo
+     * Condición SQL "el campo contiene ?" sin distinguir mayúsculas ni acentos (PostgreSQL).
+     * El parámetro es el término entre comodines: "%{$termino}%".
      *
-     * Ejemplo: SearchHelper::byName($query, 'test', 'nombre')
-     * Genera: WHERE LOWER(nombre) LIKE '%test%'
+     * $field se inserta tal cual en el SQL: nunca debe venir del usuario.
+     */
+    public static function contiene(string $field): string
+    {
+        $con = self::CON_ACENTO;
+        $sin = self::SIN_ACENTO;
+
+        return "translate({$field}, '{$con}', '{$sin}') ilike translate(?, '{$con}', '{$sin}')";
+    }
+
+    /**
+     * Búsqueda en un solo campo, sin distinguir mayúsculas ni acentos
+     *
+     * Ejemplo: SearchHelper::byField($query, 'test', 'nombre')
      *
      * @param \Illuminate\Database\Eloquent\Builder $query
      * @param string $searchTerm Término a buscar
@@ -28,8 +45,7 @@ class SearchHelper
      */
     public static function byField($query, string $searchTerm, string $field)
     {
-        $searchLower = strtolower($searchTerm);
-        return $query->whereRaw("LOWER({$field}) like ?", ["%{$searchLower}%"]);
+        return $query->whereRaw(self::contiene($field), ["%{$searchTerm}%"]);
     }
 
     /**
@@ -47,12 +63,10 @@ class SearchHelper
     }
 
     /**
-     * Búsqueda en múltiples campos (OR logic)
+     * Búsqueda en múltiples campos (OR logic), sin distinguir mayúsculas ni acentos
      *
      * Ejemplo:
      * SearchHelper::byFields($query, 'test', ['nombre', 'codigo', 'descripcion'])
-     *
-     * Genera: WHERE LOWER(nombre) LIKE '%test%' OR LOWER(codigo) LIKE '%test%' OR ...
      *
      * @param \Illuminate\Database\Eloquent\Builder $query
      * @param string $searchTerm Término a buscar
@@ -61,11 +75,9 @@ class SearchHelper
      */
     public static function byFields($query, string $searchTerm, array $fields = ['nombre'])
     {
-        $searchLower = strtolower($searchTerm);
-
-        return $query->where(function ($q) use ($searchLower, $fields) {
+        return $query->where(function ($q) use ($searchTerm, $fields) {
             foreach ($fields as $field) {
-                $q->orWhereRaw("LOWER({$field}) like ?", ["%{$searchLower}%"]);
+                $q->orWhereRaw(self::contiene($field), ["%{$searchTerm}%"]);
             }
         });
     }

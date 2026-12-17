@@ -108,7 +108,7 @@ export default function ShowIngreso() {
         >
             <Head title={`Ingreso ${ingreso.numero}`} />
 
-            <div className="mx-auto w-full max-w-5xl space-y-3 p-3 sm:p-4">
+            <div className="mx-auto w-full space-y-3 p-3 sm:p-4 lg:w-[min(100%,80vw_+_2rem)]">
                 {/* Cabecera */}
                 <div className={`${CARD} flex flex-wrap items-center gap-3 p-4`}>
                     <div

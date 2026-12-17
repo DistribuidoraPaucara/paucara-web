@@ -2,9 +2,10 @@ import { Link, useForm, Head, router } from '@inertiajs/react'
 import React from 'react'
 import AppLayout from '@/layouts/app-layout'
 import { Button } from '@/presentation/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/presentation/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/presentation/components/ui/card'
 import { Alert, AlertDescription } from '@/presentation/components/ui/alert'
 import { ModuloForm } from '@/presentation/pages/ModulosSidebar/ModuloForm'
+import { actualizarMenu } from '@/presentation/components/menu-compartido'
 import toast from 'react-hot-toast'
 import { ArrowLeft, Info, Lightbulb } from 'lucide-react'
 import { type BreadcrumbItem } from '@/types'
@@ -23,8 +24,12 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: '/permisos',
     },
     {
+        title: 'Módulos del menú',
+        href: '/modulos-sidebar',
+    },
+    {
         title: 'Crear Módulo',
-        href: '/admin/permisos/modulos/create',
+        href: '/modulos-sidebar/create',
     },
 ]
 
@@ -50,7 +55,7 @@ export default function Create({ modulosPadre, totalModulos = 0 }: PageProps) {
         post(modulosService.storeUrl(), {
             onSuccess: () => {
                 toast.success('Módulo creado exitosamente.')
-                router.visit('/modulos-sidebar')
+                actualizarMenu()
             },
             onError: () => {
                 toast.error('Error al crear el módulo.')
@@ -94,26 +99,16 @@ export default function Create({ modulosPadre, totalModulos = 0 }: PageProps) {
                 <div className="grid gap-6 lg:grid-cols-3">
                     {/* Formulario principal */}
                     <div className="lg:col-span-2">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Información del Módulo</CardTitle>
-                                <CardDescription>
-                                    Complete la información requerida para crear el módulo.
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <ModuloForm
-                                    data={data}
-                                    errors={errors}
-                                    processing={processing}
-                                    onSubmit={handleSubmit}
-                                    onChange={handleChange}
-                                    onCancel={handleCancel}
-                                    submitLabel="Crear Módulo"
-                                    modulosPadre={modulosPadre}
-                                />
-                            </CardContent>
-                        </Card>
+                        <ModuloForm
+                            data={data}
+                            errors={errors}
+                            processing={processing}
+                            onSubmit={handleSubmit}
+                            onChange={handleChange}
+                            onCancel={handleCancel}
+                            submitLabel="Crear Módulo"
+                            modulosPadre={modulosPadre}
+                        />
                     </div>
 
                     {/* Panel lateral con ayuda y tips */}

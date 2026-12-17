@@ -39,6 +39,12 @@ export class EstadosLogisticaService extends GenericService<EstadoLogistica, Est
     return super.validateData(data);
   }
 
+  // Al editar, los campos nulos no se envían salvo los indicados: permite quitar el estado anterior o siguiente
+  prepareDataForBackend(data: EstadoLogisticaFormData): EstadoLogisticaFormData {
+    if (!data.id) return data;
+    return { ...data, __allowNullFields: ['estado_anterior_id', 'estado_siguiente_id'] } as EstadoLogisticaFormData;
+  }
+
   // Keep existing utility methods for backward compatibility
   formatEstadoStatus(estado: EstadoLogistica): string {
     return this.formatStatus(estado);

@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::obtenerPrestamosDelMes
- * @see app/Http/Controllers/PrestamosCalendarioController.php:49
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:50
  * @route '/api/prestamos/calendario'
  */
 export const obtenerPrestamosDelMes = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ obtenerPrestamosDelMes.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::obtenerPrestamosDelMes
- * @see app/Http/Controllers/PrestamosCalendarioController.php:49
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:50
  * @route '/api/prestamos/calendario'
  */
 obtenerPrestamosDelMes.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ obtenerPrestamosDelMes.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::obtenerPrestamosDelMes
- * @see app/Http/Controllers/PrestamosCalendarioController.php:49
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:50
  * @route '/api/prestamos/calendario'
  */
 obtenerPrestamosDelMes.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ obtenerPrestamosDelMes.get = (options?: RouteQueryOptions): RouteDefinition<'get
 })
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::obtenerPrestamosDelMes
- * @see app/Http/Controllers/PrestamosCalendarioController.php:49
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:50
  * @route '/api/prestamos/calendario'
  */
 obtenerPrestamosDelMes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ obtenerPrestamosDelMes.head = (options?: RouteQueryOptions): RouteDefinition<'he
 
     /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::obtenerPrestamosDelMes
- * @see app/Http/Controllers/PrestamosCalendarioController.php:49
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:50
  * @route '/api/prestamos/calendario'
  */
     const obtenerPrestamosDelMesForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ obtenerPrestamosDelMes.head = (options?: RouteQueryOptions): RouteDefinition<'he
 
             /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::obtenerPrestamosDelMes
- * @see app/Http/Controllers/PrestamosCalendarioController.php:49
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:50
  * @route '/api/prestamos/calendario'
  */
         obtenerPrestamosDelMesForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ obtenerPrestamosDelMes.head = (options?: RouteQueryOptions): RouteDefinition<'he
         })
             /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::obtenerPrestamosDelMes
- * @see app/Http/Controllers/PrestamosCalendarioController.php:49
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:50
  * @route '/api/prestamos/calendario'
  */
         obtenerPrestamosDelMesForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ obtenerPrestamosDelMes.head = (options?: RouteQueryOptions): RouteDefinition<'he
     obtenerPrestamosDelMes.form = obtenerPrestamosDelMesForm
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::index
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::index
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::index
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -112,7 +112,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::index
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -122,7 +122,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::index
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -132,7 +132,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::index
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -141,7 +141,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::index
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

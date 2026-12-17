@@ -288,7 +288,7 @@ export function CeldaAcciones({ className, readOnly, esCombo, comboExpandido, on
 // Enter pasa al siguiente campo de la fila; desde el último vuelve al buscador de productos
 export const avanzarConEnter = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
     const actual = e.target as HTMLInputElement;
-    if (e.key !== 'Enter' || !actual.matches('[data-campo-fila]')) return;
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || !actual.matches('[data-campo-fila]')) return;
     e.preventDefault();
     const campos = Array.from(e.currentTarget.querySelectorAll<HTMLInputElement>('[data-campo-fila]:not(:disabled)'));
     const siguiente = campos[campos.indexOf(actual) + 1] ?? document.querySelector<HTMLInputElement>('[data-buscador-productos]');

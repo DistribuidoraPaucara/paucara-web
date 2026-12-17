@@ -1,6 +1,7 @@
 // Contenedor genérico de formularios (crear / editar) — estilo enterprise
 import { useGenericForm } from '@/application/hooks/use-generic-form';
-import type { BaseEntity, BaseFormData, BaseService, FormField, ModuleConfig } from '@/domain/entities/generic';
+import type { BaseEntity, BaseFormData, BaseService, FormField, FormSection, ModuleConfig } from '@/domain/entities/generic';
+import FormBentoGrid, { idSeccion } from '@/presentation/components/generic/form-bento-grid';
 import GenericFormFields from '@/presentation/components/generic/generic-form-fields';
 import { nuevoONueva } from '@/presentation/components/generic/genero';
 import { Button } from '@/presentation/components/ui/button';
@@ -13,17 +14,19 @@ import {
     CreditCard,
     FilePen,
     FilePlus2,
+    FileText,
     Image,
-    Keyboard,
     Loader2,
     Lock,
     MapPin,
+    MessageSquare,
     RotateCcw,
     Save,
+    SlidersHorizontal,
     User,
     type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 
 interface GenericFormContainerProps<T extends BaseEntity, F extends BaseFormData> {
     entity?: T | null;
@@ -32,9 +35,43 @@ interface GenericFormContainerProps<T extends BaseEntity, F extends BaseFormData
     initialData: F;
     loadOptions?: (fieldKey: string) => Promise<Array<{ value: string | number; label: string }>>;
     extraData?: Record<string, unknown>;
+    resumen?: ReactNode; // Franja de datos bajo la barra superior
 }
 
-const ICONOS_SECCION: Record<string, LucideIcon> = { User, Lock, CreditCard, MapPin, Calendar, Image };
+const ICONOS_SECCION: Record<string, LucideIcon> = {
+    User,
+    Lock,
+    CreditCard,
+    MapPin,
+    Calendar,
+    Image,
+    FileText,
+    SlidersHorizontal,
+    MessageSquare,
+};
+
+// Reparto de los módulos que no definen formSections
+const seccionAutomatica = (tipo: string) => (tipo === 'boolean' ? 'opciones' : tipo === 'file' ? 'imagenes' : 'datos');
+
+const seccionesAutomaticas = (grupos: Record<string, Array<{ type: string }>>): FormSection[] => {
+    const cortos = (grupos.datos ?? []).filter((f) => f.type !== 'textarea').length;
+    const todas: FormSection[] = [
+        {
+            id: 'datos',
+            title: 'Datos generales',
+            icon: 'FileText',
+            accent: 'blue',
+            columns: cortos >= 3 ? 3 : cortos === 2 ? 2 : 1,
+            gridClassName: 'md:col-span-2 xl:col-span-8',
+        },
+        { id: 'opciones', title: 'Opciones', icon: 'SlidersHorizontal', accent: 'emerald', columns: 1, gridClassName: 'md:col-span-2 xl:col-span-4' },
+        { id: 'imagenes', title: 'Imágenes', icon: 'Image', accent: 'pink', columns: 2, gridClassName: 'md:col-span-2 xl:col-span-12' },
+    ];
+    return todas.filter((s) => grupos[s.id]?.length);
+};
+
+// 'direcciones.0.latitud' → 'direcciones'
+const campoBase = (clave: string) => clave.split('.')[0];
 
 const vacio = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
 
@@ -53,6 +90,7 @@ export default function GenericFormContainer<T extends BaseEntity, F extends Bas
     initialData,
     loadOptions,
     extraData,
+    resumen,
 }: GenericFormContainerProps<T, F>) {
     // Valores por defecto de cada campo, solo al crear
     const dataWithDefaults = !entity
@@ -97,39 +135,52 @@ export default function GenericFormContainer<T extends BaseEntity, F extends Bas
         entity && typeof (entity as Record<string, unknown>).nombre === 'string' ? String((entity as Record<string, unknown>).nombre) : null;
 
     const listaErrores = Object.entries(errors as Record<string, string>);
-    const etiquetaDe = (clave: string) => config.formFields.find((f) => f.key === clave)?.label ?? clave;
+    const etiquetaDe = (clave: string) => config.formFields.find((f) => f.key === campoBase(clave))?.label ?? clave;
 
     // Avance de campos obligatorios
-    const obligatorios = config.formFields.filter((f) => (typeof f.required === 'function' ? f.required(data) : f.required));
+    const obligatorios = config.formFields.filter(
+        (f) =>
+            !f.hidden && (typeof f.visible !== 'function' || f.visible(data)) && (typeof f.required === 'function' ? f.required(data) : f.required),
+    );
     const completos = obligatorios.filter((f) => !vacio(data[f.key])).length;
     const avance = obligatorios.length ? Math.round((completos / obligatorios.length) * 100) : 100;
 
-    // Campos agrupados por sección (si el módulo define secciones)
-    const secciones = useMemo(() => config.formSections ?? [], [config.formSections]);
-    const conSecciones = secciones.length > 0;
-    const camposPorSeccion = useMemo(() => {
+    // Tarjetas del formulario: las que define el módulo o, si no define, un reparto automático
+    const { secciones, camposPorSeccion } = useMemo(() => {
+        const definidas = config.formSections ?? [];
         const grupos: Record<string, FormField<F>[]> = {};
-        secciones.forEach((s) => (grupos[s.id] = []));
-        config.formFields.forEach((f) => {
-            if (f.section && grupos[f.section]) grupos[f.section].push(f);
-        });
-        return grupos;
-    }, [config.formFields, secciones]);
-    const [seccionActiva, setSeccionActiva] = useState(secciones[0]?.id ?? '');
-    const erroresEnSeccion = (id: string) => (camposPorSeccion[id] ?? []).filter((f) => (errors as Record<string, string>)[f.key as string]).length;
+        if (definidas.length > 0) {
+            definidas.forEach((s) => (grupos[s.id] = config.formFields.filter((f) => f.section === s.id)));
+            return { secciones: definidas, camposPorSeccion: grupos };
+        }
+        config.formFields.filter((f) => !f.hidden).forEach((f) => (grupos[seccionAutomatica(f.type)] ??= []).push(f));
+        // Las áreas de texto ocupan toda la fila: van al final para no dejar huecos
+        grupos.datos?.sort((a, b) => Number(a.type === 'textarea') - Number(b.type === 'textarea'));
+        return { secciones: seccionesAutomaticas(grupos), camposPorSeccion: grupos };
+    }, [config.formFields, config.formSections]);
+    const seccionDe = (clave: string) => secciones.find((s) => camposPorSeccion[s.id].some((f) => f.key === clave))?.id;
+    const erroresEnSeccion = (id: string) => listaErrores.filter(([clave]) => camposPorSeccion[id]?.some((f) => f.key === campoBase(clave))).length;
 
-    // Al fallar el guardado, ir a la primera sección con errores
+    // Muestra el campo (o su tarjeta, si es un campo personalizado) y le da el foco
+    const irAlCampo = (clave: string) => {
+        const base = campoBase(clave);
+        const seccion = seccionDe(base);
+        const campo = document.getElementById(base);
+        const destino = campo ?? (seccion ? document.getElementById(idSeccion(seccion)) : null);
+        destino?.scrollIntoView({ block: 'center' });
+        campo?.focus({ preventScroll: true });
+    };
+
+    // Al fallar el guardado, ir al primer campo con error
     useEffect(() => {
-        if (!conSecciones || listaErrores.length === 0) return;
-        const conError = secciones.find((s) => erroresEnSeccion(s.id) > 0);
-        if (conError) setSeccionActiva(conError.id);
+        if (listaErrores.length > 0) irAlCampo(listaErrores[0][0]);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [errors]);
 
     const creado = fechaCorta((entity as Record<string, unknown> | null | undefined)?.created_at);
     const actualizado = fechaCorta((entity as Record<string, unknown> | null | undefined)?.updated_at);
 
-    const campos = (lista: FormField<F>[]) => (
+    const campos = (lista: FormField<F>[], columns?: 1 | 2 | 3) => (
         <GenericFormFields<F>
             data={data}
             errors={errors as Partial<Record<keyof F, string>>}
@@ -138,6 +189,7 @@ export default function GenericFormContainer<T extends BaseEntity, F extends Bas
             disabled={processing}
             loadOptions={loadOptions}
             extraData={extraData}
+            columns={columns}
         />
     );
 
@@ -184,6 +236,26 @@ export default function GenericFormContainer<T extends BaseEntity, F extends Bas
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Guardando…
                             </span>
                         )}
+                        {obligatorios.length > 0 && (
+                            <button
+                                type="button"
+                                disabled={avance === 100}
+                                onClick={() => {
+                                    const pendiente = obligatorios.find((f) => vacio(data[f.key]));
+                                    if (pendiente) irAlCampo(String(pendiente.key));
+                                }}
+                                title={avance === 100 ? 'Campos obligatorios completos' : 'Ir al siguiente campo obligatorio'}
+                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums ${
+                                    avance === 100
+                                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                                        : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:bg-indigo-500/20'
+                                }`}
+                            >
+                                {avance === 100 && <CheckCircle2 className="h-3.5 w-3.5" />}
+                                {completos}/{obligatorios.length}
+                                <span className="hidden sm:inline">obligatorios</span>
+                            </button>
+                        )}
                         <Button type="button" variant="ghost" size="sm" onClick={handleReset} disabled={processing} title="Deshacer los cambios">
                             <RotateCcw className="mr-1.5 h-4 w-4" />
                             <span className="hidden sm:inline">Descartar</span>
@@ -202,6 +274,8 @@ export default function GenericFormContainer<T extends BaseEntity, F extends Bas
                     </div>
                 </header>
 
+                {resumen}
+
                 {/* Errores: cada uno lleva al campo */}
                 {listaErrores.length > 0 && (
                     <div className="rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-500/30 dark:bg-red-500/10">
@@ -214,11 +288,7 @@ export default function GenericFormContainer<T extends BaseEntity, F extends Bas
                                 <li key={clave}>
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            const seccion = config.formFields.find((f) => f.key === clave)?.section;
-                                            if (seccion) setSeccionActiva(seccion);
-                                            setTimeout(() => document.getElementById(clave)?.focus(), 50);
-                                        }}
+                                        onClick={() => irAlCampo(clave)}
                                         className="rounded-full bg-white px-2 py-0.5 text-xs text-red-700 ring-1 ring-red-200 hover:bg-red-100 dark:bg-slate-900 dark:text-red-300 dark:ring-red-500/30"
                                         title={msg}
                                     >
@@ -230,147 +300,22 @@ export default function GenericFormContainer<T extends BaseEntity, F extends Bas
                     </div>
                 )}
 
-                <div className="grid gap-4 xl:grid-cols-[1fr_17rem]">
-                    <form
-                        id="generic-form"
-                        onSubmit={handleSubmit}
-                        className="min-w-0 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-                    >
-                        {conSecciones ? (
-                            <div className="grid md:grid-cols-[13rem_1fr]">
-                                <nav
-                                    aria-label="Secciones del formulario"
-                                    className="flex gap-1 overflow-x-auto border-b border-slate-100 p-2 md:flex-col md:border-r md:border-b-0 dark:border-slate-800"
-                                >
-                                    {secciones.map((s) => {
-                                        const Ic = s.icon ? ICONOS_SECCION[s.icon] : undefined;
-                                        const activa = seccionActiva === s.id;
-                                        const nErr = erroresEnSeccion(s.id);
-                                        return (
-                                            <button
-                                                key={s.id}
-                                                type="button"
-                                                onClick={() => setSeccionActiva(s.id)}
-                                                aria-current={activa ? 'step' : undefined}
-                                                className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
-                                                    activa
-                                                        ? 'bg-blue-50 font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300'
-                                                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                                                }`}
-                                            >
-                                                {Ic && <Ic className="h-4 w-4 shrink-0" />}
-                                                <span className="flex-1 whitespace-nowrap">{s.title}</span>
-                                                {nErr > 0 && (
-                                                    <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white">
-                                                        {nErr}
-                                                    </span>
-                                                )}
-                                            </button>
-                                        );
-                                    })}
-                                </nav>
-                                <div className="min-w-0 p-4 sm:p-5">
-                                    {secciones.map((s) => (
-                                        <div key={s.id} className={seccionActiva === s.id ? 'space-y-5' : 'hidden'}>
-                                            <div>
-                                                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{s.title}</h2>
-                                                {s.description && <p className="text-xs text-slate-500">{s.description}</p>}
-                                            </div>
-                                            {campos(camposPorSeccion[s.id] ?? [])}
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        ) : (
-                            <>
-                                <div className="border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
-                                    <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Datos generales</h2>
-                                    <p className="text-xs text-slate-500">Los campos con * son obligatorios.</p>
-                                </div>
-                                <div className="p-4 sm:p-5">{campos(config.formFields)}</div>
-                            </>
-                        )}
-                    </form>
-
-                    {/* Recuadro de color: avance y datos del registro */}
-                    <aside className="h-fit space-y-4 rounded-xl bg-gradient-to-br from-blue-50 via-indigo-50 to-violet-50 p-4 dark:from-blue-500/10 dark:via-indigo-500/10 dark:to-violet-500/10">
-                        <div>
-                            <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">Obligatorios</span>
-                                <span className="font-semibold text-slate-700 tabular-nums dark:text-slate-200">
-                                    {completos}/{obligatorios.length}
-                                </span>
-                            </div>
-                            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/80 dark:bg-slate-900/60">
-                                <div
-                                    className={`h-full rounded-full transition-all ${avance === 100 ? 'bg-emerald-500' : 'bg-indigo-500'}`}
-                                    style={{ width: `${avance}%` }}
-                                />
-                            </div>
-                            <p
-                                className={`mt-1.5 flex items-center gap-1 text-xs ${avance === 100 ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500'}`}
-                            >
-                                {avance === 100 ? (
-                                    <>
-                                        <CheckCircle2 className="h-3.5 w-3.5" /> Listo para guardar
-                                    </>
-                                ) : (
-                                    `Faltan ${obligatorios.length - completos} campo${obligatorios.length - completos === 1 ? '' : 's'}`
-                                )}
-                            </p>
-                        </div>
-
-                        {obligatorios.length > 0 && avance < 100 && (
-                            <ul className="space-y-1 text-xs">
-                                {obligatorios
-                                    .filter((f) => vacio(data[f.key]))
-                                    .map((f) => (
-                                        <li key={String(f.key)}>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (f.section) setSeccionActiva(f.section);
-                                                    setTimeout(() => document.getElementById(String(f.key))?.focus(), 50);
-                                                }}
-                                                className="text-left text-slate-600 hover:text-indigo-700 hover:underline dark:text-slate-300"
-                                            >
-                                                • {f.label}
-                                            </button>
-                                        </li>
-                                    ))}
-                            </ul>
-                        )}
-
-                        {isEditing && (creado || actualizado) && (
-                            <dl className="space-y-1.5 border-t border-indigo-200/60 pt-3 text-xs dark:border-indigo-500/20">
-                                {creado && (
-                                    <div className="flex justify-between gap-2">
-                                        <dt className="text-slate-500">Creado</dt>
-                                        <dd className="text-right text-slate-700 dark:text-slate-200">{creado}</dd>
-                                    </div>
-                                )}
-                                {actualizado && (
-                                    <div className="flex justify-between gap-2">
-                                        <dt className="text-slate-500">Última edición</dt>
-                                        <dd className="text-right text-slate-700 dark:text-slate-200">{actualizado}</dd>
-                                    </div>
-                                )}
-                            </dl>
-                        )}
-
-                        <p className="flex items-center gap-1.5 border-t border-indigo-200/60 pt-3 text-[11px] text-slate-500 dark:border-indigo-500/20">
-                            <Keyboard className="h-3.5 w-3.5" />
-                            <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[10px] dark:border-slate-600 dark:bg-slate-900">
-                                Ctrl
-                            </kbd>
-                            +
-                            <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[10px] dark:border-slate-600 dark:bg-slate-900">
-                                S
-                            </kbd>
-                            para guardar
-                        </p>
-                    </aside>
-                </div>
+                <form id="generic-form" onSubmit={handleSubmit} className="space-y-3">
+                    <FormBentoGrid
+                        secciones={secciones}
+                        iconos={ICONOS_SECCION}
+                        erroresEnSeccion={erroresEnSeccion}
+                        renderCampos={(s) => campos(camposPorSeccion[s.id] ?? [], s.columns)}
+                    />
+                    <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-slate-500">
+                        <span>
+                            <span className="text-red-500">*</span> Obligatorio
+                        </span>
+                        <span>Ctrl + S para guardar</span>
+                        {isEditing && creado && <span>Creado {creado}</span>}
+                        {isEditing && actualizado && <span>Última edición {actualizado}</span>}
+                    </p>
+                </form>
             </div>
         </>
     );

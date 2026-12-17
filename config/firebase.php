@@ -21,5 +21,15 @@ return [
         'enabled' => env('FIREBASE_FCM_ENABLED', true),
         'timeout' => env('FIREBASE_FCM_TIMEOUT', 10), // segundos
         'retry' => env('FIREBASE_FCM_RETRY', 3), // intentos
+
+        /**
+         * IDs de usuarios (tabla users) que pueden recibir push con APP_ENV=local.
+         * La base local suele ser una copia de producción, con los teléfonos de
+         * clientes reales: aquí solo se envía a estos usuarios, y vacío = a nadie.
+         * null (cualquier otro entorno) = sin límite.
+         */
+        'solo_usuarios' => env('APP_ENV') === 'local'
+            ? array_values(array_filter(array_map('intval', explode(',', (string) env('FIREBASE_LOCAL_USER_IDS', '')))))
+            : null,
     ],
 ];

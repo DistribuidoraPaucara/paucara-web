@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\PrecioRangoController::create
- * @see app/Http/Controllers/PrecioRangoController.php:68
+ * @see app/Http/Controllers/PrecioRangoController.php:84
  * @route '/precio-rango/create'
  */
 export const create = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ create.definition = {
 
 /**
 * @see \App\Http\Controllers\PrecioRangoController::create
- * @see app/Http/Controllers/PrecioRangoController.php:68
+ * @see app/Http/Controllers/PrecioRangoController.php:84
  * @route '/precio-rango/create'
  */
 create.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ create.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\PrecioRangoController::create
- * @see app/Http/Controllers/PrecioRangoController.php:68
+ * @see app/Http/Controllers/PrecioRangoController.php:84
  * @route '/precio-rango/create'
  */
 create.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -112,7 +112,7 @@ create.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\PrecioRangoController::create
- * @see app/Http/Controllers/PrecioRangoController.php:68
+ * @see app/Http/Controllers/PrecioRangoController.php:84
  * @route '/precio-rango/create'
  */
 create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -122,7 +122,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\PrecioRangoController::create
- * @see app/Http/Controllers/PrecioRangoController.php:68
+ * @see app/Http/Controllers/PrecioRangoController.php:84
  * @route '/precio-rango/create'
  */
     const createForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -132,7 +132,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\PrecioRangoController::create
- * @see app/Http/Controllers/PrecioRangoController.php:68
+ * @see app/Http/Controllers/PrecioRangoController.php:84
  * @route '/precio-rango/create'
  */
         createForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -141,7 +141,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\PrecioRangoController::create
- * @see app/Http/Controllers/PrecioRangoController.php:68
+ * @see app/Http/Controllers/PrecioRangoController.php:84
  * @route '/precio-rango/create'
  */
         createForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -157,7 +157,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     create.form = createForm
 /**
 * @see \App\Http\Controllers\PrecioRangoController::importCsv
- * @see app/Http/Controllers/PrecioRangoController.php:151
+ * @see app/Http/Controllers/PrecioRangoController.php:167
  * @route '/precio-rango/import-csv'
  */
 export const importCsv = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -172,7 +172,7 @@ importCsv.definition = {
 
 /**
 * @see \App\Http\Controllers\PrecioRangoController::importCsv
- * @see app/Http/Controllers/PrecioRangoController.php:151
+ * @see app/Http/Controllers/PrecioRangoController.php:167
  * @route '/precio-rango/import-csv'
  */
 importCsv.url = (options?: RouteQueryOptions) => {
@@ -181,7 +181,7 @@ importCsv.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\PrecioRangoController::importCsv
- * @see app/Http/Controllers/PrecioRangoController.php:151
+ * @see app/Http/Controllers/PrecioRangoController.php:167
  * @route '/precio-rango/import-csv'
  */
 importCsv.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -190,7 +190,7 @@ importCsv.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\PrecioRangoController::importCsv
- * @see app/Http/Controllers/PrecioRangoController.php:151
+ * @see app/Http/Controllers/PrecioRangoController.php:167
  * @route '/precio-rango/import-csv'
  */
 importCsv.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -200,7 +200,7 @@ importCsv.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\PrecioRangoController::importCsv
- * @see app/Http/Controllers/PrecioRangoController.php:151
+ * @see app/Http/Controllers/PrecioRangoController.php:167
  * @route '/precio-rango/import-csv'
  */
     const importCsvForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -210,7 +210,7 @@ importCsv.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\PrecioRangoController::importCsv
- * @see app/Http/Controllers/PrecioRangoController.php:151
+ * @see app/Http/Controllers/PrecioRangoController.php:167
  * @route '/precio-rango/import-csv'
  */
         importCsvForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -219,7 +219,7 @@ importCsv.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\PrecioRangoController::importCsv
- * @see app/Http/Controllers/PrecioRangoController.php:151
+ * @see app/Http/Controllers/PrecioRangoController.php:167
  * @route '/precio-rango/import-csv'
  */
         importCsvForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -235,7 +235,7 @@ importCsv.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     importCsv.form = importCsvForm
 /**
 * @see \App\Http\Controllers\PrecioRangoController::edit
- * @see app/Http/Controllers/PrecioRangoController.php:95
+ * @see app/Http/Controllers/PrecioRangoController.php:111
  * @route '/precio-rango/{rango}/edit'
  */
 export const edit = (args: { rango: number | { id: number } } | [rango: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -250,7 +250,7 @@ edit.definition = {
 
 /**
 * @see \App\Http\Controllers\PrecioRangoController::edit
- * @see app/Http/Controllers/PrecioRangoController.php:95
+ * @see app/Http/Controllers/PrecioRangoController.php:111
  * @route '/precio-rango/{rango}/edit'
  */
 edit.url = (args: { rango: number | { id: number } } | [rango: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -283,7 +283,7 @@ edit.url = (args: { rango: number | { id: number } } | [rango: number | { id: nu
 
 /**
 * @see \App\Http\Controllers\PrecioRangoController::edit
- * @see app/Http/Controllers/PrecioRangoController.php:95
+ * @see app/Http/Controllers/PrecioRangoController.php:111
  * @route '/precio-rango/{rango}/edit'
  */
 edit.get = (args: { rango: number | { id: number } } | [rango: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -292,7 +292,7 @@ edit.get = (args: { rango: number | { id: number } } | [rango: number | { id: nu
 })
 /**
 * @see \App\Http\Controllers\PrecioRangoController::edit
- * @see app/Http/Controllers/PrecioRangoController.php:95
+ * @see app/Http/Controllers/PrecioRangoController.php:111
  * @route '/precio-rango/{rango}/edit'
  */
 edit.head = (args: { rango: number | { id: number } } | [rango: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -302,7 +302,7 @@ edit.head = (args: { rango: number | { id: number } } | [rango: number | { id: n
 
     /**
 * @see \App\Http\Controllers\PrecioRangoController::edit
- * @see app/Http/Controllers/PrecioRangoController.php:95
+ * @see app/Http/Controllers/PrecioRangoController.php:111
  * @route '/precio-rango/{rango}/edit'
  */
     const editForm = (args: { rango: number | { id: number } } | [rango: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -312,7 +312,7 @@ edit.head = (args: { rango: number | { id: number } } | [rango: number | { id: n
 
             /**
 * @see \App\Http\Controllers\PrecioRangoController::edit
- * @see app/Http/Controllers/PrecioRangoController.php:95
+ * @see app/Http/Controllers/PrecioRangoController.php:111
  * @route '/precio-rango/{rango}/edit'
  */
         editForm.get = (args: { rango: number | { id: number } } | [rango: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -321,7 +321,7 @@ edit.head = (args: { rango: number | { id: number } } | [rango: number | { id: n
         })
             /**
 * @see \App\Http\Controllers\PrecioRangoController::edit
- * @see app/Http/Controllers/PrecioRangoController.php:95
+ * @see app/Http/Controllers/PrecioRangoController.php:111
  * @route '/precio-rango/{rango}/edit'
  */
         editForm.head = (args: { rango: number | { id: number } } | [rango: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

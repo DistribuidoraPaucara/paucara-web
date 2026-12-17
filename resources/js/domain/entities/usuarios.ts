@@ -1,10 +1,11 @@
 // Domain: Usuarios
-import type { Id } from './shared';
 import type { BaseEntity } from './generic';
+import type { Id, Pagination } from './shared';
 
 export interface Permission extends BaseEntity {
     id: Id;
     name: string;
+    description?: string | null;
 }
 
 export interface Role extends BaseEntity {
@@ -17,7 +18,9 @@ export interface Usuario extends BaseEntity {
     id: Id;
     name: string;
     usernick: string;
-    email: string;
+    email: string | null;
+    avatar?: string | null;
+    activo?: boolean;
     created_at: string;
     updated_at: string;
     roles: Role[];
@@ -27,22 +30,7 @@ export interface Usuario extends BaseEntity {
 // =============== PAGE PROPS ===============
 
 export interface UsersIndexPageProps {
-    users: {
-        data: Usuario[];
-        links: Array<{
-            url: string | null;
-            label: string;
-            active: boolean;
-        }>;
-        meta: {
-            current_page: number;
-            from: number;
-            last_page: number;
-            per_page: number;
-            to: number;
-            total: number;
-        };
-    };
+    users: Pagination<Usuario>;
     roles: Role[];
     filters: {
         search?: string;

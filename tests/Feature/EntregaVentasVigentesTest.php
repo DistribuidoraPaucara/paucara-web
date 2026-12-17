@@ -289,6 +289,32 @@ it('no escribe nada con el comando en modo de prueba', function () {
     expect((float) $this->entrega->fresh()->peso_kg)->toBe(493.28);
 });
 
+it('no toca con el comando las entregas canceladas', function () {
+    $this->entrega->update(['estado' => Entrega::ESTADO_CANCELADA]);
+
+    $this->artisan('app:recalcular-pesos-entregas', ['--entrega_id' => $this->entrega->id])->assertSuccessful();
+
+    expect((float) $this->entrega->fresh()->peso_kg)->toBe(493.28);
+});
+
+it('no deja en cero con el comando una entrega sin ventas', function () {
+    $sinVentas = Entrega::forceCreate(['peso_kg' => 77.77, 'fecha_programada' => now()]);
+
+    $this->artisan('app:recalcular-pesos-entregas', ['--entrega_id' => $sinVentas->id])->assertSuccessful();
+
+    expect((float) $sinVentas->fresh()->peso_kg)->toBe(77.77);
+});
+
+it('actualiza el peso de las dos entregas cuando una venta cambia de entrega', function () {
+    $otra = Entrega::forceCreate(['peso_kg' => 0, 'fecha_programada' => now()]);
+    $pesoVenta = (float) $this->ventaCredito->peso_total_estimado;
+
+    $this->ventaCredito->update(['entrega_id' => $otra->id]);
+
+    expect((float) $otra->fresh()->peso_kg)->toBe($pesoVenta)
+        ->and((float) $this->entrega->fresh()->peso_kg)->toBe(round(249.10 - $pesoVenta, 2));
+});
+
 it('omite con el comando la entrega que tiene ventas válidas sin peso', function () {
     $this->ventaCredito->update(['peso_total_estimado' => null]);
 

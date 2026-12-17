@@ -945,6 +945,34 @@ class Producto extends Model
     }
 
     /**
+     * Scope: deja fuera los combos que no se pueden vender. Los productos normales no se tocan.
+     * Un combo sirve si tiene componentes obligatorios, todos activos y (con $exigirStock)
+     * con stock disponible para armar al menos uno. Misma cuenta que ComboStockService.
+     */
+    public function scopeSinCombosNoVendibles($query, int $almacenId, bool $exigirStock = true)
+    {
+        return $query->where(function ($q) use ($almacenId, $exigirStock) {
+            $q->where('productos.es_combo', false)
+                ->orWhere(function ($combo) use ($almacenId, $exigirStock) {
+                    $obligatorios = fn($i) => $i->where('es_obligatorio', true)->where('cantidad', '>', 0);
+
+                    $combo->whereHas('comboItems', $obligatorios)
+                        ->whereDoesntHave('comboItems', function ($i) use ($obligatorios, $almacenId, $exigirStock) {
+                            $obligatorios($i)->where(function ($falla) use ($almacenId, $exigirStock) {
+                                $falla->whereDoesntHave('producto', fn($p) => $p->where('activo', true));
+                                if ($exigirStock) {
+                                    $falla->orWhereRaw(
+                                        'combo_items.cantidad > (select coalesce(sum(sp.cantidad_disponible), 0) from stock_productos sp where sp.producto_id = combo_items.producto_id and sp.almacen_id = ?)',
+                                        [$almacenId]
+                                    );
+                                }
+                            });
+                        });
+                });
+        });
+    }
+
+    /**
      * Scope: Productos sin stock
      */
     public function scopeSinStock($query)

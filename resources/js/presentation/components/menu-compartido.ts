@@ -193,6 +193,23 @@ export function moduloDeUrl(items: NavItem[], url: string): { modulo: NavItem; s
     return mejor ? { modulo: mejor.modulo, sub: mejor.sub } : null;
 }
 
+// ─── Actualizar el menú tras cambiar sus módulos ──────────────────────
+
+export const EVENTO_ACTUALIZAR_MENU = 'menu:actualizar';
+
+// Sigue vencido hasta que el menú se vuelva a pedir con éxito, aunque entretanto se cambie de página
+let menuVencido = false;
+export const menuEstaVencido = () => menuVencido;
+export const marcarMenuAlDia = () => {
+    menuVencido = false;
+};
+
+/** Vuelve a pedir el menú lateral. Llamar después de crear, editar, activar o eliminar un módulo. */
+export function actualizarMenu() {
+    menuVencido = true;
+    window.dispatchEvent(new Event(EVENTO_ACTUALIZAR_MENU));
+}
+
 // ─── Buscador del menú (Ctrl+K o botón del header) ────────────────────
 
 export const EVENTO_BUSCAR_MENU = 'menu:buscar';

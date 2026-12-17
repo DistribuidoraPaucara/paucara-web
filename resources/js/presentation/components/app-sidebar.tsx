@@ -18,7 +18,7 @@ import type { LucideIcon } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AppLogo from './app-logo';
-import { publicarMenu } from './menu-compartido';
+import { EVENTO_ACTUALIZAR_MENU, marcarMenuAlDia, menuEstaVencido, publicarMenu } from './menu-compartido';
 
 // Mapeo dinámico de TODOS los iconos de Lucide
 // Simplemente asignamos todo lo que se exporta de lucide-react como LucideIcon
@@ -65,6 +65,8 @@ const processModules = (modules: ModuloAPI[]): NavItem[] =>
  * La clave lleva el id del usuario para no mostrar el menú de otra sesión.
  */
 let menuEnMemoria: { userId: number | string; items: NavItem[] } | null = null;
+// Número del último pedido: si llegan dos respuestas, solo vale la más reciente
+let ultimoPedido = 0;
 const claveSesion = (userId: number | string) => `sidebar-menu:${userId}`;
 
 function leerSesion(userId: number | string): ModuloAPI[] | null {
@@ -92,22 +94,18 @@ const useSidebarModules = () => {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        // Ya está en memoria para este usuario: no hace falta pedirlo
-        if (menuEnMemoria && menuEnMemoria.userId === userId) {
-            setModules(menuEnMemoria.items);
-            setLoading(false);
-            return;
-        }
-
         let cancelado = false;
         const fetchModules = async () => {
+            const pedido = ++ultimoPedido;
             try {
                 const response = await fetch('/api/modulos-sidebar', { credentials: 'include' });
                 if (!response.ok) {
                     throw new Error(`Error al cargar módulos del sidebar (Status: ${response.status})`);
                 }
                 const data: ModuloAPI[] = await response.json();
+                if (pedido !== ultimoPedido) return;
                 const items = processModules(data);
+                marcarMenuAlDia();
                 menuEnMemoria = { userId, items };
                 try {
                     sessionStorage.setItem(claveSesion(userId), JSON.stringify(data));
@@ -128,9 +126,19 @@ const useSidebarModules = () => {
             }
         };
 
-        fetchModules();
+        // Con el menú en memoria no hace falta pedirlo, salvo que sus módulos hayan cambiado
+        if (menuEnMemoria && menuEnMemoria.userId === userId) {
+            setModules(menuEnMemoria.items);
+            setLoading(false);
+            if (menuEstaVencido()) fetchModules();
+        } else {
+            fetchModules();
+        }
+
+        window.addEventListener(EVENTO_ACTUALIZAR_MENU, fetchModules);
         return () => {
             cancelado = true;
+            window.removeEventListener(EVENTO_ACTUALIZAR_MENU, fetchModules);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userId]);

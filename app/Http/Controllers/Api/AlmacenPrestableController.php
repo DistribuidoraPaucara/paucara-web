@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\SearchHelper;
 use App\Http\Controllers\Controller;
 use App\Models\AlmacenPrestable;
 use App\Models\Prestable;
@@ -24,7 +25,7 @@ class AlmacenPrestableController extends Controller
             // Filtro de búsqueda general (q)
             if ($request->filled('q')) {
                 $searchTerm = $request->string('q');
-                $query->where('nombre', 'ilike', "%{$searchTerm}%");
+                $query->whereRaw(SearchHelper::contiene('nombre'), ["%{$searchTerm}%"]);
             }
 
             // Filtro por es_proveedor
@@ -78,8 +79,8 @@ class AlmacenPrestableController extends Controller
             if ($request->filled('q')) {
                 $searchTerm = $request->string('q');
                 $query->where(function ($q) use ($searchTerm) {
-                    $q->where('nombre', 'ilike', "%{$searchTerm}%")
-                        ->orWhere('codigo', 'ilike', "%{$searchTerm}%");
+                    $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$searchTerm}%"])
+                        ->orWhereRaw(SearchHelper::contiene('codigo'), ["%{$searchTerm}%"]);
                 });
             }
 

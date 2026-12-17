@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class ModuloSidebarController extends Controller
 {
@@ -55,9 +55,8 @@ class ModuloSidebarController extends Controller
     public function create(): Response
     {
         $modulosPadre = ModuloSidebar::principales()
-            ->activos()
             ->ordenados()
-            ->get(['id', 'titulo']);
+            ->get(['id', 'titulo', 'activo', 'categoria']);
 
         $totalModulos = ModuloSidebar::count();
 
@@ -115,10 +114,9 @@ class ModuloSidebarController extends Controller
         $moduloSidebar->load(['padre', 'submodulos']);
 
         $modulosPadre = ModuloSidebar::principales()
-            ->activos()
             ->where('id', '!=', $moduloSidebar->id)
             ->ordenados()
-            ->get(['id', 'titulo']);
+            ->get(['id', 'titulo', 'activo', 'categoria']);
 
         // Obtener submódulos si es un módulo principal
         $submodulos = [];
@@ -128,56 +126,56 @@ class ModuloSidebarController extends Controller
                 ->get(['id', 'titulo', 'ruta', 'activo', 'orden', 'icono']);
         }
 
-        // ==========================================
-        // 🔐 Obtener usuarios con acceso a esta ruta
-        // ==========================================
-        // La ruta requiere 'admin.config', así que obtener usuarios con ese permiso
-        $permiso = Permission::where('name', 'admin.config')->first();
-
-        $usuariosConAcceso = [];
-        if ($permiso) {
-            // Usuarios directos con el permiso
-            $usuariosDirectos = $permiso->users()->with('roles')->get();
-
-            // Usuarios que heredan el permiso por roles
-            $usuariosConRoles = User::whereHas('roles', function ($query) use ($permiso) {
-                $query->whereHas('permissions', function ($subQuery) use ($permiso) {
-                    $subQuery->where('permissions.id', $permiso->id);
-                });
-            })->with('roles')->get();
-
-            // Combinar y eliminar duplicados
-            $usuariosMerged = $usuariosDirectos->merge($usuariosConRoles)->unique('id');
-
-            $usuariosConAcceso = $usuariosMerged->map(function ($user) {
-                $rolesConPermiso = $user->roles()
-                    ->whereHas('permissions', function ($query) {
-                        $query->where('name', 'admin.config');
-                    })
-                    ->pluck('name')
-                    ->toArray();
-
-                $tieneDirecto = $user->hasDirectPermission('admin.config');
-
-                return [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'directo' => $tieneDirecto,
-                    'roles' => $rolesConPermiso,
-                    'tipoAcceso' => $tieneDirecto && !empty($rolesConPermiso) ? 'Directo + Roles' : ($tieneDirecto ? 'Directo' : 'Heredado'),
-                ];
-            })->values();
-        }
-
         return Inertia::render('admin/permisos/modulos/edit', [
             'modulo'              => $moduloSidebar,
             'modulosPadre'        => $modulosPadre,
             'submodulos'          => $submodulos,
-            'usuariosConAcceso'   => $usuariosConAcceso,
-            'totalUsuariosAcceso' => count($usuariosConAcceso),
-            'permisoRequerido'    => 'admin.config',
+            'acceso'              => $this->quienVeElModulo($moduloSidebar),
         ]);
+    }
+
+    /**
+     * Usuarios activos que ven el módulo en su menú, con la misma regla que el menú:
+     * basta uno de los permisos del módulo y, si es un submenú, también uno de los de su módulo principal.
+     */
+    private function quienVeElModulo(ModuloSidebar $modulo): array
+    {
+        $maxUsuarios = 50;
+
+        $padre      = $modulo->es_submenu ? $modulo->padre : null;
+        $exigencias = collect([$modulo->permisos, $padre?->permisos])
+            ->filter(fn ($permisos) => ! empty($permisos))
+            ->values();
+
+        $consulta = User::query()->where('activo', true);
+        foreach ($exigencias as $permisos) {
+            $consulta->where(fn ($q) => $q
+                ->whereHas('permissions', fn ($p) => $p->whereIn('name', $permisos))
+                ->orWhereHas('roles.permissions', fn ($p) => $p->whereIn('name', $permisos)));
+        }
+
+        return [
+            'total'          => (clone $consulta)->count(),
+            'loVenTodos'     => $exigencias->isEmpty(),
+            'permisosPadre'  => $padre?->permisos ?? [],
+            'roles'          => Role::query()
+                ->withCount(['users' => fn ($q) => $q->whereIn('users.id', (clone $consulta)->select('users.id'))])
+                ->get()
+                ->where('users_count', '>', 0)
+                ->sortByDesc('users_count')
+                ->map(fn ($rol) => ['name' => $rol->name, 'total' => $rol->users_count])
+                ->values(),
+            'usuarios'       => $consulta->with('roles:id,name')
+                ->orderBy('name')
+                ->limit($maxUsuarios)
+                ->get(['id', 'name', 'usernick'])
+                ->map(fn ($user) => [
+                    'id'       => $user->id,
+                    'name'     => $user->name,
+                    'usernick' => $user->usernick,
+                    'roles'    => $user->roles->pluck('name'),
+                ]),
+        ];
     }
 
     /**

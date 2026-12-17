@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Http\Traits\ApiInertiaUnifiedResponse;
 use App\Models\Proveedor;
 use Illuminate\Http\JsonResponse;
@@ -41,12 +42,12 @@ class ProveedorController extends Controller
                 // Convertir búsqueda a minúsculas para hacer búsqueda case-insensitive
                 $searchLower = strtolower($q);
                 $query->where(function ($sub) use ($searchLower) {
-                    $sub->whereRaw('LOWER(nombre) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(razon_social) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(nit) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(telefono) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(email) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(contacto) like ?', ["%$searchLower%"]);
+                    $sub->whereRaw(SearchHelper::contiene('nombre'), ["%$searchLower%"])
+                        ->orWhereRaw(SearchHelper::contiene('razon_social'), ["%$searchLower%"])
+                        ->orWhereRaw(SearchHelper::contiene('nit'), ["%$searchLower%"])
+                        ->orWhereRaw(SearchHelper::contiene('telefono'), ["%$searchLower%"])
+                        ->orWhereRaw(SearchHelper::contiene('email'), ["%$searchLower%"])
+                        ->orWhereRaw(SearchHelper::contiene('contacto'), ["%$searchLower%"]);
                 });
             })
             ->when($activo !== null, function ($query) use ($activo) {
@@ -82,12 +83,12 @@ class ProveedorController extends Controller
         $proveedores = Proveedor::select(['id', 'nombre', 'razon_social', 'nit', 'telefono', 'email', 'contacto', 'activo'])
             ->where('activo', true)
             ->where(function ($query) use ($searchLower) {
-                $query->whereRaw('LOWER(nombre) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(razon_social) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(nit) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(telefono) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(email) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(contacto) like ?', ["%$searchLower%"]);
+                $query->whereRaw(SearchHelper::contiene('nombre'), ["%$searchLower%"])
+                    ->orWhereRaw(SearchHelper::contiene('razon_social'), ["%$searchLower%"])
+                    ->orWhereRaw(SearchHelper::contiene('nit'), ["%$searchLower%"])
+                    ->orWhereRaw(SearchHelper::contiene('telefono'), ["%$searchLower%"])
+                    ->orWhereRaw(SearchHelper::contiene('email'), ["%$searchLower%"])
+                    ->orWhereRaw(SearchHelper::contiene('contacto'), ["%$searchLower%"]);
             })
             ->limit($limite)
             ->get();
@@ -114,11 +115,11 @@ class ProveedorController extends Controller
                 $searchTerm = $request->string('q');
                 $searchLower = strtolower($searchTerm);
                 $query->where(function ($q) use ($searchLower) {
-                    $q->whereRaw('LOWER(nombre) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(razon_social) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(nit) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(telefono) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(email) like ?', ["%$searchLower%"]);
+                    $q->whereRaw(SearchHelper::contiene('nombre'), ["%$searchLower%"])
+                        ->orWhereRaw(SearchHelper::contiene('razon_social'), ["%$searchLower%"])
+                        ->orWhereRaw(SearchHelper::contiene('nit'), ["%$searchLower%"])
+                        ->orWhereRaw(SearchHelper::contiene('telefono'), ["%$searchLower%"])
+                        ->orWhereRaw(SearchHelper::contiene('email'), ["%$searchLower%"]);
                 });
             }
 
