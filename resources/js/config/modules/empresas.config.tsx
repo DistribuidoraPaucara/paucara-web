@@ -25,10 +25,58 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
   ],
 
   // Form configuration
+  formSections: [
+    {
+      id: 'datos',
+      title: 'Datos de la empresa',
+      description: 'Identificación y contacto',
+      icon: 'FileText',
+      accent: 'blue',
+      columns: 3,
+      gridClassName: 'md:col-span-2 xl:col-span-8',
+    },
+    {
+      id: 'ubicacion',
+      title: 'Ubicación',
+      description: 'Dirección de la empresa',
+      icon: 'MapPin',
+      accent: 'sky',
+      columns: 2,
+      gridClassName: 'md:col-span-2 xl:col-span-4',
+    },
+    {
+      id: 'imagenes',
+      title: 'Logos e ícono',
+      description: 'Logos hasta 4 MB; favicon hasta 2 MB',
+      icon: 'Image',
+      accent: 'pink',
+      columns: 2,
+      gridClassName: 'md:col-span-2 xl:col-span-8',
+    },
+    {
+      id: 'opciones',
+      title: 'Opciones',
+      description: 'Características y estado',
+      icon: 'SlidersHorizontal',
+      accent: 'emerald',
+      columns: 1,
+      gridClassName: 'md:col-span-2 xl:col-span-4',
+    },
+    {
+      id: 'mensajes',
+      title: 'Mensajes',
+      description: 'Textos para el pie y avisos legales',
+      icon: 'MessageSquare',
+      accent: 'amber',
+      columns: 2,
+      gridClassName: 'md:col-span-2 xl:col-span-12',
+    },
+  ],
   formFields: [
     // Datos básicos
     {
       key: 'nombre_comercial',
+      section: 'datos',
       label: 'Nombre Comercial',
       type: 'text',
       required: true,
@@ -37,6 +85,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'razon_social',
+      section: 'datos',
       label: 'Razón Social',
       type: 'text',
       required: true,
@@ -45,6 +94,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'nit',
+      section: 'datos',
       label: 'NIT',
       type: 'text',
       placeholder: 'Ingrese el NIT',
@@ -52,6 +102,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'email',
+      section: 'datos',
       label: 'Correo Electrónico',
       type: 'email',
       placeholder: 'correo@empresa.com',
@@ -59,6 +110,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'telefono',
+      section: 'datos',
       label: 'Teléfono',
       type: 'text',
       placeholder: '1234567890',
@@ -66,6 +118,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'sitio_web',
+      section: 'datos',
       label: 'Sitio Web',
       type: 'text',
       placeholder: 'https://www.ejemplo.com',
@@ -73,6 +126,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'direccion',
+      section: 'ubicacion',
       label: 'Dirección',
       type: 'textarea',
       placeholder: 'Ingrese la dirección completa',
@@ -80,6 +134,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'ciudad',
+      section: 'ubicacion',
       label: 'Ciudad',
       type: 'text',
       placeholder: 'Ingrese la ciudad',
@@ -87,6 +142,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'pais',
+      section: 'ubicacion',
       label: 'País',
       type: 'text',
       placeholder: 'Ingrese el país',
@@ -96,6 +152,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     // Logos
     {
       key: 'logo_principal',
+      section: 'imagenes',
       label: 'Logo Principal',
       type: 'file',
       description: 'Sube el logo principal (JPEG, PNG, JPG, GIF - máx 4MB)',
@@ -103,6 +160,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'logo_compacto',
+      section: 'imagenes',
       label: 'Logo Compacto',
       type: 'file',
       description: 'Sube el logo compacto (JPEG, PNG, JPG, GIF - máx 4MB)',
@@ -110,6 +168,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'logo_footer',
+      section: 'imagenes',
       label: 'Logo Footer',
       type: 'file',
       description: 'Sube el logo para footer (JPEG, PNG, JPG, GIF - máx 4MB)',
@@ -117,6 +176,7 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'fav_ico',
+      section: 'imagenes',
       label: 'Favicon',
       type: 'file',
       description: 'Sube el favicon (ICO, PNG, SVG - máx 2MB)',
@@ -126,6 +186,8 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     // Mensajes
     {
       key: 'mensaje_footer',
+      section: 'mensajes',
+      colSpan: 1,
       label: 'Mensaje Footer',
       type: 'textarea',
       placeholder: 'Ingrese el mensaje para el footer',
@@ -133,6 +195,8 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     },
     {
       key: 'mensaje_legal',
+      section: 'mensajes',
+      colSpan: 1,
       label: 'Mensaje Legal',
       type: 'textarea',
       placeholder: 'Ingrese el mensaje legal'
@@ -141,12 +205,14 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     // Características
     {
       key: 'permite_productos_fraccionados',
+      section: 'opciones',
       label: 'Permitir Productos Fraccionados',
       type: 'boolean',
       description: 'Habilita la opción de conversiones de unidades en productos'
     },
     {
       key: 'es_farmacia',
+      section: 'opciones',
       label: 'Es Farmacia',
       type: 'boolean',
       description: 'Habilita campos de medicamentos (principio activo, uso de medicación)'
@@ -155,12 +221,14 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
     // Estado
     {
       key: 'es_principal',
+      section: 'opciones',
       label: 'Empresa Principal',
       type: 'boolean',
       description: 'Solo una empresa puede ser principal'
     },
     {
       key: 'activo',
+      section: 'opciones',
       label: 'Empresa Activa',
       type: 'boolean'
     }

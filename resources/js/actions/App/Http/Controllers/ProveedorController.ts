@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores/index-json'
  */
 const indexApi60dd109988b129c0ceb1fb268b6e77d1 = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ indexApi60dd109988b129c0ceb1fb268b6e77d1.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores/index-json'
  */
 indexApi60dd109988b129c0ceb1fb268b6e77d1.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ indexApi60dd109988b129c0ceb1fb268b6e77d1.url = (options?: RouteQueryOptions) => 
 
 /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores/index-json'
  */
 indexApi60dd109988b129c0ceb1fb268b6e77d1.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ indexApi60dd109988b129c0ceb1fb268b6e77d1.get = (options?: RouteQueryOptions): Ro
 })
 /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores/index-json'
  */
 indexApi60dd109988b129c0ceb1fb268b6e77d1.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ indexApi60dd109988b129c0ceb1fb268b6e77d1.head = (options?: RouteQueryOptions): R
 
     /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores/index-json'
  */
     const indexApi60dd109988b129c0ceb1fb268b6e77d1Form = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ indexApi60dd109988b129c0ceb1fb268b6e77d1.head = (options?: RouteQueryOptions): R
 
             /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores/index-json'
  */
         indexApi60dd109988b129c0ceb1fb268b6e77d1Form.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ indexApi60dd109988b129c0ceb1fb268b6e77d1.head = (options?: RouteQueryOptions): R
         })
             /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores/index-json'
  */
         indexApi60dd109988b129c0ceb1fb268b6e77d1Form.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ indexApi60dd109988b129c0ceb1fb268b6e77d1.head = (options?: RouteQueryOptions): R
     indexApi60dd109988b129c0ceb1fb268b6e77d1.form = indexApi60dd109988b129c0ceb1fb268b6e77d1Form
     /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores'
  */
 const indexApi27dfcb840df31e5788247b36733b6e8d = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ indexApi27dfcb840df31e5788247b36733b6e8d.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores'
  */
 indexApi27dfcb840df31e5788247b36733b6e8d.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ indexApi27dfcb840df31e5788247b36733b6e8d.url = (options?: RouteQueryOptions) => 
 
 /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores'
  */
 indexApi27dfcb840df31e5788247b36733b6e8d.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -112,7 +112,7 @@ indexApi27dfcb840df31e5788247b36733b6e8d.get = (options?: RouteQueryOptions): Ro
 })
 /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores'
  */
 indexApi27dfcb840df31e5788247b36733b6e8d.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -122,7 +122,7 @@ indexApi27dfcb840df31e5788247b36733b6e8d.head = (options?: RouteQueryOptions): R
 
     /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores'
  */
     const indexApi27dfcb840df31e5788247b36733b6e8dForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -132,7 +132,7 @@ indexApi27dfcb840df31e5788247b36733b6e8d.head = (options?: RouteQueryOptions): R
 
             /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores'
  */
         indexApi27dfcb840df31e5788247b36733b6e8dForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -141,7 +141,7 @@ indexApi27dfcb840df31e5788247b36733b6e8d.head = (options?: RouteQueryOptions): R
         })
             /**
 * @see \App\Http\Controllers\ProveedorController::indexApi
- * @see app/Http/Controllers/ProveedorController.php:105
+ * @see app/Http/Controllers/ProveedorController.php:106
  * @route '/api/proveedores'
  */
         indexApi27dfcb840df31e5788247b36733b6e8dForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -163,7 +163,7 @@ export const indexApi = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::storeApi
- * @see app/Http/Controllers/ProveedorController.php:213
+ * @see app/Http/Controllers/ProveedorController.php:214
  * @route '/api/proveedores'
  */
 export const storeApi = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -178,7 +178,7 @@ storeApi.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::storeApi
- * @see app/Http/Controllers/ProveedorController.php:213
+ * @see app/Http/Controllers/ProveedorController.php:214
  * @route '/api/proveedores'
  */
 storeApi.url = (options?: RouteQueryOptions) => {
@@ -187,7 +187,7 @@ storeApi.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::storeApi
- * @see app/Http/Controllers/ProveedorController.php:213
+ * @see app/Http/Controllers/ProveedorController.php:214
  * @route '/api/proveedores'
  */
 storeApi.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -197,7 +197,7 @@ storeApi.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\ProveedorController::storeApi
- * @see app/Http/Controllers/ProveedorController.php:213
+ * @see app/Http/Controllers/ProveedorController.php:214
  * @route '/api/proveedores'
  */
     const storeApiForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -207,7 +207,7 @@ storeApi.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\ProveedorController::storeApi
- * @see app/Http/Controllers/ProveedorController.php:213
+ * @see app/Http/Controllers/ProveedorController.php:214
  * @route '/api/proveedores'
  */
         storeApiForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -218,7 +218,7 @@ storeApi.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     storeApi.form = storeApiForm
 /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/search'
  */
 const buscarApifeb18b1afac1013f066a776fb1f8283e = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -233,7 +233,7 @@ buscarApifeb18b1afac1013f066a776fb1f8283e.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/search'
  */
 buscarApifeb18b1afac1013f066a776fb1f8283e.url = (options?: RouteQueryOptions) => {
@@ -242,7 +242,7 @@ buscarApifeb18b1afac1013f066a776fb1f8283e.url = (options?: RouteQueryOptions) =>
 
 /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/search'
  */
 buscarApifeb18b1afac1013f066a776fb1f8283e.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -251,7 +251,7 @@ buscarApifeb18b1afac1013f066a776fb1f8283e.get = (options?: RouteQueryOptions): R
 })
 /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/search'
  */
 buscarApifeb18b1afac1013f066a776fb1f8283e.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -261,7 +261,7 @@ buscarApifeb18b1afac1013f066a776fb1f8283e.head = (options?: RouteQueryOptions): 
 
     /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/search'
  */
     const buscarApifeb18b1afac1013f066a776fb1f8283eForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -271,7 +271,7 @@ buscarApifeb18b1afac1013f066a776fb1f8283e.head = (options?: RouteQueryOptions): 
 
             /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/search'
  */
         buscarApifeb18b1afac1013f066a776fb1f8283eForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -280,7 +280,7 @@ buscarApifeb18b1afac1013f066a776fb1f8283e.head = (options?: RouteQueryOptions): 
         })
             /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/search'
  */
         buscarApifeb18b1afac1013f066a776fb1f8283eForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -296,7 +296,7 @@ buscarApifeb18b1afac1013f066a776fb1f8283e.head = (options?: RouteQueryOptions): 
     buscarApifeb18b1afac1013f066a776fb1f8283e.form = buscarApifeb18b1afac1013f066a776fb1f8283eForm
     /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/buscar'
  */
 const buscarApi4aa0004e6a76aaa63f0adab5a2208893 = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -311,7 +311,7 @@ buscarApi4aa0004e6a76aaa63f0adab5a2208893.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/buscar'
  */
 buscarApi4aa0004e6a76aaa63f0adab5a2208893.url = (options?: RouteQueryOptions) => {
@@ -320,7 +320,7 @@ buscarApi4aa0004e6a76aaa63f0adab5a2208893.url = (options?: RouteQueryOptions) =>
 
 /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/buscar'
  */
 buscarApi4aa0004e6a76aaa63f0adab5a2208893.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -329,7 +329,7 @@ buscarApi4aa0004e6a76aaa63f0adab5a2208893.get = (options?: RouteQueryOptions): R
 })
 /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/buscar'
  */
 buscarApi4aa0004e6a76aaa63f0adab5a2208893.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -339,7 +339,7 @@ buscarApi4aa0004e6a76aaa63f0adab5a2208893.head = (options?: RouteQueryOptions): 
 
     /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/buscar'
  */
     const buscarApi4aa0004e6a76aaa63f0adab5a2208893Form = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -349,7 +349,7 @@ buscarApi4aa0004e6a76aaa63f0adab5a2208893.head = (options?: RouteQueryOptions): 
 
             /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/buscar'
  */
         buscarApi4aa0004e6a76aaa63f0adab5a2208893Form.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -358,7 +358,7 @@ buscarApi4aa0004e6a76aaa63f0adab5a2208893.head = (options?: RouteQueryOptions): 
         })
             /**
 * @see \App\Http\Controllers\ProveedorController::buscarApi
- * @see app/Http/Controllers/ProveedorController.php:68
+ * @see app/Http/Controllers/ProveedorController.php:69
  * @route '/api/proveedores/buscar'
  */
         buscarApi4aa0004e6a76aaa63f0adab5a2208893Form.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -380,7 +380,7 @@ export const buscarApi = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::index
- * @see app/Http/Controllers/ProveedorController.php:17
+ * @see app/Http/Controllers/ProveedorController.php:18
  * @route '/proveedores'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -395,7 +395,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::index
- * @see app/Http/Controllers/ProveedorController.php:17
+ * @see app/Http/Controllers/ProveedorController.php:18
  * @route '/proveedores'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -404,7 +404,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::index
- * @see app/Http/Controllers/ProveedorController.php:17
+ * @see app/Http/Controllers/ProveedorController.php:18
  * @route '/proveedores'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -413,7 +413,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\ProveedorController::index
- * @see app/Http/Controllers/ProveedorController.php:17
+ * @see app/Http/Controllers/ProveedorController.php:18
  * @route '/proveedores'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -423,7 +423,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\ProveedorController::index
- * @see app/Http/Controllers/ProveedorController.php:17
+ * @see app/Http/Controllers/ProveedorController.php:18
  * @route '/proveedores'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -433,7 +433,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\ProveedorController::index
- * @see app/Http/Controllers/ProveedorController.php:17
+ * @see app/Http/Controllers/ProveedorController.php:18
  * @route '/proveedores'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -442,7 +442,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\ProveedorController::index
- * @see app/Http/Controllers/ProveedorController.php:17
+ * @see app/Http/Controllers/ProveedorController.php:18
  * @route '/proveedores'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -458,7 +458,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\ProveedorController::create
- * @see app/Http/Controllers/ProveedorController.php:147
+ * @see app/Http/Controllers/ProveedorController.php:148
  * @route '/proveedores/create'
  */
 export const create = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -473,7 +473,7 @@ create.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::create
- * @see app/Http/Controllers/ProveedorController.php:147
+ * @see app/Http/Controllers/ProveedorController.php:148
  * @route '/proveedores/create'
  */
 create.url = (options?: RouteQueryOptions) => {
@@ -482,7 +482,7 @@ create.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::create
- * @see app/Http/Controllers/ProveedorController.php:147
+ * @see app/Http/Controllers/ProveedorController.php:148
  * @route '/proveedores/create'
  */
 create.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -491,7 +491,7 @@ create.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\ProveedorController::create
- * @see app/Http/Controllers/ProveedorController.php:147
+ * @see app/Http/Controllers/ProveedorController.php:148
  * @route '/proveedores/create'
  */
 create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -501,7 +501,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\ProveedorController::create
- * @see app/Http/Controllers/ProveedorController.php:147
+ * @see app/Http/Controllers/ProveedorController.php:148
  * @route '/proveedores/create'
  */
     const createForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -511,7 +511,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\ProveedorController::create
- * @see app/Http/Controllers/ProveedorController.php:147
+ * @see app/Http/Controllers/ProveedorController.php:148
  * @route '/proveedores/create'
  */
         createForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -520,7 +520,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\ProveedorController::create
- * @see app/Http/Controllers/ProveedorController.php:147
+ * @see app/Http/Controllers/ProveedorController.php:148
  * @route '/proveedores/create'
  */
         createForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -536,7 +536,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     create.form = createForm
 /**
 * @see \App\Http\Controllers\ProveedorController::store
- * @see app/Http/Controllers/ProveedorController.php:154
+ * @see app/Http/Controllers/ProveedorController.php:155
  * @route '/proveedores'
  */
 export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -551,7 +551,7 @@ store.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::store
- * @see app/Http/Controllers/ProveedorController.php:154
+ * @see app/Http/Controllers/ProveedorController.php:155
  * @route '/proveedores'
  */
 store.url = (options?: RouteQueryOptions) => {
@@ -560,7 +560,7 @@ store.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::store
- * @see app/Http/Controllers/ProveedorController.php:154
+ * @see app/Http/Controllers/ProveedorController.php:155
  * @route '/proveedores'
  */
 store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -570,7 +570,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\ProveedorController::store
- * @see app/Http/Controllers/ProveedorController.php:154
+ * @see app/Http/Controllers/ProveedorController.php:155
  * @route '/proveedores'
  */
     const storeForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -580,7 +580,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\ProveedorController::store
- * @see app/Http/Controllers/ProveedorController.php:154
+ * @see app/Http/Controllers/ProveedorController.php:155
  * @route '/proveedores'
  */
         storeForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -688,7 +688,7 @@ show.head = (args: { proveedore: string | number } | [proveedore: string | numbe
     show.form = showForm
 /**
 * @see \App\Http\Controllers\ProveedorController::edit
- * @see app/Http/Controllers/ProveedorController.php:237
+ * @see app/Http/Controllers/ProveedorController.php:238
  * @route '/proveedores/{proveedore}/edit'
  */
 export const edit = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -703,7 +703,7 @@ edit.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::edit
- * @see app/Http/Controllers/ProveedorController.php:237
+ * @see app/Http/Controllers/ProveedorController.php:238
  * @route '/proveedores/{proveedore}/edit'
  */
 edit.url = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -736,7 +736,7 @@ edit.url = (args: { proveedore: number | { id: number } } | [proveedore: number 
 
 /**
 * @see \App\Http\Controllers\ProveedorController::edit
- * @see app/Http/Controllers/ProveedorController.php:237
+ * @see app/Http/Controllers/ProveedorController.php:238
  * @route '/proveedores/{proveedore}/edit'
  */
 edit.get = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -745,7 +745,7 @@ edit.get = (args: { proveedore: number | { id: number } } | [proveedore: number 
 })
 /**
 * @see \App\Http\Controllers\ProveedorController::edit
- * @see app/Http/Controllers/ProveedorController.php:237
+ * @see app/Http/Controllers/ProveedorController.php:238
  * @route '/proveedores/{proveedore}/edit'
  */
 edit.head = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -755,7 +755,7 @@ edit.head = (args: { proveedore: number | { id: number } } | [proveedore: number
 
     /**
 * @see \App\Http\Controllers\ProveedorController::edit
- * @see app/Http/Controllers/ProveedorController.php:237
+ * @see app/Http/Controllers/ProveedorController.php:238
  * @route '/proveedores/{proveedore}/edit'
  */
     const editForm = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -765,7 +765,7 @@ edit.head = (args: { proveedore: number | { id: number } } | [proveedore: number
 
             /**
 * @see \App\Http\Controllers\ProveedorController::edit
- * @see app/Http/Controllers/ProveedorController.php:237
+ * @see app/Http/Controllers/ProveedorController.php:238
  * @route '/proveedores/{proveedore}/edit'
  */
         editForm.get = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -774,7 +774,7 @@ edit.head = (args: { proveedore: number | { id: number } } | [proveedore: number
         })
             /**
 * @see \App\Http\Controllers\ProveedorController::edit
- * @see app/Http/Controllers/ProveedorController.php:237
+ * @see app/Http/Controllers/ProveedorController.php:238
  * @route '/proveedores/{proveedore}/edit'
  */
         editForm.head = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -790,7 +790,7 @@ edit.head = (args: { proveedore: number | { id: number } } | [proveedore: number
     edit.form = editForm
 /**
 * @see \App\Http\Controllers\ProveedorController::update
- * @see app/Http/Controllers/ProveedorController.php:244
+ * @see app/Http/Controllers/ProveedorController.php:245
  * @route '/proveedores/{proveedore}'
  */
 export const update = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -805,7 +805,7 @@ update.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::update
- * @see app/Http/Controllers/ProveedorController.php:244
+ * @see app/Http/Controllers/ProveedorController.php:245
  * @route '/proveedores/{proveedore}'
  */
 update.url = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -838,7 +838,7 @@ update.url = (args: { proveedore: number | { id: number } } | [proveedore: numbe
 
 /**
 * @see \App\Http\Controllers\ProveedorController::update
- * @see app/Http/Controllers/ProveedorController.php:244
+ * @see app/Http/Controllers/ProveedorController.php:245
  * @route '/proveedores/{proveedore}'
  */
 update.put = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -847,7 +847,7 @@ update.put = (args: { proveedore: number | { id: number } } | [proveedore: numbe
 })
 /**
 * @see \App\Http\Controllers\ProveedorController::update
- * @see app/Http/Controllers/ProveedorController.php:244
+ * @see app/Http/Controllers/ProveedorController.php:245
  * @route '/proveedores/{proveedore}'
  */
 update.patch = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -857,7 +857,7 @@ update.patch = (args: { proveedore: number | { id: number } } | [proveedore: num
 
     /**
 * @see \App\Http\Controllers\ProveedorController::update
- * @see app/Http/Controllers/ProveedorController.php:244
+ * @see app/Http/Controllers/ProveedorController.php:245
  * @route '/proveedores/{proveedore}'
  */
     const updateForm = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -872,7 +872,7 @@ update.patch = (args: { proveedore: number | { id: number } } | [proveedore: num
 
             /**
 * @see \App\Http\Controllers\ProveedorController::update
- * @see app/Http/Controllers/ProveedorController.php:244
+ * @see app/Http/Controllers/ProveedorController.php:245
  * @route '/proveedores/{proveedore}'
  */
         updateForm.put = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -886,7 +886,7 @@ update.patch = (args: { proveedore: number | { id: number } } | [proveedore: num
         })
             /**
 * @see \App\Http\Controllers\ProveedorController::update
- * @see app/Http/Controllers/ProveedorController.php:244
+ * @see app/Http/Controllers/ProveedorController.php:245
  * @route '/proveedores/{proveedore}'
  */
         updateForm.patch = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -902,7 +902,7 @@ update.patch = (args: { proveedore: number | { id: number } } | [proveedore: num
     update.form = updateForm
 /**
 * @see \App\Http\Controllers\ProveedorController::destroy
- * @see app/Http/Controllers/ProveedorController.php:288
+ * @see app/Http/Controllers/ProveedorController.php:289
  * @route '/proveedores/{proveedore}'
  */
 export const destroy = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -917,7 +917,7 @@ destroy.definition = {
 
 /**
 * @see \App\Http\Controllers\ProveedorController::destroy
- * @see app/Http/Controllers/ProveedorController.php:288
+ * @see app/Http/Controllers/ProveedorController.php:289
  * @route '/proveedores/{proveedore}'
  */
 destroy.url = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -950,7 +950,7 @@ destroy.url = (args: { proveedore: number | { id: number } } | [proveedore: numb
 
 /**
 * @see \App\Http\Controllers\ProveedorController::destroy
- * @see app/Http/Controllers/ProveedorController.php:288
+ * @see app/Http/Controllers/ProveedorController.php:289
  * @route '/proveedores/{proveedore}'
  */
 destroy.delete = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -960,7 +960,7 @@ destroy.delete = (args: { proveedore: number | { id: number } } | [proveedore: n
 
     /**
 * @see \App\Http\Controllers\ProveedorController::destroy
- * @see app/Http/Controllers/ProveedorController.php:288
+ * @see app/Http/Controllers/ProveedorController.php:289
  * @route '/proveedores/{proveedore}'
  */
     const destroyForm = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -975,7 +975,7 @@ destroy.delete = (args: { proveedore: number | { id: number } } | [proveedore: n
 
             /**
 * @see \App\Http\Controllers\ProveedorController::destroy
- * @see app/Http/Controllers/ProveedorController.php:288
+ * @see app/Http/Controllers/ProveedorController.php:289
  * @route '/proveedores/{proveedore}'
  */
         destroyForm.delete = (args: { proveedore: number | { id: number } } | [proveedore: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

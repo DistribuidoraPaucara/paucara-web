@@ -16,7 +16,24 @@ interface GenericFormFieldsProps<F extends BaseFormData> {
   disabled?: boolean;
   loadOptions?: (fieldKey: string) => Promise<Array<{ value: string | number; label: string }>>;
   extraData?: Record<string, unknown>;
+  columns?: 1 | 2 | 3; // Columnas de la cuadrícula; colSpan se limita a ellas
 }
+
+const COLUMNAS = { 1: 'grid-cols-1', 2: 'grid-cols-1 min-[420px]:grid-cols-2', 3: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' };
+
+// Cuántas columnas ocupa un campo, sin pasarse de las disponibles; las áreas de texto van a todo el ancho
+const spanDe = (field: { type: string; colSpan?: number }, columns: 1 | 2 | 3) => {
+  const n = Math.min(field.colSpan ?? (field.type === 'textarea' ? columns : 1), columns);
+  if (n <= 1) return '';
+  return n === columns ? 'col-span-full' : 'sm:col-span-2';
+};
+
+// Valor original de la opción elegida (texto, número o booleano): el <select> solo entrega texto
+const valorDeOpcion = (options: Array<{ value: unknown }>, elegido: string) =>
+  options.find((opt) => String(opt.value) === elegido)?.value ?? null;
+
+// Incluye `false` y `0`, que también pueden ser opciones válidas
+const valorComoTexto = (value: unknown) => (value === null || value === undefined ? '' : String(value));
 
 export default function GenericFormFields<F extends BaseFormData>({
   data,
@@ -25,7 +42,8 @@ export default function GenericFormFields<F extends BaseFormData>({
   onChange,
   disabled = false,
   loadOptions,
-  extraData
+  extraData,
+  columns = 2
 }: GenericFormFieldsProps<F>) {
   const [dynamicOptions, setDynamicOptions] = useState<Record<string, Array<{ value: string | number; label: string }>>>({});
   const [showPassword, setShowPassword] = useState<Record<string, boolean>>({});
@@ -131,8 +149,8 @@ export default function GenericFormFields<F extends BaseFormData>({
             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => onChange(field.key, e.target.value)}
             placeholder={placeholderValue}
             disabled={fieldDisabled}
-            rows={4}
-            className={`flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200 ${error ? 'border-2 border-red-500 focus-visible:ring-red-500 dark:border-red-500 bg-red-50 dark:bg-red-950/30' : ''}`}
+            rows={2}
+            className={`flex min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200 ${error ? 'border-2 border-red-500 focus-visible:ring-red-500 dark:border-red-500 bg-red-50 dark:bg-red-950/30' : ''}`}
           />
         );
       }
@@ -156,22 +174,30 @@ export default function GenericFormFields<F extends BaseFormData>({
         return withPrefixSuffix(numberInput);
       }
 
-      case 'boolean':
+      case 'boolean': {
+        const ayuda = typeof field.description === 'function' ? field.description(data) : field.description;
         return (
-          <div className="flex items-center space-x-3 py-2">
+          <label
+            htmlFor={String(field.key)}
+            title={ayuda}
+            className={`flex min-h-9 items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
+              value
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300'
+                : 'border-input text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
+            } ${fieldDisabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+          >
             <input
               type="checkbox"
               id={String(field.key)}
               checked={Boolean(value)}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(field.key, e.target.checked)}
               disabled={fieldDisabled}
-              className="h-5 w-5 rounded border-gray-300 text-primary focus:ring-primary focus:ring-offset-2 transition-all cursor-pointer disabled:cursor-not-allowed"
+              className="h-4 w-4 shrink-0 accent-emerald-600"
             />
-            <Label htmlFor={String(field.key)} className="text-sm font-medium cursor-pointer">
-              {field.label}
-            </Label>
-          </div>
+            {field.label}
+          </label>
         );
+      }
 
       case 'date':
         return (
@@ -231,12 +257,12 @@ export default function GenericFormFields<F extends BaseFormData>({
             <SearchSelect
               id={fieldKey}
               placeholder={field.placeholder || 'Seleccionar...'}
-              value={value ? String(value) : ''}
+              value={valorComoTexto(value)}
               options={options.map(opt => ({
                 value: String(opt.value),
                 label: opt.label
               }))}
-              onChange={(val) => onChange(field.key, val === '' ? null : Number(val))}
+              onChange={(val) => onChange(field.key, valorDeOpcion(options, String(val)))}
               disabled={fieldDisabled}
               required={field.required}
               error={error}
@@ -249,12 +275,13 @@ export default function GenericFormFields<F extends BaseFormData>({
         return (
           <select
             id={fieldKey}
-            value={value ? String(value) : ''}
-            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(field.key, e.target.value === '' ? null : Number(e.target.value))}
+            value={valorComoTexto(value)}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(field.key, valorDeOpcion(options, e.target.value))}
             disabled={fieldDisabled}
             className={`flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200 ${error ? 'border-2 border-red-500 focus-visible:ring-red-500 dark:border-red-500 bg-red-50 dark:bg-red-950/30' : ''}`}
           >
-            <option value="">Seleccionar...</option>
+            {/* Si el campo ya ofrece una opción vacía (ej: "Sin ubicación definida"), no se repite */}
+            {!options.some((option) => option.value === '') && <option value="">Seleccionar...</option>}
             {options.map((option) => (
               <option key={String(option.value)} value={String(option.value)}>
                 {option.label}
@@ -314,7 +341,7 @@ export default function GenericFormFields<F extends BaseFormData>({
           }
 
           return (
-            <div className="rounded-lg border-2 border-dashed border-gray-300 dark:border-neutral-700 p-6 bg-gray-50/60 dark:bg-neutral-900/40 transition-all duration-200 hover:border-primary/50">
+            <div className="rounded-lg border-2 border-dashed border-gray-300 dark:border-neutral-700 p-3 bg-gray-50/60 dark:bg-neutral-900/40 transition-all duration-200 hover:border-primary/50">
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                 <label htmlFor={fieldKey} className="flex-1 w-full">
                   <input
@@ -339,8 +366,8 @@ export default function GenericFormFields<F extends BaseFormData>({
               </div>
 
               {previewSrc && (
-                <div className="mt-4 flex items-center gap-4 p-3 bg-white dark:bg-neutral-800 rounded-lg border border-gray-200 dark:border-neutral-700">
-                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-md ring-2 ring-gray-200 dark:ring-neutral-700 bg-white dark:bg-neutral-800">
+                <div className="mt-3 flex items-center gap-3 p-2 bg-white dark:bg-neutral-800 rounded-lg border border-gray-200 dark:border-neutral-700">
+                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md ring-2 ring-gray-200 dark:ring-neutral-700 bg-white dark:bg-neutral-800">
                     <img src={previewSrc} alt="Vista previa" className="h-full w-full object-cover" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -356,7 +383,7 @@ export default function GenericFormFields<F extends BaseFormData>({
                 </div>
               )}
 
-              {!previewSrc && (
+              {!previewSrc && !field.description && (
                 <p className="mt-3 text-xs text-center text-muted-foreground">
                   📁 {fieldKey.includes('fav') ? 'Formatos: ICO, PNG, SVG • Tamaño máx: 2MB' : 'Formatos: JPG, PNG, GIF • Tamaño máx: 5MB'}
                 </p>
@@ -458,13 +485,10 @@ export default function GenericFormFields<F extends BaseFormData>({
   };
 
   // 🆕 Renderizar un campo completo con label, descripción y error
-  const renderFieldBlock = (field: FormField<F>, isFullWidth: boolean = false) => {
+  const renderFieldBlock = (field: FormField<F>) => {
     if (!isFieldVisible(field)) return null;
 
     const error = errors[field.key];
-    const colSpanClass = field.colSpan
-      ? `col-span-${field.colSpan}`
-      : 'col-span-1';
 
     // Evaluar descripción si es función, sino usar como string
     const descriptionValue = typeof field.description === 'function'
@@ -478,13 +502,13 @@ export default function GenericFormFields<F extends BaseFormData>({
 
     return (
       <div
-        className={`${!isFullWidth ? colSpanClass : 'w-full'} space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-300`}
+        className={`w-full space-y-1 animate-in fade-in slide-in-from-bottom-2 duration-300`}
       >
         {(!field.render && field.type !== 'boolean') && (
           <div className="flex items-center justify-between">
             <Label
               htmlFor={String(field.key)}
-              className="text-sm font-medium flex items-center gap-2"
+              className="text-xs text-slate-600 dark:text-slate-300 font-medium flex items-center gap-2"
             >
               {field.icon && <span className={field.icon}></span>}
               {field.label}
@@ -535,7 +559,7 @@ export default function GenericFormFields<F extends BaseFormData>({
   const hasMultipleSections = sections.length > 1;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-3">
       {sections.map((sectionKey) => {
         const sectionFields = groupedFields[sectionKey];
 
@@ -544,7 +568,7 @@ export default function GenericFormFields<F extends BaseFormData>({
         const fullWidthFields = sectionFields.filter(field => field.fullWidth);
 
         return (
-          <div key={sectionKey} className="space-y-6">
+          <div key={sectionKey} className="space-y-3">
             {hasMultipleSections && sectionKey !== 'default' && (
               <div className="border-b border-gray-200 dark:border-neutral-800 pb-2">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
@@ -555,10 +579,13 @@ export default function GenericFormFields<F extends BaseFormData>({
 
             {/* Campos normales en grid */}
             {normalFields.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className={`grid gap-x-3 gap-y-2.5 ${COLUMNAS[columns]}`}>
                 {normalFields.map((field) => (
-                  <div key={String(field.key)}>
-                    {renderFieldBlock(field, false)}
+                  <div
+                    key={String(field.key)}
+                    className={`min-w-0 ${spanDe(field, columns)} ${field.type === 'boolean' ? 'self-end' : ''}`}
+                  >
+                    {renderFieldBlock(field)}
                   </div>
                 ))}
               </div>
@@ -566,10 +593,10 @@ export default function GenericFormFields<F extends BaseFormData>({
 
             {/* Campos de ancho completo */}
             {fullWidthFields.length > 0 && (
-              <div className="space-y-6">
+              <div className="space-y-3">
                 {fullWidthFields.map((field) => (
                   <div key={String(field.key)}>
-                    {renderFieldBlock(field, true)}
+                    {renderFieldBlock(field)}
                   </div>
                 ))}
               </div>
@@ -577,12 +604,6 @@ export default function GenericFormFields<F extends BaseFormData>({
           </div>
         );
       })}
-
-      <div className="pt-4 border-t border-gray-100 dark:border-neutral-800">
-        <p className="text-xs text-muted-foreground flex items-center gap-1">
-          <span className="text-red-500">*</span> Campos obligatorios
-        </p>
-      </div>
     </div>
   );
 }

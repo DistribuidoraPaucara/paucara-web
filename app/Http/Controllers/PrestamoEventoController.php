@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Models\PrestamoEvento;
 use App\Services\ImpresionService;
 use App\Services\Prestamos\PrestamoEventoService;
@@ -92,21 +93,21 @@ class PrestamoEventoController extends Controller
             // Filtro por nombre evento (case insensitive)
             if ($request->has('nombre_evento')) {
                 $searchTerm = $request->string('nombre_evento');
-                $query->whereRaw('LOWER(nombre_evento) LIKE ?', ['%' . strtolower($searchTerm) . '%']);
+                $query->whereRaw(SearchHelper::contiene('nombre_evento'), ['%' . strtolower($searchTerm) . '%']);
             }
 
             // Filtro por encargado evento (case insensitive)
             if ($request->has('encargado_evento')) {
                 $searchTerm = $request->string('encargado_evento');
-                $query->whereRaw('LOWER(encargado_evento) LIKE ?', ['%' . strtolower($searchTerm) . '%']);
+                $query->whereRaw(SearchHelper::contiene('encargado_evento'), ['%' . strtolower($searchTerm) . '%']);
             }
 
             // Filtro por nombre cliente (relación, case insensitive)
             if ($request->has('nombre_cliente')) {
                 $searchTerm = $request->string('nombre_cliente');
                 $query->whereHas('cliente', function ($q) use ($searchTerm) {
-                    $q->whereRaw('LOWER(nombre) LIKE ?', ['%' . strtolower($searchTerm) . '%'])
-                      ->orWhereRaw('LOWER(razon_social) LIKE ?', ['%' . strtolower($searchTerm) . '%']);
+                    $q->whereRaw(SearchHelper::contiene('nombre'), ['%' . strtolower($searchTerm) . '%'])
+                      ->orWhereRaw(SearchHelper::contiene('razon_social'), ['%' . strtolower($searchTerm) . '%']);
                 });
             }
 
@@ -114,14 +115,14 @@ class PrestamoEventoController extends Controller
             if ($request->has('nombre_chofer')) {
                 $searchTerm = $request->string('nombre_chofer');
                 $query->whereHas('chofer', function ($q) use ($searchTerm) {
-                    $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($searchTerm) . '%']);
+                    $q->whereRaw(SearchHelper::contiene('name'), ['%' . strtolower($searchTerm) . '%']);
                 });
             }
 
             // Filtro por vehículo asignado (case insensitive)
             if ($request->has('vehiculo_asignado')) {
                 $searchTerm = $request->string('vehiculo_asignado');
-                $query->whereRaw('LOWER(vehiculo_asignado) LIKE ?', ['%' . strtolower($searchTerm) . '%']);
+                $query->whereRaw(SearchHelper::contiene('vehiculo_asignado'), ['%' . strtolower($searchTerm) . '%']);
             }
 
             // Filtro por fecha desde (fecha préstamo)

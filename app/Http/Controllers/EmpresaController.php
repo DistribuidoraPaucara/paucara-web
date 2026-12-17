@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Http\Requests\StoreEmpresaRequest;
 use App\Http\Requests\UpdateEmpresaRequest;
 use App\Http\Traits\SimpleCrudController;
@@ -97,10 +98,10 @@ class EmpresaController extends Controller
             ->when($q, function ($query) use ($q) {
                 return $query->where(function ($subQuery) use ($q) {
                     $searchTerm = '%' . strtolower($q) . '%';
-                    $subQuery->whereRaw('LOWER(nombre_comercial) like ?', [$searchTerm])
-                             ->orWhereRaw('LOWER(razon_social) like ?', [$searchTerm])
-                             ->orWhereRaw('LOWER(nit) like ?', [$searchTerm])
-                             ->orWhereRaw('LOWER(email) like ?', [$searchTerm]);
+                    $subQuery->whereRaw(SearchHelper::contiene('nombre_comercial'), [$searchTerm])
+                             ->orWhereRaw(SearchHelper::contiene('razon_social'), [$searchTerm])
+                             ->orWhereRaw(SearchHelper::contiene('nit'), [$searchTerm])
+                             ->orWhereRaw(SearchHelper::contiene('email'), [$searchTerm]);
                 });
             })
             ->orderBy('id', 'desc')

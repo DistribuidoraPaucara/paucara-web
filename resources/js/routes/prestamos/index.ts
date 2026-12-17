@@ -87,7 +87,7 @@ dashboard.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     dashboard.form = dashboardForm
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::calendario
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
 export const calendario = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -102,7 +102,7 @@ calendario.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::calendario
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
 calendario.url = (options?: RouteQueryOptions) => {
@@ -111,7 +111,7 @@ calendario.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::calendario
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
 calendario.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -120,7 +120,7 @@ calendario.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::calendario
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
 calendario.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -130,7 +130,7 @@ calendario.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::calendario
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
     const calendarioForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -140,7 +140,7 @@ calendario.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::calendario
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
         calendarioForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -149,7 +149,7 @@ calendario.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\PrestamosCalendarioController::calendario
- * @see app/Http/Controllers/PrestamosCalendarioController.php:20
+ * @see app/Http/Controllers/PrestamosCalendarioController.php:21
  * @route '/prestamos/calendario'
  */
         calendarioForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

@@ -30,6 +30,8 @@ export interface Cliente extends BaseEntity {
     puede_tener_credito?: boolean;
     credito_utilizado?: number | null;  // ✅ NUEVO: Crédito ya consumido
     saldo_credito?: number | null;      // ✅ NUEVO: Crédito disponible (límite - utilizado)
+    credito_total_comprometido?: number; // Por cobrar + proformas a crédito por aprobar
+    credito_disponible?: number; // Límite - comprometido
     categorias?: Array<{ id: Id; nombre: string; clave: string }>;  // ✅ Categorías del cliente
     localidad?: {
         id: Id;

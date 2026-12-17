@@ -29,6 +29,12 @@ use Exception;
  */
 class ImpresionService
 {
+    /**
+     * Alto mínimo (pt) de la hoja de un ticket. Una hoja más corta que el papel de la impresora
+     * se imprime centrada, con un espacio en blanco arriba.
+     */
+    public const ALTO_MINIMO_TICKET = ['TICKET_80' => 1000, 'TICKET_58' => 841.89];
+
     protected ?Empresa $empresa = null;
 
     /**
@@ -618,7 +624,7 @@ class ImpresionService
             'TICKET_80' => [
                 // ✅ UNIFICADO (2026-08-13): Usar configuración de EntregaPdfController que imprime mejor
                 // 80mm = 227pt, altura 1000pt (más contenido que 841.89pt), márgenes 5mm
-                'paper' => [0, 0, 227, 1000],
+                'paper' => [0, 0, 227, self::ALTO_MINIMO_TICKET['TICKET_80']],
                 'orientation' => 'portrait',
                 'margins' => [
                     'top' => 5,
@@ -629,7 +635,7 @@ class ImpresionService
             ],
             'TICKET_58' => [
                 // 58mm de ancho, altura automática
-                'paper' => [0, 0, 164.41, 841.89],
+                'paper' => [0, 0, 164.41, self::ALTO_MINIMO_TICKET['TICKET_58']],
                 'orientation' => 'portrait',
                 'margins' => null,
             ],

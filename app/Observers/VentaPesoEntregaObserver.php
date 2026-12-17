@@ -8,12 +8,22 @@ use App\Models\Venta;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Mantiene el peso de la entrega cuando una venta deja de contar, o vuelve a contar.
+ * Mantiene el peso de la entrega cuando una venta deja de contar, vuelve a contar o cambia de entrega.
+ *
+ * Los cambios masivos (Venta::whereIn(...)->update(...)) no disparan este observador:
+ * quien los haga debe llamar a Entrega::recalcularPeso().
  */
 class VentaPesoEntregaObserver
 {
     public function updated(Venta $venta): void
     {
+        if ($venta->wasChanged('entrega_id')) {
+            $this->recalcular($venta, $venta->getOriginal('entrega_id'));
+            $this->recalcular($venta, $venta->entrega_id);
+
+            return;
+        }
+
         if (! $venta->entrega_id || ! $venta->wasChanged('estado_documento_id')) {
             return;
         }
@@ -30,18 +40,38 @@ class VentaPesoEntregaObserver
                 return;
             }
 
-            $entrega = Entrega::find($venta->entrega_id);
+        } catch (\Exception $e) {
+            Log::error('Error revisando el estado de la venta para el peso de la entrega', [
+                'entrega_id' => $venta->entrega_id,
+                'venta_id'   => $venta->id,
+                'error'      => $e->getMessage(),
+            ]);
+
+            return;
+        }
+
+        $this->recalcular($venta, $venta->entrega_id);
+    }
+
+    private function recalcular(Venta $venta, ?int $entregaId): void
+    {
+        if (! $entregaId) {
+            return;
+        }
+
+        try {
+            $entrega = Entrega::find($entregaId);
 
             if ($entrega && ! $entrega->recalcularPeso()) {
                 Log::warning('Peso de entrega sin recalcular: hay ventas vigentes sin peso', [
-                    'entrega_id' => $venta->entrega_id,
+                    'entrega_id' => $entregaId,
                     'venta_id'   => $venta->id,
                 ]);
             }
         } catch (\Exception $e) {
-            // Un fallo aquí no debe impedir la anulación de la venta.
+            // Un fallo aquí no debe impedir el cambio de la venta.
             Log::error('Error recalculando el peso de la entrega', [
-                'entrega_id' => $venta->entrega_id,
+                'entrega_id' => $entregaId,
                 'venta_id'   => $venta->id,
                 'error'      => $e->getMessage(),
             ]);

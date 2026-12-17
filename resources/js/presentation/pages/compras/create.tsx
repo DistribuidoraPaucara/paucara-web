@@ -3,6 +3,7 @@ import { route } from '@/infrastructure/routing/routes';
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
 import AppLayout from '@/layouts/app-layout';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { evitarEnvioConEnter, irABuscadorProductos, irACampo, useAtajosDocumento } from '@/application/hooks/use-atajos-documento';
 import { useAuth } from '@/application/hooks/use-auth';
 import { Alert, AlertTitle, AlertDescription } from '@/presentation/components/ui/alert';
 import { formatCurrencyWith2Decimals } from '@/lib/utils';
@@ -10,6 +11,7 @@ import { Check, Copy, Eraser, Layers, Loader2 } from 'lucide-react';
 import { NotificationService } from '@/infrastructure/services/notification.service';
 import SearchSelect, { SelectOption } from '@/presentation/components/ui/search-select';
 import InputSearch from '@/presentation/components/ui/input-search';
+import { KbdBoton } from '@/presentation/components/ui/kbd';
 import ModalCrearProveedor from '@/presentation/components/ui/modal-crear-proveedor';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import ProductosTable from '@/presentation/components/ProductosTable';
@@ -325,6 +327,7 @@ export default function CompraForm() {
 
     // Limpiar la query de búsqueda ya que ahora tenemos el proveedor seleccionado
     setProveedorSearchQuery('');
+    irABuscadorProductos(300);
   };
 
   // Función para validar si la compra tiene contenido mínimo para autoguardar
@@ -760,17 +763,15 @@ export default function CompraForm() {
   const [intentoGuardar, setIntentoGuardar] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  // Atajo: Ctrl+Enter (o Cmd+Enter) guarda la compra
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        formRef.current?.requestSubmit();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  // Atajos: F2 productos, F4 proveedor, F8 tipo de pago, Ctrl+Enter guardar
+  useAtajosDocumento({
+    campoPersona: 'proveedor_search',
+    campoPago: 'tipo_pago_id',
+    enfocarAlAbrir: !isEditing && !isDuplicando,
+    onGuardar: () => {
+      if (!processing) formRef.current?.requestSubmit();
+    },
+  });
 
   const submit = (e: React.FormEvent) => {
     console.log('🔵 CompraForm::submit() - INICIADO');
@@ -1165,12 +1166,7 @@ export default function CompraForm() {
       <form
         ref={formRef}
         onSubmit={submit}
-        onKeyDown={(e) => {
-          // ✅ Prevenir envío del formulario con Enter en inputs
-          if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'TEXTAREA' && (e.target as HTMLElement).tagName !== 'BUTTON') {
-            e.preventDefault();
-          }
-        }}
+        onKeyDown={evitarEnvioConEnter}
         className="flex min-h-full flex-col gap-4 p-4 md:p-6"
       >
         {/* Campo hidden para moneda_id */}
@@ -1237,6 +1233,8 @@ export default function CompraForm() {
                   createButtonText="Crear Proveedor"
                   showCreateIconButton={true}
                   createIconButtonTitle="Crear nuevo proveedor"
+                  atajo="F4"
+                  onConfirmar={irABuscadorProductos}
                   compact={true}
                   className="w-full"
                 />
@@ -1245,6 +1243,7 @@ export default function CompraForm() {
               <div className="md:col-span-3">
                 <SearchSelect
                   id="tipo_pago_id"
+                  atajo="F8"
                   label="Tipo de pago"
                   disabled={soloLectura}
                   value={data.tipo_pago_id}
@@ -1528,6 +1527,7 @@ export default function CompraForm() {
                   <>
                     <Check className="h-4 w-4" />
                     {isEditing ? 'Actualizar compra' : 'Crear compra'}
+                    <KbdBoton>Ctrl + Enter</KbdBoton>
                   </>
                 )}
               </button>
@@ -1539,7 +1539,10 @@ export default function CompraForm() {
       {/* Modal para crear proveedor */}
       <ModalCrearProveedor
         isOpen={showCreateProveedorModal}
-        onClose={() => setShowCreateProveedorModal(false)}
+        onClose={() => {
+          setShowCreateProveedorModal(false);
+          irACampo('proveedor_search', 300);
+        }}
         onProveedorCreated={handleProveedorCreated}
         searchQuery={proveedorSearchQuery}
       />

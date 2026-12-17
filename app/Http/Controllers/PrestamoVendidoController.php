@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Models\PrestamoVendido;
 use App\Models\PrestamoVendidoDetalle;
 use App\Services\PrestamoVendidoService;
@@ -54,7 +55,7 @@ class PrestamoVendidoController extends Controller
                 $query->where(function ($q) use ($buscar) {
                     $q->where('numero_venta', 'ilike', "%{$buscar}%")
                         ->orWhereHas('cliente', function ($q2) use ($buscar) {
-                            $q2->where('nombre', 'ilike', "%{$buscar}%");
+                            $q2->whereRaw(SearchHelper::contiene('nombre'), ["%{$buscar}%"]);
                         });
                 });
             }

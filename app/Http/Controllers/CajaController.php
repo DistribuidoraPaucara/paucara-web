@@ -2038,7 +2038,7 @@ class CajaController extends Controller
         $impresionService = app(\App\Services\ImpresionService::class);
         $pdf              = $impresionService->generarPDF('cierre_caja', $datos, $formato, ['fuente' => $fuente]);
 
-        // Ticket 80mm: el alto del papel se ajusta al contenido (rollo continuo, sin hojas en blanco)
+        // Ticket 80mm: el alto crece con el contenido, sin bajar del mínimo
         if ($formato === 'TICKET_80') {
             try {
                 $medicion = $impresionService->generarPDF('cierre_caja', $datos, $formato, ['fuente' => $fuente]);
@@ -2056,7 +2056,7 @@ class CajaController extends Controller
                 ]]);
                 $dompdf->render();
                 if ($alto > 0) {
-                    $pdf->setPaper([0, 0, 227, max(500, ceil($alto) + 15)]);
+                    $pdf->setPaper([0, 0, 227, max(\App\Services\ImpresionService::ALTO_MINIMO_TICKET[$formato], ceil($alto) + 15)]);
                 }
             } catch (\Throwable $e) {
                 Log::warning('No se pudo ajustar el alto del ticket de cierre', ['error' => $e->getMessage()]);

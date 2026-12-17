@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\DTOs\Venta\CrearVentaDTO;
 use App\Exceptions\DomainException;
 use App\Exceptions\Stock\StockInsuficientException;
@@ -3437,16 +3438,8 @@ class VentaController extends Controller
                 ]);
             }
 
-            // ✅ CASE-INSENSITIVE: Usar LOWER() para garantizar búsqueda sin importar mayúsculas/minúsculas
-            $query = strtolower($q);
-            Log::info('📝 [searchClientes] Query lowercase:', ['query' => $query]);
-
             $clientes = Cliente::where('activo', true)
-                ->where(function ($queryBuilder) use ($query) {
-                    $queryBuilder->whereRaw('LOWER(nombre) LIKE ?', ["%{$query}%"])
-                        ->orWhereRaw('LOWER(nit) LIKE ?', ["%{$query}%"])
-                        ->orWhereRaw('LOWER(codigo_cliente) LIKE ?', ["%{$query}%"]);
-                })
+                ->where(fn ($sub) => SearchHelper::byFields($sub, $q, ['nombre', 'nit', 'codigo_cliente']))
                 ->select('id', 'nombre', 'nit', 'codigo_cliente')
                 ->limit($limit)
                 ->orderBy('nombre')
@@ -3557,11 +3550,7 @@ class VentaController extends Controller
                 ]);
             }
 
-            // ✅ CASE-INSENSITIVE: Usar LOWER() para garantizar búsqueda sin importar mayúsculas/minúsculas
-            $query = strtolower($q);
-            Log::info('📝 [searchUsuarios] Query lowercase:', ['query' => $query]);
-
-            $usuarios = User::whereRaw('LOWER(name) LIKE ?', ["%{$query}%"])
+            $usuarios = User::whereRaw(SearchHelper::contiene('name'), ["%{$q}%"])
                 ->select('id', 'name')
                 ->limit($limit)
                 ->orderBy('name')

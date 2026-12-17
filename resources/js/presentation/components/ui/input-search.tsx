@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AlertCircle, Search, Camera, X, Plus, ScanBarcode } from 'lucide-react';
+import { Kbd } from '@/presentation/components/ui/kbd';
 
 interface SearchOption {
     value: string | number;
@@ -35,6 +36,9 @@ interface InputSearchProps {
     isSelected?: boolean; // Indicar si hay una selección válida (para cambiar color del input a verde)
     compact?: boolean; // Versión compacta del estado "sin resultados" (mensaje y botón más pequeños)
     openOnFocus?: boolean; // Al enfocar con el campo vacío, llama a onSearch('') y muestra las sugerencias iniciales
+    atajo?: string; // Tecla que lleva a este campo (solo se muestra)
+    // Uso con teclado: resalta el primer resultado para elegirlo con Enter, y se llama al confirmar (para pasar al siguiente campo)
+    onConfirmar?: () => void;
 }
 
 export default function InputSearch({
@@ -62,6 +66,8 @@ export default function InputSearch({
     isSelected = false,
     compact = false,
     openOnFocus = false,
+    atajo,
+    onConfirmar,
 }: InputSearchProps) {
     const [query, setQuery] = useState('');
     const [options, setOptions] = useState<SearchOption[]>([]);
@@ -75,6 +81,14 @@ export default function InputSearch({
     // Ref para controlar si el usuario está escribiendo activamente
     const isUserTypingRef = useRef(false);
     const lastValueRef = useRef(value);
+    // Texto actual y texto al que pertenecen los resultados mostrados: Enter no debe elegir de una lista anterior
+    const queryRef = useRef(query);
+    const resultadosDeRef = useRef<string | null>(null);
+    // Enter pulsado antes de que lleguen los resultados
+    const enterPendienteRef = useRef(false);
+    useEffect(() => {
+        queryRef.current = query;
+    }, [query]);
 
     const dropdownRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -102,9 +116,19 @@ export default function InputSearch({
             setLoading(true);
             try {
                 const results = await onSearch(query);
+                if (queryRef.current !== query) return; // Respuesta de un texto anterior
+                resultadosDeRef.current = query;
                 setOptions(results);
+                // Enter ya pulsado y un solo resultado: se elige sin más
+                const elegirUnico = enterPendienteRef.current && results.length === 1;
+                enterPendienteRef.current = false;
+                if (elegirUnico) {
+                    handleSelectOption(results[0]);
+                    onConfirmar?.();
+                    return;
+                }
                 setIsOpen(results.length > 0 || (query.length >= 2 && showCreateButton && !!onCreateClick));
-                setSelectedIndex(-1); // Reset selection when new results arrive
+                setSelectedIndex(onConfirmar ? 0 : -1); // Con teclado, el primero queda listo para Enter
             } catch (error) {
                 console.error('Error en búsqueda:', error);
                 setOptions([]);
@@ -117,6 +141,11 @@ export default function InputSearch({
         return () => clearTimeout(timeout);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [query, selectedOption?.label]); // Agregado selectedOption para verificar si hay selección
+
+    // Mantener a la vista el resultado resaltado
+    useEffect(() => {
+        if (isOpen && selectedIndex >= 0) dropdownRef.current?.querySelector(`[data-indice="${selectedIndex}"]`)?.scrollIntoView({ block: 'nearest' });
+    }, [selectedIndex, isOpen]);
 
     // Cerrar dropdown al hacer click fuera
     useEffect(() => {
@@ -186,6 +215,7 @@ export default function InputSearch({
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const newQuery = e.target.value;
         isUserTypingRef.current = true;
+        enterPendienteRef.current = false;
         setQuery(newQuery);
 
         // Si se borra el input, limpiar la selección
@@ -211,6 +241,7 @@ export default function InputSearch({
     // Al enfocar: si hay texto (≥2) reabre los resultados actuales; si está vacío y openOnFocus,
     // carga las sugerencias iniciales y las muestra
     const handleFocus = async () => {
+        if (selectedOption && selectedOption.label === query) return; // Ya hay uno elegido: no hay nada que sugerir
         if (query.length >= 2) {
             if (options.length > 0 || (showCreateButton && !!onCreateClick)) setIsOpen(true);
             return;
@@ -220,6 +251,8 @@ export default function InputSearch({
         setLoading(true);
         try {
             const results = await onSearch('');
+            if (queryRef.current !== '') return; // Se escribió (o se cargó un valor) mientras tanto
+            resultadosDeRef.current = '';
             setOptions(results);
             setIsOpen(results.length > 0);
             setSelectedIndex(-1);
@@ -310,9 +343,10 @@ export default function InputSearch({
         setLoading(true);
         try {
             const results = await onSearch(query);
+            resultadosDeRef.current = query;
             setOptions(results);
             setIsOpen(results.length > 0 || (query.length >= 2 && showCreateButton && !!onCreateClick));
-            setSelectedIndex(-1);
+            setSelectedIndex(onConfirmar ? 0 : -1);
         } catch (error) {
             console.error('Error en búsqueda:', error);
             setOptions([]);
@@ -323,6 +357,31 @@ export default function InputSearch({
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.ctrlKey || e.metaKey) return; // Ctrl+Enter es "guardar", no elegir
+
+        if (onConfirmar && e.key === 'Enter') {
+            e.preventDefault();
+            if (e.repeat) return;
+            if (selectedOption && selectedOption.label === query) {
+                onConfirmar(); // Ya estaba elegido: seguir
+            } else if (resultadosDeRef.current !== query) {
+                enterPendienteRef.current = query.length >= 2; // Los resultados de este texto aún no llegan
+            } else if (!isOpen) {
+                setIsOpen(options.length > 0 || (query.length >= 2 && showCreateButton && !!onCreateClick));
+            } else if (options[selectedIndex]) {
+                handleSelectOption(options[selectedIndex]);
+                onConfirmar();
+            } else if (options.length === 0 && showCreateButton && onCreateClick && query.length >= 2) {
+                setIsOpen(false);
+                onCreateClick(query);
+            }
+            return;
+        }
+        if (e.key === 'Escape' && isOpen) {
+            e.stopPropagation();
+            setIsOpen(false);
+            return;
+        }
         if (!isOpen || options.length === 0) return;
 
         switch (e.key) {
@@ -339,10 +398,6 @@ export default function InputSearch({
                 if (selectedIndex >= 0 && selectedIndex < options.length) {
                     handleSelectOption(options[selectedIndex]);
                 }
-                break;
-            case 'Escape':
-                setIsOpen(false);
-                setSelectedIndex(-1);
                 break;
         }
     };
@@ -364,6 +419,7 @@ export default function InputSearch({
                                 }`}
                         >
                             {label} {required && <span className="text-destructive">*</span>}
+                            {atajo && <Kbd className="ml-1">{atajo}</Kbd>}
                         </label>
                     )}
 
@@ -484,7 +540,7 @@ export default function InputSearch({
                                                         No encontramos "{query}"
                                                     </p>
                                                     <p className={`${compact ? 'text-[10px]' : 'text-xs'} text-muted-foreground mt-0.5`}>
-                                                        Puedes crearlo con el botón de abajo.
+                                                        {onConfirmar ? 'Presiona Enter o usa el botón para crearlo.' : 'Puedes crearlo con el botón de abajo.'}
                                                     </p>
                                                 </div>
                                             </div>
@@ -532,6 +588,7 @@ export default function InputSearch({
                                         <button
                                             key={`${option.value}-${index}`}
                                             type="button"
+                                            data-indice={index}
                                             onClick={() => handleSelectOption(option)}
                                             className={`w-full text-left px-3 py-2 transition-colors duration-150 group ${selectedIndex === index
                                                 ? 'bg-blue-50 border-l-2 border-blue-500 dark:bg-blue-950/40'

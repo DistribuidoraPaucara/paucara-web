@@ -187,7 +187,9 @@ class EgresosController extends Controller
             $impresionService = app(ImpresionService::class);
             $pdf = $impresionService->imprimirEgreso($egreso, $formato);
 
-            // Tickets: el alto del papel se ajusta al contenido (rollo continuo, sin espacio en blanco)
+            // Tickets: el alto crece con el contenido, pero nunca baja del alto estándar (el mismo del ticket
+            // de venta). Una hoja más corta que el papel de la impresora se imprime centrada, con un
+            // espacio en blanco arriba.
             $anchos = ['TICKET_80' => 227, 'TICKET_58' => 164.41];
             if (isset($anchos[$formato])) {
                 try {
@@ -206,7 +208,7 @@ class EgresosController extends Controller
                     ]]);
                     $dompdf->render();
                     if ($alto > 0) {
-                        $pdf->setPaper([0, 0, $anchos[$formato], max(300, ceil($alto) + 15)]);
+                        $pdf->setPaper([0, 0, $anchos[$formato], max(\App\Services\ImpresionService::ALTO_MINIMO_TICKET[$formato], ceil($alto) + 15)]);
                     }
                 } catch (\Throwable $e) {
                     Log::warning('No se pudo ajustar el alto del ticket de egreso', ['error' => $e->getMessage()]);

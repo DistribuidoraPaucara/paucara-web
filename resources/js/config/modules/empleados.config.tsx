@@ -1,7 +1,10 @@
 // Configuration: Empleados module configuration
 import type { ModuleConfig } from '@/domain/entities/generic';
+import type { Id } from '@/domain/entities/shared';
 import type { Empleado, EmpleadoFormData } from '@/domain/entities/empleados';
 import EmpleadoAccesoSistema from '@/presentation/components/empleados/EmpleadoAccesoSistema';
+import UsuarioEnlace from '@/presentation/components/usuarios/UsuarioEnlace';
+import { Mail, Phone } from 'lucide-react';
 import { createElement } from 'react';
 import { Badge } from '@/presentation/components/ui/badge';
 
@@ -23,6 +26,19 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
             description: 'Datos personales del empleado',
             order: 1,
             icon: 'User',
+            accent: 'blue',
+            columns: 3,
+            gridClassName: 'md:col-span-2 xl:col-span-8',
+        },
+        {
+            id: 'Foto',
+            title: 'Foto de perfil',
+            description: 'JPG, PNG o GIF, hasta 5 MB. Opcional',
+            order: 2,
+            icon: 'Image',
+            accent: 'pink',
+            columns: 1,
+            gridClassName: 'md:col-span-2 xl:col-span-4',
         },
         {
             id: 'Acceso al Sistema',
@@ -30,11 +46,11 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
             description: 'Configuración de acceso, roles y permisos',
             order: 4,
             icon: 'Lock',
+            accent: 'violet',
+            columns: 3,
+            gridClassName: 'md:col-span-2 xl:col-span-12',
         },
     ],
-
-    // 🆕 Form layout (controla el diseño del formulario)
-    formLayout: 'auto', // Responsive automático
 
     // Table configuration
     tableColumns: [
@@ -130,7 +146,7 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
             validation: { maxLength: 20 },
             colSpan: 1,
             section: 'Información Personal',
-            prefix: '📱', // 🆕 Icono de teléfono
+            prefix: createElement(Phone, { className: 'h-4 w-4 text-emerald-500' }), // 🆕 Icono de teléfono
         },
         {
             key: 'email',
@@ -141,7 +157,7 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
             validation: { maxLength: 255 },
             colSpan: 1,
             section: 'Información Personal',
-            prefix: '✉️', // 🆕 Icono de email
+            prefix: createElement(Mail, { className: 'h-4 w-4 text-violet-500' }), // 🆕 Icono de email
             description: 'Opcional - Se puede usar nick o teléfono para acceder',
         },
         /* {
@@ -159,7 +175,7 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
             type: 'custom',
             colSpan: 3,
             fullWidth: true,
-            section: 'Información Personal',
+            section: 'Foto',
             render: ({ value, onChange, disabled, ...props }: any) => {
                 const formData = (props as any).formData || {};
 
@@ -180,9 +196,9 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
                     fotoUrl = formData.foto_perfil_preview;
                 }
 
-                return createElement('div', { className: 'flex gap-8 items-start w-full border-t border-gray-200 dark:border-gray-700 p-4' },
+                return createElement('div', { className: 'flex gap-4 items-center w-full' },
                     createElement('div', { className: 'flex flex-col items-center gap-2 flex-shrink-0' },
-                        createElement('div', { className: 'flex h-32 w-32 items-center justify-center overflow-hidden rounded-lg border-2 border-gray-200 bg-gray-100 dark:border-gray-700 dark:bg-gray-800' },
+                        createElement('div', { className: 'flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border-2 border-gray-200 bg-gray-100 dark:border-gray-700 dark:bg-gray-800' },
                             fotoUrl
                                 ? createElement('img', { src: fotoUrl, alt: 'Foto perfil', className: 'h-full w-full object-cover' })
                                 : createElement('svg', { className: 'h-12 w-12 text-gray-400', fill: 'currentColor', viewBox: '0 0 24 24' },
@@ -191,7 +207,7 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
                         ),
                         createElement('span', { className: 'text-xs text-gray-600 dark:text-gray-400 text-center max-w-xs' }, formData?.nombre || 'Vista previa')
                     ),
-                    createElement('div', { className: 'flex flex-1 flex-col gap-4' },
+                    createElement('div', { className: 'flex min-w-0 flex-1 flex-col gap-2' },
                         createElement('div', null,
                             createElement('label', { className: 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2' }, 'Seleccionar Foto'),
                             createElement('div', { className: 'flex gap-2' },
@@ -203,8 +219,7 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
                                     className: 'block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-900/30 dark:file:text-blue-400',
                                 })
                             )
-                        ),
-                        createElement('p', { className: 'text-xs text-gray-500 dark:text-gray-400' }, 'Formatos: JPG, PNG, GIF • Tamaño máximo: 5MB')
+                        )
                     ),                    
                 );
             }
@@ -253,6 +268,16 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
             section: 'Información Laboral',
             hidden: true, // 🆕 OCULTO - Se maneja internamente
             defaultValue: 'activo', // 🆕 Por defecto activo al crear
+        },
+        // Usuario vinculado: id y enlace a su edición
+        {
+            key: 'user_id',
+            label: 'Usuario vinculado',
+            type: 'custom',
+            colSpan: 3,
+            section: 'Acceso al Sistema',
+            visible: (data) => !!data.id && !!data.user_id,
+            render: ({ value }) => createElement(UsuarioEnlace, { userId: value as Id }),
         },
         // Campos de acceso al sistema (booleano para habilitar)
         {

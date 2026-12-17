@@ -31,6 +31,12 @@ export class VehiculosService extends GenericService<Vehiculo, VehiculoFormData>
     destroyUrl(id: Id) {
         return Controllers.VehiculoController.destroy(Number(id)).url;
     }
+
+    // Al editar, los campos nulos no se envían salvo los indicados: permite quitar el chofer asignado
+    prepareDataForBackend(data: VehiculoFormData): VehiculoFormData {
+        if (!data.id) return data;
+        return { ...data, __allowNullFields: ['chofer_asignado_id'] } as VehiculoFormData;
+    }
 }
 
 const vehiculosService = new VehiculosService();

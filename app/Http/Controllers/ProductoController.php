@@ -1530,6 +1530,8 @@ class ProductoController extends Controller
                             });
                     });
             })
+            // Antes de paginar: si se quitan después, las páginas salen incompletas o vacías
+            ->sinCombosNoVendibles((int) $almacenId)
             ->where('activo', $activo)
             ->where('visible_app', true); // ✨ NUEVO - Solo productos visibles en app
 
@@ -2184,10 +2186,11 @@ class ProductoController extends Controller
      */
     public function buscarApi(Request $request): JsonResponse
     {
-        $q                = $request->string('q');
+        // string() devuelve un objeto: sin convertirlo a texto, las comparaciones con === nunca se cumplen
+        $q                = trim((string) $request->string('q'));
         $limite           = $request->integer('limite', 10);
-        $tipoBusqueda     = $request->string('tipo_busqueda', 'parcial');   // ✅ exacta o parcial
-        $tipo             = $request->string('tipo', 'venta');              // ✅ 'venta' o 'compra'
+        $tipoBusqueda     = (string) $request->string('tipo_busqueda', 'parcial'); // 'exacta' o 'parcial'
+        $tipo             = (string) $request->string('tipo', 'venta');            // 'venta' o 'compra'
         $clienteId        = $request->integer('cliente_id', null);          // ✅ NUEVO: Cliente para filtrar tipos_precio
         $clienteGeneral   = $request->boolean('cliente_general', false);    // ✅ NUEVO (2026-08-28): Indicar si es cliente GENERAL
         $permitirSinStock = $request->boolean('permitir_sin_stock', false); // ✅ NUEVO (2026-05-26): Permitir sin stock
@@ -2202,7 +2205,13 @@ class ProductoController extends Controller
             $almacenId = $empresa?->almacen_id_principal ?? config('inventario.almacen_principal_id', 1);
         }
 
-        if (! $q || strlen($q) < 2) {
+        $esExacta = $tipoBusqueda === 'exacta';
+
+        // ID escrito en el buscador: sin ceros a la izquierda y con un largo que entra en la columna
+        $idBuscado = preg_match('/^[1-9]\d{0,8}$/', $q) ? (int) $q : null;
+
+        // Mínimo 2 caracteres, salvo un ID de una cifra en búsqueda exacta
+        if (mb_strlen($q) < 2 && ! ($esExacta && $idBuscado)) {
             return ApiResponse::success([]);
         }
 
@@ -2218,138 +2227,77 @@ class ProductoController extends Controller
         ]);
 
         // Convertir búsqueda a minúsculas para hacer búsqueda case-insensitive
-        $searchLower   = strtolower($q);
+        $searchLower   = mb_strtolower($q);
         $userEmpresaId = auth()->user()?->empresa_id;
+        $esFarmacia    = (bool) auth()->user()?->empresa?->es_farmacia;
 
-        // ✅ NUEVO (2026-05-08): Obtener es_farmacia del usuario para permitir venta sin stock
-        // ✅ MODIFICADO (2026-05-26): Permitir sin stock si parámetro es true O si es farmacia
-        $esFarmacia                = (bool) auth()->user()?->empresa?->es_farmacia;
-        $permitirProductosSinStock = $permitirSinStock || $esFarmacia;
+        // Los filtros de venta se aplican solo si la pantalla pide tipo=venta: las demás
+        // (armar combos, inventario, reportes) necesitan ver también lo agotado.
+        $esVenta = $request->has('tipo') && $tipo === 'venta';
 
-        // ✅ NUEVO: Determinar tipo de búsqueda
-        $esExacta = $tipoBusqueda === 'exacta';
+        // En la búsqueda exacta (escáner) no se filtra por stock: así la pantalla puede avisar
+        // "sin stock" en lugar de "no se encontró el producto".
+        $exigirStock = $esVenta && ! $permitirSinStock && ! $esExacta;
 
-        // ✅ Función auxiliar para construir la query base
-        // Incluye es_combo para permitir búsqueda automática sin parámetro adicional
-        $construirQueryBase = function ($query) use ($userEmpresaId, $almacenId, $tipo, $clienteId, $clienteGeneral, $permitirProductosSinStock) {
-            return $query
-                ->select([
-                    'id', 'nombre', 'codigo_barras', 'sku', 'categoria_id', 'marca_id',
-                    'descripcion', 'peso', 'unidad_medida_id', 'proveedor_id',
-                    'stock_minimo', 'stock_maximo', 'limite_venta', 'activo', 'es_fraccionado', 'empresa_id', 'es_combo',
-                    'principio_activo', 'uso_de_medicacion', 'permite_venta_sin_stock', // ✅ NUEVO (2026-05-08): Agregar permite_venta_sin_stock
-                ])
-                ->when($userEmpresaId, fn($q) => $q->where('empresa_id', $userEmpresaId))
-                ->where('activo', true)
-                ->when($tipo === 'venta' && ! $permitirProductosSinStock, function ($q) use ($almacenId) {
-                    // ✅ MODIFICADO (2026-05-26): Si permitirProductosSinStock es false, filtrar por stock
-                    // Si permitirProductosSinStock es true, NO filtrar por stock (permitir todos)
-                    return $q->where(function ($subQ) use ($almacenId) {
-                        // Productos con stock disponible
-                        $subQ->whereHas('stock', function ($sq) use ($almacenId) {
-                            $sq->where('almacen_id', $almacenId)->where('cantidad_disponible', '>', 0);
-                        })
-                        // O productos con permiso de venta sin stock
-                            ->orWhere('permite_venta_sin_stock', true);
-                    });
-                })
-                ->when($tipo === 'venta', function ($q) use ($clienteGeneral) {
-                    return $q->whereHas('precios', function ($pq) use ($clienteGeneral) {
-                        // ✅ MODIFICADO (2026-08-28): Usar parámetro cliente_general explícito
-                        // Si cliente_general = true → mostrar LICORERIA
-                        // Si cliente_general = false → mostrar VENTA
-                        $tipoPrecioCode = $clienteGeneral ? 'LICORERIA' : 'VENTA';
-
-                        $pq->where('activo', true)->whereHas('tipoPrecio', function ($tq) use ($tipoPrecioCode) {
-                            $tq->where('codigo', $tipoPrecioCode);
-                        });
-                    });
-                });
-        };
-
-        // ✅ NUEVO: PRIORIDAD 1 - Buscar por ID exacto
-        $productoPorId = null;
-        if (is_numeric($q)) {
-            $productoPorId = $construirQueryBase(Producto::query())
-                ->where('id', $q)
-                ->limit(1)
-                ->get();
-        }
-
-        // Si encontró por ID, retornar inmediatamente
-        if ($productoPorId && $productoPorId->count() > 0) {
-            Log::info('✅ Producto encontrado por ID: ' . $q);
-            return $this->mapearProductos($productoPorId, $almacenId, $tipo, $clienteId, $clienteGeneral);
-        }
-
-        // ✅ PRIORIDAD 2 - Buscar por SKU exacto (case-insensitive)
-        // Busca automáticamente en productos y combos, retorna es_combo en respuesta
-        $queryProductoPorSku = Producto::query()
+        $construirQueryBase = fn() => Producto::query()
             ->select([
                 'id', 'nombre', 'codigo_barras', 'sku', 'categoria_id', 'marca_id',
                 'descripcion', 'peso', 'unidad_medida_id', 'proveedor_id',
                 'stock_minimo', 'stock_maximo', 'limite_venta', 'activo', 'es_fraccionado', 'empresa_id', 'es_combo',
-                'principio_activo', 'uso_de_medicacion', 'permite_venta_sin_stock', // ✅ NUEVO (2026-05-08): Agregar permite_venta_sin_stock
+                'principio_activo', 'uso_de_medicacion', 'permite_venta_sin_stock',
             ])
+            ->when($userEmpresaId, fn($query) => $query->where('empresa_id', $userEmpresaId))
             ->where('activo', true)
-            ->when($userEmpresaId, fn($q) => $q->where('empresa_id', $userEmpresaId))
-            ->whereRaw('LOWER(sku) = ?', [$searchLower]);
+            // Combos agotados o con algún componente desactivado
+            ->when($esVenta, fn($query) => $query->sinCombosNoVendibles((int) $almacenId, $exigirStock))
+            ->when($exigirStock, fn($query) => $query->where(function ($disponible) use ($almacenId, $esFarmacia) {
+                // Los combos no tienen stock propio: ya los revisó sinCombosNoVendibles
+                $disponible->where('es_combo', true)
+                    ->orWhereHas('stock', function ($stock) use ($almacenId) {
+                        $stock->where('almacen_id', $almacenId)->where('cantidad_disponible', '>', 0);
+                    })
+                    ->when($esFarmacia, fn($farmacia) => $farmacia->orWhere('permite_venta_sin_stock', true));
+            }));
 
-        // ✅ SIMPLIFICADO: Permitir búsqueda de combos automáticamente
-        // El backend determina si es combo basándose en es_combo field
-        // No se requiere parámetro adicional del frontend
-        // ✅ MODIFICADO (2026-05-26): Si permitirProductosSinStock es true, NO filtrar por stock
-        if ($tipo === 'venta' && ! $permitirProductosSinStock) {
-            $queryProductoPorSku->where(function ($query) use ($almacenId) {
-                // Productos con stock disponible
-                $query->whereHas('stock', function ($sq) use ($almacenId) {
-                    $sq->where('almacen_id', $almacenId)->where('cantidad_disponible', '>', 0);
-                })
-                // O productos con permiso de venta sin stock
-                    ->orWhere('permite_venta_sin_stock', true);
-            });
-        }
+        // PRIORIDAD 1 - SKU exacto (sin distinguir mayúsculas)
+        $productos = $construirQueryBase()
+            ->whereRaw('LOWER(sku) = ?', [$searchLower])
+            ->limit(1)
+            ->get();
 
-        $productoPorSku = $queryProductoPorSku->limit(1)->get();
-
-        // ✅ DEBUG: Log para verificar búsqueda por SKU
-        Log::info('🔍 Búsqueda por SKU', [
-            'sku'                    => $searchLower,
-            'resultados_encontrados' => $productoPorSku->count(),
-            'es_combo'               => $productoPorSku->first()?->es_combo ?? false,
-            'tipo'                   => $tipo,
-            'empresa_id'             => $userEmpresaId,
-        ]);
-
-        if ($productoPorSku && $productoPorSku->count() > 0) {
-            Log::info('✅ Producto encontrado por SKU: ' . $q);
-            return $this->mapearProductos($productoPorSku, $almacenId, $tipo, $clienteId, $clienteGeneral);
-        }
-
-        // ✅ PRIORIDAD 3 - Búsqueda normal (por nombre, código_barras, descripción, etc)
-        // ✅ SIMPLIFICADO: Permite combos automáticamente en búsqueda normal
-        $productos = $construirQueryBase(Producto::query())
-            ->where(function ($query) use ($searchLower, $esExacta) {
-                if ($esExacta) {
-                    // ✅ BÚSQUEDA EXACTA: Para código de barras (escáner)
-                    $query->where('codigo_barras', $searchLower)
-                        ->orWhere('sku', $searchLower)
+        if ($productos->isEmpty() && $esExacta) {
+            // PRIORIDAD 2 (escáner) - Código de barras completo; si no hay ninguno, ID del producto
+            $productos = $construirQueryBase()
+                ->where(function ($query) use ($searchLower) {
+                    $query->whereRaw('LOWER(codigo_barras) = ?', [$searchLower])
                         ->orWhereHas('codigosBarra', function ($codigoQuery) use ($searchLower) {
-                            $codigoQuery->where('codigo', $searchLower);
+                            $codigoQuery->where('activo', true)->whereRaw('LOWER(codigo) = ?', [$searchLower]);
                         });
-                } else {
-                    // ✅ BÚSQUEDA PARCIAL: Para texto (búsqueda manual)
+                })
+                ->limit($limite)
+                ->get();
+
+            if ($productos->isEmpty() && $idBuscado) {
+                $productos = $construirQueryBase()->where('id', $idBuscado)->get();
+            }
+        } elseif ($productos->isEmpty()) {
+            // PRIORIDAD 2 (texto) - Nombre, códigos, descripción o ID. El ID va primero, pero no solo:
+            // quien escribe "250" puede estar buscando "250ml".
+            $productos = $construirQueryBase()
+                ->where(function ($query) use ($searchLower, $idBuscado) {
                     $query->whereRaw('LOWER(nombre) like ?', ["%$searchLower%"])
                         ->orWhereRaw('LOWER(codigo_barras) like ?', ["%$searchLower%"])
                         ->orWhereRaw('LOWER(sku) like ?', ["%$searchLower%"])
                         ->orWhereRaw('LOWER(descripcion) like ?', ["%$searchLower%"])
                         ->orWhereHas('codigosBarra', function ($codigoQuery) use ($searchLower) {
                             $codigoQuery->whereRaw('LOWER(codigo) like ?', ["%$searchLower%"]);
-                        });
-                }
-            })
-            ->limit($limite)
-            ->get();
+                        })
+                        ->when($idBuscado, fn($porId) => $porId->orWhere('id', $idBuscado));
+                })
+                ->when($idBuscado, fn($query) => $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$idBuscado]))
+                ->limit($limite)
+                ->get();
+        }
 
         return $this->mapearProductos($productos, $almacenId, $tipo, $clienteId, $clienteGeneral);
     }

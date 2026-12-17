@@ -1,11 +1,13 @@
 // Configuration: Clientes module configuration
 import type { Cliente, ClienteFormData } from '@/domain/entities/clientes';
 import type { ModuleConfig } from '@/domain/entities/generic';
+import type { Id } from '@/domain/entities/shared';
 import { ClienteDireccionesMap } from '@/presentation/components/clientes/ClienteDireccionesMap';
+import UsuarioEnlace from '@/presentation/components/usuarios/UsuarioEnlace';
 import VentanasEntregaSelector from '@/presentation/components/clientes/VentanasEntregaSelector';
 import FileUploadPreview from '@/presentation/components/generic/FileUploadPreview';
-import LocationModal from '@/presentation/components/maps/LocationModal';
-import React, { createElement } from 'react';
+import { IdCard, Mail, Phone } from 'lucide-react';
+import { createElement } from 'react';
 
 export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
     // Module identification
@@ -25,6 +27,9 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             description: 'Datos básicos del cliente',
             order: 1,
             icon: 'User',
+            accent: 'blue',
+            columns: 3,
+            gridClassName: 'md:col-span-2 xl:col-span-8',
         },
         {
             id: 'Acceso al Sistema',
@@ -32,6 +37,9 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             description: 'Credenciales de usuario para acceso al sistema',
             order: 1.5,
             icon: 'Lock',
+            accent: 'violet',
+            columns: 1,
+            gridClassName: 'xl:col-span-4',
         },
         {
             id: 'Configuración de Crédito',
@@ -39,13 +47,19 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             description: 'Control de crédito y límites',
             order: 2,
             icon: 'CreditCard',
+            accent: 'emerald',
+            columns: 1,
+            gridClassName: 'xl:col-span-4',
         },
         {
             id: 'Direcciones',
             title: 'Direcciones',
-            description: 'Localidad y dirección de entrega',
+            description: 'Haz clic en el mapa para agregar una dirección de entrega',
             order: 3,
             icon: 'MapPin',
+            accent: 'sky',
+            columns: 1,
+            gridClassName: 'md:col-span-2 xl:col-span-8',
         },
         {
             id: 'Dias de visitas',
@@ -53,18 +67,21 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             description: 'Días y horarios en que el cliente prefiere recibir visitas',
             order: 4,
             icon: 'Calendar',
+            accent: 'amber',
+            columns: 1,
+            gridClassName: 'xl:col-span-4',
         },
         {
             id: 'Fotos',
             title: 'Fotos',
-            description: 'Imágenes y documentos del cliente',
+            description: 'JPG, PNG o GIF, hasta 1 MB. Opcionales',
             order: 5,
             icon: 'Image',
+            accent: 'pink',
+            columns: 2,
+            gridClassName: 'xl:col-span-4 xl:col-start-9 xl:row-span-2 xl:row-start-1',
         },
     ],
-
-    // 🆕 Form layout (controla el diseño del formulario)
-    formLayout: 'auto', // Responsive automático
 
     // Table configuration
     tableColumns: [
@@ -256,7 +273,7 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             validation: { maxLength: 255 },
             colSpan: 1,
             section: 'Información Personal',
-            prefix: '🆔',
+            prefix: createElement(IdCard, { className: 'h-4 w-4 text-blue-500' }),
         },
         {
             key: 'telefono',
@@ -265,7 +282,7 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             placeholder: '(01) 234-5678',
             colSpan: 1,
             section: 'Información Personal',
-            prefix: '📱',
+            prefix: createElement(Phone, { className: 'h-4 w-4 text-emerald-500' }),
         },
         {
             key: 'email',
@@ -274,7 +291,7 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             placeholder: 'cliente@empresa.com',
             colSpan: 1,
             section: 'Información Personal',
-            prefix: '✉️',
+            prefix: createElement(Mail, { className: 'h-4 w-4 text-violet-500' }),
         },
         {
             key: 'categorias_ids',
@@ -308,6 +325,16 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             section: 'Acceso al Sistema',
             visible: (data) => !!data.id && !data.user_id, // Solo en edición SIN usuario existente
             description: '✏️ Marca para crear credenciales de acceso al sistema para este cliente',
+        },
+        // Usuario vinculado: id y enlace a su edición
+        {
+            key: 'user_id',
+            label: 'Usuario vinculado',
+            type: 'custom',
+            colSpan: 3,
+            section: 'Acceso al Sistema',
+            visible: (data) => !!data.id && !!data.user_id,
+            render: ({ value }) => createElement(UsuarioEnlace, { userId: value as Id }),
         },
         // Checkbox para CAMBIAR credenciales (edición con usuario)
         {
@@ -432,111 +459,11 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
                 minValue: 0,
                 step: '0.01',
             },
-            prefix: '💰',
+            prefix: 'Bs',
         },
         // 📍 SECCIÓN DE DIRECCIONES
         // ✅ REMOVIDO: Selector global de localidad - Ahora cada dirección tiene su propia localidad
 
-        // ✅ NUEVO: Botón para abrir modal de registro de dirección personal
-        {
-            key: 'ir_a_direcciones',
-            label: '',
-            type: 'custom',
-            colSpan: 1,
-            section: 'Direcciones',
-            render: ({ value, onChange, disabled, formData, extraData }) => {
-                const [isModalOpen, setIsModalOpen] = React.useState(false);
-                const direcciones = Array.isArray(formData?.direcciones) ? formData.direcciones : [];
-                const clienteId = formData?.id || null;
-                const localidades = extraData?.localidades || [];
-
-                return createElement(
-                    'div',
-                    { className: 'flex items-end h-full gap-2' },
-                    /* createElement(
-                        'button',
-                        {
-                            type: 'button',
-                            onClick: () => setIsModalOpen(true),
-                            disabled: disabled,
-                            className:
-                                'w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap',
-                        },
-                        createElement('span', null, '📍'),
-                        createElement('span', null, 'Agregar'),
-                    ), */
-                    // Modal para registrar dirección
-                    isModalOpen
-                        ? createElement(
-                              'div',
-                              {
-                                  className: 'fixed inset-0 bg-black/50 flex items-center justify-center z-50',
-                                  onClick: () => setIsModalOpen(false),
-                              },
-                              createElement(
-                                  'div',
-                                  {
-                                      className: 'bg-white dark:bg-zinc-900 rounded-lg p-6 max-w-xl max-h-[80vh] overflow-auto',
-                                      onClick: (e: any) => e.stopPropagation(),
-                                  },
-                                  createElement('h2', { className: 'text-lg font-semibold mb-4' }, 'Registrar Dirección'),
-                                  createElement(LocationModal, {
-                                      isOpen: true,
-                                      latitude: -17.78629,
-                                      longitude: -63.18117,
-                                      geocodedAddress: '',
-                                      clienteId: clienteId,
-                                      localidades: localidades, // ✨ Pasar localidades para selector
-                                      existingData: {
-                                          direccion: '',
-                                          latitud: -17.78629,
-                                          longitud: -63.18117,
-                                          observaciones: '',
-                                          es_principal: true, // ✅ Marcar automáticamente como principal
-                                      },
-                                      onClose: () => setIsModalOpen(false),
-                                      onSaveSuccess: clienteId
-                                          ? (data: any) => {
-                                                // Si se guardó en la BD, recargar direcciones desde API
-                                                const reloadDirecciones = async () => {
-                                                    try {
-                                                        const response = await fetch(`/api/clientes/${clienteId}/direcciones`);
-                                                        if (response.ok) {
-                                                            const result = await response.json();
-                                                            // Actualizar las direcciones en el formulario
-                                                            window.dispatchEvent(
-                                                                new CustomEvent('updateDirecciones', {
-                                                                    detail: { direcciones: result.data || [] },
-                                                                }),
-                                                            );
-                                                        }
-                                                    } catch (error) {
-                                                        console.error('Error al recargar direcciones:', error);
-                                                    }
-                                                };
-                                                reloadDirecciones();
-                                                setIsModalOpen(false);
-                                            }
-                                          : undefined,
-                                      onSave: !clienteId
-                                          ? (data: any) => {
-                                                // Si no hay clienteId (cliente nuevo), guardar localmente
-                                                const newAddresses = [...direcciones, data];
-                                                window.dispatchEvent(
-                                                    new CustomEvent('updateDirecciones', {
-                                                        detail: { direcciones: newAddresses },
-                                                    }),
-                                                );
-                                                setIsModalOpen(false);
-                                            }
-                                          : undefined,
-                                  }),
-                              ),
-                          )
-                        : null,
-                );
-            },
-        },
         // Campo: Mapa de direcciones del cliente
         {
             key: 'direcciones',
@@ -578,7 +505,7 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
         // 📷 SECCIÓN DE FOTOS
         {
             key: 'foto_perfil',
-            label: 'Foto de perfil (opcional)',
+            label: 'Foto de perfil',
             type: 'file',
             colSpan: 3,
             section: 'Fotos',
@@ -593,13 +520,14 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
                     previewUrl: previewUrl as string | null,
                     onChange: onChange as (file: File | null) => void,
                     previewType: 'circle',
+                    helperText: '',
                     disabled,
                 });
             },
         },
         {
             key: 'ci_anverso',
-            label: 'CI - Anverso (opcional)',
+            label: 'CI - Anverso',
             type: 'file',
             colSpan: 1,
             section: 'Fotos',
@@ -614,13 +542,14 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
                     previewUrl: previewUrl as string | null,
                     onChange: onChange as (file: File | null) => void,
                     previewType: 'rect',
+                    helperText: '',
                     disabled,
                 });
             },
         },
         {
             key: 'ci_reverso',
-            label: 'CI - Reverso (opcional)',
+            label: 'CI - Reverso',
             type: 'file',
             colSpan: 1,
             section: 'Fotos',
@@ -635,6 +564,7 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
                     previewUrl: previewUrl as string | null,
                     onChange: onChange as (file: File | null) => void,
                     previewType: 'rect',
+                    helperText: '',
                     disabled,
                 });
             },

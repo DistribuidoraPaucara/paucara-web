@@ -1,3 +1,4 @@
+import { evitarEnvioConEnter, irABuscadorProductos, irACampo, useAtajosDocumento } from '@/application/hooks/use-atajos-documento';
 import { useAuth } from '@/application/hooks/use-auth';
 import { usePrecioRangoCarrito } from '@/application/hooks/use-precio-rango-carrito';
 import { useClienteSearch } from '@/infrastructure/hooks/use-api-search';
@@ -6,13 +7,14 @@ import ProductosTable, { DetalleProducto } from '@/presentation/components/Produ
 import { LoadingOverlay } from '@/presentation/components/ui/LoadingOverlay';
 import { Input } from '@/presentation/components/ui/input';
 import InputSearch from '@/presentation/components/ui/input-search';
+import { Kbd, KbdBoton } from '@/presentation/components/ui/kbd';
 import { Label } from '@/presentation/components/ui/label';
 import ModalCrearCliente from '@/presentation/components/ui/modal-crear-cliente';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/presentation/components/ui/select';
 import { Textarea } from '@/presentation/components/ui/textarea';
 import { Head } from '@inertiajs/react';
 import { AlertCircle, Check, CreditCard, Loader2, Truck } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 // ✅ NUEVOS: Componentes reutilizables Fase 1, 2 y 3
@@ -669,7 +671,8 @@ export default function ProformasCreate({
         setClienteSeleccionado(cliente);
     };
 
-    const handleCreateCliente = () => {
+    const handleCreateCliente = (textoBuscado = '') => {
+        setClienteSearchQuery(textoBuscado); // El nombre ya escrito pasa al formulario
         setMostrarModalCliente(true);
     };
 
@@ -841,6 +844,23 @@ export default function ProformasCreate({
         modo === 'editar' ? `Editar ${proforma?.numero || `proforma #${proforma?.id}`}` : proforma_duplicar ? 'Nueva proforma (duplicada)' : 'Nueva proforma';
     const faltante = !clienteValue ? 'Selecciona un cliente' : detalles.length === 0 ? 'Agrega al menos un producto' : null;
 
+    // Atajos: F2 productos, F4 cliente, F8 venta a crédito, Ctrl+Enter guardar
+    const formRef = useRef<HTMLFormElement>(null);
+    useAtajosDocumento({
+        campoPersona: 'cliente_search',
+        campoPago: 'venta_credito',
+        onSinPago: () => toast(clienteSeleccionado ? 'Este cliente no tiene crédito habilitado' : 'Primero selecciona un cliente'),
+        enfocarAlAbrir: modo !== 'editar' && !proforma_duplicar,
+        onGuardar: () => {
+            if (isSubmitting) return;
+            if (faltante) {
+                toast.error(faltante);
+                return;
+            }
+            formRef.current?.requestSubmit();
+        },
+    });
+
     return (
         <>
             <AppLayout
@@ -854,7 +874,7 @@ export default function ProformasCreate({
             >
                 <Head title={tituloPagina} />
 
-                <form onSubmit={handleCrearProforma} className="flex min-h-full flex-col gap-4 p-4 md:p-6">
+                <form ref={formRef} onSubmit={handleCrearProforma} onKeyDown={evitarEnvioConEnter} className="flex min-h-full flex-col gap-4 p-4 md:p-6">
                     {/* ===== Cliente y condiciones ===== */}
                     <section className={CARD}>
                         <div className="space-y-4 p-4">
@@ -931,6 +951,8 @@ export default function ProformasCreate({
                                         createButtonText="Crear Cliente"
                                         showCreateIconButton={true}
                                         createIconButtonTitle="Crear nuevo cliente"
+                                        atajo="F4"
+                                        onConfirmar={irABuscadorProductos}
                                         className="w-full"
                                     />
                                 </div>
@@ -1000,6 +1022,7 @@ export default function ProformasCreate({
                                 {mostrarCheckCredito && (
                                     <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                                         <input
+                                            id="venta_credito"
                                             type="checkbox"
                                             className="h-4 w-4 rounded border-slate-300 accent-slate-900 dark:accent-slate-100"
                                             checked={politicaPago === 'CREDITO'}
@@ -1007,6 +1030,7 @@ export default function ProformasCreate({
                                         />
                                         <CreditCard className="h-4 w-4 text-slate-400" />
                                         Venta a crédito
+                                        <Kbd>F8</Kbd>
                                     </label>
                                 )}
                             </div>
@@ -1174,6 +1198,7 @@ export default function ProformasCreate({
                                         <>
                                             <Check className="h-4 w-4" />
                                             {modo === 'editar' ? 'Guardar cambios' : 'Crear proforma'}
+                                            <KbdBoton>Ctrl + Enter</KbdBoton>
                                         </>
                                     )}
                                 </button>
@@ -1186,10 +1211,15 @@ export default function ProformasCreate({
                 {mostrarModalCliente && (
                     <ModalCrearCliente
                         isOpen={mostrarModalCliente}
-                        onClose={() => setMostrarModalCliente(false)}
+                        searchQuery={clienteSearchQuery}
+                        onClose={() => {
+                            setMostrarModalCliente(false);
+                            irACampo('cliente_search', 300);
+                        }}
                         onClienteCreated={(nuevoCliente) => {
                             handleSeleccionarCliente(nuevoCliente);
                             setMostrarModalCliente(false);
+                            irABuscadorProductos(300);
                         }}
                     />
                 )}

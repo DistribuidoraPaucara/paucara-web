@@ -43,6 +43,25 @@ export function useProductSearch({
     // ✅ NIVEL 1: Ref para debounce
     const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+    // Solo vale la última búsqueda: una respuesta atrasada no debe cambiar la lista ni agregar un producto
+    const secuenciaRef = useRef(0);
+    const enCursoRef = useRef<string | null>(null);
+    // Texto al que pertenecen los resultados mostrados (Enter solo elige si coincide con lo escrito)
+    const [terminoResultados, setTerminoResultados] = useState<string | null>(null);
+
+    const cancelarBusqueda = useCallback(() => {
+        if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+        secuenciaRef.current++;
+        enCursoRef.current = null;
+        setIsLoading(false);
+    }, []);
+
+    // Siempre la versión actual: entre escribir y la respuesta, los productos cargados pudieron cambiar
+    const onAddProductRef = useRef(onAddProduct);
+    useEffect(() => {
+        onAddProductRef.current = onAddProduct;
+    });
+
     // ✅ Helper: Transformar respuesta de API a formato Producto
     const transformarProductoAPI = (p: any): Producto => {
 
@@ -173,7 +192,8 @@ export function useProductSearch({
                 const permiteSinStock = (p as any).permite_venta_sin_stock || false;
 
                 if (esCombo) {
-                    return tieneComponentes;
+                    // El stock de un combo es cuántos se pueden armar con sus componentes
+                    return tieneComponentes && (permitirProductosSinStock || p.stock > 0);
                 }
 
                 // ✅ MODIFICADO (2026-05-26): Si permitirProductosSinStock es true, NO filtrar por stock
@@ -189,10 +209,20 @@ export function useProductSearch({
         });
     };
 
+    // Si se escribieron solo números, el único resultado se agrega solo cuando su ID o código es ese
+    // número completo. Ej.: "51" no debe agregar el producto 151 porque el 51 esté agotado.
+    const puedeAgregarseSolo = (termino: string, p: Producto): boolean => {
+        if (!/^\d+$/.test(termino)) return true;
+        const codigos = [p.id, p.codigo, p.codigo_barras, ...((p.codigos_barras as string[] | undefined) ?? [])];
+        return codigos.some((codigo) => String(codigo ?? '').trim() === termino);
+    };
+
     // ✅ Función para agregar producto y limpiar input/sugerencias
     const handleAgregarProductoYLimpiar = (producto: Producto) => {
-        onAddProduct(producto);
+        cancelarBusqueda();
+        onAddProductRef.current(producto);
         setProductSearch('');
+        setTerminoResultados(null);
         setProductosDisponibles([]);
         setSearchError(null);
     };
@@ -263,12 +293,14 @@ export function useProductSearch({
     }, [useFuseSearch, productosInicioCargados, tipo, almacen_id, cliente_id]);
 
     // ✅ NIVEL 1 + 2: Función de búsqueda con debounce, caché y Fuse.js
-    const buscarProductos = useCallback(async (searchTerm?: string) => {
+    const buscarProductos = useCallback(async (searchTerm?: string, inmediato = false) => {
         // ✅ IMPORTANTE: Usar argumento si se proporciona, sino usar estado actual
         const term = searchTerm !== undefined ? searchTerm.trim() : productSearch.trim();
 
         // Si no hay búsqueda, limpiar resultados
         if (term === '') {
+            cancelarBusqueda();
+            setTerminoResultados(null);
             setProductosDisponibles([]);
             setSearchError(null);
             return;
@@ -276,6 +308,8 @@ export function useProductSearch({
 
         // Si búsqueda muy corta, no hacer request
         if (term.length < 2) {
+            cancelarBusqueda();
+            setTerminoResultados(null);
             setProductosDisponibles([]);
             setSearchError(null);
             return;
@@ -284,10 +318,15 @@ export function useProductSearch({
         // 💾 Revisar caché primero - ✅ MODIFICADO (2026-05-26): Incluir permitirProductosSinStock en clave
         const cacheKey = `${term}_${tipo}_${almacen_id}_${cliente_id}_${permitirProductosSinStock}`;
         if (searchCacheRef.current.has(cacheKey)) {
+            cancelarBusqueda();
+            setTerminoResultados(term);
             setProductosDisponibles(searchCacheRef.current.get(cacheKey) || []);
             setSearchError(null);
             return;
         }
+
+        // Ya se está buscando esto mismo: no pedirlo dos veces (agregaría el producto dos veces)
+        if (enCursoRef.current === cacheKey) return;
 
         // ⏱️ Limpiar timeout anterior
         if (searchTimeoutRef.current) {
@@ -295,7 +334,10 @@ export function useProductSearch({
         }
 
         // ⏰ Esperar 300ms antes de buscar (debounce)
+        const secuencia = ++secuenciaRef.current;
+        enCursoRef.current = null;
         searchTimeoutRef.current = setTimeout(async () => {
+            enCursoRef.current = cacheKey;
             setIsLoading(true);
             setSearchError(null);
 
@@ -338,21 +380,27 @@ export function useProductSearch({
 
                 // 💾 Guardar en caché
                 searchCacheRef.current.set(cacheKey, resultados);
+                if (secuencia !== secuenciaRef.current) return;
+                setTerminoResultados(term);
                 setProductosDisponibles(resultados);
 
-                // 🤖 Si hay 1 resultado exacto, agregar automáticamente
-                if (resultados.length === 1) {
+                // 🤖 Si queda 1 solo resultado, agregarlo automáticamente
+                if (resultados.length === 1 && puedeAgregarseSolo(term, resultados[0])) {
                     handleAgregarProductoYLimpiar(resultados[0]);
                 }
             } catch (error) {
                 console.error('❌ [useProductSearch] Error:', error);
+                if (secuencia !== secuenciaRef.current) return;
                 setSearchError('Error al buscar productos');
                 setProductosDisponibles([]);
             } finally {
-                setIsLoading(false);
+                if (secuencia === secuenciaRef.current) {
+                    enCursoRef.current = null;
+                    setIsLoading(false);
+                }
             }
-        }, 300); // ⏱️ 300ms debounce
-    }, [productSearch, tipo, almacen_id, cliente_id, useFuseSearch, productosInicioCargados]);
+        }, inmediato ? 0 : 300); // ⏱️ 300ms debounce (Enter y el botón buscan al instante)
+    }, [cancelarBusqueda, productSearch, tipo, almacen_id, cliente_id, useFuseSearch, productosInicioCargados]);
 
     // ✅ Limpiar timeout al desmontar o cuando cambian dependencias
     useEffect(() => {
@@ -370,10 +418,12 @@ export function useProductSearch({
             buscarProductos(productSearch);
         } else if (productSearch.trim().length === 0) {
             // Limpiar resultados si se borra todo
+            cancelarBusqueda();
+            setTerminoResultados(null);
             setProductosDisponibles([]);
             setSearchError(null);
         }
-    }, [productSearch, buscarProductos]);
+    }, [productSearch, buscarProductos, cancelarBusqueda]);
 
     // ✅ Manejar resultado del escáner (búsqueda EXACTA por código de barras)
     const handleScannerResult = useCallback(async (result: string) => {
@@ -449,6 +499,10 @@ export function useProductSearch({
                             NotificationService.error('Combo sin productos componentes configurados');
                             return;
                         }
+                        if (!permitirProductosSinStock && producto.stock <= 0) {
+                            NotificationService.error('Combo agotado: falta stock de sus componentes');
+                            return;
+                        }
                     }
                 }
 
@@ -469,6 +523,7 @@ export function useProductSearch({
         productSearch,
         setProductSearch,
         productosDisponibles,
+        terminoResultados,
         isLoading,
         searchError,
         isFocused,

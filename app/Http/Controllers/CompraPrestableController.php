@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Models\CompraPrestable;
 use App\Models\CompraPrestableDetalle;
 use App\Services\CompraPrestableService;
@@ -61,7 +62,7 @@ class CompraPrestableController extends Controller
                     $q->orWhere('numero_compra', 'ilike', "%{$buscar}%")
                         // Buscar por nombre del proveedor
                         ->orWhereHas('proveedor', function ($q2) use ($buscar) {
-                            $q2->where('nombre', 'ilike', "%{$buscar}%");
+                            $q2->whereRaw(SearchHelper::contiene('nombre'), ["%{$buscar}%"]);
                         });
                 });
             }

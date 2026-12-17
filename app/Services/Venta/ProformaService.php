@@ -7,6 +7,7 @@ use App\Events\ProformaRechazada;
 use App\Exceptions\Caja\CajaNoAbiertaException;
 use App\Exceptions\Stock\StockInsuficientException;
 use App\Exceptions\Venta\EstadoInvalidoException;
+use App\Helpers\SearchHelper;
 use App\Models\Cliente;
 use App\Models\DetalleProforma;
 use App\Models\Proforma;
@@ -107,7 +108,7 @@ class ProformaService
             $query->where(function ($q) use ($search) {
                 $q->where('numero', 'like', "%{$search}%")
                     ->orWhereHas('cliente', function ($q) use ($search) {
-                        $q->where('nombre', 'like', "%{$search}%");
+                        $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$search}%"]);
                     });
             });
         }

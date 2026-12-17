@@ -3396,6 +3396,13 @@ class EntregaController extends Controller
                     }
                 }
 
+                // Las ventas se cambiaron en bloque (sin observador): actualizar el peso aquí
+                if (! $entrega->recalcularPeso()) {
+                    Log::warning('Peso de entrega sin recalcular: hay ventas vigentes sin peso', [
+                        'entrega_id' => $entrega->id,
+                    ]);
+                }
+
                 DB::commit();
 
                 Log::info('✅ [Actualizar Entrega] Exitoso', [
@@ -3945,10 +3952,10 @@ class EntregaController extends Controller
                 ], 422);
             }
 
-            DB::transaction(function () use ($id, $ventaId, $entregaDestinoId, $esRelacionDirecta) {
+            DB::transaction(function () use ($id, $ventaId, $entregaDestinoId, $esRelacionDirecta, $venta) {
                 if ($esRelacionDirecta) {
-                    // Actualizar la relación directa en tabla ventas
-                    Venta::where('id', $ventaId)->update(['entrega_id' => $entregaDestinoId]);
+                    // Actualizar la relación directa en tabla ventas (el observador recalcula el peso de ambas entregas)
+                    $venta->update(['entrega_id' => $entregaDestinoId]);
                 } else {
                     // Actualizar la relación legacy en tabla entrega_venta
                     DB::table('entrega_venta')

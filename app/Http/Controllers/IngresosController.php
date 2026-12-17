@@ -299,7 +299,7 @@ class IngresosController extends Controller
             };
             $pdf = $generar();
 
-            // Tickets: el alto del papel se ajusta al contenido
+            // Tickets: el alto crece con el contenido, sin bajar del mínimo
             $anchos = ['TICKET_80' => 227, 'TICKET_58' => 164.41];
             if (isset($anchos[$formato])) {
                 try {
@@ -318,7 +318,7 @@ class IngresosController extends Controller
                     ]]);
                     $dompdf->render();
                     if ($alto > 0) {
-                        $pdf->setPaper([0, 0, $anchos[$formato], max(300, ceil($alto) + 15)]);
+                        $pdf->setPaper([0, 0, $anchos[$formato], max(\App\Services\ImpresionService::ALTO_MINIMO_TICKET[$formato], ceil($alto) + 15)]);
                     }
                 } catch (\Throwable $e) {
                     Log::warning('No se pudo ajustar el alto del ticket de ingreso', ['error' => $e->getMessage()]);

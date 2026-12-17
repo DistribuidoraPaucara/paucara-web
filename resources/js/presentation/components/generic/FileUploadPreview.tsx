@@ -96,7 +96,7 @@ export default function FileUploadPreview({
           (
           previewType === 'circle'
             ? 'group w-20 h-20 rounded-full border border-dashed border-gray-300 dark:border-neutral-700 flex items-center justify-center text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-neutral-900 hover:bg-gray-100 dark:hover:bg-neutral-800 cursor-pointer relative overflow-hidden transition-colors'
-            : 'group w-44 h-28 rounded-md border border-dashed border-gray-300 dark:border-neutral-700 flex items-center justify-center text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-neutral-900 hover:bg-gray-100 dark:hover:bg-neutral-800 cursor-pointer relative overflow-hidden transition-colors'
+            : 'group w-full max-w-44 h-28 rounded-md border border-dashed border-gray-300 dark:border-neutral-700 flex items-center justify-center text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-neutral-900 hover:bg-gray-100 dark:hover:bg-neutral-800 cursor-pointer relative overflow-hidden transition-colors'
           )
       }
       >
@@ -121,7 +121,7 @@ export default function FileUploadPreview({
         </button>
       )}
 
-      <span className="text-xs text-gray-500 dark:text-gray-400">{helperText}</span>
+      {helperText && <span className="text-xs text-gray-500 dark:text-gray-400">{helperText}</span>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { evitarEnvioConEnter, irABuscadorProductos, irACampo, useAtajosDocumento } from '@/application/hooks/use-atajos-documento';
 import { useAuth } from '@/application/hooks/use-auth';
 import { useCajaWarning } from '@/application/hooks/use-caja-warning';
 import AppLayout from '@/layouts/app-layout';
@@ -14,6 +15,7 @@ import { useClienteSearch } from '@/infrastructure/hooks/use-api-search';
 import ProductosTable, { DetalleProducto } from '@/presentation/components/ProductosTable';
 import EntregaSearchSelector from '@/presentation/components/entregas/EntregaSearchSelector';
 import InputSearch from '@/presentation/components/ui/input-search';
+import { Kbd, KbdBoton } from '@/presentation/components/ui/kbd';
 import ModalCrearCliente from '@/presentation/components/ui/modal-crear-cliente';
 import SearchSelect, { SelectOption } from '@/presentation/components/ui/search-select';
 
@@ -752,6 +754,7 @@ export default function VentaForm() {
 
         // Limpiar la query de búsqueda ya que ahora tenemos el cliente seleccionado
         setClienteSearchQuery('');
+        irABuscadorProductos(300);
     };
 
     // Aviso: el producto tiene prestables relacionados, se puede registrar el préstamo al guardar la venta
@@ -1590,6 +1593,27 @@ export default function VentaForm() {
             : null;
     const tituloPagina = isEditing ? 'Editar venta' : 'Nueva venta';
 
+    // Atajos: F2 productos, F4 cliente, F8 tipo de pago, F9 efectivo, Ctrl+Enter guardar
+    const formRef = useRef<HTMLFormElement>(null);
+    useAtajosDocumento({
+        campoPersona: 'cliente_search',
+        campoPago: 'tipo_pago_id',
+        campoCobro: 'monto_efectivo',
+        onSinCobro: () => {
+            if (detallesWithProducts.length === 0) NotificationService.info('Agrega un producto para poder cobrar');
+            else if (isCreditoPayment) NotificationService.info('La venta es a crédito: no se cobra ahora');
+        },
+        enfocarAlAbrir: !isEditing && !isDuplicando,
+        onGuardar: () => {
+            if (isSubmitting || !formRef.current) return;
+            if (faltante) {
+                NotificationService.error(faltante);
+                return;
+            }
+            formRef.current.requestSubmit();
+        },
+    });
+
     // Mostrar aviso si no hay caja abierta
     if (!cargandoCaja && !cajaInfo?.tiene_caja_abierta) {
         return (
@@ -1635,7 +1659,7 @@ export default function VentaForm() {
         >
             <Head title={tituloPagina} />
 
-            <form onSubmit={handleSubmit} className="flex min-h-full flex-col gap-4 p-4 md:p-6">
+            <form ref={formRef} onSubmit={handleSubmit} onKeyDown={evitarEnvioConEnter} className="flex min-h-full flex-col gap-4 p-4 md:p-6">
                 {/* Campos ocultos: se completan automáticamente */}
                 <input type="hidden" value={data.numero} onChange={(e) => setData('numero', e.target.value)} />
                 <input type="hidden" value={data.moneda_id} onChange={(e) => setData('moneda_id', Number(e.target.value))} />
@@ -1684,12 +1708,16 @@ export default function VentaForm() {
                                 createIconButtonTitle="Crear nuevo cliente"
                                 compact={true}
                                 openOnFocus={true}
+                                atajo="F4"
+                                onConfirmar={irABuscadorProductos}
                                 className="w-full"
                             />
                         </div>
 
                         <div className="md:col-span-3">
                             <SearchSelect
+                                id="tipo_pago_id"
+                                atajo="F8"
                                 label="Tipo de pago"
                                 placeholder="Seleccionar tipo de pago"
                                 value={data.tipo_pago_id || ''}
@@ -1884,8 +1912,8 @@ export default function VentaForm() {
                     </div>
                 </section>
 
-                {/* Barra de acciones fija */}
-                <div className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-auto border-t-2 border-t-blue-500 dark:border-t-blue-500 bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:-mb-6 md:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+                {/* Barra de acciones fija. En los montos del cobro, Enter pasa a confirmar la venta */}
+                <div data-enter-guarda className="sticky bottom-0 z-30 -mx-4 -mb-4 mt-auto border-t-2 border-t-blue-500 dark:border-t-blue-500 bg-white/95 px-4 py-3 backdrop-blur md:-mx-6 md:-mb-6 md:px-6 dark:border-slate-800 dark:bg-slate-900/95">
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                         <div className="flex flex-wrap items-end gap-x-5 gap-y-2 text-xs">
                             <div>
@@ -1929,7 +1957,7 @@ export default function VentaForm() {
                                         <>
                                             <div>
                                                 <label className={`${EYEBROW} block`} htmlFor="monto_efectivo">
-                                                    Efectivo
+                                                    Efectivo <Kbd className="ml-0.5">F9</Kbd>
                                                 </label>
                                                 <div className="flex items-center gap-1">
                                                     <input
@@ -2046,6 +2074,7 @@ export default function VentaForm() {
                                     <>
                                         <Check className="h-4 w-4" />
                                         {isEditing ? 'Actualizar venta' : 'Crear venta'}
+                                        <KbdBoton>Ctrl + Enter</KbdBoton>
                                     </>
                                 )}
                             </button>
@@ -2108,7 +2137,10 @@ export default function VentaForm() {
             {/* Modal para crear cliente */}
             <ModalCrearCliente
                 isOpen={showCreateClienteModal}
-                onClose={() => setShowCreateClienteModal(false)}
+                onClose={() => {
+                    setShowCreateClienteModal(false);
+                    irACampo('cliente_search', 300);
+                }}
                 onClienteCreated={handleClienteCreated}
                 searchQuery={clienteSearchQuery}
             />
@@ -2120,6 +2152,7 @@ export default function VentaForm() {
                     onClose={() => {
                         setShowOutputModal(false);
                         setVentaCreada(null);
+                        irACampo('cliente_search', 300); // Listo para la siguiente venta
                     }}
                     documentoId={ventaCreada.id}
                     tipoDocumento="venta"

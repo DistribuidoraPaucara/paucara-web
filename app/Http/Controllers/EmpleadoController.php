@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Http\Requests\EmpleadoRequest;
 use App\Models\Caja;
 use App\Models\Empleado;
@@ -41,16 +42,10 @@ class EmpleadoController extends Controller
         // Filtros de búsqueda (soporte tanto 'q' como 'search' para compatibilidad)
         $searchTerm = $request->q ?? $request->search;
         if ($searchTerm) {
-            // Convertir búsqueda a minúsculas para hacer búsqueda case-insensitive
-            $searchLower = strtolower($searchTerm);
-            $query->where(function ($q) use ($searchLower) {
-                $q->whereRaw('LOWER(codigo_empleado) like ?', ["%{$searchLower}%"])
-                    ->orWhereRaw('LOWER(ci) like ?', ["%{$searchLower}%"])
-                    ->orWhereRaw('LOWER(telefono) like ?', ["%{$searchLower}%"])
-                    ->orWhereHas('user', function ($q3) use ($searchLower) {
-                        $q3->whereRaw('LOWER(name) like ?', ["%{$searchLower}%"])
-                            ->orWhereRaw('LOWER(email) like ?', ["%{$searchLower}%"])
-                            ->orWhereRaw('LOWER(usernick) like ?', ["%{$searchLower}%"]);
+            $query->where(function ($q) use ($searchTerm) {
+                SearchHelper::byFields($q, $searchTerm, ['codigo_empleado', 'ci', 'telefono'])
+                    ->orWhereHas('user', function ($q3) use ($searchTerm) {
+                        SearchHelper::byFields($q3, $searchTerm, ['name', 'email', 'usernick']);
                     });
             });
         }

@@ -1,7 +1,7 @@
 import { NotificationService } from '@/infrastructure/services/notification.service';
 import { Dialog, Transition } from '@headlessui/react';
 import { Check, Download, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Printer, Receipt, X, type LucideIcon } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 export type TipoDocumento =
     | 'venta'
@@ -265,6 +265,16 @@ export function OutputSelectionModal({
     const [accion, setAccion] = useState<Accion>('imprimir');
     const [formato, setFormato] = useState<string>(formatos[0]?.formato ?? 'TICKET_80');
     const [procesando, setProcesando] = useState(false);
+    const botonPrincipalRef = useRef<HTMLButtonElement>(null); // Foco inicial: Enter imprime o descarga
+
+    // Si otra ventana se está cerrando (confirmar la venta), devuelve el foco a la página: se recupera al terminar
+    useEffect(() => {
+        if (!isOpen) return;
+        const id = setTimeout(() => {
+            if (!document.activeElement?.closest('[role="dialog"] button, [role="dialog"] input')) botonPrincipalRef.current?.focus();
+        }, 300);
+        return () => clearTimeout(id);
+    }, [isOpen]);
 
     // Al abrir: recuperar la última elección para este tipo de documento
     useEffect(() => {
@@ -320,7 +330,7 @@ export function OutputSelectionModal({
 
     return (
         <Transition appear show={isOpen} as={Fragment}>
-            <Dialog as="div" className="relative z-50" onClose={onClose}>
+            <Dialog as="div" className="relative z-50" onClose={onClose} initialFocus={botonPrincipalRef}>
                 <Transition.Child
                     as={Fragment}
                     enter="ease-out duration-200"
@@ -470,7 +480,7 @@ export function OutputSelectionModal({
                                     </button>
                                     <button
                                         type="button"
-                                        autoFocus
+                                        ref={botonPrincipalRef}
                                         onClick={ejecutar}
                                         disabled={procesando}
                                         className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm transition focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 dark:focus-visible:ring-offset-[#10151c] ${meta.primario}`}

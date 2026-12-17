@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Events\CreditoPagoRegistrado;
 use App\Helpers\ApiResponse;
+use App\Helpers\SearchHelper;
 use App\Http\Requests\ChangeClienteCredentialsRequest;
 use App\Http\Requests\StoreClienteRequest;
 use App\Http\Requests\UpdateClienteRequest;
@@ -105,8 +106,10 @@ class ClienteController extends Controller
         $query = ClienteModel::query()
             ->leftJoin('localidades', 'clientes.localidad_id', '=', 'localidades.id')
             ->when($q, function ($query) use ($q, $options) {
-                // Convertir búsqueda a minúsculas para hacer búsqueda case-insensitive
-                $searchLower = strtolower($q);
+                $campos = ['clientes.nombre', 'clientes.razon_social', 'clientes.nit', 'clientes.telefono', 'clientes.codigo_cliente', 'localidades.nombre'];
+                if ($options['include_email']) {
+                    $campos[] = 'clientes.email';
+                }
 
                 // ✅ NUEVO: Agregar columna de relevancia con prioridades
                 // Máxima: id, codigo_cliente (1-2)
@@ -117,27 +120,16 @@ class ClienteController extends Controller
                     CASE
                         WHEN LOWER(CAST(clientes.id as text)) = LOWER(?) THEN 1
                         WHEN LOWER(clientes.codigo_cliente) = LOWER(?) THEN 2
-                        WHEN LOWER(clientes.nombre) LIKE LOWER(?) THEN 3
+                        WHEN ' . SearchHelper::contiene('clientes.nombre') . ' THEN 3
                         WHEN LOWER(clientes.telefono) LIKE LOWER(?) THEN 4
-                        WHEN LOWER(clientes.razon_social) LIKE LOWER(?) THEN 5
+                        WHEN ' . SearchHelper::contiene('clientes.razon_social') . ' THEN 5
                         WHEN LOWER(clientes.nit) LIKE LOWER(?) THEN 6
                         ELSE 7
                     END as relevancia',
                     [$q, $q, "%{$q}%", "%{$q}%", "%{$q}%", "%{$q}%"]
                 );
 
-                $query->where(function ($sub) use ($searchLower, $options) {
-                    $sub->whereRaw('LOWER(clientes.nombre) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(clientes.razon_social) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(clientes.nit) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(clientes.telefono) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(clientes.codigo_cliente) like ?', ["%$searchLower%"])
-                        ->orWhereRaw('LOWER(localidades.nombre) like ?', ["%$searchLower%"]);
-
-                    if ($options['include_email']) {
-                        $sub->orWhereRaw('LOWER(clientes.email) like ?', ["%$searchLower%"]);
-                    }
-                });
+                SearchHelper::byFields($query, $q, $campos);
             }, function ($query) {
                 // Si no hay búsqueda, seleccionar normalmente
                 $query->select('clientes.*');
@@ -1119,20 +1111,13 @@ class ClienteController extends Controller
             return ApiResponse::success([]);
         }
 
-        // Convertir búsqueda a minúsculas para hacer búsqueda case-insensitive
-        $searchLower = strtolower($q);
-        $clientes    = ClienteModel::query()
+        $clientes = ClienteModel::query()
             ->select(['id', 'nombre', 'razon_social', 'nit', 'telefono', 'email'])
             ->with(['direcciones' => function ($query) {
                 $query->where('activa', true)->with('localidad');
             }])
             ->where('activo', true)
-            ->where(function ($query) use ($searchLower) {
-                $query->whereRaw('LOWER(nombre) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(razon_social) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(nit) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(telefono) like ?', ["%$searchLower%"]);
-            })
+            ->where(fn ($query) => SearchHelper::byFields($query, $q, ['nombre', 'razon_social', 'nit', 'telefono']))
             ->limit($limite)
             ->get();
 
@@ -2167,16 +2152,9 @@ class ClienteController extends Controller
      */
     private function applyFilters($query, Request $request): void
     {
-        // Filtro de búsqueda (case-insensitive)
+        // Filtro de búsqueda (sin distinguir mayúsculas ni acentos)
         if ($request->filled('q')) {
-            $searchLower = strtolower($request->string('q'));
-            $query->where(function ($subQuery) use ($searchLower) {
-                $subQuery->whereRaw('LOWER(nombre) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(razon_social) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(nit) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(telefono) like ?', ["%$searchLower%"])
-                    ->orWhereRaw('LOWER(codigo_cliente) like ?', ["%$searchLower%"]);
-            });
+            SearchHelper::byFields($query, $request->string('q'), ['nombre', 'razon_social', 'nit', 'telefono', 'codigo_cliente']);
         }
 
         // Filtro de estado activo
@@ -2603,11 +2581,7 @@ class ClienteController extends Controller
         $query = $request->input('q', '');
 
         $clientes = ClienteModel::where('activo', true)
-            ->where(function ($q) use ($query) {
-                $q->where('nombre', 'ilike', "%{$query}%")
-                    ->orWhere('razon_social', 'ilike', "%{$query}%")
-                    ->orWhere('nit', 'ilike', "%{$query}%");
-            })
+            ->where(fn ($q) => SearchHelper::byFields($q, (string) $query, ['nombre', 'razon_social', 'nit']))
             ->select('id', 'nombre', 'razon_social', 'nit')
             ->limit(20)
             ->get()
@@ -2634,12 +2608,7 @@ class ClienteController extends Controller
 
             // Filtro de búsqueda general (q)
             if ($request->filled('q')) {
-                $searchTerm = $request->string('q');
-                $query->where(function ($q) use ($searchTerm) {
-                    $q->where('nombre', 'ilike', "%{$searchTerm}%")
-                        ->orWhere('razon_social', 'ilike', "%{$searchTerm}%")
-                        ->orWhere('nit', 'ilike', "%{$searchTerm}%");
-                });
+                SearchHelper::byFields($query, $request->string('q'), ['nombre', 'razon_social', 'nit']);
             }
 
             // Paginación

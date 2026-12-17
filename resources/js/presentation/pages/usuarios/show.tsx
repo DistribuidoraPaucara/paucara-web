@@ -1,232 +1,223 @@
-import { Link, Head } from '@inertiajs/react'
-import { type ReactNode } from 'react'
-import AppLayout from '@/layouts/app-layout'
-import { Button } from '@/presentation/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/presentation/components/ui/card'
-import { Badge } from '@/presentation/components/ui/badge'
-import { ArrowLeft, Edit, Mail, User, Calendar, Shield } from 'lucide-react'
-import Can from '@/presentation/components/auth/Can'
-import { type BreadcrumbItem } from '@/types'
-import type { UsersShowPageProps } from '@/domain/entities/usuarios'
+import type { Permission, UsersShowPageProps } from '@/domain/entities/usuarios';
+import AppLayout from '@/layouts/app-layout';
+import Can from '@/presentation/components/auth/Can';
+import { Button } from '@/presentation/components/ui/button';
+import { Input } from '@/presentation/components/ui/input';
+import { coincidePermiso, moduloDe, nombreModulo, normalizar } from '@/presentation/components/usuarios/permisos.utils';
+import RolBadge from '@/presentation/components/usuarios/RolBadge';
+import UsuarioAvatar from '@/presentation/components/usuarios/UsuarioAvatar';
+import { type BreadcrumbItem } from '@/types';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowLeft, ListChecks, Pencil, Search, User } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Gestión de Usuarios',
-        href: '/usuarios',
-    },
-    {
-        title: 'Ver Usuario',
-        href: '',
-    },
-]
+    { title: 'Gestión de Usuarios', href: '/usuarios' },
+    { title: 'Ver Usuario', href: '' },
+];
+
+interface PermisoEfectivo {
+    permiso: Permission;
+    roles: string[];
+    directo: boolean;
+}
+
+const fecha = (valor: string) =>
+    new Date(valor).toLocaleString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
+    return (
+        <div className="min-w-0 py-2">
+            <dt className="text-xs text-slate-500 dark:text-slate-400">{etiqueta}</dt>
+            <dd className="mt-0.5 text-sm font-medium break-words text-slate-900 dark:text-slate-100">{children}</dd>
+        </div>
+    );
+}
 
 export default function Show({ user }: UsersShowPageProps) {
+    const [busqueda, setBusqueda] = useState('');
+    // 'todos', 'directos' o 'rol:<nombre>'
+    const [origen, setOrigen] = useState('todos');
+
+    // Un permiso puede venir de varios roles y además ser directo: se muestra una sola vez
+    const permisos = useMemo(() => {
+        const mapa = new Map<Permission['id'], PermisoEfectivo>();
+        const obtener = (p: Permission) => {
+            const previo = mapa.get(p.id) ?? { permiso: p, roles: [], directo: false };
+            mapa.set(p.id, previo);
+            return previo;
+        };
+        user.roles.forEach((rol) => rol.permissions.forEach((p) => obtener(p).roles.push(rol.name)));
+        user.permissions.forEach((p) => (obtener(p).directo = true));
+        return [...mapa.values()];
+    }, [user]);
+
+    const termino = normalizar(busqueda.trim());
+    const delOrigen = (p: PermisoEfectivo) =>
+        origen === 'todos' || (origen === 'directos' ? p.directo : p.roles.some((nombre) => `rol:${nombre}` === origen));
+
+    const porModulo = new Map<string, PermisoEfectivo[]>();
+    permisos
+        .filter((p) => delOrigen(p) && coincidePermiso(p.permiso, termino))
+        .forEach((p) => {
+            const modulo = moduloDe(p.permiso.name);
+            porModulo.set(modulo, [...(porModulo.get(modulo) ?? []), p]);
+        });
+    const modulos = [...porModulo].sort(([a], [b]) => a.localeCompare(b));
+
+    const origenes = [
+        { valor: 'todos', texto: 'Todos', total: permisos.length },
+        ...user.roles.map((r) => ({ valor: `rol:${r.name}`, texto: r.name, total: r.permissions.length })),
+        { valor: 'directos', texto: 'Directos', total: user.permissions.length },
+    ];
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Usuario: ${user.name}`} />
 
-            <div className="py-12">
-                <div className="mx-auto max-w-4xl sm:px-6 lg:px-8">
-                    <div className="mb-6 flex items-center justify-between">
-                        <div>
-                            <h2 className="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
-                                Detalles del Usuario
-                            </h2>
-                            <p className="text-sm text-gray-600 dark:text-gray-400">
-                                Información completa del usuario
+            <div className="space-y-3 p-3 sm:p-4">
+                <header className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <Link
+                            href="/usuarios"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
+                            title="Volver a usuarios"
+                            aria-label="Volver a usuarios"
+                        >
+                            <ArrowLeft className="h-4 w-4" />
+                        </Link>
+                        <UsuarioAvatar nombre={user.name} avatar={user.avatar} className="h-10 w-10" />
+                        <div className="min-w-0">
+                            <h1 className="truncate text-lg leading-tight font-semibold text-slate-900 dark:text-white">{user.name}</h1>
+                            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                                @{user.usernick} <span className="ml-1 font-mono">#{user.id}</span>
                             </p>
                         </div>
-                        <div className="flex space-x-2">
-                            <Link href="/usuarios">
-                                <Button variant="outline">
-                                    <ArrowLeft className="mr-2 h-4 w-4" />
-                                    Volver
-                                </Button>
+                    </div>
+                    <Can permission="usuarios.edit">
+                        <Button asChild className="h-9 shrink-0 bg-blue-600 text-white hover:bg-blue-700">
+                            <Link href={`/usuarios/${user.id}/edit`}>
+                                <Pencil className="mr-1.5 h-4 w-4" />
+                                Editar
                             </Link>
-                            <Can permission="usuarios.edit">
-                                <Link href={`/usuarios/${user.id}/edit`}>
-                                    <Button>
-                                        <Edit className="mr-2 h-4 w-4" />
-                                        Editar
-                                    </Button>
-                                </Link>
-                            </Can>
-                        </div>
-                    </div>
+                        </Button>
+                    </Can>
+                </header>
 
-                    <div className="grid gap-6 lg:grid-cols-2">
-                        {/* Información básica */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center">
-                                    <User className="mr-2 h-5 w-5" />
-                                    Información Personal
-                                </CardTitle>
-                                <CardDescription>
-                                    Datos básicos del usuario
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div>
-                                    <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        Nombre completo
-                                    </Label>
-                                    <p className="text-base font-medium text-gray-900 dark:text-gray-100">
-                                        {user.name}
+                <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
+                    <section className="rounded-xl border border-t-2 border-slate-200 border-t-blue-500 bg-white p-3.5 lg:col-span-4 xl:col-span-3 dark:border-slate-800 dark:border-t-blue-500 dark:bg-slate-900">
+                        <h2 className="mb-1.5 flex items-center gap-2.5 text-sm font-semibold text-slate-900 dark:text-white">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
+                                <User className="h-4 w-4" />
+                            </span>
+                            Datos de la cuenta
+                        </h2>
+                        <dl className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-4 lg:grid-cols-1">
+                            <Dato etiqueta="Correo electrónico">{user.email || 'Sin correo'}</Dato>
+                            <Dato etiqueta="Roles">
+                                <span className="flex flex-wrap gap-1">
+                                    {user.roles.length > 0 ? user.roles.map((r) => <RolBadge key={r.id} nombre={r.name} />) : 'Sin roles'}
+                                </span>
+                            </Dato>
+                            {user.activo !== undefined && (
+                                <Dato etiqueta="Estado">
+                                    <span className={user.activo ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}>
+                                        {user.activo ? 'Activo' : 'Inactivo'}
+                                    </span>
+                                </Dato>
+                            )}
+                            <Dato etiqueta="Registro">{fecha(user.created_at)}</Dato>
+                            <Dato etiqueta="Última actualización">{fecha(user.updated_at)}</Dato>
+                        </dl>
+                    </section>
+
+                    <section className="min-w-0 rounded-xl border border-t-2 border-slate-200 border-t-emerald-500 bg-white p-3.5 lg:col-span-8 xl:col-span-9 dark:border-slate-800 dark:border-t-emerald-500 dark:bg-slate-900">
+                        <h2 className="mb-3 flex items-center gap-2.5 text-sm font-semibold text-slate-900 dark:text-white">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                <ListChecks className="h-4 w-4" />
+                            </span>
+                            Permisos
+                        </h2>
+
+                        {permisos.length === 0 ? (
+                            <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                                No tiene permisos, ni por sus roles ni directos.
+                            </p>
+                        ) : (
+                            <>
+                                <div className="mb-3 flex flex-col gap-2 xl:flex-row xl:items-center">
+                                    <div className="relative min-w-0 flex-1">
+                                        <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                        <Input
+                                            type="search"
+                                            value={busqueda}
+                                            onChange={(e) => setBusqueda(e.target.value)}
+                                            placeholder="Buscar módulo, permiso o descripción"
+                                            aria-label="Buscar permisos"
+                                            className="h-9 pl-8"
+                                        />
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Origen del permiso">
+                                        {origenes.map((o) => (
+                                            <button
+                                                key={o.valor}
+                                                type="button"
+                                                onClick={() => setOrigen(o.valor)}
+                                                aria-pressed={origen === o.valor}
+                                                className={`h-8 rounded-lg px-2.5 text-xs font-medium capitalize transition ${
+                                                    origen === o.valor
+                                                        ? 'bg-emerald-700 text-white'
+                                                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                                                }`}
+                                            >
+                                                {o.texto} <span className="tabular-nums">{o.total}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {modulos.length === 0 && (
+                                    <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                                        No hay permisos con estos filtros.
                                     </p>
-                                </div>
-
-                                <div>
-                                    <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        Nombre de usuario
-                                    </Label>
-                                    <p className="text-base font-medium text-gray-900 dark:text-gray-100">
-                                        @{user.usernick}
-                                    </p>
-                                </div>
-
-                                <div className="flex items-center space-x-2">
-                                    <Mail className="h-4 w-4 text-gray-400" />
-                                    <div>
-                                        <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                            Correo electrónico
-                                        </Label>
-                                        <p className="text-base font-medium text-gray-900 dark:text-gray-100">
-                                            {user.email}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center space-x-2">
-                                    <Calendar className="h-4 w-4 text-gray-400" />
-                                    <div>
-                                        <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                            Fecha de registro
-                                        </Label>
-                                        <p className="text-base font-medium text-gray-900 dark:text-gray-100">
-                                            {new Date(user.created_at).toLocaleDateString('es-ES', {
-                                                year: 'numeric',
-                                                month: 'long',
-                                                day: 'numeric',
-                                                hour: '2-digit',
-                                                minute: '2-digit'
-                                            })}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center space-x-2">
-                                    <Calendar className="h-4 w-4 text-gray-400" />
-                                    <div>
-                                        <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                            Última actualización
-                                        </Label>
-                                        <p className="text-base font-medium text-gray-900 dark:text-gray-100">
-                                            {new Date(user.updated_at).toLocaleDateString('es-ES', {
-                                                year: 'numeric',
-                                                month: 'long',
-                                                day: 'numeric',
-                                                hour: '2-digit',
-                                                minute: '2-digit'
-                                            })}
-                                        </p>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Roles y permisos */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center">
-                                    <Shield className="mr-2 h-5 w-5" />
-                                    Roles y Permisos
-                                </CardTitle>
-                                <CardDescription>
-                                    Roles asignados y permisos del usuario
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-6">
-                                <div>
-                                    <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        Roles asignados
-                                    </Label>
-                                    <div className="mt-2 flex flex-wrap gap-2">
-                                        {user.roles.length > 0 ? (
-                                            user.roles.map((role) => (
-                                                <Badge key={role.id} variant="default">
-                                                    {role.name}
-                                                </Badge>
-                                            ))
-                                        ) : (
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                                No tiene roles asignados
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                        Permisos directos
-                                    </Label>
-                                    <div className="mt-2 flex flex-wrap gap-2">
-                                        {user.permissions.length > 0 ? (
-                                            user.permissions.map((permission) => (
-                                                <Badge key={permission.id} variant="outline">
-                                                    {permission.name}
-                                                </Badge>
-                                            ))
-                                        ) : (
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                                No tiene permisos directos asignados
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {user.roles.length > 0 && (
-                                    <div>
-                                        <Label className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                                            Permisos por roles
-                                        </Label>
-                                        <div className="mt-2 space-y-3">
-                                            {user.roles.map((role) => (
-                                                <div key={role.id} className="rounded-lg border p-3">
-                                                    <h4 className="font-medium text-gray-900 dark:text-gray-100">
-                                                        {role.name}
-                                                    </h4>
-                                                    <div className="mt-2 flex flex-wrap gap-1">
-                                                        {role.permissions.length > 0 ? (
-                                                            role.permissions.map((permission) => (
-                                                                <Badge key={permission.id} variant="secondary" className="text-xs">
-                                                                    {permission.name}
-                                                                </Badge>
-                                                            ))
-                                                        ) : (
-                                                            <p className="text-xs text-gray-500 dark:text-gray-400">
-                                                                Este rol no tiene permisos asignados
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
                                 )}
-                            </CardContent>
-                        </Card>
-                    </div>
+
+                                <div className="gap-3 sm:columns-2 xl:columns-3">
+                                    {modulos.map(([modulo, lista]) => (
+                                        <div
+                                            key={modulo}
+                                            className="mb-3 break-inside-avoid rounded-lg border border-slate-200 p-2.5 dark:border-slate-800"
+                                        >
+                                            <h3 className="mb-1 flex items-center justify-between gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                                {nombreModulo(modulo)}
+                                                <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700 tabular-nums dark:bg-emerald-500/10 dark:text-emerald-300">
+                                                    {lista.length}
+                                                </span>
+                                            </h3>
+                                            <ul className="space-y-0.5">
+                                                {lista.map(({ permiso, directo, roles }) => (
+                                                    <li
+                                                        key={permiso.id}
+                                                        title={roles.length ? `${permiso.name} · por rol: ${roles.join(', ')}` : permiso.name}
+                                                        className="flex items-baseline justify-between gap-2 text-xs leading-5 text-slate-600 dark:text-slate-300"
+                                                    >
+                                                        <span className="min-w-0 break-words">{permiso.description || permiso.name}</span>
+                                                        {directo && (
+                                                            <span className="shrink-0 rounded-full bg-blue-50 px-1.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+                                                                directo
+                                                            </span>
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        )}
+                    </section>
                 </div>
             </div>
         </AppLayout>
-    )
-}
-
-function Label({ children, className = "" }: { children: ReactNode; className?: string }) {
-    return (
-        <div className={`text-sm font-medium ${className}`}>
-            {children}
-        </div>
-    )
+    );
 }

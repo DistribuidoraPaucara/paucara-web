@@ -39,11 +39,8 @@ export interface ModuleConfig<T extends BaseEntity, F extends BaseFormData> {
   // Form configuration
   formFields: FormField<F>[];
 
-  // 🆕 Form sections (para organizar campos en grupos)
+  // Tarjetas del formulario. Si se omiten, los campos se reparten solos: datos, opciones (casillas) e imágenes
   formSections?: FormSection[];
-
-  // 🆕 Form layout (para controlar el diseño del formulario)
-  formLayout?: 'single' | 'two-column' | 'three-column' | 'auto'; // Default: 'auto'
 
   // Search configuration
   searchableFields: (keyof T)[];
@@ -75,6 +72,10 @@ export interface FormSection {
   collapsible?: boolean;
   defaultCollapsed?: boolean;
   order?: number;
+
+  accent?: 'blue' | 'violet' | 'emerald' | 'sky' | 'amber' | 'pink'; // Color de acento de la tarjeta
+  columns?: 1 | 2 | 3; // Columnas internas de campos (por defecto 2)
+  gridClassName?: string; // Clases de ubicación en la cuadrícula de 12 columnas (ej: 'xl:col-span-8')
 }
 
 // Table column configuration
@@ -120,7 +121,7 @@ export interface FormField<F extends BaseFormData> {
   // 🆕 UI/UX mejorado
   description?: string | ((data: F) => string); // Texto de ayuda debajo del campo (puede ser función)
   icon?: string; // Icono del campo (clase de icono)
-  prefix?: string; // Prefijo (ej: "$", "Bs.")
+  prefix?: React.ReactNode; // Prefijo (ej: "$", "Bs." o un ícono)
   suffix?: string; // Sufijo (ej: "%", "kg")
   defaultValue?: unknown; // Valor por defecto al crear (solo se aplica en modo creación)
 

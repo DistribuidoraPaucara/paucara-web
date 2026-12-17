@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,12 +31,7 @@ class UserController extends Controller
 
         // Filtros de búsqueda
         if ($request->has('search') && $request->search) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('usernick', 'like', "%{$search}%");
-            });
+            SearchHelper::byFields($query, $request->search, ['name', 'email', 'usernick']);
         }
 
         if ($request->has('role') && $request->role) {
@@ -44,7 +40,7 @@ class UserController extends Controller
             });
         }
 
-        $users = $query->orderBy('created_at', 'desc')->paginate(15);
+        $users = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
 
         $roles = Role::all();
 
@@ -60,7 +56,8 @@ class UserController extends Controller
 
     public function create()
     {
-        $roles       = Role::all();
+        // Incluir los permisos de cada rol para mostrar los heredados al marcar roles en la vista
+        $roles       = Role::with('permissions:id')->get();
         $permissions = Permission::all()->groupBy(function ($permission) {
             return explode('.', $permission->name)[0];
         });

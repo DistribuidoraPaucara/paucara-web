@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\SearchHelper;
 use App\Models\PrestamoCliente;
 use App\Models\PrestamoEvento;
 use App\Models\PrestamoProveedor;
@@ -72,8 +73,8 @@ class PrestamosCalendarioController extends Controller
 
                 if ($busqueda) {
                     $queryCliente->whereHas('cliente', fn($q) =>
-                        $q->where('nombre', 'like', "%{$busqueda}%")
-                            ->orWhere('nit', 'like', "%{$busqueda}%")
+                        $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$busqueda}%"])
+                            ->orWhereRaw(SearchHelper::contiene('nit'), ["%{$busqueda}%"])
                     );
                 }
 
@@ -104,11 +105,14 @@ class PrestamosCalendarioController extends Controller
                     ->whereBetween(DB::raw("COALESCE(fecha_entrega, fecha_esperada_devolucion)"), [$fechaInicio, $fechaFin]);
 
                 if ($busqueda) {
-                    $queryEvento->where('nombre_evento', 'like', "%{$busqueda}%")
-                        ->orWhere('encargado_evento', 'like', "%{$busqueda}%")
-                        ->orWhereHas('cliente', fn($q) =>
-                            $q->where('nombre', 'like', "%{$busqueda}%")
-                        );
+                    // Agrupado para que el "o" no se salte el filtro de mes
+                    $queryEvento->where(fn($sub) =>
+                        $sub->whereRaw(SearchHelper::contiene('nombre_evento'), ["%{$busqueda}%"])
+                            ->orWhereRaw(SearchHelper::contiene('encargado_evento'), ["%{$busqueda}%"])
+                            ->orWhereHas('cliente', fn($q) =>
+                                $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$busqueda}%"])
+                            )
+                    );
                 }
 
                 if ($estados) {
@@ -140,8 +144,8 @@ class PrestamosCalendarioController extends Controller
 
                 if ($busqueda) {
                     $queryProveedor->whereHas('proveedor', fn($q) =>
-                        $q->where('nombre', 'like', "%{$busqueda}%")
-                            ->orWhere('nit', 'like', "%{$busqueda}%")
+                        $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$busqueda}%"])
+                            ->orWhereRaw(SearchHelper::contiene('nit'), ["%{$busqueda}%"])
                     );
                 }
 

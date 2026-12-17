@@ -1,8 +1,8 @@
 // Components: SearchSelect - Componente de select con búsqueda reutilizable
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useId, useMemo } from 'react';
 import { Input } from '@/presentation/components/ui/input';
 import { Button } from '@/presentation/components/ui/button';
-import { Label } from '@/presentation/components/ui/label';
+import { Kbd } from '@/presentation/components/ui/kbd';
 
 export interface SelectOption {
   value: string | number;
@@ -10,6 +10,9 @@ export interface SelectOption {
   description?: string;
   disabled?: boolean;
 }
+
+// Comparar sin distinguir mayúsculas ni acentos
+const normalizar = (texto?: string) => (texto ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 interface SearchSelectProps {
   id?: string;
@@ -29,6 +32,7 @@ interface SearchSelectProps {
   allowClear?: boolean;
   loading?: boolean;
   maxHeight?: number;
+  atajo?: string; // Tecla que lleva a este campo (solo se muestra)
 }
 
 export default function SearchSelect({
@@ -48,12 +52,18 @@ export default function SearchSelect({
   renderOption,
   allowClear = true,
   loading = false,
-  maxHeight = 200
+  maxHeight = 200,
+  atajo
 }: SearchSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const listaRef = useRef<HTMLDivElement>(null);
+  const listaId = useId();
+  // Opción resaltada con el teclado (-1 = ninguna)
+  const [activo, setActivo] = useState(-1);
 
   // Filtrar opciones basado en la búsqueda
   // IMPORTANTE: Si onSearch está presente, el servidor ya filtra las opciones
@@ -69,12 +79,11 @@ export default function SearchSelect({
       return options;
     }
 
-    const query = searchQuery.toLowerCase();
-    const filtered = options.filter(option =>
-      (option.label?.toLowerCase() ?? '').includes(query) ||
-      (option.description?.toLowerCase() ?? '').includes(query)
+    const query = normalizar(searchQuery.trim());
+    return options.filter(option =>
+      normalizar(option.label).includes(query) ||
+      normalizar(option.description).includes(query)
     );
-    return filtered;
   }, [options, searchQuery, onSearch]);
 
   // Encontrar la opción seleccionada
@@ -114,28 +123,57 @@ export default function SearchSelect({
     }
   }, [searchQuery, onSearch]);
 
-  // Enfocar input cuando se abre el dropdown
+  // Enfocar input cuando se abre el dropdown (cursor al final: puede abrirse ya con una letra escrita)
   useEffect(() => {
     if (isOpen && inputRef.current) {
       inputRef.current.focus();
+      inputRef.current.setSelectionRange(inputRef.current.value.length, inputRef.current.value.length);
     }
   }, [isOpen]);
 
+  // Mantener a la vista la opción resaltada
+  useEffect(() => {
+    if (isOpen) listaRef.current?.querySelector('[data-activo="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [activo, isOpen]);
+
+  const abrir = (textoInicial = '') => {
+    if (disabled) return;
+    setSearchQuery(textoInicial);
+    const seleccionada = options.findIndex(option => String(option.value) === String(value));
+    // Con búsqueda en servidor la lista aún es la anterior al escribir: no se resalta nada
+    if (textoInicial) setActivo(onSearch ? -1 : 0);
+    else setActivo(seleccionada >= 0 ? seleccionada : options.findIndex(option => !option.disabled));
+    setIsOpen(true);
+  };
+
+  // Cerrar y dejar el cursor en el campo, para seguir con el teclado
+  const cerrar = () => {
+    setIsOpen(false);
+    setSearchQuery('');
+    triggerRef.current?.focus();
+  };
+
   const handleToggle = () => {
-    if (!disabled) {
-      setIsOpen(!isOpen);
-      if (!isOpen) {
-        setSearchQuery('');
+    if (isOpen) cerrar();
+    else abrir();
+  };
+
+  const mover = (paso: 1 | -1) => {
+    const total = filteredOptions.length;
+    const inicio = activo < 0 ? (paso > 0 ? -1 : 0) : activo;
+    for (let i = 1; i <= total; i++) {
+      const siguiente = (inicio + paso * i + total) % total;
+      if (!filteredOptions[siguiente].disabled) {
+        setActivo(siguiente);
+        return;
       }
     }
   };
 
   const handleSelect = (option: SelectOption) => {
-    console.log('✅ [SearchSelect] Seleccionando:', option);
     if (!option.disabled) {
       onChange(option.value);
-      setIsOpen(false);
-      setSearchQuery('');
+      cerrar();
     }
   };
 
@@ -146,15 +184,38 @@ export default function SearchSelect({
     setSearchQuery('');
   };
 
+  // Con la lista abierta
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey) return; // Ctrl+Enter es "guardar", no elegir
     if (e.key === 'Escape') {
-      setIsOpen(false);
-      setSearchQuery('');
+      e.preventDefault();
+      e.stopPropagation();
+      cerrar();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      mover(e.key === 'ArrowDown' ? 1 : -1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (filteredOptions.length === 1 && !filteredOptions[0].disabled) {
-        handleSelect(filteredOptions[0]);
-      }
+      const elegida = filteredOptions[activo] ?? (filteredOptions.length === 1 ? filteredOptions[0] : undefined);
+      if (elegida && !loading && !e.repeat) handleSelect(elegida);
+    } else if (e.key === 'Tab') {
+      // El foco vuelve al campo y Tab sigue desde ahí
+      cerrar();
+    }
+  };
+
+  // Con la lista cerrada: Enter, espacio, flechas o escribir la abren; Supr quita la selección
+  const handleTriggerKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget || disabled || isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+      e.preventDefault();
+      if (!e.repeat) abrir();
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && allowClear && selectedOption) {
+      e.preventDefault();
+      onChange('');
+    } else if (e.key.length === 1) {
+      e.preventDefault();
+      abrir(e.key);
     }
   };
 
@@ -171,9 +232,22 @@ export default function SearchSelect({
     <div className={`relative ${className}`} ref={containerRef}>
       {/* Trigger Button */}
       <div
+        ref={triggerRef}
+        id={id}
+        role="combobox"
+        tabIndex={disabled ? -1 : 0}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-controls={isOpen ? listaId : undefined}
+        aria-disabled={disabled || undefined}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        aria-label={[label || placeholder, selectedOption?.label].filter(Boolean).join(': ')}
+        onKeyDown={handleTriggerKeyDown}
         className={`
           relative flex items-center justify-between w-full px-3 py-2 text-sm border rounded-md cursor-pointer
-          transition-colors duration-200 min-h-[36px]
+          transition-colors duration-200 min-h-[36px] outline-none
+          focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/20 dark:focus-visible:border-blue-400
           ${disabled
             ? 'bg-muted text-muted-foreground/70 cursor-not-allowed border-border'
             : isOpen
@@ -195,6 +269,7 @@ export default function SearchSelect({
               }`}
           >
             {label} {required && <span className="text-destructive">*</span>}
+            {atajo && <Kbd className="ml-1">{atajo}</Kbd>}
           </label>
         )}
 
@@ -208,6 +283,8 @@ export default function SearchSelect({
               type="button"
               variant="ghost"
               size="sm"
+              tabIndex={-1}
+              aria-label="Quitar selección"
               className="h-5 w-5 p-0 hover:bg-muted rounded-full"
               onClick={handleClear}
             >
@@ -239,7 +316,13 @@ export default function SearchSelect({
                 type="text"
                 placeholder={searchPlaceholder}
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setActivo(onSearch ? -1 : 0);
+                }}
+                autoComplete="off"
+                aria-controls={listaId}
+                aria-activedescendant={activo >= 0 ? `${listaId}-${activo}` : undefined}
                 onKeyDown={handleKeyDown}
                 className="h-7 text-xs flex-1"
               />
@@ -248,10 +331,7 @@ export default function SearchSelect({
                 variant="ghost"
                 size="sm"
                 className="h-7 w-7 p-0 hover:bg-muted rounded-md flex-shrink-0"
-                onClick={() => {
-                  setIsOpen(false);
-                  setSearchQuery('');
-                }}
+                onClick={cerrar}
                 title="Cerrar"
               >
                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -262,6 +342,9 @@ export default function SearchSelect({
 
             {/* Options List */}
             <div
+              ref={listaRef}
+              id={listaId}
+              role="listbox"
               className="overflow-y-auto"
               style={{ maxHeight: `${maxHeight}px` }}
             >
@@ -283,8 +366,13 @@ export default function SearchSelect({
                 filteredOptions.map((option, index) => (
                   <div
                     key={`${option.value}-${index}`}
+                    id={`${listaId}-${index}`}
+                    role="option"
+                    aria-selected={String(option.value) === String(value)}
+                    data-activo={index === activo}
                     className={`
                     cursor-pointer transition-colors duration-150
+                    ${index === activo ? 'bg-blue-100 dark:bg-blue-700/50' : ''}
                     ${option.disabled
                         ? 'opacity-50 cursor-not-allowed'
                         : 'hover:bg-blue-50/70 dark:hover:bg-blue-950/30'

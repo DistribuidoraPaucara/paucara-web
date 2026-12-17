@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 use App\Events\ProformaActualizada;
 use App\Events\ProformaCreada;
 use App\Events\ProformaRechazada;
+use App\Helpers\SearchHelper;
 use App\Http\Controllers\Controller;
 use App\Models\AperturaCaja;
 use App\Models\CierreCaja;
@@ -1388,10 +1389,10 @@ class ApiProformaController extends Controller
                 $q->where('id', 'like', "%{$search}%")
                     ->orWhere('numero', 'like', "%{$search}%")
                     ->orWhereHas('cliente', function ($q) use ($search) {
-                        $q->whereRaw('LOWER(nombre) like ?', ["%{$search}%"])
-                            ->orWhere('codigo_cliente', 'like', "%{$search}%")
-                            ->orWhere('nit', 'like', "%{$search}%")
-                            ->orWhere('telefono', 'like', "%{$search}%");
+                        $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$search}%"])
+                            ->orWhereRaw(SearchHelper::contiene('codigo_cliente'), ["%{$search}%"])
+                            ->orWhereRaw(SearchHelper::contiene('nit'), ["%{$search}%"])
+                            ->orWhereRaw(SearchHelper::contiene('telefono'), ["%{$search}%"]);
                     });
             })
             // Agregar orden de relevancia: ID exacto > número exacto > ID parcial > número parcial > cliente
@@ -1455,9 +1456,9 @@ class ApiProformaController extends Controller
             $searchCliente = strtolower($request->cliente);
             $query->whereHas('cliente', function ($clienteQuery) use ($searchCliente) {
                 $clienteQuery->where(function ($q) use ($searchCliente) {
-                    $q->whereRaw('LOWER(nombre) like ?', ["%{$searchCliente}%"])
-                        ->orWhereRaw('LOWER(nit) like ?', ["%{$searchCliente}%"])
-                        ->orWhereRaw('LOWER(telefono) like ?', ["%{$searchCliente}%"]);
+                    $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$searchCliente}%"])
+                        ->orWhereRaw(SearchHelper::contiene('nit'), ["%{$searchCliente}%"])
+                        ->orWhereRaw(SearchHelper::contiene('telefono'), ["%{$searchCliente}%"]);
                 });
             });
         }
@@ -1877,8 +1878,8 @@ class ApiProformaController extends Controller
         if ($request->buscar) {
             $buscar = $request->buscar;
             $query->where(function ($q) use ($buscar) {
-                $q->where('nombre', 'ilike', "%{$buscar}%")
-                    ->orWhere('codigo', 'ilike', "%{$buscar}%");
+                $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$buscar}%"])
+                    ->orWhereRaw(SearchHelper::contiene('sku'), ["%{$buscar}%"]);
             });
         }
 
@@ -3925,7 +3926,7 @@ class ApiProformaController extends Controller
                 $q->where('id', 'like', "%{$search}%")
                     ->orWhere('numero', 'like', "%{$search}%")
                     ->orWhereHas('cliente', function ($q) use ($search) {
-                        $q->whereRaw('LOWER(nombre) like ?', ["%{$search}%"]);
+                        $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$search}%"]);
                     });
             });
         }
@@ -5223,10 +5224,7 @@ class ApiProformaController extends Controller
                 }
 
                 // Búsqueda texto
-                $q->orWhere('nombre', 'ilike', "%{$query}%")
-                    ->orWhere('email', 'ilike', "%{$query}%")
-                    ->orWhere('telefono', 'ilike', "%{$query}%")
-                    ->orWhere('razon_social', 'ilike', "%{$query}%");
+                $q->orWhere(fn ($sub) => SearchHelper::byFields($sub, $query, ['nombre', 'email', 'telefono', 'razon_social']));
             })
             ->select('id', 'nombre', 'email', 'telefono')
             ->orderBy('nombre', 'asc')
@@ -5268,11 +5266,9 @@ class ApiProformaController extends Controller
                 }
 
                 // Búsqueda texto
-                $q->orWhere('name', 'ilike', "%{$query}%")
-                    ->orWhere('email', 'ilike', "%{$query}%")
-                    ->orWhere('phone', 'ilike', "%{$query}%");
+                $q->orWhere(fn ($sub) => SearchHelper::byFields($sub, $query, ['name', 'email', 'usernick']));
             })
-            ->select('id', 'name', 'email', 'phone')
+            ->select('id', 'name', 'email')
             ->orderBy('name', 'asc')
             ->limit(20)
             ->get()
@@ -5281,7 +5277,6 @@ class ApiProformaController extends Controller
                     'id'    => $usuario->id,
                     'name'  => $usuario->name,
                     'email' => $usuario->email,
-                    'phone' => $usuario->phone,
                 ];
             });
 
@@ -5311,7 +5306,7 @@ class ApiProformaController extends Controller
                 $q->where('id', 'ilike', "%{$search}%")
                     ->orWhere('numero', 'ilike', "%{$search}%")
                     ->orWhereHas('cliente', function ($q) use ($search) {
-                        $q->where('nombre', 'ilike', "%{$search}%");
+                        $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$search}%"]);
                     });
             });
         }
@@ -5411,9 +5406,9 @@ class ApiProformaController extends Controller
                     $q->where('id', 'ilike', "%{$search}%")
                         ->orWhere('numero', 'ilike', "%{$search}%")
                         ->orWhereHas('cliente', function ($q) use ($search) {
-                            $q->where('nombre', 'ilike', "%{$search}%")
-                                ->orWhere('nit', 'ilike', "%{$search}%")
-                                ->orWhere('telefono', 'ilike', "%{$search}%");
+                            $q->whereRaw(SearchHelper::contiene('nombre'), ["%{$search}%"])
+                                ->orWhereRaw(SearchHelper::contiene('nit'), ["%{$search}%"])
+                                ->orWhereRaw(SearchHelper::contiene('telefono'), ["%{$search}%"]);
                         });
                 });
             }
