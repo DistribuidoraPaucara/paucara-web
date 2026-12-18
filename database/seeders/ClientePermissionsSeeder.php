@@ -42,6 +42,7 @@ class ClientePermissionsSeeder extends Seeder
                 'clientes.create',        // Crear nuevo cliente
 
                 // Editar
+                'clientes.edit',          // Editar cualquier cliente
                 'clientes.edit-own',      // Editar solo sus clientes
 
                 // Eliminar

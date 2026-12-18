@@ -195,6 +195,28 @@ class VentaController extends Controller
             ], 500);
         }
     }
+
+    /**
+     * Personas por las que se filtran las ventas en la app.
+     * GET /api/ventas/filtros/personas
+     *
+     * Las que figuran en alguna venta: preventista asignado y quien la registró.
+     */
+    public function personasParaFiltrar(Request $request): JsonResponse
+    {
+        if (! $request->user()->can('ventas.index')) {
+            return response()->json(['success' => false, 'message' => 'No tienes permiso para ver ventas'], 403);
+        }
+
+        $de = fn(string $columna) => User::whereIn('id', Venta::query()->select($columna)->whereNotNull($columna)->distinct())
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return response()->json([
+            'success' => true,
+            'data'    => ['preventistas' => $de('preventista_id'), 'creadores' => $de('usuario_id')],
+        ]);
+    }
 
     /**
      * Listar ventas con paginación
@@ -308,6 +330,8 @@ class VentaController extends Controller
                             'mensaje'    => 'Filtrando solo ventas del cliente autenticado',
                         ]);
                     } else {
+                        // Sin ficha de cliente no tiene ventas: un id que no existe, para no mostrarle las de todos
+                        $filtros['cliente_id'] = PHP_INT_MAX;
                         Log::warning('⚠️ Ventas - Usuario con rol Cliente pero sin cliente asociado', [
                             'user_id' => $user->id,
                             'mensaje' => 'El usuario tiene rol Cliente pero no tiene un cliente relacionado',
@@ -1085,7 +1109,7 @@ class VentaController extends Controller
                 'cuentaPorCobrar',                                 // ✅ NUEVO: Cargar cuenta por cobrar
                 'prestamoCliente.cliente',                         // ✅ NUEVO (2026-09-23): Préstamos a clientes con cliente relacionado
                 'prestamoEvento',                                  // ✅ NUEVO (2026-09-23): Préstamos a eventos relacionados
-            ])->findOrFail($id);
+            ])->visiblesPara(auth()->user())->findOrFail($id);
 
             // Si es API, retornar JSON con datos completos
             if ($this->isApiRequest()) {
@@ -1111,6 +1135,7 @@ class VentaController extends Controller
                         // ✅ NUEVO: Estado del documento y estado logístico completos
                         'estado_documento'              => $venta->estadoDocumento?->toArray() ?? null,
                         'estado_logistica'              => $venta->estadoLogistica?->toArray() ?? null,
+                        'usuario'                       => $venta->usuario?->only(['id', 'name']),
                         'preventista'                   => $venta->preventista ? [
                             'id'    => $venta->preventista->id,
                             'name'  => $venta->preventista->name,
@@ -2073,6 +2098,8 @@ class VentaController extends Controller
      */
     public function registrarPago(Request $request, int $id): JsonResponse | RedirectResponse
     {
+        abort_unless(auth()->user()->can('ventas.pagos.registrar'), 403, 'No tienes permiso para registrar pagos');
+
         try {
             $monto = (float) $request->input('monto');
 

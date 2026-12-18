@@ -30,6 +30,8 @@ export default function DeudaClientePanel({
 }: DeudaClientePanelProps) {
     if (!deuda || loading) return null
 
+    const sinLimite = deuda.puede_hacer_credito && deuda.limite_credito <= 0
+    const hayDisponible = sinLimite || deuda.disponible_credito > 0
     const mostrarAlerta = politicaPago === 'CREDITO' && !deuda.puede_hacer_credito
 
     const formatCurrency = (amount: number) => {
@@ -120,13 +122,13 @@ export default function DeudaClientePanel({
 
                 {/* Disponible para Crédito */}
                 <div className={`border-2 p-2 rounded-lg ${
-                    deuda.disponible_credito > 0
+                    hayDisponible
                         ? 'border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950'
                         : 'border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800'
                 }`}>
                     <div>
                         <div className="flex items-center gap-2 text-sm">
-                            {deuda.disponible_credito > 0 ? (
+                            {hayDisponible ? (
                                 <CheckCircle2 className="h-4 w-4 text-green-600" />
                             ) : (
                                 <XCircle className="h-4 w-4 text-gray-600" />
@@ -136,18 +138,18 @@ export default function DeudaClientePanel({
                     </div>
                     <div>
                         <p className={`text-2xl font-bold ${
-                            deuda.disponible_credito > 0
+                            hayDisponible
                                 ? 'text-green-900 dark:text-green-100'
                                 : 'text-gray-900 dark:text-gray-100'
                         }`}>
-                            {formatCurrency(deuda.disponible_credito)}
+                            {sinLimite ? 'Sin límite' : formatCurrency(deuda.disponible_credito)}
                         </p>
                         <p className={`text-xs ${
-                            deuda.disponible_credito > 0
+                            hayDisponible
                                 ? 'text-green-700 dark:text-green-300'
                                 : 'text-gray-700 dark:text-gray-400'
                         }`}>
-                            Límite: {formatCurrency(deuda.limite_credito)}
+                            {sinLimite ? 'Puede comprar por cualquier monto' : `Límite: ${formatCurrency(deuda.limite_credito)}`}
                         </p>
                     </div>
                 </div>

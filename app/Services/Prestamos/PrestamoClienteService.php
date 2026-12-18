@@ -918,6 +918,30 @@ class PrestamoClienteService
         ];
     }
 
+    /** Recalcula el estado de los detalles y del préstamo según lo devuelto (sin anuladas). */
+    private function actualizarEstadoPrestamo(PrestamoCliente $prestamo): void
+    {
+        foreach ($prestamo->detalles()->get() as $detalle) {
+            $devuelto = $this->totalDevuelto($detalle);
+            $detalle->update(['estado' => $devuelto >= $detalle->cantidad_prestada
+                ? 'COMPLETAMENTE_DEVUELTO'
+                : ($devuelto > 0 ? 'PARCIALMENTE_DEVUELTO' : 'ACTIVO')]);
+        }
+
+        $estados = $prestamo->detalles()->pluck('estado');
+        $prestamo->update(['estado' => $estados->every(fn($e) => $e === 'COMPLETAMENTE_DEVUELTO')
+            ? 'COMPLETAMENTE_DEVUELTO'
+            : ($estados->contains(fn($e) => $e !== 'ACTIVO') ? 'PARCIALMENTE_DEVUELTO' : 'ACTIVO')]);
+    }
+
+    /** Unidades devueltas (buenas + dañadas) de un detalle, sin contar devoluciones anuladas. */
+    private function totalDevuelto(PrestamoClienteDetalle $detalle): int
+    {
+        return (int) $detalle->devolucionDetalles()
+            ->whereHas('devolucion', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))
+            ->sum(DB::raw('cantidad_devuelta + cantidad_dañada_total'));
+    }
+
     /**
      * Anular préstamo - cancela y devuelve stock al almacén
      * ✅ CORREGIDO: Itera por PrestamoClienteAlmacen (como al crear)
@@ -943,7 +967,8 @@ class PrestamoClienteService
                 // ✅ ITERAR POR CADA DETALLE
                 foreach ($prestamo->detalles as $detalle) {
                     // Si el detalle ya está completamente devuelto, solo cambiar estado
-                    if ($detalle->estado === 'COMPLETAMENTE_DEVUELTO') {
+                    // (se comprueba la suma: pudo quedar con ese estado tras anular la devolución)
+                    if ($detalle->estado === 'COMPLETAMENTE_DEVUELTO' && $this->totalDevuelto($detalle) >= $detalle->cantidad_prestada) {
                         $detalle->update(['estado' => 'CANCELADO']);
                         continue;
                     }
@@ -958,6 +983,8 @@ class PrestamoClienteService
                         // Calcular cantidad ya devuelta de ESTE almacén específico
                         $cantidadDevueltaDelAlmacen = (int) DB::table('devolucion_cliente_detalle_almacenes as dcda')
                             ->join('devolucion_cliente_detalle as dcd', 'dcda.devolucion_cliente_detalle_id', '=', 'dcd.id')
+                            ->join('devolucion_cliente as dev', 'dcd.devolucion_cliente_id', '=', 'dev.id')
+                            ->where(fn($w) => $w->whereNull('dev.estado')->orWhere('dev.estado', '!=', 'ANULADA')) // lo anulado sigue pendiente
                             ->where('dcd.prestamo_cliente_detalle_id', $detalle->id)
                             ->where('dcda.almacenes_prestables_id', $almacenDetalle->almacenes_prestables_id)
                             ->sum(DB::raw('dcda.cantidad_devuelta + dcda.cantidad_dañada_total'));
@@ -1145,15 +1172,8 @@ class PrestamoClienteService
                     'fecha_anulacion' => now(), // ✅ Registrar cuándo se anuló
                 ]);
 
-                // Actualizar estado del préstamo si todas las devoluciones están anuladas
-                $devolucionesActivas = DevolucionCliente::where('prestamo_cliente_id', $prestamoId)
-                    ->where('estado', 'ACTIVA')
-                    ->count();
-
-                if ($devolucionesActivas === 0) {
-                    // Si no hay devoluciones activas, volver el préstamo a ACTIVO
-                    $prestamo->update(['estado' => 'ACTIVO']);
-                }
+                // Lo anulado vuelve a quedar pendiente
+                $this->actualizarEstadoPrestamo($prestamo);
 
                 Log::info('✅ Devolución anulada correctamente', [
                     'prestamo_id' => $prestamo->id,

@@ -741,6 +741,30 @@ class PrestamoEventoService
      *
      * Devuelve automáticamente todos los prestables al almacén de origen
      */
+    /** Recalcula el estado de los detalles y del préstamo según lo devuelto (sin anuladas). */
+    private function actualizarEstadoPrestamo(PrestamoEvento $prestamo): void
+    {
+        foreach ($prestamo->detalles()->get() as $detalle) {
+            $devuelto = $this->totalDevuelto($detalle);
+            $detalle->update(['estado' => $devuelto >= $detalle->cantidad_prestada
+                ? 'COMPLETAMENTE_DEVUELTO'
+                : ($devuelto > 0 ? 'PARCIALMENTE_DEVUELTO' : 'ACTIVO')]);
+        }
+
+        $estados = $prestamo->detalles()->pluck('estado');
+        $prestamo->update(['estado' => $estados->every(fn($e) => $e === 'COMPLETAMENTE_DEVUELTO')
+            ? 'COMPLETAMENTE_DEVUELTO'
+            : ($estados->contains(fn($e) => $e !== 'ACTIVO') ? 'PARCIALMENTE_DEVUELTO' : 'ACTIVO')]);
+    }
+
+    /** Unidades devueltas (buenas + dañadas) de un detalle, sin contar devoluciones anuladas. */
+    private function totalDevuelto(PrestamoEventoDetalle $detalle): int
+    {
+        return (int) $detalle->devolucionDetalles()
+            ->whereHas('devolucionEvento', fn($q) => $q->where(fn($w) => $w->whereNull('estado')->orWhere('estado', '!=', 'ANULADA')))
+            ->sum(DB::raw('cantidad_devuelta + cantidad_dañada_total'));
+    }
+
     /**
      * Anular préstamo a evento - cancela y devuelve stock al almacén
      * ✅ CORREGIDO: Itera por PrestamoEventoAlmacen (como al crear)
@@ -781,6 +805,8 @@ class PrestamoEventoService
                         // Calcular cantidad ya devuelta de ESTE almacén específico
                         $cantidadDevueltaDelAlmacen = (int) DB::table('devolucion_evento_detalle_almacenes as deda')
                             ->join('devolucion_evento_detalle as ded', 'deda.devolucion_evento_detalle_id', '=', 'ded.id')
+                            ->join('devolucion_evento as dev', 'ded.devolucion_evento_id', '=', 'dev.id')
+                            ->where(fn($w) => $w->whereNull('dev.estado')->orWhere('dev.estado', '!=', 'ANULADA')) // lo anulado sigue pendiente
                             ->where('ded.prestamo_evento_detalle_id', $detalle->id)
                             ->where('deda.almacenes_prestables_id', $almacenDetalle->almacenes_prestables_id)
                             ->sum(DB::raw('deda.cantidad_devuelta + deda.cantidad_dañada_total'));
@@ -966,10 +992,6 @@ class PrestamoEventoService
                             'cantidad_dañada_anulada' => $cantDañada,
                         ]);
                     }
-
-                    // Restaurar estado del detalle del préstamo
-                    // Al anular la devolución, vuelve a ACTIVO (como si nunca se hubiera devuelto)
-                    $detallePrestamoEvento->update(['estado' => 'ACTIVO']);
                 }
 
                 // Actualizar devolución como anulada
@@ -979,6 +1001,9 @@ class PrestamoEventoService
                     'fecha_anulacion' => now(),
                     'razon_anulacion' => $razonAnulacion,
                 ]);
+
+                // Lo anulado vuelve a quedar pendiente
+                $this->actualizarEstadoPrestamo($prestamo);
 
                 Log::info('✅ DEVOLUCIÓN EVENTO ANULADA CORRECTAMENTE', [
                     'prestamo_evento_id' => $prestamoEventoId,

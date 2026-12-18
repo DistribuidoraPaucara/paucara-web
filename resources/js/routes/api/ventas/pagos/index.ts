@@ -80,7 +80,7 @@ registrar.post = (args: { venta: number | { id: number } } | [venta: number | { 
     registrar.form = registrarForm
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::resumen
- * @see app/Http/Controllers/Api/PagoVentaController.php:47
+ * @see app/Http/Controllers/Api/PagoVentaController.php:49
  * @route '/api/ventas/{venta}/pagos/resumen'
  */
 export const resumen = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -95,7 +95,7 @@ resumen.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::resumen
- * @see app/Http/Controllers/Api/PagoVentaController.php:47
+ * @see app/Http/Controllers/Api/PagoVentaController.php:49
  * @route '/api/ventas/{venta}/pagos/resumen'
  */
 resumen.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -128,7 +128,7 @@ resumen.url = (args: { venta: number | { id: number } } | [venta: number | { id:
 
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::resumen
- * @see app/Http/Controllers/Api/PagoVentaController.php:47
+ * @see app/Http/Controllers/Api/PagoVentaController.php:49
  * @route '/api/ventas/{venta}/pagos/resumen'
  */
 resumen.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -137,7 +137,7 @@ resumen.get = (args: { venta: number | { id: number } } | [venta: number | { id:
 })
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::resumen
- * @see app/Http/Controllers/Api/PagoVentaController.php:47
+ * @see app/Http/Controllers/Api/PagoVentaController.php:49
  * @route '/api/ventas/{venta}/pagos/resumen'
  */
 resumen.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -147,7 +147,7 @@ resumen.head = (args: { venta: number | { id: number } } | [venta: number | { id
 
     /**
 * @see \App\Http\Controllers\Api\PagoVentaController::resumen
- * @see app/Http/Controllers/Api/PagoVentaController.php:47
+ * @see app/Http/Controllers/Api/PagoVentaController.php:49
  * @route '/api/ventas/{venta}/pagos/resumen'
  */
     const resumenForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -157,7 +157,7 @@ resumen.head = (args: { venta: number | { id: number } } | [venta: number | { id
 
             /**
 * @see \App\Http\Controllers\Api\PagoVentaController::resumen
- * @see app/Http/Controllers/Api/PagoVentaController.php:47
+ * @see app/Http/Controllers/Api/PagoVentaController.php:49
  * @route '/api/ventas/{venta}/pagos/resumen'
  */
         resumenForm.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -166,7 +166,7 @@ resumen.head = (args: { venta: number | { id: number } } | [venta: number | { id
         })
             /**
 * @see \App\Http\Controllers\Api\PagoVentaController::resumen
- * @see app/Http/Controllers/Api/PagoVentaController.php:47
+ * @see app/Http/Controllers/Api/PagoVentaController.php:49
  * @route '/api/ventas/{venta}/pagos/resumen'
  */
         resumenForm.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -182,7 +182,7 @@ resumen.head = (args: { venta: number | { id: number } } | [venta: number | { id
     resumen.form = resumenForm
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::detalle
- * @see app/Http/Controllers/Api/PagoVentaController.php:62
+ * @see app/Http/Controllers/Api/PagoVentaController.php:66
  * @route '/api/ventas/{venta}/pagos/detalle'
  */
 export const detalle = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -197,7 +197,7 @@ detalle.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::detalle
- * @see app/Http/Controllers/Api/PagoVentaController.php:62
+ * @see app/Http/Controllers/Api/PagoVentaController.php:66
  * @route '/api/ventas/{venta}/pagos/detalle'
  */
 detalle.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -230,7 +230,7 @@ detalle.url = (args: { venta: number | { id: number } } | [venta: number | { id:
 
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::detalle
- * @see app/Http/Controllers/Api/PagoVentaController.php:62
+ * @see app/Http/Controllers/Api/PagoVentaController.php:66
  * @route '/api/ventas/{venta}/pagos/detalle'
  */
 detalle.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -239,7 +239,7 @@ detalle.get = (args: { venta: number | { id: number } } | [venta: number | { id:
 })
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::detalle
- * @see app/Http/Controllers/Api/PagoVentaController.php:62
+ * @see app/Http/Controllers/Api/PagoVentaController.php:66
  * @route '/api/ventas/{venta}/pagos/detalle'
  */
 detalle.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -249,7 +249,7 @@ detalle.head = (args: { venta: number | { id: number } } | [venta: number | { id
 
     /**
 * @see \App\Http\Controllers\Api\PagoVentaController::detalle
- * @see app/Http/Controllers/Api/PagoVentaController.php:62
+ * @see app/Http/Controllers/Api/PagoVentaController.php:66
  * @route '/api/ventas/{venta}/pagos/detalle'
  */
     const detalleForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -259,7 +259,7 @@ detalle.head = (args: { venta: number | { id: number } } | [venta: number | { id
 
             /**
 * @see \App\Http\Controllers\Api\PagoVentaController::detalle
- * @see app/Http/Controllers/Api/PagoVentaController.php:62
+ * @see app/Http/Controllers/Api/PagoVentaController.php:66
  * @route '/api/ventas/{venta}/pagos/detalle'
  */
         detalleForm.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -268,7 +268,7 @@ detalle.head = (args: { venta: number | { id: number } } | [venta: number | { id
         })
             /**
 * @see \App\Http\Controllers\Api\PagoVentaController::detalle
- * @see app/Http/Controllers/Api/PagoVentaController.php:62
+ * @see app/Http/Controllers/Api/PagoVentaController.php:66
  * @route '/api/ventas/{venta}/pagos/detalle'
  */
         detalleForm.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -284,7 +284,7 @@ detalle.head = (args: { venta: number | { id: number } } | [venta: number | { id
     detalle.form = detalleForm
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::reporteCaja
- * @see app/Http/Controllers/Api/PagoVentaController.php:92
+ * @see app/Http/Controllers/Api/PagoVentaController.php:98
  * @route '/api/ventas/pagos/reporte-caja'
  */
 export const reporteCaja = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -299,7 +299,7 @@ reporteCaja.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::reporteCaja
- * @see app/Http/Controllers/Api/PagoVentaController.php:92
+ * @see app/Http/Controllers/Api/PagoVentaController.php:98
  * @route '/api/ventas/pagos/reporte-caja'
  */
 reporteCaja.url = (options?: RouteQueryOptions) => {
@@ -308,7 +308,7 @@ reporteCaja.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::reporteCaja
- * @see app/Http/Controllers/Api/PagoVentaController.php:92
+ * @see app/Http/Controllers/Api/PagoVentaController.php:98
  * @route '/api/ventas/pagos/reporte-caja'
  */
 reporteCaja.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -317,7 +317,7 @@ reporteCaja.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Api\PagoVentaController::reporteCaja
- * @see app/Http/Controllers/Api/PagoVentaController.php:92
+ * @see app/Http/Controllers/Api/PagoVentaController.php:98
  * @route '/api/ventas/pagos/reporte-caja'
  */
 reporteCaja.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -327,7 +327,7 @@ reporteCaja.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Api\PagoVentaController::reporteCaja
- * @see app/Http/Controllers/Api/PagoVentaController.php:92
+ * @see app/Http/Controllers/Api/PagoVentaController.php:98
  * @route '/api/ventas/pagos/reporte-caja'
  */
     const reporteCajaForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -337,7 +337,7 @@ reporteCaja.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Api\PagoVentaController::reporteCaja
- * @see app/Http/Controllers/Api/PagoVentaController.php:92
+ * @see app/Http/Controllers/Api/PagoVentaController.php:98
  * @route '/api/ventas/pagos/reporte-caja'
  */
         reporteCajaForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -346,7 +346,7 @@ reporteCaja.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Api\PagoVentaController::reporteCaja
- * @see app/Http/Controllers/Api/PagoVentaController.php:92
+ * @see app/Http/Controllers/Api/PagoVentaController.php:98
  * @route '/api/ventas/pagos/reporte-caja'
  */
         reporteCajaForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

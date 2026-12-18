@@ -143,6 +143,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Si entra como cliente, tenga o no su ficha de cliente.
+     */
+    public function tieneRolCliente(): bool
+    {
+        return $this->hasRole(['Cliente', 'cliente']);
+    }
+
+    /**
      * Verificar si el usuario es un cliente
      */
     public function esCliente(): bool
@@ -156,6 +164,20 @@ class User extends Authenticatable
     public function puedeAccederSistema(): bool
     {
         return $this->empleado?->puedeAccederSistema() ?? true; // Si no es empleado, puede acceder por defecto
+    }
+
+    /**
+     * Por qué no puede usar el sistema (para mostrárselo), o null si puede.
+     */
+    public function motivoSinAcceso(): ?string
+    {
+        return match (true) {
+            ! $this->activo => 'Tu cuenta de usuario está desactivada. Contacta al administrador.',
+            $this->cliente && ! $this->cliente->activo => 'Tu cuenta de cliente está desactivada. Contacta al administrador.',
+            $this->empleado && ! $this->empleado->estaActivo() => 'Tu cuenta de empleado está desactivada. Contacta al administrador.',
+            $this->empleado && ! $this->empleado->puede_acceder_sistema => 'Tu acceso al sistema está desactivado. Contacta al administrador.',
+            default => null,
+        };
     }
 
     /**

@@ -3,6 +3,7 @@
  * Muestra resumen de crédito, cuentas pendientes e historial de pagos
  */
 
+import { useAuth } from '@/application/hooks/use-auth';
 import React, { useState, useEffect } from 'react';
 import { usePage } from '@inertiajs/react';
 import { Head } from '@inertiajs/react';
@@ -50,6 +51,7 @@ interface PageProps {
 }
 
 export default function CreditosPage() {
+  const { can } = useAuth();
   const page = usePage<PageProps>();
   const { clienteId } = page.props as CreditosPageProps;
   const auth = page.props.auth;
@@ -211,7 +213,7 @@ export default function CreditosPage() {
               <Download className="w-4 h-4 mr-2" />
               Exportar
             </Button>
-            {clienteId && (
+            {clienteId && can('ventas.pagos.registrar') && (
               <Button
                 size="sm"
                 onClick={handleRegistrarPago}

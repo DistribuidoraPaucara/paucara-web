@@ -495,6 +495,8 @@ export default function GenericFormFields<F extends BaseFormData>({
       ? field.description(data)
       : field.description;
 
+    const aviso = field.aviso?.(data);
+
     // Evaluar required si es función, sino usar como booleano
     const isRequired = typeof field.required === 'function'
       ? field.required(data)
@@ -526,6 +528,12 @@ export default function GenericFormFields<F extends BaseFormData>({
         )}
 
         {renderField(field)}
+
+        {aviso && (
+          <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+            {aviso}
+          </p>
+        )}
 
         {error && (
           <p className="text-sm text-red-600 dark:text-red-400 animate-in fade-in slide-in-from-top-1 duration-200 flex items-center gap-1">

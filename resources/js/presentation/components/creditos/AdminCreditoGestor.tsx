@@ -18,7 +18,7 @@ interface ClienteCredito {
   nombre: string;
   email: string;
   limite_credito: number;
-  saldo_disponible: number;
+  saldo_disponible: number | null; // nulo = sin límite
   saldo_utilizado: number;
   porcentaje_utilizacion: number;
   estado: string;
@@ -256,13 +256,13 @@ export const AdminCreditoGestor: React.FC<AdminCreditoGestorProps> = ({ onClient
                     <TableRow key={cliente.id} className="hover:bg-gray-50 dark:hover:bg-gray-900/50">
                       <TableCell className="font-medium">{cliente.nombre}</TableCell>
                       <TableCell className="text-right font-mono text-sm">
-                        {formatCurrency(cliente.limite_credito)}
+                        {cliente.limite_credito > 0 ? formatCurrency(cliente.limite_credito) : 'Sin límite'}
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm">
                         {formatCurrency(cliente.saldo_utilizado)}
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm">
-                        {formatCurrency(cliente.saldo_disponible)}
+                        {cliente.saldo_disponible === null ? 'Sin límite' : formatCurrency(cliente.saldo_disponible)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">

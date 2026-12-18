@@ -36,11 +36,9 @@ class AuthController extends Controller
             ]);
         }
 
-        // Verificar si el usuario está activo
-        if (! $user->activo) {
-            throw ValidationException::withMessages([
-                'login' => ['Tu cuenta está desactivada. Contacta al administrador.'],
-            ]);
+        // Usuario, cliente o empleado desactivado
+        if ($motivo = $user->motivoSinAcceso()) {
+            throw ValidationException::withMessages(['login' => [$motivo]]);
         }
 
         // ✅ NUEVO: Verificar acceso a plataforma web

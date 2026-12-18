@@ -299,7 +299,7 @@ class EntregaVentaConfirmacion extends Model
     }
 
     /** Confirmaciones en las que el cliente no recibió ningún producto. */
-    private const TIPOS_SIN_ENTREGA = ['RECHAZADO', 'CLIENTE_CERRADO', 'NO_CONTACTADO'];
+    public const TIPOS_SIN_ENTREGA = ['RECHAZADO', 'CLIENTE_CERRADO', 'NO_CONTACTADO'];
 
     /**
      * ¿El cliente recibió productos? En CON_NOVEDAD el motivo real está en tipo_novedad.

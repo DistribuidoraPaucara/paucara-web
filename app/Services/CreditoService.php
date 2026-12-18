@@ -40,7 +40,7 @@ class CreditoService
             'valido' => empty($errores),
             'errores' => $errores,
             'saldo_disponible' => $saldoDisponible,
-            'saldo_utilizado' => $cliente->limite_credito - $saldoDisponible,
+            'saldo_utilizado' => $cliente->cuentas_por_cobrar_activas,
             'limite_credito' => $cliente->limite_credito,
         ];
     }
@@ -100,9 +100,7 @@ class CreditoService
             return 0;
         }
 
-        $saldoUtilizado = $cliente->limite_credito - $cliente->calcularSaldoDisponible();
-
-        return round(($saldoUtilizado / $cliente->limite_credito) * 100, 2);
+        return $cliente->resumenCredito()['porcentaje_utilizado'];
     }
 
     /**

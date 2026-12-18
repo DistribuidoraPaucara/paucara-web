@@ -1,3 +1,4 @@
+import { useAuth } from '@/application/hooks/use-auth';
 import AppLayout from '@/layouts/app-layout';
 import RegistrarPagoModal from '@/presentation/components/clientes/RegistrarPagoModal';
 import { Head, Link, router } from '@inertiajs/react';
@@ -102,6 +103,7 @@ const puntoPago = (nombre?: string | null) => {
 };
 
 export default function CuentaPorCobrarShow({ cuenta, tipos_pago = [] }: Props) {
+    const { can } = useAuth();
     const [mostrarModalPago, setMostrarModalPago] = useState(false);
 
     const estado = (cuenta.estado || '').toUpperCase();
@@ -228,7 +230,7 @@ export default function CuentaPorCobrarShow({ cuenta, tipos_pago = [] }: Props) 
                             <Printer className="h-4 w-4" />
                             Imprimir
                         </button>
-                        {puedeAbonar && (
+                        {puedeAbonar && can('ventas.pagos.registrar') && (
                             <button
                                 type="button"
                                 onClick={() => setMostrarModalPago(true)}

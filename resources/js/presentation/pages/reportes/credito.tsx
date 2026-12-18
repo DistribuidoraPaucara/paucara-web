@@ -16,7 +16,7 @@ interface Cliente {
     nit: string | null;
     limite_credito: number;
     saldo_utilizado: number;
-    saldo_disponible: number;
+    saldo_disponible: number | null; // nulo = sin límite
     porcentaje_utilizacion: number;
     estado: 'normal' | 'critico' | 'vencido' | 'excedido';
     cantidad_cuentas_pendientes: number;
@@ -110,7 +110,7 @@ export default function ReporteCreditoPage() {
         {
             key: 'limite_credito',
             label: 'Límite',
-            render: (value: number) => <span className="dark:text-gray-300">{formatCurrency(value)}</span>,
+            render: (value: number) => <span className="dark:text-gray-300">{Number(value) > 0 ? formatCurrency(value) : 'Sin límite'}</span>,
         },
         {
             key: 'saldo_utilizado',
@@ -122,8 +122,10 @@ export default function ReporteCreditoPage() {
         {
             key: 'saldo_disponible',
             label: 'Disponible',
-            render: (value: number) => (
-                <span className="text-green-600 dark:text-green-400 font-medium">{formatCurrency(Math.round(value * 100) / 100)}</span>
+            render: (value: number | null) => (
+                <span className="text-green-600 dark:text-green-400 font-medium">
+                    {value === null ? 'Sin límite' : formatCurrency(Math.round(value * 100) / 100)}
+                </span>
             ),
         },
         {

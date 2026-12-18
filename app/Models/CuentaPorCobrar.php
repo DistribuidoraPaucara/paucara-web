@@ -86,7 +86,26 @@ class CuentaPorCobrar extends Model
         return max(0, -$diasDiferencia);
     }
 
+    /** Todavía se debe algo: ni pagada ni anulada (las anuladas conservan su saldo). */
+    public function tieneDeuda(): bool
+    {
+        return (float) $this->saldo_pendiente > 0
+            && in_array(strtoupper((string) $this->estado), ['PENDIENTE', 'PARCIAL'], true);
+    }
+
+    /** Días de atraso a hoy. La columna dias_vencido solo se actualiza con un comando. */
+    public function diasDeAtraso(): int
+    {
+        return $this->tieneDeuda() ? $this->calcularDiasVencido() : 0;
+    }
+
     // Scopes
+    public function scopeConDeuda($query)
+    {
+        return $query->where('saldo_pendiente', '>', 0)
+            ->whereRaw("UPPER(estado) IN ('PENDIENTE', 'PARCIAL')");
+    }
+
     public function scopeVencidas($query)
     {
         return $query->whereDate('fecha_vencimiento', '<', today());

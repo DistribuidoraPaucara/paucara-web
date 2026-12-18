@@ -1,10 +1,21 @@
 // Pages: Clientes form page using generic components
+import { useAuth } from '@/application/hooks/use-auth';
 import { clientesConfig } from '@/config/modules/clientes.config';
 import type { Cliente, ClienteFormData, ClientesFormPageProps } from '@/domain/entities/clientes';
 import { clientesService } from '@/infrastructure/services/clientes.service';
 import AppLayout from '@/layouts/app-layout';
 import ClienteFormHeader from '@/presentation/components/clientes/ClienteFormHeader';
 import GenericFormContainer from '@/presentation/components/generic/generic-form-container';
+
+// Sin el permiso 'clientes.credito' el crédito se ve pero no se cambia (el servidor también lo ignora)
+const configSinCredito: typeof clientesConfig = {
+    ...clientesConfig,
+    formFields: clientesConfig.formFields.map((campo) =>
+        campo.key === 'puede_tener_credito' || campo.key === 'limite_credito'
+            ? { ...campo, disabled: () => true, description: 'No tienes permiso para cambiar el crédito' }
+            : campo,
+    ),
+};
 
 const baseInitialData: ClienteFormData = {
     nombre: '',
@@ -33,6 +44,7 @@ const baseInitialData: ClienteFormData = {
 
 export default function ClientesForm({ cliente, localidades, categorias }: ClientesFormPageProps) {
     const isEditing = !!cliente;
+    const { can } = useAuth();
 
     // 🔍 Preparar initialData con usernick si existe usuario
     const initialData: ClienteFormData = {
@@ -68,7 +80,7 @@ export default function ClientesForm({ cliente, localidades, categorias }: Clien
         >
             <GenericFormContainer<Cliente, ClienteFormData>
                 entity={cliente}
-                config={clientesConfig}
+                config={can('clientes.credito') ? clientesConfig : configSinCredito}
                 service={clientesService}
                 initialData={initialData}
                 resumen={cliente ? <ClienteFormHeader cliente={cliente} /> : null}

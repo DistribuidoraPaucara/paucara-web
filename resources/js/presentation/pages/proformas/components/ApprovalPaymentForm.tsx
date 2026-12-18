@@ -413,7 +413,8 @@ export function ApprovalPaymentForm({
     const utilizado = Number(credito.credito_utilizado ?? 0);
     const disponible = Number(credito.saldo_credito ?? 0);
     const usoPct = limite > 0 ? Math.min(100, (utilizado / limite) * 100) : 0;
-    const creditoInsuficiente = disponible < proforma.total;
+    const sinLimite = limite <= 0; // Límite 0 = crédito sin límite
+    const creditoInsuficiente = !sinLimite && disponible < proforma.total;
 
     const horaSolicitada = proforma.hora_entrega_solicitada?.substring(0, 5);
     const horaSolicitadaFin = proforma.hora_entrega_solicitada_fin?.substring(0, 5);
@@ -621,7 +622,7 @@ export function ApprovalPaymentForm({
                                 <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                                     <div className="flex items-center justify-between">
                                         <p className={EYEBROW}>Crédito del cliente</p>
-                                        <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{usoPct.toFixed(0)}% usado</span>
+                                        <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{sinLimite ? 'Sin límite' : `${usoPct.toFixed(0)}% usado`}</span>
                                     </div>
                                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                                         <div
@@ -632,7 +633,7 @@ export function ApprovalPaymentForm({
                                     <dl className="mt-3 grid grid-cols-3 gap-2 text-xs tabular-nums">
                                         <div>
                                             <dt className="text-[10px] uppercase tracking-wide text-slate-400">Límite</dt>
-                                            <dd className="font-medium text-slate-900 dark:text-slate-100">{formatCurrency(limite)}</dd>
+                                            <dd className="font-medium text-slate-900 dark:text-slate-100">{sinLimite ? 'Sin límite' : formatCurrency(limite)}</dd>
                                         </div>
                                         <div>
                                             <dt className="text-[10px] uppercase tracking-wide text-slate-400">Utilizado</dt>
@@ -641,7 +642,7 @@ export function ApprovalPaymentForm({
                                         <div>
                                             <dt className="text-[10px] uppercase tracking-wide text-slate-400">Disponible</dt>
                                             <dd className={`font-semibold ${creditoInsuficiente ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                                                {formatCurrency(disponible)}
+                                                {sinLimite ? 'Sin límite' : formatCurrency(disponible)}
                                             </dd>
                                         </div>
                                     </dl>

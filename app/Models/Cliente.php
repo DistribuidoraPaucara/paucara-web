@@ -276,13 +276,39 @@ class Cliente extends Model
             return PHP_FLOAT_MAX; // Retorna un límite muy alto (sin restricción práctica)
         }
 
-        // Sumar el saldo pendiente de todas las cuentas pendientes del cliente
-        $saldoUtilizado = $this->cuentasPorCobrar()
-            ->where('estado', 'pendiente')
-            ->sum('saldo_pendiente');
-
         // Calcular saldo disponible (no puede ser negativo)
-        return max(0.0, (float)$this->limite_credito - $saldoUtilizado);
+        return max(0.0, (float)$this->limite_credito - $this->cuentas_por_cobrar_activas);
+    }
+
+    /**
+     * Crédito del cliente según las cuentas que todavía debe.
+     * Un límite de 0 es crédito sin límite: no hay disponible ni porcentaje.
+     */
+    public function resumenCredito(): array
+    {
+        $cuentas = ($this->relationLoaded('cuentasPorCobrar') ? $this->cuentasPorCobrar : $this->cuentasPorCobrar()->get())
+            ->filter(fn (CuentaPorCobrar $cuenta) => $cuenta->tieneDeuda());
+        $vencidas  = $cuentas->filter(fn (CuentaPorCobrar $cuenta) => $cuenta->diasDeAtraso() > 0);
+        $limite    = (float) $this->limite_credito;
+        $utilizado = (float) $cuentas->sum('saldo_pendiente');
+        $uso       = $limite > 0 ? $utilizado / $limite * 100 : 0;
+
+        return [
+            'limite_credito'       => $limite,
+            'sin_limite'           => $this->puede_tener_credito && $limite <= 0,
+            'saldo_disponible'     => $limite > 0 ? max(0, $limite - $utilizado) : null,
+            'saldo_utilizado'      => $utilizado,
+            'porcentaje_utilizado' => round($uso, 2),
+            'estado'               => match (true) {
+                $uso > 100     => 'excedido',
+                $uso > 80      => 'critico',
+                $utilizado > 0 => 'en_uso',
+                default        => 'disponible',
+            },
+            'cuentas_pendientes'   => $cuentas->count(),
+            'cuentas_vencidas'     => $vencidas->count(),
+            'monto_total_vencido'  => (float) $vencidas->sum('saldo_pendiente'),
+        ];
     }
 
     /**
@@ -339,15 +365,13 @@ class Cliente extends Model
     {
         if ($this->relationLoaded('cuentasPorCobrar')) {
             $activas = (float)$this->cuentasPorCobrar
-                ->whereIn('estado', ['pendiente', 'parcial'])
+                ->filter(fn (CuentaPorCobrar $cuenta) => $cuenta->tieneDeuda())
                 ->sum('saldo_pendiente');
 
             return $activas;
         }
 
-        $activas = (float)$this->cuentasPorCobrar()
-            ->whereIn('estado', ['pendiente', 'parcial'])
-            ->sum('saldo_pendiente');
+        $activas = (float)$this->cuentasPorCobrar()->conDeuda()->sum('saldo_pendiente');
 
         return $activas;
     }

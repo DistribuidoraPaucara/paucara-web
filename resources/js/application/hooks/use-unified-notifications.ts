@@ -28,6 +28,18 @@ interface UseUnifiedNotificationsOptions {
   fetchAlertasVencidas?: boolean;
 }
 
+/** Título según el resultado de la visita (mismos textos que NotificationPresenter en el backend). */
+const TITULOS_CONFIRMACION: Record<string, string> = {
+  COMPLETA: '✅ Venta entregada',
+  RECHAZADO: '❌ Venta rechazada',
+  DEVOLUCION_PARCIAL: '⚠️ Venta con devolución parcial',
+  CLIENTE_CERRADO: '🏪 Local cerrado',
+  NO_CONTACTADO: '📞 Cliente no contactado',
+};
+
+const tituloConfirmacion = (tipo?: string) =>
+  TITULOS_CONFIRMACION[tipo ?? ''] ?? '🧾 Visita de entrega registrada';
+
 export const useUnifiedNotifications = (options: UseUnifiedNotificationsOptions = {}) => {
   const {
     userRoles = [],
@@ -69,7 +81,7 @@ export const useUnifiedNotifications = (options: UseUnifiedNotificationsOptions 
     const id = `${eventName}-${timestamp}`;
 
     // Map event names to titles and messages
-    const notificationMap: Record<string, { title: string; message: (data: any) => string }> = {
+    const notificationMap: Record<string, { title: string | ((data: any) => string); message: (data: any) => string }> = {
       'proforma.creada': {
         title: '📋 Nueva Pedido',
         message: (d) => `${d.clienteNombre || d.cliente?.nombre || 'Cliente'} - Folio #${d.id}`,
@@ -145,7 +157,7 @@ export const useUnifiedNotifications = (options: UseUnifiedNotificationsOptions 
         message: (d) => `Pedido #${d.venta_numero} - Vehículo: ${d.vehiculo_placa} - Chofer: ${d.chofer_nombre}`,
       },
       'venta.confirmada.entrega': {
-        title: '✅ Venta Confirmada',
+        title: (d) => tituloConfirmacion(d.tipo_confirmacion),
         message: (d) => {
           const msgMap: Record<string, string> = {
             'COMPLETA': `✅ Venta ${d.venta_numero} entregada a ${d.cliente_nombre}`,
@@ -158,7 +170,7 @@ export const useUnifiedNotifications = (options: UseUnifiedNotificationsOptions 
         },
       },
       'cliente.venta.confirmada': {
-        title: '✅ Tu Pedido Fue Confirmado',
+        title: (d) => tituloConfirmacion(d.tipo_confirmacion),
         message: (d) => {
           const msgMap: Record<string, string> = {
             'COMPLETA': `✅ Tu pedido #${d.venta_numero} fue entregado correctamente`,

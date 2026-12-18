@@ -246,6 +246,90 @@ class Proforma extends Model
     }
 
     /**
+     * Id del preventista que pasa a la venta: el asignado o quien la creó, si
+     * tienen el rol.
+     */
+    public function preventistaParaVenta(): ?int
+    {
+        foreach ([$this->preventista, $this->usuarioCreador] as $usuario) {
+            if ($usuario?->hasRole('preventista')) {
+                return $usuario->id;
+            }
+        }
+
+        return null;
+    }
+
+    /** Ids de los usuarios con rol preventista. */
+    public static function idsPreventistas(): array
+    {
+        return User::whereHas('roles', fn($q) => $q->where('name', 'preventista'))->pluck('id')->all();
+    }
+
+    /**
+     * Las proformas cuyo preventista es $userId, con la misma regla que
+     * preventistasDe(): asignado, si no el creador y si no el del cliente.
+     */
+    public function scopeDelPreventista($query, int $userId)
+    {
+        $ids  = self::idsPreventistas();
+        $sinValido = fn(string $columna) => fn($q) => $q->whereNull($columna)->orWhereNotIn($columna, $ids);
+        $esDe = in_array($userId, $ids, true);
+
+        return $query->where(function ($q) use ($userId, $esDe, $sinValido) {
+            if ($esDe) {
+                $q->where('preventista_id', $userId)
+                    ->orWhere(fn($q) => $q->where($sinValido('preventista_id'))->where('usuario_creador_id', $userId));
+            }
+            $q->orWhere(fn($q) => $q->where($sinValido('preventista_id'))
+                    ->where($sinValido('usuario_creador_id'))
+                    ->whereHas('cliente.preventista', fn($e) => $e->where('user_id', $userId)));
+        });
+    }
+
+    /** Las que hizo el propio cliente desde su cuenta. */
+    public function scopeCreadasPorCliente($query)
+    {
+        return $query->whereExists(fn($q) => $q->selectRaw('1')->from('clientes')
+                ->whereColumn('clientes.id', 'proformas.cliente_id')
+                ->whereColumn('clientes.user_id', 'proformas.usuario_creador_id'));
+    }
+
+    /**
+     * Preventista de cada proforma: el asignado, si no quien la creó si es
+     * preventista y si no el del cliente (pedido hecho por él mismo).
+     *
+     * Creador y preventista pueden ser distintos: en caja registran pedidos de otro.
+     *
+     * El asignado solo vale si tiene el rol: hay proformas antiguas que
+     * guardaron el id del empleado, que como usuario es otra persona.
+     *
+     * @param  iterable<Proforma>  $proformas  con 'cliente' cargado
+     * @return array<int, array{id: int, name: string}|null>  por id de proforma
+     */
+    public static function preventistasDe(iterable $proformas): array
+    {
+        $proformas    = collect($proformas);
+        $preventistas = User::whereIn('id', self::idsPreventistas())->pluck('name', 'id');
+        $delCliente = Empleado::with('user')
+            ->whereIn('id', $proformas->pluck('cliente.preventista_id')->filter()->unique())
+            ->get()
+            ->keyBy('id');
+
+        return $proformas->mapWithKeys(function ($proforma) use ($preventistas, $delCliente) {
+            foreach ([$proforma->preventista_id, $proforma->usuario_creador_id] as $id) {
+                if ($id && $preventistas->has($id)) {
+                    return [$proforma->id => ['id' => $id, 'name' => $preventistas[$id]]];
+                }
+            }
+            $usuario = $delCliente->get($proforma->cliente?->preventista_id)?->user;
+
+            // Empleado sin usuario: la relación devuelve uno vacío
+            return [$proforma->id => $usuario?->exists ? ['id' => $usuario->id, 'name' => $usuario->name] : null];
+        })->all();
+    }
+
+    /**
      * Relación con el estado logístico (FK)
      */
     public function estadoLogistica(): BelongsTo

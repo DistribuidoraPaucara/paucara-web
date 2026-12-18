@@ -14,6 +14,7 @@ import ReporteVentasController from './ReporteVentasController'
 import AsientoContableController from './AsientoContableController'
 import ReporteInventarioApiController from './ReporteInventarioApiController'
 import VehiculoController from './VehiculoController'
+import Settings from './Settings'
 import ClienteController from './ClienteController'
 import DireccionClienteApiController from './DireccionClienteApiController'
 import FotoLugarClienteController from './FotoLugarClienteController'
@@ -117,7 +118,6 @@ import ImpresionVentasController from './ImpresionVentasController'
 import EgresosController from './EgresosController'
 import IngresosController from './IngresosController'
 import ProductoPromocionController from './ProductoPromocionController'
-import Settings from './Settings'
 const Controllers = {
     Api,
 ProformaController,
@@ -135,6 +135,7 @@ ReporteVentasController,
 AsientoContableController,
 ReporteInventarioApiController,
 VehiculoController,
+Settings,
 ClienteController,
 DireccionClienteApiController,
 FotoLugarClienteController,
@@ -238,7 +239,6 @@ ImpresionVentasController,
 EgresosController,
 IngresosController,
 ProductoPromocionController,
-Settings,
 }
 
 export default Controllers

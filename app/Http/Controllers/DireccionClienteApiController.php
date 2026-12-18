@@ -4,26 +4,45 @@ namespace App\Http\Controllers;
 use App\Helpers\ApiResponse;
 use App\Models\Cliente;
 use App\Models\DireccionCliente;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class DireccionClienteApiController extends Controller
 {
-    public function __construct()
+    /**
+     * Con 'clientes.direcciones.propias' el cliente maneja solo las suyas. Para
+     * las de cualquier cliente hace falta 'clientes.manage', que no alcanza si
+     * el usuario es únicamente un cliente.
+     */
+    private function autorizar(Request $request, Cliente $cliente): void
     {
-        // Solo aplicar middleware de permisos si no estamos en testing
-        if (! app()->runningUnitTests()) {
-            $this->middleware('permission:clientes.manage')->only([
-                'index', 'store', 'update', 'destroy', 'establecerPrincipal',
-            ]);
+        $user = $request->user();
+
+        $esSuyo = $cliente->user_id !== null && $cliente->user_id === $user->id;
+        if ($esSuyo && $user->can('clientes.direcciones.propias')) {
+            return;
         }
+
+        $roles       = $user->getRoleNames()->map(fn ($rol) => strtolower($rol))->unique();
+        $soloCliente = $roles->all() === ['cliente'];
+
+        abort_if(
+            $soloCliente || ! $user->can('clientes.manage'),
+            403,
+            'No tienes permiso para manejar las direcciones de este cliente'
+        );
     }
 
     /**
      * API: Listar direcciones de un cliente
      */
-    public function index(Cliente $cliente): JsonResponse
+    public function index(Request $request, Cliente $cliente): JsonResponse
     {
+        $this->autorizar($request, $cliente);
+
         $direcciones = $cliente->direcciones()
             ->with('localidad')
             ->orderByDesc('es_principal')
@@ -38,8 +57,10 @@ class DireccionClienteApiController extends Controller
      */
     public function store(Request $request, Cliente $cliente): JsonResponse
     {
+        $this->autorizar($request, $cliente);
+
         $data = $request->validate([
-            'direccion'     => ['required', 'string', 'max:500'],
+            'direccion'     => ['required', 'string', 'max:255'],
             'localidad_id'  => ['nullable', 'exists:localidades,id'],
             'latitud'       => ['nullable', 'numeric'],
             'longitud'      => ['nullable', 'numeric'],
@@ -48,24 +69,18 @@ class DireccionClienteApiController extends Controller
         ]);
 
         try {
-            // Si es principal, quitar la principal actual
-            if (isset($data['es_principal']) && $data['es_principal']) {
-                $cliente->direcciones()->update(['es_principal' => false]);
-            }
-
             // Si no se proporciona localidad_id, usar la del cliente
-            if (!isset($data['localidad_id'])) {
-                $data['localidad_id'] = $cliente->localidad_id;
-            }
+            $data['localidad_id'] ??= $cliente->localidad_id;
+            $data['es_principal'] ??= false;
 
-            $direccion = $cliente->direcciones()->create([
-                'direccion'     => $data['direccion'],
-                'localidad_id'  => $data['localidad_id'],
-                'latitud'       => $data['latitud'] ?? null,
-                'longitud'      => $data['longitud'] ?? null,
-                'es_principal'  => $data['es_principal'] ?? false,
-                'observaciones' => $data['observaciones'] ?? null,
-            ]);
+            $direccion = DB::transaction(function () use ($cliente, $data) {
+                // Si es principal, quitar la principal actual
+                if ($data['es_principal']) {
+                    $cliente->direcciones()->update(['es_principal' => false]);
+                }
+
+                return $cliente->direcciones()->create($data);
+            });
 
             return ApiResponse::success(
                 $direccion->load('localidad'),
@@ -74,7 +89,9 @@ class DireccionClienteApiController extends Controller
             );
 
         } catch (\Exception $e) {
-            return ApiResponse::error('Error al crear dirección: ' . $e->getMessage(), 500);
+            Log::error('Error al crear dirección', ['cliente_id' => $cliente->id, 'error' => $e->getMessage()]);
+
+            return ApiResponse::error('Error al crear dirección', 500);
         }
     }
 
@@ -83,13 +100,15 @@ class DireccionClienteApiController extends Controller
      */
     public function update(Request $request, Cliente $cliente, DireccionCliente $direccion): JsonResponse
     {
+        $this->autorizar($request, $cliente);
+
         // Verificar que la dirección pertenece al cliente
         if ($direccion->cliente_id !== $cliente->id) {
             return ApiResponse::error('La dirección no pertenece a este cliente', 403);
         }
 
         $data = $request->validate([
-            'direccion'     => ['sometimes', 'required', 'string', 'max:500'],
+            'direccion'     => ['sometimes', 'required', 'string', 'max:255'],
             'localidad_id'  => ['nullable', 'exists:localidades,id'],
             'latitud'       => ['nullable', 'numeric'],
             'longitud'      => ['nullable', 'numeric'],
@@ -98,20 +117,14 @@ class DireccionClienteApiController extends Controller
         ]);
 
         try {
-            // Si se establece como principal, quitar la principal actual
-            if (isset($data['es_principal']) && $data['es_principal']) {
-                $cliente->direcciones()->where('id', '!=', $direccion->id)->update(['es_principal' => false]);
-            }
+            DB::transaction(function () use ($cliente, $direccion, $data) {
+                // Si se establece como principal, quitar la principal actual
+                if ($data['es_principal'] ?? false) {
+                    $cliente->direcciones()->where('id', '!=', $direccion->id)->update(['es_principal' => false]);
+                }
 
-            // Debug log para verificar qué se está actualizando
-            Log::info('🔄 Actualizando dirección:', [
-                'direccion_id' => $direccion->id,
-                'cliente_id' => $cliente->id,
-                'data' => $data,
-                'localidad_id_en_data' => $data['localidad_id'] ?? 'NO ESTÁ EN DATA',
-            ]);
-
-            $direccion->update($data);
+                $direccion->update($data);
+            });
 
             return ApiResponse::success(
                 $direccion->fresh()->load('localidad'),
@@ -119,15 +132,19 @@ class DireccionClienteApiController extends Controller
             );
 
         } catch (\Exception $e) {
-            return ApiResponse::error('Error al actualizar dirección: ' . $e->getMessage(), 500);
+            Log::error('Error al actualizar dirección', ['cliente_id' => $cliente->id, 'error' => $e->getMessage()]);
+
+            return ApiResponse::error('Error al actualizar dirección', 500);
         }
     }
 
     /**
      * API: Eliminar dirección
      */
-    public function destroy(Cliente $cliente, DireccionCliente $direccion): JsonResponse
+    public function destroy(Request $request, Cliente $cliente, DireccionCliente $direccion): JsonResponse
     {
+        $this->autorizar($request, $cliente);
+
         // Verificar que la dirección pertenece al cliente
         if ($direccion->cliente_id !== $cliente->id) {
             return ApiResponse::error('La dirección no pertenece a este cliente', 403);
@@ -138,27 +155,33 @@ class DireccionClienteApiController extends Controller
 
             return ApiResponse::success(null, 'Dirección eliminada exitosamente');
 
-        } catch (\Exception $e) {
-            return ApiResponse::error('Error al eliminar dirección: ' . $e->getMessage(), 500);
+        } catch (QueryException $e) {
+            Log::warning('No se pudo eliminar la dirección', ['direccion_id' => $direccion->id, 'error' => $e->getMessage()]);
+
+            return ApiResponse::error('No se puede eliminar: la dirección está en uso', 409);
         }
     }
 
     /**
      * API: Establecer dirección como principal
      */
-    public function establecerPrincipal(Cliente $cliente, DireccionCliente $direccion): JsonResponse
+    public function establecerPrincipal(Request $request, Cliente $cliente, DireccionCliente $direccion): JsonResponse
     {
+        $this->autorizar($request, $cliente);
+
         // Verificar que la dirección pertenece al cliente
         if ($direccion->cliente_id !== $cliente->id) {
             return ApiResponse::error('La dirección no pertenece a este cliente', 403);
         }
 
         try {
-            // Quitar principal actual
-            $cliente->direcciones()->update(['es_principal' => false]);
+            DB::transaction(function () use ($cliente, $direccion) {
+                // Quitar principal actual
+                $cliente->direcciones()->where('id', '!=', $direccion->id)->update(['es_principal' => false]);
 
-            // Establecer como principal
-            $direccion->update(['es_principal' => true]);
+                // Establecer como principal
+                $direccion->update(['es_principal' => true]);
+            });
 
             return ApiResponse::success(
                 $direccion->fresh(),
@@ -166,7 +189,9 @@ class DireccionClienteApiController extends Controller
             );
 
         } catch (\Exception $e) {
-            return ApiResponse::error('Error al establecer dirección principal: ' . $e->getMessage(), 500);
+            Log::error('Error al establecer dirección principal', ['cliente_id' => $cliente->id, 'error' => $e->getMessage()]);
+
+            return ApiResponse::error('Error al establecer dirección principal', 500);
         }
     }
 }

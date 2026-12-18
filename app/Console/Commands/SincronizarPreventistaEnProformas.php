@@ -38,7 +38,7 @@ class SincronizarPreventistaEnProformas extends Command
 
         try {
             // Obtener todas las proformas con su usuario creador
-            $proformas = Proforma::with('usuarioCreador')->get();
+            $proformas = Proforma::with(['usuarioCreador.roles', 'preventista.roles'])->get();
             $totalProformas = $proformas->count();
 
             $this->info("📋 Total de proformas a procesar: {$totalProformas}");
@@ -60,8 +60,8 @@ class SincronizarPreventistaEnProformas extends Command
 
                     // Verificar si el usuario creador tiene rol "preventista"
                     if ($usuarioCreador->hasRole('preventista')) {
-                        // Si preventista_id es diferente del user_id del usuario creador, actualizar
-                        if ($proforma->preventista_id !== $usuarioCreador->id) {
+                        // Un preventista asignado a propósito se respeta, aunque no sea quien la creó
+                        if (! $proforma->preventista?->hasRole('preventista')) {
                             if (!$dryRun) {
                                 $proforma->update([
                                     'preventista_id' => $usuarioCreador->id,

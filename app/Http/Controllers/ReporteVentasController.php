@@ -193,12 +193,8 @@ class ReporteVentasController extends Controller
                 $ventas = collect();
             }
 
-            // Usuarios para el filtro: con rol preventista o asignados como preventista en alguna venta
-            // (ventas.preventista_id → users.id; hay usuarios asignados sin el rol)
-            $usuarios = User::where(function ($q) {
-                $q->whereHas('roles', fn ($r) => $r->where('name', 'preventista'))
-                    ->orWhereIn('id', Venta::query()->whereNotNull('preventista_id')->select('preventista_id'));
-            })->select('id', 'name', 'email')->orderBy('name')->get();
+            // Usuarios para el filtro
+            $usuarios = ProductosVendidosService::preventistas();
 
             // Obtener clientes para el filtro
             $clientes = \App\Models\Cliente::activos()->select('id', 'nombre', 'email')->get();
@@ -1011,8 +1007,10 @@ class ReporteVentasController extends Controller
      */
     public function imprimirReporte(Request $request)
     {
+        $user = auth()->user();
+        abort_unless(ProductosVendidosService::puedeVer($user), 403, 'No tienes permiso para ver el reporte de ventas.');
+
         try {
-            $user = auth()->user();
             $formato = $request->input('formato', 'A4');
             $accion = $request->input('accion', 'stream');
 
@@ -1026,12 +1024,7 @@ class ReporteVentasController extends Controller
                 'fecha_hasta' => $fechaHasta,
             ];
 
-            // Determinar preventista_id o cliente_id
-            if ($request->filled('usuario_creador_id')) {
-                $filtros['preventista_id'] = $request->integer('usuario_creador_id');
-            } elseif ($user->hasRole('Preventista')) {
-                $filtros['preventista_id'] = $user->id;
-            }
+            $filtros['preventista_id'] = ProductosVendidosService::preventistaPedido($request, $user);
 
             if ($request->filled('cliente_id')) {
                 $filtros['cliente_id'] = $request->integer('cliente_id');

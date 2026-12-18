@@ -18,6 +18,8 @@ class PagoVentaController extends Controller
 
     public function registrarPagos(Request $request, Venta $venta)
     {
+        abort_unless(auth()->user()->can('ventas.pagos.registrar'), 403, 'No tienes permiso para registrar pagos');
+
         $validado = $request->validate([
             'pagos' => 'required|array|min:1',
             'pagos.*.tipo_pago_id' => 'required|exists:tipos_pago,id',
@@ -46,6 +48,8 @@ class PagoVentaController extends Controller
 
     public function obtenerResumen(Venta $venta)
     {
+        abort_unless(Venta::visiblesPara(auth()->user())->whereKey($venta->id)->exists(), 404, 'Venta no encontrada');
+
         $resumen = $this->pagoVentaService->obtenerResumenPagos($venta);
 
         return response()->json([
@@ -61,6 +65,8 @@ class PagoVentaController extends Controller
 
     public function obtenerDetalle(Venta $venta)
     {
+        abort_unless(Venta::visiblesPara(auth()->user())->whereKey($venta->id)->exists(), 404, 'Venta no encontrada');
+
         $pagos = $venta->detallesPagoVenta()
             ->with('tipoPago')
             ->get()

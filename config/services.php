@@ -69,6 +69,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Notificaciones recurrentes
+    |--------------------------------------------------------------------------
+    |
+    | Clave compartida con el servidor de sockets (socketpaucara-s) para
+    | ejecutar las notificaciones recurrentes. Debe ser la misma en ambos .env
+    |
+    */
+    'notificaciones' => [
+        'api_key' => env('NOTIFICACIONES_API_KEY'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | PDF to Image Service (Python)
     |--------------------------------------------------------------------------
     |

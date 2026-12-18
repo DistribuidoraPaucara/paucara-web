@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Api\EntregaController::testNotificacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
 export const testNotificacionVenta = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -16,7 +16,7 @@ testNotificacionVenta.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::testNotificacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
 testNotificacionVenta.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ testNotificacionVenta.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::testNotificacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
 testNotificacionVenta.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -35,7 +35,7 @@ testNotificacionVenta.post = (options?: RouteQueryOptions): RouteDefinition<'pos
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::testNotificacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
     const testNotificacionVentaForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -45,7 +45,7 @@ testNotificacionVenta.post = (options?: RouteQueryOptions): RouteDefinition<'pos
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::testNotificacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
         testNotificacionVentaForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

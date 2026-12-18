@@ -81,7 +81,9 @@ class ClienteController extends Controller
         $activoParam = $request->input('activo');
         $activo      = $options['default_activo'];
 
-        if ($activoParam !== null && $activoParam !== '' && $activoParam !== 'all') {
+        if ($activoParam === 'all') {
+            $activo = null; // activos e inactivos
+        } elseif ($activoParam !== null && $activoParam !== '') {
             if ($activoParam === '1' || $activoParam === 1 || $activoParam === true || $activoParam === 'true') {
                 $activo = true;
             } elseif ($activoParam === '0' || $activoParam === 0 || $activoParam === false || $activoParam === 'false') {
@@ -140,6 +142,13 @@ class ClienteController extends Controller
             ->when($localidadId && is_numeric($localidadId), function ($query) use ($localidadId) {
                 $query->where('clientes.localidad_id', $localidadId);
             })
+            // Preventista: llega el usuario; clientes.preventista_id es del empleado
+            ->when($request->integer('preventista_id'), function ($query, $userId) {
+                $query->whereIn('clientes.preventista_id', \App\Models\Empleado::where('user_id', $userId)->select('id'));
+            })
+            ->when($request->integer('creado_por_id'), function ($query, $userId) {
+                $query->where('clientes.usuario_creacion_id', $userId);
+            })
             ->when($q,
                 // Si hay búsqueda, ordenar por relevancia
                 function ($query) {
@@ -154,6 +163,27 @@ class ClienteController extends Controller
         return $query->paginate($request->integer('per_page', $options['per_page']))->withQueryString();
     }
 
+    /**
+     * Personas por las que se filtran los clientes en la app.
+     * GET /api/clientes/filtros/personas
+     */
+    public function personasParaFiltrar(Request $request)
+    {
+        if (! $request->user()->can('clientes.index')) {
+            return response()->json(['success' => false, 'message' => 'No tienes permiso para listar clientes'], 403);
+        }
+
+        $usados = fn($ids) => \App\Models\User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name']);
+
+        return response()->json([
+            'success' => true,
+            'data'    => [
+                'preventistas' => $usados(\App\Models\Empleado::whereIn('id', ClienteModel::select('preventista_id'))->select('user_id')),
+                'creadores'    => $usados(ClienteModel::select('usuario_creacion_id')->whereNotNull('usuario_creacion_id')),
+            ],
+        ]);
+    }
+
     public function index(Request $request)
     {
         try {
@@ -166,7 +196,7 @@ class ClienteController extends Controller
             $options = $this->isApiRequest() ? [
                 'per_page'                 => 20,
                 'include_email'            => true,
-                'include_localidad_filter' => false,
+                'include_localidad_filter' => true,
                 'include_order_options'    => false,
                 'default_order_by'         => 'nombre',
                 'default_order_dir'        => 'asc',
@@ -281,6 +311,8 @@ class ClienteController extends Controller
         try {
             // Data ya validado por StoreClienteRequest
             $data = $request->validated();
+
+            $data = $this->quitarCreditoSinPermiso($data);
 
             // Determinar si se deben manejar direcciones
             $handleDirecciones = $this->isApiRequest() || $request->has('direcciones');
@@ -556,6 +588,13 @@ class ClienteController extends Controller
             // ✅ CÓDIGO CLIENTE: Capturar valor anterior para auditoría
             $codigoAnterior = $cliente->codigo_cliente;
 
+            $data = $this->quitarCreditoSinPermiso($data);
+
+            // Borrar el límite es dejarlo en 0 (sin límite): la columna no admite null
+            if (array_key_exists('limite_credito', $data)) {
+                $data['limite_credito'] ??= 0;
+            }
+
             // ✅ CRÉDITO: Capturar valores anteriores para auditoría de crédito
             $creditoAnterior = [
                 'puede_tener_credito' => $cliente->getOriginal('puede_tener_credito'),
@@ -619,6 +658,13 @@ class ClienteController extends Controller
 
                 // ✅ VALIDACIÓN: Solo procesar si hay direcciones válidas (no vacías)
                 $direccionesValidas = is_array($data['direcciones']) && count($data['direcciones']) > 0;
+
+                // La web manda la lista completa; la app puede mandar solo una y sin id,
+                // así que desde la app nunca se borran las que falten.
+                $desdeApp = $request->is('api/*');
+                if ($direccionesValidas && $desdeApp) {
+                    $data['direcciones'] = $this->identificarDireccionesDeLaApp($cliente, $data['direcciones']);
+                }
 
                 if ($direccionesValidas) {
                     // ✅ NUEVO: Sincronizar direcciones (actualizar existentes, crear nuevas, eliminar antiguas)
@@ -697,9 +743,11 @@ class ClienteController extends Controller
                     }
 
                     // ✅ ELIMINAR: Direcciones antiguas que no vienen en la petición
-                    $direccionesAEliminar = $cliente->direcciones()
-                        ->whereNotIn('id', $idsRecibidos)
-                        ->pluck('id');
+                    $direccionesAEliminar = $desdeApp
+                        ? collect()
+                        : $cliente->direcciones()
+                            ->whereNotIn('id', $idsRecibidos)
+                            ->pluck('id');
 
                     if ($direccionesAEliminar->count() > 0) {
                         Log::info("🗑️ Eliminando direcciones que ya no existen:", [
@@ -744,6 +792,36 @@ class ClienteController extends Controller
         } catch (\Exception $e) {
             return $this->handleException($e, 'actualizar cliente');
         }
+    }
+
+    /**
+     * Las versiones anteriores de la app mandan la dirección que editaron sin su id
+     * y siempre como principal. Se busca cuál es para corregirla en vez de duplicarla.
+     */
+    private function identificarDireccionesDeLaApp(ClienteModel $cliente, array $direcciones): array
+    {
+        $guardadas = $cliente->direcciones()->orderByDesc('es_principal')->orderBy('id')->get();
+
+        foreach ($direcciones as &$direccion) {
+            if (! empty($direccion['id'])) {
+                continue;
+            }
+
+            $calle     = trim((string) ($direccion['direccion'] ?? ''));
+            $existente = $guardadas->first(fn ($d) => trim((string) $d->direccion) === $calle)
+                // Si no tenía calle, la app la completa con la del mapa
+                ?? $guardadas->first(fn ($d) => trim((string) $d->direccion) === '')
+                ?? ($guardadas->count() === 1 ? $guardadas->first() : null);
+
+            if ($existente) {
+                $direccion['id'] = $existente->id;
+                unset($direccion['es_principal']);
+            } elseif ($guardadas->contains('es_principal', true)) {
+                $direccion['es_principal'] = false;
+            }
+        }
+
+        return $direcciones;
     }
 
     public function destroy(ClienteModel $cliente)
@@ -820,14 +898,12 @@ class ClienteController extends Controller
                     ->orderBy('dia_semana');
             },
             'cuentasPorCobrar' => function ($query) {
-                $query->where('saldo_pendiente', '>', 0)->orderByDesc('fecha_vencimiento');
+                $query->conDeuda()->orderByDesc('fecha_vencimiento');
             },
         ]);
 
         // ✅ NUEVO: Calcular crédito utilizado y disponible
-        $creditoUtilizado = $cliente->cuentasPorCobrar()
-            ->where('saldo_pendiente', '>', 0)
-            ->sum('saldo_pendiente');
+        $creditoUtilizado = $cliente->cuentas_por_cobrar_activas;
 
         $saldoDisponible = max(0, ($cliente->limite_credito ?? 0) - $creditoUtilizado);
 
@@ -877,14 +953,12 @@ class ClienteController extends Controller
                 'categorias',
                 'ventanasEntrega',
                 'cuentasPorCobrar' => function ($query) {
-                    $query->where('saldo_pendiente', '>', 0)->orderByDesc('fecha_vencimiento');
+                    $query->conDeuda()->orderByDesc('fecha_vencimiento');
                 },
             ]);
 
             // ✅ NUEVO: Calcular crédito utilizado y disponible
-            $creditoUtilizado = $cliente->cuentasPorCobrar()
-                ->where('saldo_pendiente', '>', 0)
-                ->sum('saldo_pendiente');
+            $creditoUtilizado = $cliente->cuentas_por_cobrar_activas;
 
             $saldoDisponible = max(0, ($cliente->limite_credito ?? 0) - $creditoUtilizado);
 
@@ -996,6 +1070,7 @@ class ClienteController extends Controller
             'telefono'            => $data['telefono'] ?? null,
             'genero'              => $data['genero'] ?? null,
             'limite_credito'      => $data['limite_credito'] ?? 0,
+            'puede_tener_credito' => $data['puede_tener_credito'] ?? false,
             'localidad_id'        => $data['localidad_id'] ?? null,
             'activo'              => $data['activo'] ?? true,
             'fecha_registro'      => now(),
@@ -1133,9 +1208,10 @@ class ClienteController extends Controller
         $this->authorize('view', $cliente);
 
         $cuentas = $cliente->cuentasPorCobrar()
-            ->where('saldo_pendiente', '>', 0)
+            ->conDeuda()
             ->orderByDesc('fecha_vencimiento')
-            ->get(['id', 'venta_id', 'monto_original', 'saldo_pendiente', 'fecha_vencimiento', 'dias_vencido']);
+            ->get(['id', 'venta_id', 'monto_original', 'saldo_pendiente', 'fecha_vencimiento', 'dias_vencido', 'estado'])
+            ->each(fn($c) => $c->dias_vencido = $c->diasDeAtraso());
 
         $saldoTotal      = $cuentas->sum('saldo_pendiente');
         $cuentasVencidas = $cuentas->where('dias_vencido', '>', 0)->count();
@@ -1200,18 +1276,18 @@ class ClienteController extends Controller
                 },
             ])
             ->orderByDesc('fecha_vencimiento')
-            ->get(['id', 'venta_id', 'monto_original', 'saldo_pendiente', 'fecha_vencimiento', 'dias_vencido', 'estado']);
+            ->get(['id', 'venta_id', 'monto_original', 'saldo_pendiente', 'fecha_vencimiento', 'estado', 'referencia_documento', 'created_at']);
 
         // Obtener cuentas pendientes para stats
-        $cuentasPendientes = $todasLasCuentas->filter(fn($c) => $c->saldo_pendiente > 0);
+        $cuentasPendientes = $todasLasCuentas->filter(fn($c) => $c->tieneDeuda());
 
         // Calcular totales
-        $saldoUtilizado        = $cuentasPendientes->sum('saldo_pendiente');
-        $saldoDisponible       = max(0, $cliente->limite_credito - $saldoUtilizado);
-        $porcentajeUtilizacion = $cliente->limite_credito > 0 ? ($saldoUtilizado / $cliente->limite_credito) * 100 : 0;
+        $credito               = $cliente->setRelation('cuentasPorCobrar', $todasLasCuentas)->resumenCredito();
+        $saldoUtilizado        = $credito['saldo_utilizado'];
+        $porcentajeUtilizacion = $credito['porcentaje_utilizado'];
 
         // Calcular cuentas vencidas
-        $cuentasVencidas = $cuentasPendientes->filter(fn($c) => $c->dias_vencido > 0);
+        $cuentasVencidas = $cuentasPendientes->filter(fn($c) => $c->diasDeAtraso() > 0);
 
         // ✅ Obtener historial de pagos recientes SOLO de ventas a crédito (para compatibilidad)
         // Un pago está relacionado con crédito si la venta tiene una cuenta por cobrar asociada
@@ -1236,19 +1312,6 @@ class ClienteController extends Controller
             ->limit(5)
             ->get(['id', 'accion', 'cambios', 'motivo', 'created_at', 'preventista_id', 'usuario_id', 'ip_address']);
 
-        // Determinar estado del crédito
-        $estado = 'normal';
-        if ($porcentajeUtilizacion >= 100) {
-            $estado = 'excedido';
-        } elseif ($porcentajeUtilizacion >= 80) {
-            $estado = 'critico';
-        }
-
-        // Verificar si hay cuentas vencidas
-        if ($cuentasVencidas->count() > 0) {
-            $estado = 'vencido';
-        }
-
         return ApiResponse::success([
             'cliente'            => [
                 'id'       => $cliente->id,
@@ -1262,16 +1325,20 @@ class ClienteController extends Controller
             'credito'            => [
                 'limite_credito'         => (float) $cliente->limite_credito,
                 'saldo_utilizado'        => (float) $saldoUtilizado,
-                'saldo_disponible'       => (float) $saldoDisponible,
-                'porcentaje_utilizacion' => round($porcentajeUtilizacion, 2),
-                'estado'                 => $estado,
+                // Nulo si no tiene límite
+                'saldo_disponible'       => $credito['saldo_disponible'],
+                'sin_limite'             => $credito['sin_limite'],
+                'habilitado'             => (bool) $cliente->puede_tener_credito,
+                'porcentaje_utilizacion' => $porcentajeUtilizacion,
+                'monto_vencido'          => $credito['monto_total_vencido'],
+                'estado'                 => $credito['estado'],
             ],
             'cuentas_pendientes' => [
                 'total'               => $cuentasPendientes->count(),
                 'monto_total'         => (float) $saldoUtilizado,
                 'cuentas_vencidas'    => $cuentasVencidas->count(),
-                'dias_maximo_vencido' => $cuentasVencidas->max('dias_vencido') ?? 0,
-                'detalles'            => $cuentasPendientes->map(fn($c) => [
+                'dias_maximo_vencido' => $cuentasVencidas->max(fn($c) => $c->diasDeAtraso()) ?? 0,
+                'detalles'            => $cuentasPendientes->values()->map(fn($c) => [
                     'id'                => $c->id,
                     'venta_id'          => $c->venta_id,
                     'numero_venta'      => $c->venta?->numero,
@@ -1279,7 +1346,7 @@ class ClienteController extends Controller
                     'monto_original'    => (float) $c->monto_original,
                     'saldo_pendiente'   => (float) $c->saldo_pendiente,
                     'fecha_vencimiento' => $c->fecha_vencimiento->format('Y-m-d'),
-                    'dias_vencido'      => $c->dias_vencido,
+                    'dias_vencido'      => $c->diasDeAtraso(),
                     'estado'            => $c->estado,
                 ]),
             ],
@@ -1289,9 +1356,12 @@ class ClienteController extends Controller
                 'numero_venta'      => $c->venta?->numero,
                 'fecha_venta'       => $c->venta?->fecha,
                 'monto_original'    => (float) $c->monto_original,
-                'saldo_pendiente'   => (float) $c->saldo_pendiente,
+                // Una cuenta anulada ya no se debe, aunque conserve su saldo
+                'saldo_pendiente'   => $c->tieneDeuda() ? (float) $c->saldo_pendiente : 0.0,
+                'referencia'        => $c->referencia_documento,
+                'fecha_registro'    => $c->created_at?->format('Y-m-d'),
                 'fecha_vencimiento' => $c->fecha_vencimiento->format('Y-m-d'),
-                'dias_vencido'      => $c->dias_vencido,
+                'dias_vencido'      => $c->diasDeAtraso(),
                 'estado'            => $c->estado,
                 'pagos'             => $c->pagos->map(fn($p) => [
                     'id'            => $p->id,
@@ -1343,7 +1413,8 @@ class ClienteController extends Controller
     public function registrarPagoApi(ClienteModel $cliente, Request $request): JsonResponse
     {
         // ✅ Autorizar: Solo roles que pueden registrar pagos
-        $this->authorize('update', $cliente);
+        abort_unless(auth()->user()->can('ventas.pagos.registrar'), 403, 'No tienes permiso para registrar pagos');
+        $this->authorize('gestionarPagos', $cliente);
 
         // Validar datos
         $validated = $request->validate([
@@ -1566,7 +1637,7 @@ class ClienteController extends Controller
             ]);
 
             // ✅ 3️⃣ Validar autorización
-            $this->authorize('update', $pago->cuentaPorCobrar->cliente);
+            $this->authorize('gestionarPagos', $pago->cuentaPorCobrar->cliente);
 
             // ✅ 4️⃣ Validar que existe cuenta por cobrar
             $cuenta = $pago->cuentaPorCobrar;
@@ -1856,7 +1927,7 @@ class ClienteController extends Controller
     {
         try {
             $cuentas = $cliente->cuentasPorCobrar()
-                ->where('estado', '!=', 'pagada')
+                ->conDeuda()
                 ->with('venta')
                 ->orderBy('fecha_vencimiento', 'asc')
                 ->get();
@@ -1874,9 +1945,10 @@ class ClienteController extends Controller
     {
         try {
             $cuentas = $cliente->cuentasPorCobrar()
-                ->where('estado', 'vencida')
+                ->conDeuda()
+                ->vencidas()
                 ->with('venta')
-                ->orderBy('dias_vencido', 'desc')
+                ->orderBy('fecha_vencimiento')
                 ->get();
 
             return ApiResponse::success($cuentas->toArray(), 'Cuentas vencidas obtenidas', 200);
@@ -1917,45 +1989,15 @@ class ClienteController extends Controller
                 ->where('puede_tener_credito', true)
                 ->paginate($request->integer('per_page', 15));
 
-            // Transform data to include credit info
-            $creditoData = $clientes->map(function ($cliente) {
-                $cuentasPendientes = $cliente->cuentasPorCobrar;
-
-                // Credit limit is stored directly in Cliente model
-                $limiteCredito         = (float) $cliente->limite_credito ?? 0;
-                $saldoPendiente        = $cuentasPendientes->sum('saldo_pendiente') ?? 0;
-                $saldoDisponible       = $limiteCredito - $saldoPendiente;
-                $porcentajeUtilizacion = $limiteCredito > 0 ? round(($saldoPendiente / $limiteCredito) * 100, 2) : 0;
-
-                // Determine credit status
-                $estado = 'disponible';
-                if ($saldoPendiente > 0) {
-                    if ($porcentajeUtilizacion > 100) {
-                        $estado = 'excedido';
-                    } elseif ($porcentajeUtilizacion > 80) {
-                        $estado = 'critico';
-                    } else {
-                        $estado = 'en_uso';
-                    }
-                }
-
-                // Count overdue accounts
-                $cuentasVencidas = $cuentasPendientes->filter(function ($cuenta) {
-                    return $cuenta->dias_vencido && $cuenta->dias_vencido > 0;
-                })->count();
+            $creditoData = $clientes->map(function (ClienteModel $cliente) {
+                $credito = $cliente->resumenCredito();
 
                 return [
                     'id'                     => $cliente->id,
                     'nombre'                 => $cliente->nombre,
                     'email'                  => $cliente->email,
-                    'limite_credito'         => (float) $limiteCredito,
-                    'saldo_disponible'       => (float) max(0, $saldoDisponible),
-                    'saldo_utilizado'        => (float) $saldoPendiente,
-                    'porcentaje_utilizacion' => (float) $porcentajeUtilizacion,
-                    'estado'                 => $estado,
-                    'cuentas_pendientes'     => $cuentasPendientes->count(),
-                    'cuentas_vencidas'       => $cuentasVencidas,
-                ];
+                    'porcentaje_utilizacion' => $credito['porcentaje_utilizado'],
+                ] + $credito;
             });
 
             return ApiResponse::success([
@@ -1989,32 +2031,17 @@ class ClienteController extends Controller
                 return ApiResponse::error('Usuario no tiene cliente asociado', 404);
             }
 
-            if (! $cliente->puede_tener_credito || $cliente->limite_credito <= 0) {
+            if (! $cliente->puede_tener_credito) {
                 return ApiResponse::error('Cliente no tiene crédito disponible', 404);
             }
 
-            // Load credit data
-            $cliente->load('cuentasPorCobrar');
-            $cuentasPendientes = $cliente->cuentasPorCobrar;
-
-            $limiteCredito         = (float) $cliente->limite_credito;
-            $saldoPendiente        = $cuentasPendientes->sum('saldo_pendiente') ?? 0;
-            $saldoDisponible       = $limiteCredito - $saldoPendiente;
-            $porcentajeUtilizacion = $limiteCredito > 0 ? round(($saldoPendiente / $limiteCredito) * 100, 2) : 0;
-
+            $credito     = $cliente->resumenCredito();
             $creditoData = [
                 'id'                     => $cliente->id,
                 'cliente_id'             => $cliente->id,
                 'cliente_nombre'         => $cliente->nombre,
-                'limite_credito'         => $limiteCredito,
-                'saldo_disponible'       => (float) max(0, $saldoDisponible),
-                'saldo_utilizado'        => (float) $saldoPendiente,
-                'porcentaje_utilizacion' => (float) $porcentajeUtilizacion,
-                'cuentas_pendientes'     => $cuentasPendientes->count(),
-                'cuentas_vencidas'       => $cuentasPendientes->filter(function ($cuenta) {
-                    return $cuenta->dias_vencido && $cuenta->dias_vencido > 0;
-                })->count(),
-            ];
+                'porcentaje_utilizacion' => $credito['porcentaje_utilizado'],
+            ] + $credito;
 
             return ApiResponse::success($creditoData, 'Crédito obtenido', 200);
         } catch (\Exception $e) {
@@ -2028,57 +2055,47 @@ class ClienteController extends Controller
     /**
      * Obtener resumen de crédito de un cliente
      */
-    public function obtenerResumenCredito(Request $request): JsonResponse
+    public function obtenerResumenCredito(int $clienteId): JsonResponse
     {
-        try {
-            $clienteId = $request->integer('clienteId');
+        $cliente = ClienteModel::with('cuentasPorCobrar')->findOrFail($clienteId);
+        $this->authorize('view', $cliente);
 
-            $cliente = ClienteModel::findOrFail($clienteId);
-            $credito = $cliente->credito;
-
-            if (! $credito) {
-                return ApiResponse::error('Cliente no tiene crédito', 404);
-            }
-
-            $resumen = [
-                'cliente_id'           => $cliente->id,
-                'cliente_nombre'       => $cliente->nombre,
-                'limite_credito'       => $credito->limite_credito_aprobado,
-                'saldo_disponible'     => $credito->saldo_disponible,
-                'saldo_utilizado'      => $credito->saldo_utilizado,
-                'porcentaje_utilizado' => $credito->porcentaje_utilizado,
-                'estado'               => $credito->estado,
-                'cuentas_pendientes'   => $cliente->cuentasPorCobrar()->where('estado', '!=', 'pagada')->count(),
-                'cuentas_vencidas'     => $cliente->cuentasPorCobrar()->where('estado', 'vencida')->count(),
-            ];
-
-            return ApiResponse::success($resumen, 'Resumen de crédito obtenido', 200);
-        } catch (\Exception $e) {
-            return ApiResponse::error('Error al obtener resumen: ' . $e->getMessage(), 500);
+        if (! $cliente->puede_tener_credito) {
+            return ApiResponse::error('El cliente no tiene el crédito habilitado', 404);
         }
+
+        return ApiResponse::success([
+            'id'             => $cliente->id,
+            'cliente_id'     => $cliente->id,
+            'cliente_nombre' => $cliente->nombre,
+        ] + $cliente->resumenCredito(), 'Resumen de crédito obtenido', 200);
     }
 
     /**
-     * Obtener estadísticas de créditos
+     * Obtener estadísticas de créditos (solo de los clientes con crédito habilitado)
      */
     public function obtenerEstadisticasCreditos(): JsonResponse
     {
-        try {
-            $stats = [
-                'total_clientes'         => ClienteModel::count(),
-                'clientes_con_credito'   => ClienteModel::where('puede_tener_credito', true)->count(),
-                'credito_total_aprobado' => \App\Models\Credito::sum('limite_credito_aprobado'),
-                'credito_utilizado'      => \App\Models\Credito::sum('saldo_utilizado'),
-                'credito_disponible'     => \App\Models\Credito::sum('saldo_disponible'),
-                'clientes_criticos'      => \App\Models\Credito::where('estado', 'critico')->count(),
-                'clientes_excedidos'     => \App\Models\Credito::where('estado', 'excedido')->count(),
-                'cuentas_vencidas_total' => \App\Models\CuentaPorCobrar::where('estado', 'vencida')->count(),
-            ];
-
-            return ApiResponse::success($stats, 'Estadísticas obtenidas', 200);
-        } catch (\Exception $e) {
-            return ApiResponse::error('Error al obtener estadísticas: ' . $e->getMessage(), 500);
+        if (! Auth::user()?->can('creditos.estadisticas')) {
+            return ApiResponse::error('No tienes permiso para ver las estadísticas de créditos', 403);
         }
+
+        $creditos = ClienteModel::where('puede_tener_credito', true)
+            ->with('cuentasPorCobrar')
+            ->get()
+            ->map(fn(ClienteModel $cliente) => $cliente->resumenCredito());
+
+        return ApiResponse::success([
+            'total_clientes'         => ClienteModel::count(),
+            'clientes_con_credito'   => $creditos->count(),
+            'clientes_sin_limite'    => $creditos->where('sin_limite', true)->count(),
+            'credito_total_aprobado' => (float) $creditos->sum('limite_credito'),
+            'credito_utilizado'      => (float) $creditos->sum('saldo_utilizado'),
+            'credito_disponible'     => (float) $creditos->sum('saldo_disponible'),
+            'clientes_criticos'      => $creditos->where('estado', 'critico')->count(),
+            'clientes_excedidos'     => $creditos->where('estado', 'excedido')->count(),
+            'cuentas_vencidas_total' => $creditos->sum('cuentas_vencidas'),
+        ], 'Estadísticas obtenidas', 200);
     }
 
     /**
@@ -2111,37 +2128,60 @@ class ClienteController extends Controller
     }
 
     /**
+     * El crédito solo lo cambia quien tiene 'clientes.credito'. A los demás se
+     * les guarda el resto del formulario: las apps ya instaladas siempre mandan
+     * estos campos, aunque no se hayan tocado.
+     */
+    private function quitarCreditoSinPermiso(array $data): array
+    {
+        if (! Auth::user()?->can('clientes.credito')) {
+            unset($data['limite_credito'], $data['puede_tener_credito']);
+        }
+
+        return $data;
+    }
+
+    /**
      * Ajustar límite de crédito de un cliente
      */
     public function ajustarLimiteCredito(ClienteModel $cliente, Request $request): JsonResponse
     {
+        if (! Auth::user()?->can('clientes.credito')) {
+            return ApiResponse::error('No tienes permiso para cambiar el crédito de los clientes', 403);
+        }
+
+        $validated = $request->validate([
+            'nuevo_limite' => 'required|numeric|min:0',
+            'razon'        => 'nullable|string|max:500',
+        ]);
+
+        if (! $cliente->puede_tener_credito) {
+            return ApiResponse::error('El cliente no tiene el crédito habilitado', 422);
+        }
+
         try {
-            $validated = $request->validate([
-                'nuevo_limite' => 'required|numeric|min:0',
-                'razon'        => 'nullable|string|max:500',
-            ]);
+            $limiteAnterior = (float) $cliente->limite_credito;
 
-            $credito = $cliente->credito;
-            if (! $credito) {
-                return ApiResponse::error('Cliente no tiene crédito', 404);
-            }
+            DB::transaction(function () use ($cliente, $validated, $limiteAnterior) {
+                $cliente->update(['limite_credito' => $validated['nuevo_limite']]);
 
-            $limiteAnterior = $credito->limite_credito_aprobado;
+                if ($limiteAnterior !== (float) $cliente->limite_credito) {
+                    $cliente->registrarCambio(
+                        'actualizar_credito',
+                        ['limite_credito' => ['anterior' => $limiteAnterior, 'actual' => (float) $cliente->limite_credito]],
+                        $validated['razon'] ?? null
+                    );
+                }
+            });
 
-            $credito->update([
-                'limite_credito_aprobado' => $validated['nuevo_limite'],
-                'saldo_disponible'        => $validated['nuevo_limite'] - $credito->saldo_utilizado,
-            ]);
+            $credito = $cliente->resumenCredito();
 
-            Log::info('Límite de crédito ajustado', [
-                'cliente_id'      => $cliente->id,
-                'limite_anterior' => $limiteAnterior,
-                'limite_nuevo'    => $validated['nuevo_limite'],
-                'razon'           => $validated['razon'] ?? 'Sin especificar',
-                'usuario_id'      => Auth::id(),
-            ]);
-
-            return ApiResponse::success($credito->toArray(), 'Límite de crédito ajustado exitosamente', 200);
+            return ApiResponse::success([
+                'cliente_id'              => $cliente->id,
+                'limite_credito_aprobado' => $credito['limite_credito'],
+                'saldo_utilizado'         => $credito['saldo_utilizado'],
+                'saldo_disponible'        => $credito['saldo_disponible'],
+            ], 'Límite de crédito ajustado exitosamente', 200);
         } catch (\Exception $e) {
             return ApiResponse::error('Error al ajustar límite: ' . $e->getMessage(), 500);
         }
@@ -2642,6 +2682,14 @@ class ClienteController extends Controller
      */
     public function actualizarPassword(ClienteModel $cliente, Request $request): JsonResponse
     {
+        // Con el mismo permiso con que se edita: 'clientes.edit' o, si es suyo, 'clientes.edit-own'
+        if ($request->user()->cannot('update', $cliente)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No tienes permiso para cambiar el usuario de este cliente',
+            ], 403);
+        }
+
         try {
             // Validar que password === password_confirmation, usernick es opcional
             $validated = $request->validate([

@@ -53,16 +53,16 @@ export default function ClienteFormHeader({ cliente }: { cliente: Cliente }) {
                 {cliente.puede_tener_credito ? (
                     <>
                         <Dato etiqueta="Límite de crédito" borde="border-blue-500">
-                            <span className="text-blue-700 dark:text-blue-300">{bs(limite)}</span>
+                            <span className="text-blue-700 dark:text-blue-300">{limite > 0 ? bs(limite) : 'Sin límite'}</span>
                         </Dato>
-                        <Dato etiqueta={`Comprometido (${usado}%)`} borde="border-amber-500">
+                        <Dato etiqueta={limite > 0 ? `Comprometido (${usado}%)` : 'Comprometido'} borde="border-amber-500">
                             <span className="text-amber-700 dark:text-amber-300">{bs(comprometido)}</span>
                             <span className="mt-1 block h-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                                 <span className={`block h-full ${colorUso}`} style={{ width: `${usado}%` }} />
                             </span>
                         </Dato>
                         <Dato etiqueta="Disponible" borde="border-emerald-500">
-                            <span className="text-emerald-700 dark:text-emerald-300">{bs(cliente.credito_disponible)}</span>
+                            <span className="text-emerald-700 dark:text-emerald-300">{limite > 0 ? bs(cliente.credito_disponible) : 'Sin límite'}</span>
                             <Link
                                 href={`/clientes/${cliente.id}/credito`}
                                 className="ml-2 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
@@ -74,6 +74,12 @@ export default function ClienteFormHeader({ cliente }: { cliente: Cliente }) {
                 ) : (
                     <Dato etiqueta="Crédito" borde="border-slate-300 dark:border-slate-600">
                         <span className="text-slate-500 dark:text-slate-400">No habilitado</span>
+                        <Link
+                            href={`/clientes/${cliente.id}/credito`}
+                            className="ml-2 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                        >
+                            Ver historial
+                        </Link>
                     </Dato>
                 )}
             </dl>

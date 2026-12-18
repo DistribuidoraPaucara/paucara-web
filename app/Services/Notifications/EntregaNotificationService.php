@@ -781,20 +781,23 @@ class EntregaNotificationService
 
     /**
      * ✅ NUEVO: Notificar que una venta fue confirmada como entregada
-     * Notifica al creador de la entrega (logística/admin)
+     * Notifica al creador de la entrega y a admins/managers
      */
     public function notifyVentaConfirmadaEntrega(Venta $venta, Entrega $entrega, $confirmacion): bool
     {
         try {
-            $usuario = $entrega->creador;
-
-            if (!$usuario) {
-                Log::warning('EntregaNotificationService::notifyVentaConfirmadaEntrega - No hay creador', [
-                    'entrega_id' => $entrega->id,
-                    'venta_id' => $venta->id,
-                ]);
-                return true;
-            }
+            // Supervisión (admin/manager) + creador de la entrega. Deben ser los mismos que
+            // ven el aviso en vivo en la web: lo que no se guarda no aparece en la campana.
+            $destinatarios = User::whereHas('roles', function ($q) {
+                $q->whereIn('name', ['admin', 'manager', 'Admin', 'Manager']);
+            })->where('activo', true)->pluck('id')
+                ->push($entrega->creador?->id)
+                ->filter()
+                ->unique()
+                // El preventista de la venta recibe su propio aviso (preventista.venta.confirmada)
+                ->reject(fn ($id) => (int) $id === (int) $venta->preventista_id)
+                ->values()
+                ->all();
 
             $tipoConfirmacion = $confirmacion->tipo_confirmacion;
             $clienteNombre = $venta->cliente?->nombre ?? 'Cliente';
@@ -811,7 +814,7 @@ class EntregaNotificationService
             };
 
             // Guardar en BD
-            $this->dbNotificationService->create([$usuario->id], 'venta.confirmada.entrega', [
+            $this->dbNotificationService->create($destinatarios, 'venta.confirmada.entrega', [
                 'venta_numero' => $ventaNumero,
                 'venta_id' => $venta->id,
                 'cliente_nombre' => $clienteNombre,
@@ -825,7 +828,7 @@ class EntregaNotificationService
                 'entrega_id' => $entrega->id,
             ]);
 
-            // ✅ NUEVO: Enviar WebSocket a ROLES (admin, preventista, chofer) + usuario creador
+            // Enviar WebSocket a roles (admin, manager, preventista, chofer) + usuario creador
             // Estructura de datos para todas las notificaciones
             $notificationData = [
                 'venta_id' => $venta->id,
@@ -844,16 +847,16 @@ class EntregaNotificationService
             $this->wsService->notifyMultiChannel(
                 'venta.confirmada.entrega',
                 $notificationData,
-                userIds: [$usuario->id], // Notificar al creador (chofer/usuario que confirmó)
-                roles: ['admin', 'preventista', 'chofer'] // ✅ NUEVO: Notificar a estos roles
+                userIds: array_filter([$entrega->creador?->id]), // Creador de la entrega
+                roles: ['admin', 'manager', 'preventista', 'chofer']
             );
 
             Log::info('✅ EntregaNotificationService::notifyVentaConfirmadaEntrega enviado a roles', [
                 'entrega_id' => $entrega->id,
                 'venta_id' => $venta->id,
                 'tipo_confirmacion' => $tipoConfirmacion,
-                'roles' => ['admin', 'preventista', 'chofer'],
-                'user_id' => $usuario->id,
+                'roles' => ['admin', 'manager', 'preventista', 'chofer'],
+                'usuarios_guardados' => $destinatarios,
             ]);
 
             return true;

@@ -120,6 +120,7 @@ export interface FormField<F extends BaseFormData> {
 
   // 🆕 UI/UX mejorado
   description?: string | ((data: F) => string); // Texto de ayuda debajo del campo (puede ser función)
+  aviso?: (data: F) => string | null; // Advertencia siempre visible debajo del campo
   icon?: string; // Icono del campo (clase de icono)
   prefix?: React.ReactNode; // Prefijo (ej: "$", "Bs." o un ícono)
   suffix?: string; // Sufijo (ej: "%", "kg")

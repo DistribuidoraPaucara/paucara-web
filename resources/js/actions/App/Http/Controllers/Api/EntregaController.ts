@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntregaPorVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3571
+ * @see app/Http/Controllers/Api/EntregaController.php:3278
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
 export const obtenerEntregaPorVenta = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ obtenerEntregaPorVenta.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntregaPorVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3571
+ * @see app/Http/Controllers/Api/EntregaController.php:3278
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
 obtenerEntregaPorVenta.url = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -44,7 +44,7 @@ obtenerEntregaPorVenta.url = (args: { ventaId: string | number } | [ventaId: str
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntregaPorVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3571
+ * @see app/Http/Controllers/Api/EntregaController.php:3278
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
 obtenerEntregaPorVenta.get = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -53,7 +53,7 @@ obtenerEntregaPorVenta.get = (args: { ventaId: string | number } | [ventaId: str
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntregaPorVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3571
+ * @see app/Http/Controllers/Api/EntregaController.php:3278
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
 obtenerEntregaPorVenta.head = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -63,7 +63,7 @@ obtenerEntregaPorVenta.head = (args: { ventaId: string | number } | [ventaId: st
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntregaPorVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3571
+ * @see app/Http/Controllers/Api/EntregaController.php:3278
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
     const obtenerEntregaPorVentaForm = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -73,7 +73,7 @@ obtenerEntregaPorVenta.head = (args: { ventaId: string | number } | [ventaId: st
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntregaPorVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3571
+ * @see app/Http/Controllers/Api/EntregaController.php:3278
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
         obtenerEntregaPorVentaForm.get = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -82,7 +82,7 @@ obtenerEntregaPorVenta.head = (args: { ventaId: string | number } | [ventaId: st
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntregaPorVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3571
+ * @see app/Http/Controllers/Api/EntregaController.php:3278
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
         obtenerEntregaPorVentaForm.head = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -98,7 +98,7 @@ obtenerEntregaPorVenta.head = (args: { ventaId: string | number } | [ventaId: st
     obtenerEntregaPorVenta.form = obtenerEntregaPorVentaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerConfirmacionesVenta
- * @see app/Http/Controllers/Api/EntregaController.php:4111
+ * @see app/Http/Controllers/Api/EntregaController.php:3820
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
 export const obtenerConfirmacionesVenta = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -113,7 +113,7 @@ obtenerConfirmacionesVenta.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerConfirmacionesVenta
- * @see app/Http/Controllers/Api/EntregaController.php:4111
+ * @see app/Http/Controllers/Api/EntregaController.php:3820
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
 obtenerConfirmacionesVenta.url = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -141,7 +141,7 @@ obtenerConfirmacionesVenta.url = (args: { venta_id: string | number } | [venta_i
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerConfirmacionesVenta
- * @see app/Http/Controllers/Api/EntregaController.php:4111
+ * @see app/Http/Controllers/Api/EntregaController.php:3820
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
 obtenerConfirmacionesVenta.get = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -150,7 +150,7 @@ obtenerConfirmacionesVenta.get = (args: { venta_id: string | number } | [venta_i
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerConfirmacionesVenta
- * @see app/Http/Controllers/Api/EntregaController.php:4111
+ * @see app/Http/Controllers/Api/EntregaController.php:3820
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
 obtenerConfirmacionesVenta.head = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -160,7 +160,7 @@ obtenerConfirmacionesVenta.head = (args: { venta_id: string | number } | [venta_
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerConfirmacionesVenta
- * @see app/Http/Controllers/Api/EntregaController.php:4111
+ * @see app/Http/Controllers/Api/EntregaController.php:3820
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
     const obtenerConfirmacionesVentaForm = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -170,7 +170,7 @@ obtenerConfirmacionesVenta.head = (args: { venta_id: string | number } | [venta_
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerConfirmacionesVenta
- * @see app/Http/Controllers/Api/EntregaController.php:4111
+ * @see app/Http/Controllers/Api/EntregaController.php:3820
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
         obtenerConfirmacionesVentaForm.get = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -179,7 +179,7 @@ obtenerConfirmacionesVenta.head = (args: { venta_id: string | number } | [venta_
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerConfirmacionesVenta
- * @see app/Http/Controllers/Api/EntregaController.php:4111
+ * @see app/Http/Controllers/Api/EntregaController.php:3820
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
         obtenerConfirmacionesVentaForm.head = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -195,7 +195,7 @@ obtenerConfirmacionesVenta.head = (args: { venta_id: string | number } | [venta_
     obtenerConfirmacionesVenta.form = obtenerConfirmacionesVentaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/confirmaciones/{confirmacion_id}'
  */
 const actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82 = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -210,7 +210,7 @@ actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82.url = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -238,7 +238,7 @@ actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82.url = (args: { confi
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82.put = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -248,7 +248,7 @@ actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82.put = (args: { confi
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/confirmaciones/{confirmacion_id}'
  */
     const actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82Form = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -263,7 +263,7 @@ actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82.put = (args: { confi
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/confirmaciones/{confirmacion_id}'
  */
         actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82Form.put = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -279,7 +279,7 @@ actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82.put = (args: { confi
     actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82.form = actualizarConfirmacionPorId23a99afcd315f07e4a3ff8920b0c6a82Form
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/chofer/confirmaciones/{confirmacion_id}'
  */
 const actualizarConfirmacionPorId2046c2a2f0ec4f05ab2be655d085a3ef = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -294,7 +294,7 @@ actualizarConfirmacionPorId2046c2a2f0ec4f05ab2be655d085a3ef.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/chofer/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacionPorId2046c2a2f0ec4f05ab2be655d085a3ef.url = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -322,7 +322,7 @@ actualizarConfirmacionPorId2046c2a2f0ec4f05ab2be655d085a3ef.url = (args: { confi
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/chofer/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacionPorId2046c2a2f0ec4f05ab2be655d085a3ef.put = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -332,7 +332,7 @@ actualizarConfirmacionPorId2046c2a2f0ec4f05ab2be655d085a3ef.put = (args: { confi
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/chofer/confirmaciones/{confirmacion_id}'
  */
     const actualizarConfirmacionPorId2046c2a2f0ec4f05ab2be655d085a3efForm = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -347,7 +347,7 @@ actualizarConfirmacionPorId2046c2a2f0ec4f05ab2be655d085a3ef.put = (args: { confi
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionPorId
- * @see app/Http/Controllers/Api/EntregaController.php:4548
+ * @see app/Http/Controllers/Api/EntregaController.php:4257
  * @route '/api/chofer/confirmaciones/{confirmacion_id}'
  */
         actualizarConfirmacionPorId2046c2a2f0ec4f05ab2be655d085a3efForm.put = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -369,7 +369,7 @@ export const actualizarConfirmacionPorId = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:5248
+ * @see app/Http/Controllers/Api/EntregaController.php:4729
  * @route '/api/entregas/actualizar-confirmado-por'
  */
 export const actualizarConfirmadoPorMasivo = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -384,7 +384,7 @@ actualizarConfirmadoPorMasivo.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:5248
+ * @see app/Http/Controllers/Api/EntregaController.php:4729
  * @route '/api/entregas/actualizar-confirmado-por'
  */
 actualizarConfirmadoPorMasivo.url = (options?: RouteQueryOptions) => {
@@ -393,7 +393,7 @@ actualizarConfirmadoPorMasivo.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:5248
+ * @see app/Http/Controllers/Api/EntregaController.php:4729
  * @route '/api/entregas/actualizar-confirmado-por'
  */
 actualizarConfirmadoPorMasivo.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -403,7 +403,7 @@ actualizarConfirmadoPorMasivo.post = (options?: RouteQueryOptions): RouteDefinit
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:5248
+ * @see app/Http/Controllers/Api/EntregaController.php:4729
  * @route '/api/entregas/actualizar-confirmado-por'
  */
     const actualizarConfirmadoPorMasivoForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -413,7 +413,7 @@ actualizarConfirmadoPorMasivo.post = (options?: RouteQueryOptions): RouteDefinit
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:5248
+ * @see app/Http/Controllers/Api/EntregaController.php:4729
  * @route '/api/entregas/actualizar-confirmado-por'
  */
         actualizarConfirmadoPorMasivoForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -424,7 +424,7 @@ actualizarConfirmadoPorMasivo.post = (options?: RouteQueryOptions): RouteDefinit
     actualizarConfirmadoPorMasivo.form = actualizarConfirmadoPorMasivoForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::estadisticasChofer
- * @see app/Http/Controllers/Api/EntregaController.php:445
+ * @see app/Http/Controllers/Api/EntregaController.php:449
  * @route '/api/chofer/estadisticas'
  */
 export const estadisticasChofer = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -439,7 +439,7 @@ estadisticasChofer.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::estadisticasChofer
- * @see app/Http/Controllers/Api/EntregaController.php:445
+ * @see app/Http/Controllers/Api/EntregaController.php:449
  * @route '/api/chofer/estadisticas'
  */
 estadisticasChofer.url = (options?: RouteQueryOptions) => {
@@ -448,7 +448,7 @@ estadisticasChofer.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::estadisticasChofer
- * @see app/Http/Controllers/Api/EntregaController.php:445
+ * @see app/Http/Controllers/Api/EntregaController.php:449
  * @route '/api/chofer/estadisticas'
  */
 estadisticasChofer.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -457,7 +457,7 @@ estadisticasChofer.get = (options?: RouteQueryOptions): RouteDefinition<'get'> =
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::estadisticasChofer
- * @see app/Http/Controllers/Api/EntregaController.php:445
+ * @see app/Http/Controllers/Api/EntregaController.php:449
  * @route '/api/chofer/estadisticas'
  */
 estadisticasChofer.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -467,7 +467,7 @@ estadisticasChofer.head = (options?: RouteQueryOptions): RouteDefinition<'head'>
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::estadisticasChofer
- * @see app/Http/Controllers/Api/EntregaController.php:445
+ * @see app/Http/Controllers/Api/EntregaController.php:449
  * @route '/api/chofer/estadisticas'
  */
     const estadisticasChoferForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -477,7 +477,7 @@ estadisticasChofer.head = (options?: RouteQueryOptions): RouteDefinition<'head'>
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::estadisticasChofer
- * @see app/Http/Controllers/Api/EntregaController.php:445
+ * @see app/Http/Controllers/Api/EntregaController.php:449
  * @route '/api/chofer/estadisticas'
  */
         estadisticasChoferForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -486,7 +486,7 @@ estadisticasChofer.head = (options?: RouteQueryOptions): RouteDefinition<'head'>
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::estadisticasChofer
- * @see app/Http/Controllers/Api/EntregaController.php:445
+ * @see app/Http/Controllers/Api/EntregaController.php:449
  * @route '/api/chofer/estadisticas'
  */
         estadisticasChoferForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -502,7 +502,7 @@ estadisticasChofer.head = (options?: RouteQueryOptions): RouteDefinition<'head'>
     estadisticasChofer.form = estadisticasChoferForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::misTrabjos
- * @see app/Http/Controllers/Api/EntregaController.php:141
+ * @see app/Http/Controllers/Api/EntregaController.php:164
  * @route '/api/chofer/trabajos'
  */
 export const misTrabjos = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -517,7 +517,7 @@ misTrabjos.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::misTrabjos
- * @see app/Http/Controllers/Api/EntregaController.php:141
+ * @see app/Http/Controllers/Api/EntregaController.php:164
  * @route '/api/chofer/trabajos'
  */
 misTrabjos.url = (options?: RouteQueryOptions) => {
@@ -526,7 +526,7 @@ misTrabjos.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::misTrabjos
- * @see app/Http/Controllers/Api/EntregaController.php:141
+ * @see app/Http/Controllers/Api/EntregaController.php:164
  * @route '/api/chofer/trabajos'
  */
 misTrabjos.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -535,7 +535,7 @@ misTrabjos.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::misTrabjos
- * @see app/Http/Controllers/Api/EntregaController.php:141
+ * @see app/Http/Controllers/Api/EntregaController.php:164
  * @route '/api/chofer/trabajos'
  */
 misTrabjos.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -545,7 +545,7 @@ misTrabjos.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::misTrabjos
- * @see app/Http/Controllers/Api/EntregaController.php:141
+ * @see app/Http/Controllers/Api/EntregaController.php:164
  * @route '/api/chofer/trabajos'
  */
     const misTrabjosForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -555,7 +555,7 @@ misTrabjos.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::misTrabjos
- * @see app/Http/Controllers/Api/EntregaController.php:141
+ * @see app/Http/Controllers/Api/EntregaController.php:164
  * @route '/api/chofer/trabajos'
  */
         misTrabjosForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -564,7 +564,7 @@ misTrabjos.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::misTrabjos
- * @see app/Http/Controllers/Api/EntregaController.php:141
+ * @see app/Http/Controllers/Api/EntregaController.php:164
  * @route '/api/chofer/trabajos'
  */
         misTrabjosForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -579,8 +579,86 @@ misTrabjos.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     
     misTrabjos.form = misTrabjosForm
 /**
+* @see \App\Http\Controllers\Api\EntregaController::personasParaFiltrar
+ * @see app/Http/Controllers/Api/EntregaController.php:147
+ * @route '/api/chofer/trabajos/filtros/personas'
+ */
+export const personasParaFiltrar = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: personasParaFiltrar.url(options),
+    method: 'get',
+})
+
+personasParaFiltrar.definition = {
+    methods: ["get","head"],
+    url: '/api/chofer/trabajos/filtros/personas',
+} satisfies RouteDefinition<["get","head"]>
+
+/**
+* @see \App\Http\Controllers\Api\EntregaController::personasParaFiltrar
+ * @see app/Http/Controllers/Api/EntregaController.php:147
+ * @route '/api/chofer/trabajos/filtros/personas'
+ */
+personasParaFiltrar.url = (options?: RouteQueryOptions) => {
+    return personasParaFiltrar.definition.url + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\Api\EntregaController::personasParaFiltrar
+ * @see app/Http/Controllers/Api/EntregaController.php:147
+ * @route '/api/chofer/trabajos/filtros/personas'
+ */
+personasParaFiltrar.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: personasParaFiltrar.url(options),
+    method: 'get',
+})
+/**
+* @see \App\Http\Controllers\Api\EntregaController::personasParaFiltrar
+ * @see app/Http/Controllers/Api/EntregaController.php:147
+ * @route '/api/chofer/trabajos/filtros/personas'
+ */
+personasParaFiltrar.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
+    url: personasParaFiltrar.url(options),
+    method: 'head',
+})
+
+    /**
+* @see \App\Http\Controllers\Api\EntregaController::personasParaFiltrar
+ * @see app/Http/Controllers/Api/EntregaController.php:147
+ * @route '/api/chofer/trabajos/filtros/personas'
+ */
+    const personasParaFiltrarForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+        action: personasParaFiltrar.url(options),
+        method: 'get',
+    })
+
+            /**
+* @see \App\Http\Controllers\Api\EntregaController::personasParaFiltrar
+ * @see app/Http/Controllers/Api/EntregaController.php:147
+ * @route '/api/chofer/trabajos/filtros/personas'
+ */
+        personasParaFiltrarForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: personasParaFiltrar.url(options),
+            method: 'get',
+        })
+            /**
+* @see \App\Http\Controllers\Api\EntregaController::personasParaFiltrar
+ * @see app/Http/Controllers/Api/EntregaController.php:147
+ * @route '/api/chofer/trabajos/filtros/personas'
+ */
+        personasParaFiltrarForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: personasParaFiltrar.url({
+                        [options?.mergeQuery ? 'mergeQuery' : 'query']: {
+                            _method: 'HEAD',
+                            ...(options?.query ?? options?.mergeQuery ?? {}),
+                        }
+                    }),
+            method: 'get',
+        })
+    
+    personasParaFiltrar.form = personasParaFiltrarForm
+/**
 * @see \App\Http\Controllers\Api\EntregaController::entregasAsignadas
- * @see app/Http/Controllers/Api/EntregaController.php:602
+ * @see app/Http/Controllers/Api/EntregaController.php:620
  * @route '/api/chofer/entregas'
  */
 export const entregasAsignadas = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -595,7 +673,7 @@ entregasAsignadas.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasAsignadas
- * @see app/Http/Controllers/Api/EntregaController.php:602
+ * @see app/Http/Controllers/Api/EntregaController.php:620
  * @route '/api/chofer/entregas'
  */
 entregasAsignadas.url = (options?: RouteQueryOptions) => {
@@ -604,7 +682,7 @@ entregasAsignadas.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasAsignadas
- * @see app/Http/Controllers/Api/EntregaController.php:602
+ * @see app/Http/Controllers/Api/EntregaController.php:620
  * @route '/api/chofer/entregas'
  */
 entregasAsignadas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -613,7 +691,7 @@ entregasAsignadas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> =>
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasAsignadas
- * @see app/Http/Controllers/Api/EntregaController.php:602
+ * @see app/Http/Controllers/Api/EntregaController.php:620
  * @route '/api/chofer/entregas'
  */
 entregasAsignadas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -623,7 +701,7 @@ entregasAsignadas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasAsignadas
- * @see app/Http/Controllers/Api/EntregaController.php:602
+ * @see app/Http/Controllers/Api/EntregaController.php:620
  * @route '/api/chofer/entregas'
  */
     const entregasAsignadasForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -633,7 +711,7 @@ entregasAsignadas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasAsignadas
- * @see app/Http/Controllers/Api/EntregaController.php:602
+ * @see app/Http/Controllers/Api/EntregaController.php:620
  * @route '/api/chofer/entregas'
  */
         entregasAsignadasForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -642,7 +720,7 @@ entregasAsignadas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> 
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasAsignadas
- * @see app/Http/Controllers/Api/EntregaController.php:602
+ * @see app/Http/Controllers/Api/EntregaController.php:620
  * @route '/api/chofer/entregas'
  */
         entregasAsignadasForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -658,7 +736,7 @@ entregasAsignadas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> 
     entregasAsignadas.form = entregasAsignadasForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/chofer/entregas/{id}'
  */
 const showEntrega99966fc58ef488bb366bec129ad31105 = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -673,7 +751,7 @@ showEntrega99966fc58ef488bb366bec129ad31105.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/chofer/entregas/{id}'
  */
 showEntrega99966fc58ef488bb366bec129ad31105.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -701,7 +779,7 @@ showEntrega99966fc58ef488bb366bec129ad31105.url = (args: { id: string | number }
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/chofer/entregas/{id}'
  */
 showEntrega99966fc58ef488bb366bec129ad31105.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -710,7 +788,7 @@ showEntrega99966fc58ef488bb366bec129ad31105.get = (args: { id: string | number }
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/chofer/entregas/{id}'
  */
 showEntrega99966fc58ef488bb366bec129ad31105.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -720,7 +798,7 @@ showEntrega99966fc58ef488bb366bec129ad31105.head = (args: { id: string | number 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/chofer/entregas/{id}'
  */
     const showEntrega99966fc58ef488bb366bec129ad31105Form = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -730,7 +808,7 @@ showEntrega99966fc58ef488bb366bec129ad31105.head = (args: { id: string | number 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/chofer/entregas/{id}'
  */
         showEntrega99966fc58ef488bb366bec129ad31105Form.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -739,7 +817,7 @@ showEntrega99966fc58ef488bb366bec129ad31105.head = (args: { id: string | number 
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/chofer/entregas/{id}'
  */
         showEntrega99966fc58ef488bb366bec129ad31105Form.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -755,7 +833,7 @@ showEntrega99966fc58ef488bb366bec129ad31105.head = (args: { id: string | number 
     showEntrega99966fc58ef488bb366bec129ad31105.form = showEntrega99966fc58ef488bb366bec129ad31105Form
     /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/entregas/{id}'
  */
 const showEntrega1e6ef048b02be613ee2091b53c41cf2e = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -770,7 +848,7 @@ showEntrega1e6ef048b02be613ee2091b53c41cf2e.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/entregas/{id}'
  */
 showEntrega1e6ef048b02be613ee2091b53c41cf2e.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -798,7 +876,7 @@ showEntrega1e6ef048b02be613ee2091b53c41cf2e.url = (args: { id: string | number }
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/entregas/{id}'
  */
 showEntrega1e6ef048b02be613ee2091b53c41cf2e.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -807,7 +885,7 @@ showEntrega1e6ef048b02be613ee2091b53c41cf2e.get = (args: { id: string | number }
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/entregas/{id}'
  */
 showEntrega1e6ef048b02be613ee2091b53c41cf2e.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -817,7 +895,7 @@ showEntrega1e6ef048b02be613ee2091b53c41cf2e.head = (args: { id: string | number 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/entregas/{id}'
  */
     const showEntrega1e6ef048b02be613ee2091b53c41cf2eForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -827,7 +905,7 @@ showEntrega1e6ef048b02be613ee2091b53c41cf2e.head = (args: { id: string | number 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/entregas/{id}'
  */
         showEntrega1e6ef048b02be613ee2091b53c41cf2eForm.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -836,7 +914,7 @@ showEntrega1e6ef048b02be613ee2091b53c41cf2e.head = (args: { id: string | number 
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::showEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:640
+ * @see app/Http/Controllers/Api/EntregaController.php:658
  * @route '/api/entregas/{id}'
  */
         showEntrega1e6ef048b02be613ee2091b53c41cf2eForm.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -858,7 +936,7 @@ export const showEntrega = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarRuta
- * @see app/Http/Controllers/Api/EntregaController.php:772
+ * @see app/Http/Controllers/Api/EntregaController.php:793
  * @route '/api/chofer/entregas/{id}/iniciar-ruta'
  */
 export const iniciarRuta = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -873,7 +951,7 @@ iniciarRuta.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarRuta
- * @see app/Http/Controllers/Api/EntregaController.php:772
+ * @see app/Http/Controllers/Api/EntregaController.php:793
  * @route '/api/chofer/entregas/{id}/iniciar-ruta'
  */
 iniciarRuta.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -901,7 +979,7 @@ iniciarRuta.url = (args: { id: string | number } | [id: string | number ] | stri
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarRuta
- * @see app/Http/Controllers/Api/EntregaController.php:772
+ * @see app/Http/Controllers/Api/EntregaController.php:793
  * @route '/api/chofer/entregas/{id}/iniciar-ruta'
  */
 iniciarRuta.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -911,7 +989,7 @@ iniciarRuta.post = (args: { id: string | number } | [id: string | number ] | str
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarRuta
- * @see app/Http/Controllers/Api/EntregaController.php:772
+ * @see app/Http/Controllers/Api/EntregaController.php:793
  * @route '/api/chofer/entregas/{id}/iniciar-ruta'
  */
     const iniciarRutaForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -921,7 +999,7 @@ iniciarRuta.post = (args: { id: string | number } | [id: string | number ] | str
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarRuta
- * @see app/Http/Controllers/Api/EntregaController.php:772
+ * @see app/Http/Controllers/Api/EntregaController.php:793
  * @route '/api/chofer/entregas/{id}/iniciar-ruta'
  */
         iniciarRutaForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -932,7 +1010,7 @@ iniciarRuta.post = (args: { id: string | number } | [id: string | number ] | str
     iniciarRuta.form = iniciarRutaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEstado
- * @see app/Http/Controllers/Api/EntregaController.php:864
+ * @see app/Http/Controllers/Api/EntregaController.php:886
  * @route '/api/chofer/entregas/{id}/actualizar-estado'
  */
 export const actualizarEstado = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -947,7 +1025,7 @@ actualizarEstado.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEstado
- * @see app/Http/Controllers/Api/EntregaController.php:864
+ * @see app/Http/Controllers/Api/EntregaController.php:886
  * @route '/api/chofer/entregas/{id}/actualizar-estado'
  */
 actualizarEstado.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -975,7 +1053,7 @@ actualizarEstado.url = (args: { id: string | number } | [id: string | number ] |
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEstado
- * @see app/Http/Controllers/Api/EntregaController.php:864
+ * @see app/Http/Controllers/Api/EntregaController.php:886
  * @route '/api/chofer/entregas/{id}/actualizar-estado'
  */
 actualizarEstado.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -985,7 +1063,7 @@ actualizarEstado.post = (args: { id: string | number } | [id: string | number ] 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEstado
- * @see app/Http/Controllers/Api/EntregaController.php:864
+ * @see app/Http/Controllers/Api/EntregaController.php:886
  * @route '/api/chofer/entregas/{id}/actualizar-estado'
  */
     const actualizarEstadoForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -995,7 +1073,7 @@ actualizarEstado.post = (args: { id: string | number } | [id: string | number ] 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEstado
- * @see app/Http/Controllers/Api/EntregaController.php:864
+ * @see app/Http/Controllers/Api/EntregaController.php:886
  * @route '/api/chofer/entregas/{id}/actualizar-estado'
  */
         actualizarEstadoForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1006,7 +1084,7 @@ actualizarEstado.post = (args: { id: string | number } | [id: string | number ] 
     actualizarEstado.form = actualizarEstadoForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarLlegada
- * @see app/Http/Controllers/Api/EntregaController.php:915
+ * @see app/Http/Controllers/Api/EntregaController.php:937
  * @route '/api/chofer/entregas/{id}/marcar-llegada'
  */
 export const marcarLlegada = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1021,7 +1099,7 @@ marcarLlegada.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarLlegada
- * @see app/Http/Controllers/Api/EntregaController.php:915
+ * @see app/Http/Controllers/Api/EntregaController.php:937
  * @route '/api/chofer/entregas/{id}/marcar-llegada'
  */
 marcarLlegada.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1049,7 +1127,7 @@ marcarLlegada.url = (args: { id: string | number } | [id: string | number ] | st
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarLlegada
- * @see app/Http/Controllers/Api/EntregaController.php:915
+ * @see app/Http/Controllers/Api/EntregaController.php:937
  * @route '/api/chofer/entregas/{id}/marcar-llegada'
  */
 marcarLlegada.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1059,7 +1137,7 @@ marcarLlegada.post = (args: { id: string | number } | [id: string | number ] | s
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarLlegada
- * @see app/Http/Controllers/Api/EntregaController.php:915
+ * @see app/Http/Controllers/Api/EntregaController.php:937
  * @route '/api/chofer/entregas/{id}/marcar-llegada'
  */
     const marcarLlegadaForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1069,7 +1147,7 @@ marcarLlegada.post = (args: { id: string | number } | [id: string | number ] | s
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarLlegada
- * @see app/Http/Controllers/Api/EntregaController.php:915
+ * @see app/Http/Controllers/Api/EntregaController.php:937
  * @route '/api/chofer/entregas/{id}/marcar-llegada'
  */
         marcarLlegadaForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1080,7 +1158,7 @@ marcarLlegada.post = (args: { id: string | number } | [id: string | number ] | s
     marcarLlegada.form = marcarLlegadaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaEntregada
- * @see app/Http/Controllers/Api/EntregaController.php:982
+ * @see app/Http/Controllers/Api/EntregaController.php:1004
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmar-entrega'
  */
 export const confirmarVentaEntregada = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1095,7 +1173,7 @@ confirmarVentaEntregada.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaEntregada
- * @see app/Http/Controllers/Api/EntregaController.php:982
+ * @see app/Http/Controllers/Api/EntregaController.php:1004
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmar-entrega'
  */
 confirmarVentaEntregada.url = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions) => {
@@ -1121,7 +1199,7 @@ confirmarVentaEntregada.url = (args: { id: string | number, venta_id: string | n
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaEntregada
- * @see app/Http/Controllers/Api/EntregaController.php:982
+ * @see app/Http/Controllers/Api/EntregaController.php:1004
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmar-entrega'
  */
 confirmarVentaEntregada.post = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1131,7 +1209,7 @@ confirmarVentaEntregada.post = (args: { id: string | number, venta_id: string | 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaEntregada
- * @see app/Http/Controllers/Api/EntregaController.php:982
+ * @see app/Http/Controllers/Api/EntregaController.php:1004
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmar-entrega'
  */
     const confirmarVentaEntregadaForm = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1141,7 +1219,7 @@ confirmarVentaEntregada.post = (args: { id: string | number, venta_id: string | 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaEntregada
- * @see app/Http/Controllers/Api/EntregaController.php:982
+ * @see app/Http/Controllers/Api/EntregaController.php:1004
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmar-entrega'
  */
         confirmarVentaEntregadaForm.post = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1152,7 +1230,7 @@ confirmarVentaEntregada.post = (args: { id: string | number, venta_id: string | 
     confirmarVentaEntregada.form = confirmarVentaEntregadaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::crearConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4735
+ * @see app/Http/Controllers/Api/EntregaController.php:4272
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/crear-confirmacion'
  */
 export const crearConfirmacion = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1167,7 +1245,7 @@ crearConfirmacion.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::crearConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4735
+ * @see app/Http/Controllers/Api/EntregaController.php:4272
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/crear-confirmacion'
  */
 crearConfirmacion.url = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions) => {
@@ -1193,7 +1271,7 @@ crearConfirmacion.url = (args: { id: string | number, venta_id: string | number 
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::crearConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4735
+ * @see app/Http/Controllers/Api/EntregaController.php:4272
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/crear-confirmacion'
  */
 crearConfirmacion.post = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1203,7 +1281,7 @@ crearConfirmacion.post = (args: { id: string | number, venta_id: string | number
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::crearConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4735
+ * @see app/Http/Controllers/Api/EntregaController.php:4272
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/crear-confirmacion'
  */
     const crearConfirmacionForm = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1213,7 +1291,7 @@ crearConfirmacion.post = (args: { id: string | number, venta_id: string | number
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::crearConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4735
+ * @see app/Http/Controllers/Api/EntregaController.php:4272
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/crear-confirmacion'
  */
         crearConfirmacionForm.post = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1224,7 +1302,7 @@ crearConfirmacion.post = (args: { id: string | number, venta_id: string | number
     crearConfirmacion.form = crearConfirmacionForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:5048
+ * @see app/Http/Controllers/Api/EntregaController.php:4483
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
 export const actualizarConfirmacion = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -1239,7 +1317,7 @@ actualizarConfirmacion.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:5048
+ * @see app/Http/Controllers/Api/EntregaController.php:4483
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacion.url = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1267,7 +1345,7 @@ actualizarConfirmacion.url = (args: { confirmacion_id: string | number } | [conf
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:5048
+ * @see app/Http/Controllers/Api/EntregaController.php:4483
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacion.put = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -1277,7 +1355,7 @@ actualizarConfirmacion.put = (args: { confirmacion_id: string | number } | [conf
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:5048
+ * @see app/Http/Controllers/Api/EntregaController.php:4483
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
     const actualizarConfirmacionForm = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1292,7 +1370,7 @@ actualizarConfirmacion.put = (args: { confirmacion_id: string | number } | [conf
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:5048
+ * @see app/Http/Controllers/Api/EntregaController.php:4483
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
         actualizarConfirmacionForm.put = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1308,7 +1386,7 @@ actualizarConfirmacion.put = (args: { confirmacion_id: string | number } | [conf
     actualizarConfirmacion.form = actualizarConfirmacionForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:1362
+ * @see app/Http/Controllers/Api/EntregaController.php:1299
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmaciones/{confirmacion_id}'
  */
 export const actualizarConfirmacionVenta = (args: { id: string | number, venta_id: string | number, confirmacion_id: string | number } | [id: string | number, venta_id: string | number, confirmacion_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -1323,7 +1401,7 @@ actualizarConfirmacionVenta.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:1362
+ * @see app/Http/Controllers/Api/EntregaController.php:1299
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacionVenta.url = (args: { id: string | number, venta_id: string | number, confirmacion_id: string | number } | [id: string | number, venta_id: string | number, confirmacion_id: string | number ], options?: RouteQueryOptions) => {
@@ -1352,7 +1430,7 @@ actualizarConfirmacionVenta.url = (args: { id: string | number, venta_id: string
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:1362
+ * @see app/Http/Controllers/Api/EntregaController.php:1299
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacionVenta.put = (args: { id: string | number, venta_id: string | number, confirmacion_id: string | number } | [id: string | number, venta_id: string | number, confirmacion_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -1362,7 +1440,7 @@ actualizarConfirmacionVenta.put = (args: { id: string | number, venta_id: string
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:1362
+ * @see app/Http/Controllers/Api/EntregaController.php:1299
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmaciones/{confirmacion_id}'
  */
     const actualizarConfirmacionVentaForm = (args: { id: string | number, venta_id: string | number, confirmacion_id: string | number } | [id: string | number, venta_id: string | number, confirmacion_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1377,7 +1455,7 @@ actualizarConfirmacionVenta.put = (args: { id: string | number, venta_id: string
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacionVenta
- * @see app/Http/Controllers/Api/EntregaController.php:1362
+ * @see app/Http/Controllers/Api/EntregaController.php:1299
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}/confirmaciones/{confirmacion_id}'
  */
         actualizarConfirmacionVentaForm.put = (args: { id: string | number, venta_id: string | number, confirmacion_id: string | number } | [id: string | number, venta_id: string | number, confirmacion_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1393,7 +1471,7 @@ actualizarConfirmacionVenta.put = (args: { id: string | number, venta_id: string
     actualizarConfirmacionVenta.form = actualizarConfirmacionVentaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::finalizarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1618
+ * @see app/Http/Controllers/Api/EntregaController.php:1325
  * @route '/api/chofer/entregas/{id}/finalizar-entrega'
  */
 export const finalizarEntrega = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1408,7 +1486,7 @@ finalizarEntrega.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::finalizarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1618
+ * @see app/Http/Controllers/Api/EntregaController.php:1325
  * @route '/api/chofer/entregas/{id}/finalizar-entrega'
  */
 finalizarEntrega.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1436,7 +1514,7 @@ finalizarEntrega.url = (args: { id: string | number } | [id: string | number ] |
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::finalizarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1618
+ * @see app/Http/Controllers/Api/EntregaController.php:1325
  * @route '/api/chofer/entregas/{id}/finalizar-entrega'
  */
 finalizarEntrega.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1446,7 +1524,7 @@ finalizarEntrega.post = (args: { id: string | number } | [id: string | number ] 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::finalizarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1618
+ * @see app/Http/Controllers/Api/EntregaController.php:1325
  * @route '/api/chofer/entregas/{id}/finalizar-entrega'
  */
     const finalizarEntregaForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1456,7 +1534,7 @@ finalizarEntrega.post = (args: { id: string | number } | [id: string | number ] 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::finalizarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1618
+ * @see app/Http/Controllers/Api/EntregaController.php:1325
  * @route '/api/chofer/entregas/{id}/finalizar-entrega'
  */
         finalizarEntregaForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1467,7 +1545,7 @@ finalizarEntrega.post = (args: { id: string | number } | [id: string | number ] 
     finalizarEntrega.form = finalizarEntregaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1738
+ * @see app/Http/Controllers/Api/EntregaController.php:1445
  * @route '/api/chofer/entregas/{id}/confirmar-entrega'
  */
 export const confirmarEntrega = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1482,7 +1560,7 @@ confirmarEntrega.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1738
+ * @see app/Http/Controllers/Api/EntregaController.php:1445
  * @route '/api/chofer/entregas/{id}/confirmar-entrega'
  */
 confirmarEntrega.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1510,7 +1588,7 @@ confirmarEntrega.url = (args: { id: string | number } | [id: string | number ] |
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1738
+ * @see app/Http/Controllers/Api/EntregaController.php:1445
  * @route '/api/chofer/entregas/{id}/confirmar-entrega'
  */
 confirmarEntrega.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1520,7 +1598,7 @@ confirmarEntrega.post = (args: { id: string | number } | [id: string | number ] 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1738
+ * @see app/Http/Controllers/Api/EntregaController.php:1445
  * @route '/api/chofer/entregas/{id}/confirmar-entrega'
  */
     const confirmarEntregaForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1530,7 +1608,7 @@ confirmarEntrega.post = (args: { id: string | number } | [id: string | number ] 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:1738
+ * @see app/Http/Controllers/Api/EntregaController.php:1445
  * @route '/api/chofer/entregas/{id}/confirmar-entrega'
  */
         confirmarEntregaForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1541,7 +1619,7 @@ confirmarEntrega.post = (args: { id: string | number } | [id: string | number ] 
     confirmarEntrega.form = confirmarEntregaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::reportarNovedad
- * @see app/Http/Controllers/Api/EntregaController.php:1812
+ * @see app/Http/Controllers/Api/EntregaController.php:1519
  * @route '/api/chofer/entregas/{id}/reportar-novedad'
  */
 export const reportarNovedad = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1556,7 +1634,7 @@ reportarNovedad.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::reportarNovedad
- * @see app/Http/Controllers/Api/EntregaController.php:1812
+ * @see app/Http/Controllers/Api/EntregaController.php:1519
  * @route '/api/chofer/entregas/{id}/reportar-novedad'
  */
 reportarNovedad.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1584,7 +1662,7 @@ reportarNovedad.url = (args: { id: string | number } | [id: string | number ] | 
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::reportarNovedad
- * @see app/Http/Controllers/Api/EntregaController.php:1812
+ * @see app/Http/Controllers/Api/EntregaController.php:1519
  * @route '/api/chofer/entregas/{id}/reportar-novedad'
  */
 reportarNovedad.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1594,7 +1672,7 @@ reportarNovedad.post = (args: { id: string | number } | [id: string | number ] |
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::reportarNovedad
- * @see app/Http/Controllers/Api/EntregaController.php:1812
+ * @see app/Http/Controllers/Api/EntregaController.php:1519
  * @route '/api/chofer/entregas/{id}/reportar-novedad'
  */
     const reportarNovedadForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1604,7 +1682,7 @@ reportarNovedad.post = (args: { id: string | number } | [id: string | number ] |
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::reportarNovedad
- * @see app/Http/Controllers/Api/EntregaController.php:1812
+ * @see app/Http/Controllers/Api/EntregaController.php:1519
  * @route '/api/chofer/entregas/{id}/reportar-novedad'
  */
         reportarNovedadForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1615,7 +1693,7 @@ reportarNovedad.post = (args: { id: string | number } | [id: string | number ] |
     reportarNovedad.form = reportarNovedadForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/chofer/entregas/{id}/ubicacion'
  */
 const registrarUbicacionad3754bc340c83999f6ded5b3a54a778 = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1630,7 +1708,7 @@ registrarUbicacionad3754bc340c83999f6ded5b3a54a778.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/chofer/entregas/{id}/ubicacion'
  */
 registrarUbicacionad3754bc340c83999f6ded5b3a54a778.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1658,7 +1736,7 @@ registrarUbicacionad3754bc340c83999f6ded5b3a54a778.url = (args: { id: string | n
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/chofer/entregas/{id}/ubicacion'
  */
 registrarUbicacionad3754bc340c83999f6ded5b3a54a778.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1668,7 +1746,7 @@ registrarUbicacionad3754bc340c83999f6ded5b3a54a778.post = (args: { id: string | 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/chofer/entregas/{id}/ubicacion'
  */
     const registrarUbicacionad3754bc340c83999f6ded5b3a54a778Form = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1678,7 +1756,7 @@ registrarUbicacionad3754bc340c83999f6ded5b3a54a778.post = (args: { id: string | 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/chofer/entregas/{id}/ubicacion'
  */
         registrarUbicacionad3754bc340c83999f6ded5b3a54a778Form.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1689,7 +1767,7 @@ registrarUbicacionad3754bc340c83999f6ded5b3a54a778.post = (args: { id: string | 
     registrarUbicacionad3754bc340c83999f6ded5b3a54a778.form = registrarUbicacionad3754bc340c83999f6ded5b3a54a778Form
     /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/entregas/{id}/ubicacion'
  */
 const registrarUbicacion079f6e0dafb99bdbbd8d8c46cc96bcc8 = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1704,7 +1782,7 @@ registrarUbicacion079f6e0dafb99bdbbd8d8c46cc96bcc8.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/entregas/{id}/ubicacion'
  */
 registrarUbicacion079f6e0dafb99bdbbd8d8c46cc96bcc8.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1732,7 +1810,7 @@ registrarUbicacion079f6e0dafb99bdbbd8d8c46cc96bcc8.url = (args: { id: string | n
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/entregas/{id}/ubicacion'
  */
 registrarUbicacion079f6e0dafb99bdbbd8d8c46cc96bcc8.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1742,7 +1820,7 @@ registrarUbicacion079f6e0dafb99bdbbd8d8c46cc96bcc8.post = (args: { id: string | 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/entregas/{id}/ubicacion'
  */
     const registrarUbicacion079f6e0dafb99bdbbd8d8c46cc96bcc8Form = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1752,7 +1830,7 @@ registrarUbicacion079f6e0dafb99bdbbd8d8c46cc96bcc8.post = (args: { id: string | 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::registrarUbicacion
- * @see app/Http/Controllers/Api/EntregaController.php:1876
+ * @see app/Http/Controllers/Api/EntregaController.php:1583
  * @route '/api/entregas/{id}/ubicacion'
  */
         registrarUbicacion079f6e0dafb99bdbbd8d8c46cc96bcc8Form.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1769,7 +1847,7 @@ export const registrarUbicacion = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::historialEntregas
- * @see app/Http/Controllers/Api/EntregaController.php:1954
+ * @see app/Http/Controllers/Api/EntregaController.php:1661
  * @route '/api/chofer/historial'
  */
 export const historialEntregas = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1784,7 +1862,7 @@ historialEntregas.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::historialEntregas
- * @see app/Http/Controllers/Api/EntregaController.php:1954
+ * @see app/Http/Controllers/Api/EntregaController.php:1661
  * @route '/api/chofer/historial'
  */
 historialEntregas.url = (options?: RouteQueryOptions) => {
@@ -1793,7 +1871,7 @@ historialEntregas.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::historialEntregas
- * @see app/Http/Controllers/Api/EntregaController.php:1954
+ * @see app/Http/Controllers/Api/EntregaController.php:1661
  * @route '/api/chofer/historial'
  */
 historialEntregas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1802,7 +1880,7 @@ historialEntregas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> =>
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::historialEntregas
- * @see app/Http/Controllers/Api/EntregaController.php:1954
+ * @see app/Http/Controllers/Api/EntregaController.php:1661
  * @route '/api/chofer/historial'
  */
 historialEntregas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -1812,7 +1890,7 @@ historialEntregas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::historialEntregas
- * @see app/Http/Controllers/Api/EntregaController.php:1954
+ * @see app/Http/Controllers/Api/EntregaController.php:1661
  * @route '/api/chofer/historial'
  */
     const historialEntregasForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1822,7 +1900,7 @@ historialEntregas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::historialEntregas
- * @see app/Http/Controllers/Api/EntregaController.php:1954
+ * @see app/Http/Controllers/Api/EntregaController.php:1661
  * @route '/api/chofer/historial'
  */
         historialEntregasForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1831,7 +1909,7 @@ historialEntregas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> 
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::historialEntregas
- * @see app/Http/Controllers/Api/EntregaController.php:1954
+ * @see app/Http/Controllers/Api/EntregaController.php:1661
  * @route '/api/chofer/historial'
  */
         historialEntregasForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1847,7 +1925,7 @@ historialEntregas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> 
     historialEntregas.form = historialEntregasForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerResumenPagos
- * @see app/Http/Controllers/Api/EntregaController.php:2911
+ * @see app/Http/Controllers/Api/EntregaController.php:2618
  * @route '/api/chofer/entregas/{id}/resumen-pagos'
  */
 export const obtenerResumenPagos = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1862,7 +1940,7 @@ obtenerResumenPagos.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerResumenPagos
- * @see app/Http/Controllers/Api/EntregaController.php:2911
+ * @see app/Http/Controllers/Api/EntregaController.php:2618
  * @route '/api/chofer/entregas/{id}/resumen-pagos'
  */
 obtenerResumenPagos.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1890,7 +1968,7 @@ obtenerResumenPagos.url = (args: { id: string | number } | [id: string | number 
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerResumenPagos
- * @see app/Http/Controllers/Api/EntregaController.php:2911
+ * @see app/Http/Controllers/Api/EntregaController.php:2618
  * @route '/api/chofer/entregas/{id}/resumen-pagos'
  */
 obtenerResumenPagos.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1899,7 +1977,7 @@ obtenerResumenPagos.get = (args: { id: string | number } | [id: string | number 
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerResumenPagos
- * @see app/Http/Controllers/Api/EntregaController.php:2911
+ * @see app/Http/Controllers/Api/EntregaController.php:2618
  * @route '/api/chofer/entregas/{id}/resumen-pagos'
  */
 obtenerResumenPagos.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -1909,7 +1987,7 @@ obtenerResumenPagos.head = (args: { id: string | number } | [id: string | number
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerResumenPagos
- * @see app/Http/Controllers/Api/EntregaController.php:2911
+ * @see app/Http/Controllers/Api/EntregaController.php:2618
  * @route '/api/chofer/entregas/{id}/resumen-pagos'
  */
     const obtenerResumenPagosForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1919,7 +1997,7 @@ obtenerResumenPagos.head = (args: { id: string | number } | [id: string | number
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerResumenPagos
- * @see app/Http/Controllers/Api/EntregaController.php:2911
+ * @see app/Http/Controllers/Api/EntregaController.php:2618
  * @route '/api/chofer/entregas/{id}/resumen-pagos'
  */
         obtenerResumenPagosForm.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1928,7 +2006,7 @@ obtenerResumenPagos.head = (args: { id: string | number } | [id: string | number
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerResumenPagos
- * @see app/Http/Controllers/Api/EntregaController.php:2911
+ * @see app/Http/Controllers/Api/EntregaController.php:2618
  * @route '/api/chofer/entregas/{id}/resumen-pagos'
  */
         obtenerResumenPagosForm.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1944,7 +2022,7 @@ obtenerResumenPagos.head = (args: { id: string | number } | [id: string | number
     obtenerResumenPagos.form = obtenerResumenPagosForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasDisponiblesParaReasignar
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3527
  * @route '/api/chofer/entregas/{id}/entregas-disponibles'
  */
 export const entregasDisponiblesParaReasignar = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1959,7 +2037,7 @@ entregasDisponiblesParaReasignar.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasDisponiblesParaReasignar
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3527
  * @route '/api/chofer/entregas/{id}/entregas-disponibles'
  */
 entregasDisponiblesParaReasignar.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1987,7 +2065,7 @@ entregasDisponiblesParaReasignar.url = (args: { id: string | number } | [id: str
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasDisponiblesParaReasignar
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3527
  * @route '/api/chofer/entregas/{id}/entregas-disponibles'
  */
 entregasDisponiblesParaReasignar.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1996,7 +2074,7 @@ entregasDisponiblesParaReasignar.get = (args: { id: string | number } | [id: str
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasDisponiblesParaReasignar
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3527
  * @route '/api/chofer/entregas/{id}/entregas-disponibles'
  */
 entregasDisponiblesParaReasignar.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -2006,7 +2084,7 @@ entregasDisponiblesParaReasignar.head = (args: { id: string | number } | [id: st
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasDisponiblesParaReasignar
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3527
  * @route '/api/chofer/entregas/{id}/entregas-disponibles'
  */
     const entregasDisponiblesParaReasignarForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2016,7 +2094,7 @@ entregasDisponiblesParaReasignar.head = (args: { id: string | number } | [id: st
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasDisponiblesParaReasignar
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3527
  * @route '/api/chofer/entregas/{id}/entregas-disponibles'
  */
         entregasDisponiblesParaReasignarForm.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2025,7 +2103,7 @@ entregasDisponiblesParaReasignar.head = (args: { id: string | number } | [id: st
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasDisponiblesParaReasignar
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3527
  * @route '/api/chofer/entregas/{id}/entregas-disponibles'
  */
         entregasDisponiblesParaReasignarForm.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2041,7 +2119,7 @@ entregasDisponiblesParaReasignar.head = (args: { id: string | number } | [id: st
     entregasDisponiblesParaReasignar.form = entregasDisponiblesParaReasignarForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::reasignarVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3882
+ * @see app/Http/Controllers/Api/EntregaController.php:3589
  * @route '/api/chofer/entregas/{id}/reasignar-venta'
  */
 export const reasignarVenta = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -2056,7 +2134,7 @@ reasignarVenta.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::reasignarVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3882
+ * @see app/Http/Controllers/Api/EntregaController.php:3589
  * @route '/api/chofer/entregas/{id}/reasignar-venta'
  */
 reasignarVenta.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -2084,7 +2162,7 @@ reasignarVenta.url = (args: { id: string | number } | [id: string | number ] | s
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::reasignarVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3882
+ * @see app/Http/Controllers/Api/EntregaController.php:3589
  * @route '/api/chofer/entregas/{id}/reasignar-venta'
  */
 reasignarVenta.put = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -2094,7 +2172,7 @@ reasignarVenta.put = (args: { id: string | number } | [id: string | number ] | s
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::reasignarVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3882
+ * @see app/Http/Controllers/Api/EntregaController.php:3589
  * @route '/api/chofer/entregas/{id}/reasignar-venta'
  */
     const reasignarVentaForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2109,7 +2187,7 @@ reasignarVenta.put = (args: { id: string | number } | [id: string | number ] | s
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::reasignarVenta
- * @see app/Http/Controllers/Api/EntregaController.php:3882
+ * @see app/Http/Controllers/Api/EntregaController.php:3589
  * @route '/api/chofer/entregas/{id}/reasignar-venta'
  */
         reasignarVentaForm.put = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2125,7 +2203,7 @@ reasignarVenta.put = (args: { id: string | number } | [id: string | number ] | s
     reasignarVenta.form = reasignarVentaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::quitarVentaDeEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:4017
+ * @see app/Http/Controllers/Api/EntregaController.php:3724
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}'
  */
 export const quitarVentaDeEntrega = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -2140,7 +2218,7 @@ quitarVentaDeEntrega.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::quitarVentaDeEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:4017
+ * @see app/Http/Controllers/Api/EntregaController.php:3724
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}'
  */
 quitarVentaDeEntrega.url = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions) => {
@@ -2166,7 +2244,7 @@ quitarVentaDeEntrega.url = (args: { id: string | number, venta_id: string | numb
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::quitarVentaDeEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:4017
+ * @see app/Http/Controllers/Api/EntregaController.php:3724
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}'
  */
 quitarVentaDeEntrega.delete = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -2176,7 +2254,7 @@ quitarVentaDeEntrega.delete = (args: { id: string | number, venta_id: string | n
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::quitarVentaDeEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:4017
+ * @see app/Http/Controllers/Api/EntregaController.php:3724
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}'
  */
     const quitarVentaDeEntregaForm = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2191,7 +2269,7 @@ quitarVentaDeEntrega.delete = (args: { id: string | number, venta_id: string | n
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::quitarVentaDeEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:4017
+ * @see app/Http/Controllers/Api/EntregaController.php:3724
  * @route '/api/chofer/entregas/{id}/ventas/{venta_id}'
  */
         quitarVentaDeEntregaForm.delete = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2207,7 +2285,7 @@ quitarVentaDeEntrega.delete = (args: { id: string | number, venta_id: string | n
     quitarVentaDeEntrega.form = quitarVentaDeEntregaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerTracking
- * @see app/Http/Controllers/Api/EntregaController.php:1988
+ * @see app/Http/Controllers/Api/EntregaController.php:1695
  * @route '/api/cliente/pedidos/{proformaId}/tracking'
  */
 export const obtenerTracking = (args: { proformaId: string | number } | [proformaId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -2222,7 +2300,7 @@ obtenerTracking.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerTracking
- * @see app/Http/Controllers/Api/EntregaController.php:1988
+ * @see app/Http/Controllers/Api/EntregaController.php:1695
  * @route '/api/cliente/pedidos/{proformaId}/tracking'
  */
 obtenerTracking.url = (args: { proformaId: string | number } | [proformaId: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -2250,7 +2328,7 @@ obtenerTracking.url = (args: { proformaId: string | number } | [proformaId: stri
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerTracking
- * @see app/Http/Controllers/Api/EntregaController.php:1988
+ * @see app/Http/Controllers/Api/EntregaController.php:1695
  * @route '/api/cliente/pedidos/{proformaId}/tracking'
  */
 obtenerTracking.get = (args: { proformaId: string | number } | [proformaId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -2259,7 +2337,7 @@ obtenerTracking.get = (args: { proformaId: string | number } | [proformaId: stri
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerTracking
- * @see app/Http/Controllers/Api/EntregaController.php:1988
+ * @see app/Http/Controllers/Api/EntregaController.php:1695
  * @route '/api/cliente/pedidos/{proformaId}/tracking'
  */
 obtenerTracking.head = (args: { proformaId: string | number } | [proformaId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -2269,7 +2347,7 @@ obtenerTracking.head = (args: { proformaId: string | number } | [proformaId: str
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerTracking
- * @see app/Http/Controllers/Api/EntregaController.php:1988
+ * @see app/Http/Controllers/Api/EntregaController.php:1695
  * @route '/api/cliente/pedidos/{proformaId}/tracking'
  */
     const obtenerTrackingForm = (args: { proformaId: string | number } | [proformaId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2279,7 +2357,7 @@ obtenerTracking.head = (args: { proformaId: string | number } | [proformaId: str
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerTracking
- * @see app/Http/Controllers/Api/EntregaController.php:1988
+ * @see app/Http/Controllers/Api/EntregaController.php:1695
  * @route '/api/cliente/pedidos/{proformaId}/tracking'
  */
         obtenerTrackingForm.get = (args: { proformaId: string | number } | [proformaId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2288,7 +2366,7 @@ obtenerTracking.head = (args: { proformaId: string | number } | [proformaId: str
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerTracking
- * @see app/Http/Controllers/Api/EntregaController.php:1988
+ * @see app/Http/Controllers/Api/EntregaController.php:1695
  * @route '/api/cliente/pedidos/{proformaId}/tracking'
  */
         obtenerTrackingForm.head = (args: { proformaId: string | number } | [proformaId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2304,7 +2382,7 @@ obtenerTracking.head = (args: { proformaId: string | number } | [proformaId: str
     obtenerTracking.form = obtenerTrackingForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::indexAdmin
- * @see app/Http/Controllers/Api/EntregaController.php:2061
+ * @see app/Http/Controllers/Api/EntregaController.php:1768
  * @route '/api/admin/entregas'
  */
 export const indexAdmin = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -2319,7 +2397,7 @@ indexAdmin.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::indexAdmin
- * @see app/Http/Controllers/Api/EntregaController.php:2061
+ * @see app/Http/Controllers/Api/EntregaController.php:1768
  * @route '/api/admin/entregas'
  */
 indexAdmin.url = (options?: RouteQueryOptions) => {
@@ -2328,7 +2406,7 @@ indexAdmin.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::indexAdmin
- * @see app/Http/Controllers/Api/EntregaController.php:2061
+ * @see app/Http/Controllers/Api/EntregaController.php:1768
  * @route '/api/admin/entregas'
  */
 indexAdmin.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -2337,7 +2415,7 @@ indexAdmin.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::indexAdmin
- * @see app/Http/Controllers/Api/EntregaController.php:2061
+ * @see app/Http/Controllers/Api/EntregaController.php:1768
  * @route '/api/admin/entregas'
  */
 indexAdmin.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -2347,7 +2425,7 @@ indexAdmin.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::indexAdmin
- * @see app/Http/Controllers/Api/EntregaController.php:2061
+ * @see app/Http/Controllers/Api/EntregaController.php:1768
  * @route '/api/admin/entregas'
  */
     const indexAdminForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2357,7 +2435,7 @@ indexAdmin.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::indexAdmin
- * @see app/Http/Controllers/Api/EntregaController.php:2061
+ * @see app/Http/Controllers/Api/EntregaController.php:1768
  * @route '/api/admin/entregas'
  */
         indexAdminForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2366,7 +2444,7 @@ indexAdmin.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::indexAdmin
- * @see app/Http/Controllers/Api/EntregaController.php:2061
+ * @see app/Http/Controllers/Api/EntregaController.php:1768
  * @route '/api/admin/entregas'
  */
         indexAdminForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2382,7 +2460,7 @@ indexAdmin.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     indexAdmin.form = indexAdminForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::asignarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2096
+ * @see app/Http/Controllers/Api/EntregaController.php:1803
  * @route '/api/admin/entregas/{id}/asignar'
  */
 export const asignarEntrega = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2397,7 +2475,7 @@ asignarEntrega.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::asignarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2096
+ * @see app/Http/Controllers/Api/EntregaController.php:1803
  * @route '/api/admin/entregas/{id}/asignar'
  */
 asignarEntrega.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -2425,7 +2503,7 @@ asignarEntrega.url = (args: { id: string | number } | [id: string | number ] | s
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::asignarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2096
+ * @see app/Http/Controllers/Api/EntregaController.php:1803
  * @route '/api/admin/entregas/{id}/asignar'
  */
 asignarEntrega.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2435,7 +2513,7 @@ asignarEntrega.post = (args: { id: string | number } | [id: string | number ] | 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::asignarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2096
+ * @see app/Http/Controllers/Api/EntregaController.php:1803
  * @route '/api/admin/entregas/{id}/asignar'
  */
     const asignarEntregaForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2445,7 +2523,7 @@ asignarEntrega.post = (args: { id: string | number } | [id: string | number ] | 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::asignarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2096
+ * @see app/Http/Controllers/Api/EntregaController.php:1803
  * @route '/api/admin/entregas/{id}/asignar'
  */
         asignarEntregaForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2456,7 +2534,7 @@ asignarEntrega.post = (args: { id: string | number } | [id: string | number ] | 
     asignarEntrega.form = asignarEntregaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasActivas
- * @see app/Http/Controllers/Api/EntregaController.php:2137
+ * @see app/Http/Controllers/Api/EntregaController.php:1844
  * @route '/api/admin/entregas/activas'
  */
 export const entregasActivas = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -2471,7 +2549,7 @@ entregasActivas.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasActivas
- * @see app/Http/Controllers/Api/EntregaController.php:2137
+ * @see app/Http/Controllers/Api/EntregaController.php:1844
  * @route '/api/admin/entregas/activas'
  */
 entregasActivas.url = (options?: RouteQueryOptions) => {
@@ -2480,7 +2558,7 @@ entregasActivas.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasActivas
- * @see app/Http/Controllers/Api/EntregaController.php:2137
+ * @see app/Http/Controllers/Api/EntregaController.php:1844
  * @route '/api/admin/entregas/activas'
  */
 entregasActivas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -2489,7 +2567,7 @@ entregasActivas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => (
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasActivas
- * @see app/Http/Controllers/Api/EntregaController.php:2137
+ * @see app/Http/Controllers/Api/EntregaController.php:1844
  * @route '/api/admin/entregas/activas'
  */
 entregasActivas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -2499,7 +2577,7 @@ entregasActivas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> =>
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasActivas
- * @see app/Http/Controllers/Api/EntregaController.php:2137
+ * @see app/Http/Controllers/Api/EntregaController.php:1844
  * @route '/api/admin/entregas/activas'
  */
     const entregasActivasForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2509,7 +2587,7 @@ entregasActivas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> =>
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasActivas
- * @see app/Http/Controllers/Api/EntregaController.php:2137
+ * @see app/Http/Controllers/Api/EntregaController.php:1844
  * @route '/api/admin/entregas/activas'
  */
         entregasActivasForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2518,7 +2596,7 @@ entregasActivas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> =>
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasActivas
- * @see app/Http/Controllers/Api/EntregaController.php:2137
+ * @see app/Http/Controllers/Api/EntregaController.php:1844
  * @route '/api/admin/entregas/activas'
  */
         entregasActivasForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2631,7 +2709,7 @@ obtenerUbicaciones.head = (args: { id: string | number } | [id: string | number 
     obtenerUbicaciones.form = obtenerUbicacionesForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::testVentaNotificacion
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
 export const testVentaNotificacion = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2646,7 +2724,7 @@ testVentaNotificacion.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::testVentaNotificacion
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
 testVentaNotificacion.url = (options?: RouteQueryOptions) => {
@@ -2655,7 +2733,7 @@ testVentaNotificacion.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::testVentaNotificacion
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
 testVentaNotificacion.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2665,7 +2743,7 @@ testVentaNotificacion.post = (options?: RouteQueryOptions): RouteDefinition<'pos
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::testVentaNotificacion
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
     const testVentaNotificacionForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2675,7 +2753,7 @@ testVentaNotificacion.post = (options?: RouteQueryOptions): RouteDefinition<'pos
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::testVentaNotificacion
- * @see app/Http/Controllers/Api/EntregaController.php:43
+ * @see app/Http/Controllers/Api/EntregaController.php:42
  * @route '/api/entregas/test-notificacion-venta'
  */
         testVentaNotificacionForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2686,7 +2764,7 @@ testVentaNotificacion.post = (options?: RouteQueryOptions): RouteDefinition<'pos
     testVentaNotificacion.form = testVentaNotificacionForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarCarga
- * @see app/Http/Controllers/Api/EntregaController.php:2175
+ * @see app/Http/Controllers/Api/EntregaController.php:1882
  * @route '/api/entregas/{id}/confirmar-carga'
  */
 export const confirmarCarga = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2701,7 +2779,7 @@ confirmarCarga.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarCarga
- * @see app/Http/Controllers/Api/EntregaController.php:2175
+ * @see app/Http/Controllers/Api/EntregaController.php:1882
  * @route '/api/entregas/{id}/confirmar-carga'
  */
 confirmarCarga.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -2729,7 +2807,7 @@ confirmarCarga.url = (args: { id: string | number } | [id: string | number ] | s
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarCarga
- * @see app/Http/Controllers/Api/EntregaController.php:2175
+ * @see app/Http/Controllers/Api/EntregaController.php:1882
  * @route '/api/entregas/{id}/confirmar-carga'
  */
 confirmarCarga.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2739,7 +2817,7 @@ confirmarCarga.post = (args: { id: string | number } | [id: string | number ] | 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarCarga
- * @see app/Http/Controllers/Api/EntregaController.php:2175
+ * @see app/Http/Controllers/Api/EntregaController.php:1882
  * @route '/api/entregas/{id}/confirmar-carga'
  */
     const confirmarCargaForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2749,7 +2827,7 @@ confirmarCarga.post = (args: { id: string | number } | [id: string | number ] | 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarCarga
- * @see app/Http/Controllers/Api/EntregaController.php:2175
+ * @see app/Http/Controllers/Api/EntregaController.php:1882
  * @route '/api/entregas/{id}/confirmar-carga'
  */
         confirmarCargaForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2760,7 +2838,7 @@ confirmarCarga.post = (args: { id: string | number } | [id: string | number ] | 
     confirmarCarga.form = confirmarCargaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarListoParaEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2198
+ * @see app/Http/Controllers/Api/EntregaController.php:1905
  * @route '/api/entregas/{id}/listo-para-entrega'
  */
 export const marcarListoParaEntrega = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2775,7 +2853,7 @@ marcarListoParaEntrega.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarListoParaEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2198
+ * @see app/Http/Controllers/Api/EntregaController.php:1905
  * @route '/api/entregas/{id}/listo-para-entrega'
  */
 marcarListoParaEntrega.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -2803,7 +2881,7 @@ marcarListoParaEntrega.url = (args: { id: string | number } | [id: string | numb
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarListoParaEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2198
+ * @see app/Http/Controllers/Api/EntregaController.php:1905
  * @route '/api/entregas/{id}/listo-para-entrega'
  */
 marcarListoParaEntrega.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2813,7 +2891,7 @@ marcarListoParaEntrega.post = (args: { id: string | number } | [id: string | num
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarListoParaEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2198
+ * @see app/Http/Controllers/Api/EntregaController.php:1905
  * @route '/api/entregas/{id}/listo-para-entrega'
  */
     const marcarListoParaEntregaForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2823,7 +2901,7 @@ marcarListoParaEntrega.post = (args: { id: string | number } | [id: string | num
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::marcarListoParaEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2198
+ * @see app/Http/Controllers/Api/EntregaController.php:1905
  * @route '/api/entregas/{id}/listo-para-entrega'
  */
         marcarListoParaEntregaForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2834,7 +2912,7 @@ marcarListoParaEntrega.post = (args: { id: string | number } | [id: string | num
     marcarListoParaEntrega.form = marcarListoParaEntregaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarTransito
- * @see app/Http/Controllers/Api/EntregaController.php:2267
+ * @see app/Http/Controllers/Api/EntregaController.php:1974
  * @route '/api/entregas/{id}/iniciar-transito'
  */
 export const iniciarTransito = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2849,7 +2927,7 @@ iniciarTransito.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarTransito
- * @see app/Http/Controllers/Api/EntregaController.php:2267
+ * @see app/Http/Controllers/Api/EntregaController.php:1974
  * @route '/api/entregas/{id}/iniciar-transito'
  */
 iniciarTransito.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -2877,7 +2955,7 @@ iniciarTransito.url = (args: { id: string | number } | [id: string | number ] | 
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarTransito
- * @see app/Http/Controllers/Api/EntregaController.php:2267
+ * @see app/Http/Controllers/Api/EntregaController.php:1974
  * @route '/api/entregas/{id}/iniciar-transito'
  */
 iniciarTransito.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -2887,7 +2965,7 @@ iniciarTransito.post = (args: { id: string | number } | [id: string | number ] |
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarTransito
- * @see app/Http/Controllers/Api/EntregaController.php:2267
+ * @see app/Http/Controllers/Api/EntregaController.php:1974
  * @route '/api/entregas/{id}/iniciar-transito'
  */
     const iniciarTransitoForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2897,7 +2975,7 @@ iniciarTransito.post = (args: { id: string | number } | [id: string | number ] |
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::iniciarTransito
- * @see app/Http/Controllers/Api/EntregaController.php:2267
+ * @see app/Http/Controllers/Api/EntregaController.php:1974
  * @route '/api/entregas/{id}/iniciar-transito'
  */
         iniciarTransitoForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2908,7 +2986,7 @@ iniciarTransito.post = (args: { id: string | number } | [id: string | number ] |
     iniciarTransito.form = iniciarTransitoForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarUbicacionGPS
- * @see app/Http/Controllers/Api/EntregaController.php:2299
+ * @see app/Http/Controllers/Api/EntregaController.php:2006
  * @route '/api/entregas/{id}/ubicacion-gps'
  */
 export const actualizarUbicacionGPS = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -2923,7 +3001,7 @@ actualizarUbicacionGPS.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarUbicacionGPS
- * @see app/Http/Controllers/Api/EntregaController.php:2299
+ * @see app/Http/Controllers/Api/EntregaController.php:2006
  * @route '/api/entregas/{id}/ubicacion-gps'
  */
 actualizarUbicacionGPS.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -2951,7 +3029,7 @@ actualizarUbicacionGPS.url = (args: { id: string | number } | [id: string | numb
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarUbicacionGPS
- * @see app/Http/Controllers/Api/EntregaController.php:2299
+ * @see app/Http/Controllers/Api/EntregaController.php:2006
  * @route '/api/entregas/{id}/ubicacion-gps'
  */
 actualizarUbicacionGPS.patch = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -2961,7 +3039,7 @@ actualizarUbicacionGPS.patch = (args: { id: string | number } | [id: string | nu
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarUbicacionGPS
- * @see app/Http/Controllers/Api/EntregaController.php:2299
+ * @see app/Http/Controllers/Api/EntregaController.php:2006
  * @route '/api/entregas/{id}/ubicacion-gps'
  */
     const actualizarUbicacionGPSForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2976,7 +3054,7 @@ actualizarUbicacionGPS.patch = (args: { id: string | number } | [id: string | nu
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarUbicacionGPS
- * @see app/Http/Controllers/Api/EntregaController.php:2299
+ * @see app/Http/Controllers/Api/EntregaController.php:2006
  * @route '/api/entregas/{id}/ubicacion-gps'
  */
         actualizarUbicacionGPSForm.patch = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -2992,7 +3070,7 @@ actualizarUbicacionGPS.patch = (args: { id: string | number } | [id: string | nu
     actualizarUbicacionGPS.form = actualizarUbicacionGPSForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::consolidarAutomatico
- * @see app/Http/Controllers/Api/EntregaController.php:2339
+ * @see app/Http/Controllers/Api/EntregaController.php:2046
  * @route '/api/entregas/consolidar-automatico'
  */
 export const consolidarAutomatico = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -3007,7 +3085,7 @@ consolidarAutomatico.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::consolidarAutomatico
- * @see app/Http/Controllers/Api/EntregaController.php:2339
+ * @see app/Http/Controllers/Api/EntregaController.php:2046
  * @route '/api/entregas/consolidar-automatico'
  */
 consolidarAutomatico.url = (options?: RouteQueryOptions) => {
@@ -3016,7 +3094,7 @@ consolidarAutomatico.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::consolidarAutomatico
- * @see app/Http/Controllers/Api/EntregaController.php:2339
+ * @see app/Http/Controllers/Api/EntregaController.php:2046
  * @route '/api/entregas/consolidar-automatico'
  */
 consolidarAutomatico.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -3026,7 +3104,7 @@ consolidarAutomatico.post = (options?: RouteQueryOptions): RouteDefinition<'post
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::consolidarAutomatico
- * @see app/Http/Controllers/Api/EntregaController.php:2339
+ * @see app/Http/Controllers/Api/EntregaController.php:2046
  * @route '/api/entregas/consolidar-automatico'
  */
     const consolidarAutomaticoForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3036,7 +3114,7 @@ consolidarAutomatico.post = (options?: RouteQueryOptions): RouteDefinition<'post
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::consolidarAutomatico
- * @see app/Http/Controllers/Api/EntregaController.php:2339
+ * @see app/Http/Controllers/Api/EntregaController.php:2046
  * @route '/api/entregas/consolidar-automatico'
  */
         consolidarAutomaticoForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3047,7 +3125,7 @@ consolidarAutomatico.post = (options?: RouteQueryOptions): RouteDefinition<'post
     consolidarAutomatico.form = consolidarAutomaticoForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::crearEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:2375
+ * @see app/Http/Controllers/Api/EntregaController.php:2082
  * @route '/api/entregas/crear-consolidada'
  */
 export const crearEntregaConsolidada = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -3062,7 +3140,7 @@ crearEntregaConsolidada.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::crearEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:2375
+ * @see app/Http/Controllers/Api/EntregaController.php:2082
  * @route '/api/entregas/crear-consolidada'
  */
 crearEntregaConsolidada.url = (options?: RouteQueryOptions) => {
@@ -3071,7 +3149,7 @@ crearEntregaConsolidada.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::crearEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:2375
+ * @see app/Http/Controllers/Api/EntregaController.php:2082
  * @route '/api/entregas/crear-consolidada'
  */
 crearEntregaConsolidada.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -3081,7 +3159,7 @@ crearEntregaConsolidada.post = (options?: RouteQueryOptions): RouteDefinition<'p
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::crearEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:2375
+ * @see app/Http/Controllers/Api/EntregaController.php:2082
  * @route '/api/entregas/crear-consolidada'
  */
     const crearEntregaConsolidadaForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3091,7 +3169,7 @@ crearEntregaConsolidada.post = (options?: RouteQueryOptions): RouteDefinition<'p
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::crearEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:2375
+ * @see app/Http/Controllers/Api/EntregaController.php:2082
  * @route '/api/entregas/crear-consolidada'
  */
         crearEntregaConsolidadaForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3102,7 +3180,7 @@ crearEntregaConsolidada.post = (options?: RouteQueryOptions): RouteDefinition<'p
     crearEntregaConsolidada.form = crearEntregaConsolidadaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:3273
+ * @see app/Http/Controllers/Api/EntregaController.php:2980
  * @route '/api/entregas/{entrega}'
  */
 export const actualizarEntregaConsolidada = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -3117,7 +3195,7 @@ actualizarEntregaConsolidada.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:3273
+ * @see app/Http/Controllers/Api/EntregaController.php:2980
  * @route '/api/entregas/{entrega}'
  */
 actualizarEntregaConsolidada.url = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -3150,7 +3228,7 @@ actualizarEntregaConsolidada.url = (args: { entrega: number | { id: number } } |
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:3273
+ * @see app/Http/Controllers/Api/EntregaController.php:2980
  * @route '/api/entregas/{entrega}'
  */
 actualizarEntregaConsolidada.patch = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -3160,7 +3238,7 @@ actualizarEntregaConsolidada.patch = (args: { entrega: number | { id: number } }
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:3273
+ * @see app/Http/Controllers/Api/EntregaController.php:2980
  * @route '/api/entregas/{entrega}'
  */
     const actualizarEntregaConsolidadaForm = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3175,7 +3253,7 @@ actualizarEntregaConsolidada.patch = (args: { entrega: number | { id: number } }
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarEntregaConsolidada
- * @see app/Http/Controllers/Api/EntregaController.php:3273
+ * @see app/Http/Controllers/Api/EntregaController.php:2980
  * @route '/api/entregas/{entrega}'
  */
         actualizarEntregaConsolidadaForm.patch = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3191,7 +3269,7 @@ actualizarEntregaConsolidada.patch = (args: { entrega: number | { id: number } }
     actualizarEntregaConsolidada.form = actualizarEntregaConsolidadaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::cancelarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2569
+ * @see app/Http/Controllers/Api/EntregaController.php:2276
  * @route '/api/entregas/{id}/cancelar'
  */
 export const cancelarEntrega = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -3206,7 +3284,7 @@ cancelarEntrega.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::cancelarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2569
+ * @see app/Http/Controllers/Api/EntregaController.php:2276
  * @route '/api/entregas/{id}/cancelar'
  */
 cancelarEntrega.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -3234,7 +3312,7 @@ cancelarEntrega.url = (args: { id: string | number } | [id: string | number ] | 
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::cancelarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2569
+ * @see app/Http/Controllers/Api/EntregaController.php:2276
  * @route '/api/entregas/{id}/cancelar'
  */
 cancelarEntrega.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -3244,7 +3322,7 @@ cancelarEntrega.post = (args: { id: string | number } | [id: string | number ] |
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::cancelarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2569
+ * @see app/Http/Controllers/Api/EntregaController.php:2276
  * @route '/api/entregas/{id}/cancelar'
  */
     const cancelarEntregaForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3254,7 +3332,7 @@ cancelarEntrega.post = (args: { id: string | number } | [id: string | number ] |
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::cancelarEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:2569
+ * @see app/Http/Controllers/Api/EntregaController.php:2276
  * @route '/api/entregas/{id}/cancelar'
  */
         cancelarEntregaForm.post = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3265,7 +3343,7 @@ cancelarEntrega.post = (args: { id: string | number } | [id: string | number ] |
     cancelarEntrega.form = cancelarEntregaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2708
+ * @see app/Http/Controllers/Api/EntregaController.php:2415
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
 export const confirmarVentaCargada = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -3280,7 +3358,7 @@ confirmarVentaCargada.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2708
+ * @see app/Http/Controllers/Api/EntregaController.php:2415
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
 confirmarVentaCargada.url = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions) => {
@@ -3306,7 +3384,7 @@ confirmarVentaCargada.url = (args: { id: string | number, venta_id: string | num
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2708
+ * @see app/Http/Controllers/Api/EntregaController.php:2415
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
 confirmarVentaCargada.post = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -3316,7 +3394,7 @@ confirmarVentaCargada.post = (args: { id: string | number, venta_id: string | nu
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2708
+ * @see app/Http/Controllers/Api/EntregaController.php:2415
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
     const confirmarVentaCargadaForm = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3326,7 +3404,7 @@ confirmarVentaCargada.post = (args: { id: string | number, venta_id: string | nu
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::confirmarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2708
+ * @see app/Http/Controllers/Api/EntregaController.php:2415
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
         confirmarVentaCargadaForm.post = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3337,7 +3415,7 @@ confirmarVentaCargada.post = (args: { id: string | number, venta_id: string | nu
     confirmarVentaCargada.form = confirmarVentaCargadaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::desmarcarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2772
+ * @see app/Http/Controllers/Api/EntregaController.php:2479
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
 export const desmarcarVentaCargada = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -3352,7 +3430,7 @@ desmarcarVentaCargada.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::desmarcarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2772
+ * @see app/Http/Controllers/Api/EntregaController.php:2479
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
 desmarcarVentaCargada.url = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions) => {
@@ -3378,7 +3456,7 @@ desmarcarVentaCargada.url = (args: { id: string | number, venta_id: string | num
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::desmarcarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2772
+ * @see app/Http/Controllers/Api/EntregaController.php:2479
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
 desmarcarVentaCargada.delete = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -3388,7 +3466,7 @@ desmarcarVentaCargada.delete = (args: { id: string | number, venta_id: string | 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::desmarcarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2772
+ * @see app/Http/Controllers/Api/EntregaController.php:2479
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
     const desmarcarVentaCargadaForm = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3403,7 +3481,7 @@ desmarcarVentaCargada.delete = (args: { id: string | number, venta_id: string | 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::desmarcarVentaCargada
- * @see app/Http/Controllers/Api/EntregaController.php:2772
+ * @see app/Http/Controllers/Api/EntregaController.php:2479
  * @route '/api/entregas/{id}/confirmar-venta/{venta_id}'
  */
         desmarcarVentaCargadaForm.delete = (args: { id: string | number, venta_id: string | number } | [id: string | number, venta_id: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3419,7 +3497,7 @@ desmarcarVentaCargada.delete = (args: { id: string | number, venta_id: string | 
     desmarcarVentaCargada.form = desmarcarVentaCargadaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerDetalles
- * @see app/Http/Controllers/Api/EntregaController.php:2814
+ * @see app/Http/Controllers/Api/EntregaController.php:2521
  * @route '/api/entregas/{id}/detalles'
  */
 export const obtenerDetalles = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -3434,7 +3512,7 @@ obtenerDetalles.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerDetalles
- * @see app/Http/Controllers/Api/EntregaController.php:2814
+ * @see app/Http/Controllers/Api/EntregaController.php:2521
  * @route '/api/entregas/{id}/detalles'
  */
 obtenerDetalles.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -3462,7 +3540,7 @@ obtenerDetalles.url = (args: { id: string | number } | [id: string | number ] | 
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerDetalles
- * @see app/Http/Controllers/Api/EntregaController.php:2814
+ * @see app/Http/Controllers/Api/EntregaController.php:2521
  * @route '/api/entregas/{id}/detalles'
  */
 obtenerDetalles.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -3471,7 +3549,7 @@ obtenerDetalles.get = (args: { id: string | number } | [id: string | number ] | 
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerDetalles
- * @see app/Http/Controllers/Api/EntregaController.php:2814
+ * @see app/Http/Controllers/Api/EntregaController.php:2521
  * @route '/api/entregas/{id}/detalles'
  */
 obtenerDetalles.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -3481,7 +3559,7 @@ obtenerDetalles.head = (args: { id: string | number } | [id: string | number ] |
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerDetalles
- * @see app/Http/Controllers/Api/EntregaController.php:2814
+ * @see app/Http/Controllers/Api/EntregaController.php:2521
  * @route '/api/entregas/{id}/detalles'
  */
     const obtenerDetallesForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3491,7 +3569,7 @@ obtenerDetalles.head = (args: { id: string | number } | [id: string | number ] |
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerDetalles
- * @see app/Http/Controllers/Api/EntregaController.php:2814
+ * @see app/Http/Controllers/Api/EntregaController.php:2521
  * @route '/api/entregas/{id}/detalles'
  */
         obtenerDetallesForm.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3500,7 +3578,7 @@ obtenerDetalles.head = (args: { id: string | number } | [id: string | number ] |
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerDetalles
- * @see app/Http/Controllers/Api/EntregaController.php:2814
+ * @see app/Http/Controllers/Api/EntregaController.php:2521
  * @route '/api/entregas/{id}/detalles'
  */
         obtenerDetallesForm.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3516,7 +3594,7 @@ obtenerDetalles.head = (args: { id: string | number } | [id: string | number ] |
     obtenerDetalles.form = obtenerDetallesForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerProgreso
- * @see app/Http/Controllers/Api/EntregaController.php:2874
+ * @see app/Http/Controllers/Api/EntregaController.php:2581
  * @route '/api/entregas/{id}/progreso'
  */
 export const obtenerProgreso = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -3531,7 +3609,7 @@ obtenerProgreso.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerProgreso
- * @see app/Http/Controllers/Api/EntregaController.php:2874
+ * @see app/Http/Controllers/Api/EntregaController.php:2581
  * @route '/api/entregas/{id}/progreso'
  */
 obtenerProgreso.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -3559,7 +3637,7 @@ obtenerProgreso.url = (args: { id: string | number } | [id: string | number ] | 
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerProgreso
- * @see app/Http/Controllers/Api/EntregaController.php:2874
+ * @see app/Http/Controllers/Api/EntregaController.php:2581
  * @route '/api/entregas/{id}/progreso'
  */
 obtenerProgreso.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -3568,7 +3646,7 @@ obtenerProgreso.get = (args: { id: string | number } | [id: string | number ] | 
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerProgreso
- * @see app/Http/Controllers/Api/EntregaController.php:2874
+ * @see app/Http/Controllers/Api/EntregaController.php:2581
  * @route '/api/entregas/{id}/progreso'
  */
 obtenerProgreso.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -3578,7 +3656,7 @@ obtenerProgreso.head = (args: { id: string | number } | [id: string | number ] |
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerProgreso
- * @see app/Http/Controllers/Api/EntregaController.php:2874
+ * @see app/Http/Controllers/Api/EntregaController.php:2581
  * @route '/api/entregas/{id}/progreso'
  */
     const obtenerProgresoForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3588,7 +3666,7 @@ obtenerProgreso.head = (args: { id: string | number } | [id: string | number ] |
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerProgreso
- * @see app/Http/Controllers/Api/EntregaController.php:2874
+ * @see app/Http/Controllers/Api/EntregaController.php:2581
  * @route '/api/entregas/{id}/progreso'
  */
         obtenerProgresoForm.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3597,7 +3675,7 @@ obtenerProgreso.head = (args: { id: string | number } | [id: string | number ] |
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerProgreso
- * @see app/Http/Controllers/Api/EntregaController.php:2874
+ * @see app/Http/Controllers/Api/EntregaController.php:2581
  * @route '/api/entregas/{id}/progreso'
  */
         obtenerProgresoForm.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3613,7 +3691,7 @@ obtenerProgreso.head = (args: { id: string | number } | [id: string | number ] |
     obtenerProgreso.form = obtenerProgresoForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerLocalidades
- * @see app/Http/Controllers/Api/EntregaController.php:729
+ * @see app/Http/Controllers/Api/EntregaController.php:750
  * @route '/api/entregas/{entrega}/localidades'
  */
 export const obtenerLocalidades = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -3628,7 +3706,7 @@ obtenerLocalidades.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerLocalidades
- * @see app/Http/Controllers/Api/EntregaController.php:729
+ * @see app/Http/Controllers/Api/EntregaController.php:750
  * @route '/api/entregas/{entrega}/localidades'
  */
 obtenerLocalidades.url = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -3661,7 +3739,7 @@ obtenerLocalidades.url = (args: { entrega: number | { id: number } } | [entrega:
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerLocalidades
- * @see app/Http/Controllers/Api/EntregaController.php:729
+ * @see app/Http/Controllers/Api/EntregaController.php:750
  * @route '/api/entregas/{entrega}/localidades'
  */
 obtenerLocalidades.get = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -3670,7 +3748,7 @@ obtenerLocalidades.get = (args: { entrega: number | { id: number } } | [entrega:
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerLocalidades
- * @see app/Http/Controllers/Api/EntregaController.php:729
+ * @see app/Http/Controllers/Api/EntregaController.php:750
  * @route '/api/entregas/{entrega}/localidades'
  */
 obtenerLocalidades.head = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -3680,7 +3758,7 @@ obtenerLocalidades.head = (args: { entrega: number | { id: number } } | [entrega
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerLocalidades
- * @see app/Http/Controllers/Api/EntregaController.php:729
+ * @see app/Http/Controllers/Api/EntregaController.php:750
  * @route '/api/entregas/{entrega}/localidades'
  */
     const obtenerLocalidadesForm = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3690,7 +3768,7 @@ obtenerLocalidades.head = (args: { entrega: number | { id: number } } | [entrega
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerLocalidades
- * @see app/Http/Controllers/Api/EntregaController.php:729
+ * @see app/Http/Controllers/Api/EntregaController.php:750
  * @route '/api/entregas/{entrega}/localidades'
  */
         obtenerLocalidadesForm.get = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3699,7 +3777,7 @@ obtenerLocalidades.head = (args: { entrega: number | { id: number } } | [entrega
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerLocalidades
- * @see app/Http/Controllers/Api/EntregaController.php:729
+ * @see app/Http/Controllers/Api/EntregaController.php:750
  * @route '/api/entregas/{entrega}/localidades'
  */
         obtenerLocalidadesForm.head = (args: { entrega: number | { id: number } } | [entrega: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3715,7 +3793,7 @@ obtenerLocalidades.head = (args: { entrega: number | { id: number } } | [entrega
     obtenerLocalidades.form = obtenerLocalidadesForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::corregirPagoConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:3479
+ * @see app/Http/Controllers/Api/EntregaController.php:3186
  * @route '/api/entregas/{entrega}/ventas/{venta}/corregir-pago'
  */
 export const corregirPagoConfirmacion = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -3730,7 +3808,7 @@ corregirPagoConfirmacion.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::corregirPagoConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:3479
+ * @see app/Http/Controllers/Api/EntregaController.php:3186
  * @route '/api/entregas/{entrega}/ventas/{venta}/corregir-pago'
  */
 corregirPagoConfirmacion.url = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions) => {
@@ -3756,7 +3834,7 @@ corregirPagoConfirmacion.url = (args: { entrega: string | number, venta: string 
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::corregirPagoConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:3479
+ * @see app/Http/Controllers/Api/EntregaController.php:3186
  * @route '/api/entregas/{entrega}/ventas/{venta}/corregir-pago'
  */
 corregirPagoConfirmacion.patch = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -3766,7 +3844,7 @@ corregirPagoConfirmacion.patch = (args: { entrega: string | number, venta: strin
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::corregirPagoConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:3479
+ * @see app/Http/Controllers/Api/EntregaController.php:3186
  * @route '/api/entregas/{entrega}/ventas/{venta}/corregir-pago'
  */
     const corregirPagoConfirmacionForm = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3781,7 +3859,7 @@ corregirPagoConfirmacion.patch = (args: { entrega: string | number, venta: strin
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::corregirPagoConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:3479
+ * @see app/Http/Controllers/Api/EntregaController.php:3186
  * @route '/api/entregas/{entrega}/ventas/{venta}/corregir-pago'
  */
         corregirPagoConfirmacionForm.patch = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3797,7 +3875,7 @@ corregirPagoConfirmacion.patch = (args: { entrega: string | number, venta: strin
     corregirPagoConfirmacion.form = corregirPagoConfirmacionForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::cambiarTipoEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3663
+ * @see app/Http/Controllers/Api/EntregaController.php:3370
  * @route '/api/entregas/{entrega}/ventas/{venta}/cambiar-tipo-entrega'
  */
 export const cambiarTipoEntrega = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -3812,7 +3890,7 @@ cambiarTipoEntrega.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::cambiarTipoEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3663
+ * @see app/Http/Controllers/Api/EntregaController.php:3370
  * @route '/api/entregas/{entrega}/ventas/{venta}/cambiar-tipo-entrega'
  */
 cambiarTipoEntrega.url = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions) => {
@@ -3838,7 +3916,7 @@ cambiarTipoEntrega.url = (args: { entrega: string | number, venta: string | numb
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::cambiarTipoEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3663
+ * @see app/Http/Controllers/Api/EntregaController.php:3370
  * @route '/api/entregas/{entrega}/ventas/{venta}/cambiar-tipo-entrega'
  */
 cambiarTipoEntrega.patch = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -3848,7 +3926,7 @@ cambiarTipoEntrega.patch = (args: { entrega: string | number, venta: string | nu
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::cambiarTipoEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3663
+ * @see app/Http/Controllers/Api/EntregaController.php:3370
  * @route '/api/entregas/{entrega}/ventas/{venta}/cambiar-tipo-entrega'
  */
     const cambiarTipoEntregaForm = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3863,7 +3941,7 @@ cambiarTipoEntrega.patch = (args: { entrega: string | number, venta: string | nu
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::cambiarTipoEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3663
+ * @see app/Http/Controllers/Api/EntregaController.php:3370
  * @route '/api/entregas/{entrega}/ventas/{venta}/cambiar-tipo-entrega'
  */
         cambiarTipoEntregaForm.patch = (args: { entrega: string | number, venta: string | number } | [entrega: string | number, venta: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -3879,7 +3957,7 @@ cambiarTipoEntrega.patch = (args: { entrega: string | number, venta: string | nu
     cambiarTipoEntrega.form = cambiarTipoEntregaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::ventasResumidas
- * @see app/Http/Controllers/Api/EntregaController.php:4296
+ * @see app/Http/Controllers/Api/EntregaController.php:4005
  * @route '/api/entregas/{id}/ventas-resumidas'
  */
 export const ventasResumidas = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -3894,7 +3972,7 @@ ventasResumidas.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::ventasResumidas
- * @see app/Http/Controllers/Api/EntregaController.php:4296
+ * @see app/Http/Controllers/Api/EntregaController.php:4005
  * @route '/api/entregas/{id}/ventas-resumidas'
  */
 ventasResumidas.url = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -3922,7 +4000,7 @@ ventasResumidas.url = (args: { id: string | number } | [id: string | number ] | 
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::ventasResumidas
- * @see app/Http/Controllers/Api/EntregaController.php:4296
+ * @see app/Http/Controllers/Api/EntregaController.php:4005
  * @route '/api/entregas/{id}/ventas-resumidas'
  */
 ventasResumidas.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -3931,7 +4009,7 @@ ventasResumidas.get = (args: { id: string | number } | [id: string | number ] | 
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::ventasResumidas
- * @see app/Http/Controllers/Api/EntregaController.php:4296
+ * @see app/Http/Controllers/Api/EntregaController.php:4005
  * @route '/api/entregas/{id}/ventas-resumidas'
  */
 ventasResumidas.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -3941,7 +4019,7 @@ ventasResumidas.head = (args: { id: string | number } | [id: string | number ] |
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::ventasResumidas
- * @see app/Http/Controllers/Api/EntregaController.php:4296
+ * @see app/Http/Controllers/Api/EntregaController.php:4005
  * @route '/api/entregas/{id}/ventas-resumidas'
  */
     const ventasResumidasForm = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3951,7 +4029,7 @@ ventasResumidas.head = (args: { id: string | number } | [id: string | number ] |
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::ventasResumidas
- * @see app/Http/Controllers/Api/EntregaController.php:4296
+ * @see app/Http/Controllers/Api/EntregaController.php:4005
  * @route '/api/entregas/{id}/ventas-resumidas'
  */
         ventasResumidasForm.get = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3960,7 +4038,7 @@ ventasResumidas.head = (args: { id: string | number } | [id: string | number ] |
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::ventasResumidas
- * @see app/Http/Controllers/Api/EntregaController.php:4296
+ * @see app/Http/Controllers/Api/EntregaController.php:4005
  * @route '/api/entregas/{id}/ventas-resumidas'
  */
         ventasResumidasForm.head = (args: { id: string | number } | [id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -3974,6 +4052,6 @@ ventasResumidas.head = (args: { id: string | number } | [id: string | number ] |
         })
     
     ventasResumidas.form = ventasResumidasForm
-const EntregaController = { obtenerEntregaPorVenta, obtenerConfirmacionesVenta, actualizarConfirmacionPorId, actualizarConfirmadoPorMasivo, estadisticasChofer, misTrabjos, entregasAsignadas, showEntrega, iniciarRuta, actualizarEstado, marcarLlegada, confirmarVentaEntregada, crearConfirmacion, actualizarConfirmacion, actualizarConfirmacionVenta, finalizarEntrega, confirmarEntrega, reportarNovedad, registrarUbicacion, historialEntregas, obtenerResumenPagos, entregasDisponiblesParaReasignar, reasignarVenta, quitarVentaDeEntrega, obtenerTracking, indexAdmin, asignarEntrega, entregasActivas, obtenerUbicaciones, testVentaNotificacion, confirmarCarga, marcarListoParaEntrega, iniciarTransito, actualizarUbicacionGPS, consolidarAutomatico, crearEntregaConsolidada, actualizarEntregaConsolidada, cancelarEntrega, confirmarVentaCargada, desmarcarVentaCargada, obtenerDetalles, obtenerProgreso, obtenerLocalidades, corregirPagoConfirmacion, cambiarTipoEntrega, ventasResumidas }
+const EntregaController = { obtenerEntregaPorVenta, obtenerConfirmacionesVenta, actualizarConfirmacionPorId, actualizarConfirmadoPorMasivo, estadisticasChofer, misTrabjos, personasParaFiltrar, entregasAsignadas, showEntrega, iniciarRuta, actualizarEstado, marcarLlegada, confirmarVentaEntregada, crearConfirmacion, actualizarConfirmacion, actualizarConfirmacionVenta, finalizarEntrega, confirmarEntrega, reportarNovedad, registrarUbicacion, historialEntregas, obtenerResumenPagos, entregasDisponiblesParaReasignar, reasignarVenta, quitarVentaDeEntrega, obtenerTracking, indexAdmin, asignarEntrega, entregasActivas, obtenerUbicaciones, testVentaNotificacion, confirmarCarga, marcarListoParaEntrega, iniciarTransito, actualizarUbicacionGPS, consolidarAutomatico, crearEntregaConsolidada, actualizarEntregaConsolidada, cancelarEntrega, confirmarVentaCargada, desmarcarVentaCargada, obtenerDetalles, obtenerProgreso, obtenerLocalidades, corregirPagoConfirmacion, cambiarTipoEntrega, ventasResumidas }
 
 export default EntregaController

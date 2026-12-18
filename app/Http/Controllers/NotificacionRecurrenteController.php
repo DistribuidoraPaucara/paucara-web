@@ -543,14 +543,14 @@ class NotificacionRecurrenteController extends Controller
     public function ejecutarRecurrentes(Request $request): JsonResponse
     {
         try {
-            // 🔐 Validar token/API key (leer directamente desde .env)
-            $apiKey = env('NOTIFICACIONES_API_KEY', 'cambiar_en_env');
+            // 🔐 Validar token/API key (desde config: env() no funciona aquí con la configuración en caché)
+            $apiKey = (string) config('services.notificaciones.api_key');
             $providedKey = $request->query('api_key');
 
             // Debug log para verificar las claves
             Log::debug('🔐 Validando acceso a ejecutarRecurrentes', [
-                'provided_key' => $providedKey,
-                'expected_key_prefix' => substr($apiKey, 0, 10) . '***',
+                'key_provided' => !empty($providedKey),
+                'key_configured' => $apiKey !== '',
                 'keys_match' => $providedKey === $apiKey,
             ]);
 

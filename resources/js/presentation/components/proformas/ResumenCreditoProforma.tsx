@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 
 interface ResumenCredito {
     limite_credito: number;
+    sin_limite?: boolean;
     monto_utilizado: number;
     total_intenciones: number;
     monto_proforma_actual: number;
@@ -54,11 +55,11 @@ export default function ResumenCreditoProforma({ proformaId }: { proformaId: num
     const otrasPendientes = (resumen.proformas_pendientes?.length ?? 0);
 
     const tarjetas = [
-        { titulo: 'Límite de crédito', valor: fmt(resumen.limite_credito), clase: 'text-gray-900 dark:text-white' },
+        { titulo: 'Límite de crédito', valor: resumen.sin_limite ? 'Sin límite' : fmt(resumen.limite_credito), clase: 'text-gray-900 dark:text-white' },
         { titulo: 'Aceptado (por cobrar)', valor: fmt(resumen.monto_utilizado), clase: 'text-amber-700 dark:text-amber-300' },
         { titulo: `Solicitado (${otrasPendientes + 1} proformas)`, valor: fmt(resumen.total_intenciones), clase: 'text-orange-700 dark:text-orange-300' },
         { titulo: 'Monto de esta proforma', valor: fmt(resumen.monto_proforma_actual), clase: 'text-blue-700 dark:text-blue-300' },
-        { titulo: 'Disponible', valor: fmt(resumen.disponible), clase: disponibleNegativo ? 'text-red-700 dark:text-red-300' : 'text-green-700 dark:text-green-300' },
+        { titulo: 'Disponible', valor: resumen.sin_limite ? 'Sin límite' : fmt(resumen.disponible), clase: disponibleNegativo ? 'text-red-700 dark:text-red-300' : 'text-green-700 dark:text-green-300' },
     ];
 
     return (
