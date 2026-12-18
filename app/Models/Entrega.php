@@ -185,6 +185,18 @@ class Entrega extends Model
         return $this->belongsTo(User::class, 'entregador_id');
     }
 
+    /** Las que lleva como chofer o reparte como entregador. */
+    public function scopeDeUsuario($query, int $userId)
+    {
+        return $query->where(fn($q) => $q->where('chofer_id', $userId)->orWhere('entregador_id', $userId));
+    }
+
+    /** Si la lleva como chofer o la reparte como entregador. */
+    public function esDeUsuario(int $userId): bool
+    {
+        return $this->chofer_id === $userId || $this->entregador_id === $userId;
+    }
+
     /**
      * Vehículo asignado a esta entrega
      */

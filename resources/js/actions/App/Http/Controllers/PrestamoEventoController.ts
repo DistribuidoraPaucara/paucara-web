@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/api/prestamos-evento/{prestamo}/imprimir'
  */
 const imprimir61fef75617315f7202849e4d46f90a9a = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ imprimir61fef75617315f7202849e4d46f90a9a.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/api/prestamos-evento/{prestamo}/imprimir'
  */
 imprimir61fef75617315f7202849e4d46f90a9a.url = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -49,7 +49,7 @@ imprimir61fef75617315f7202849e4d46f90a9a.url = (args: { prestamo: number | { id:
 
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/api/prestamos-evento/{prestamo}/imprimir'
  */
 imprimir61fef75617315f7202849e4d46f90a9a.get = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -58,7 +58,7 @@ imprimir61fef75617315f7202849e4d46f90a9a.get = (args: { prestamo: number | { id:
 })
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/api/prestamos-evento/{prestamo}/imprimir'
  */
 imprimir61fef75617315f7202849e4d46f90a9a.head = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -68,7 +68,7 @@ imprimir61fef75617315f7202849e4d46f90a9a.head = (args: { prestamo: number | { id
 
     /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/api/prestamos-evento/{prestamo}/imprimir'
  */
     const imprimir61fef75617315f7202849e4d46f90a9aForm = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -78,7 +78,7 @@ imprimir61fef75617315f7202849e4d46f90a9a.head = (args: { prestamo: number | { id
 
             /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/api/prestamos-evento/{prestamo}/imprimir'
  */
         imprimir61fef75617315f7202849e4d46f90a9aForm.get = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -87,7 +87,7 @@ imprimir61fef75617315f7202849e4d46f90a9a.head = (args: { prestamo: number | { id
         })
             /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/api/prestamos-evento/{prestamo}/imprimir'
  */
         imprimir61fef75617315f7202849e4d46f90a9aForm.head = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -103,7 +103,7 @@ imprimir61fef75617315f7202849e4d46f90a9a.head = (args: { prestamo: number | { id
     imprimir61fef75617315f7202849e4d46f90a9a.form = imprimir61fef75617315f7202849e4d46f90a9aForm
     /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/prestamos/eventos/{prestamo}/imprimir'
  */
 const imprimira44f786251fc0177abc1524da3c3ffcb = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -118,7 +118,7 @@ imprimira44f786251fc0177abc1524da3c3ffcb.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/prestamos/eventos/{prestamo}/imprimir'
  */
 imprimira44f786251fc0177abc1524da3c3ffcb.url = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -151,7 +151,7 @@ imprimira44f786251fc0177abc1524da3c3ffcb.url = (args: { prestamo: number | { id:
 
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/prestamos/eventos/{prestamo}/imprimir'
  */
 imprimira44f786251fc0177abc1524da3c3ffcb.get = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -160,7 +160,7 @@ imprimira44f786251fc0177abc1524da3c3ffcb.get = (args: { prestamo: number | { id:
 })
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/prestamos/eventos/{prestamo}/imprimir'
  */
 imprimira44f786251fc0177abc1524da3c3ffcb.head = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -170,7 +170,7 @@ imprimira44f786251fc0177abc1524da3c3ffcb.head = (args: { prestamo: number | { id
 
     /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/prestamos/eventos/{prestamo}/imprimir'
  */
     const imprimira44f786251fc0177abc1524da3c3ffcbForm = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -180,7 +180,7 @@ imprimira44f786251fc0177abc1524da3c3ffcb.head = (args: { prestamo: number | { id
 
             /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/prestamos/eventos/{prestamo}/imprimir'
  */
         imprimira44f786251fc0177abc1524da3c3ffcbForm.get = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -189,7 +189,7 @@ imprimira44f786251fc0177abc1524da3c3ffcb.head = (args: { prestamo: number | { id
         })
             /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimir
- * @see app/Http/Controllers/PrestamoEventoController.php:694
+ * @see app/Http/Controllers/PrestamoEventoController.php:702
  * @route '/prestamos/eventos/{prestamo}/imprimir'
  */
         imprimira44f786251fc0177abc1524da3c3ffcbForm.head = (args: { prestamo: number | { id: number } } | [prestamo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -308,7 +308,7 @@ imprimirTodasLasDevoluciones.head = (args: { prestamo: string | number } | [pres
     imprimirTodasLasDevoluciones.form = imprimirTodasLasDevolucionesForm
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/api/prestamos-evento/{prestamo}/devoluciones/{devolucion}/imprimir'
  */
 const imprimirDevolucion5256b313905fe581aad99082a7fb0070 = (args: { prestamo: string | number, devolucion: number | { id: number } } | [prestamo: string | number, devolucion: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -323,7 +323,7 @@ imprimirDevolucion5256b313905fe581aad99082a7fb0070.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/api/prestamos-evento/{prestamo}/devoluciones/{devolucion}/imprimir'
  */
 imprimirDevolucion5256b313905fe581aad99082a7fb0070.url = (args: { prestamo: string | number, devolucion: number | { id: number } } | [prestamo: string | number, devolucion: number | { id: number } ], options?: RouteQueryOptions) => {
@@ -351,7 +351,7 @@ imprimirDevolucion5256b313905fe581aad99082a7fb0070.url = (args: { prestamo: stri
 
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/api/prestamos-evento/{prestamo}/devoluciones/{devolucion}/imprimir'
  */
 imprimirDevolucion5256b313905fe581aad99082a7fb0070.get = (args: { prestamo: string | number, devolucion: number | { id: number } } | [prestamo: string | number, devolucion: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -360,7 +360,7 @@ imprimirDevolucion5256b313905fe581aad99082a7fb0070.get = (args: { prestamo: stri
 })
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/api/prestamos-evento/{prestamo}/devoluciones/{devolucion}/imprimir'
  */
 imprimirDevolucion5256b313905fe581aad99082a7fb0070.head = (args: { prestamo: string | number, devolucion: number | { id: number } } | [prestamo: string | number, devolucion: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -370,7 +370,7 @@ imprimirDevolucion5256b313905fe581aad99082a7fb0070.head = (args: { prestamo: str
 
     /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/api/prestamos-evento/{prestamo}/devoluciones/{devolucion}/imprimir'
  */
     const imprimirDevolucion5256b313905fe581aad99082a7fb0070Form = (args: { prestamo: string | number, devolucion: number | { id: number } } | [prestamo: string | number, devolucion: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -380,7 +380,7 @@ imprimirDevolucion5256b313905fe581aad99082a7fb0070.head = (args: { prestamo: str
 
             /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/api/prestamos-evento/{prestamo}/devoluciones/{devolucion}/imprimir'
  */
         imprimirDevolucion5256b313905fe581aad99082a7fb0070Form.get = (args: { prestamo: string | number, devolucion: number | { id: number } } | [prestamo: string | number, devolucion: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -389,7 +389,7 @@ imprimirDevolucion5256b313905fe581aad99082a7fb0070.head = (args: { prestamo: str
         })
             /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/api/prestamos-evento/{prestamo}/devoluciones/{devolucion}/imprimir'
  */
         imprimirDevolucion5256b313905fe581aad99082a7fb0070Form.head = (args: { prestamo: string | number, devolucion: number | { id: number } } | [prestamo: string | number, devolucion: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -405,7 +405,7 @@ imprimirDevolucion5256b313905fe581aad99082a7fb0070.head = (args: { prestamo: str
     imprimirDevolucion5256b313905fe581aad99082a7fb0070.form = imprimirDevolucion5256b313905fe581aad99082a7fb0070Form
     /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/prestamos/eventos/devoluciones/{devolucion}/imprimir'
  */
 const imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d = (args: { devolucion: number | { id: number } } | [devolucion: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -420,7 +420,7 @@ imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d.definition = {
 
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/prestamos/eventos/devoluciones/{devolucion}/imprimir'
  */
 imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d.url = (args: { devolucion: number | { id: number } } | [devolucion: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -453,7 +453,7 @@ imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d.url = (args: { devolucion: nu
 
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/prestamos/eventos/devoluciones/{devolucion}/imprimir'
  */
 imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d.get = (args: { devolucion: number | { id: number } } | [devolucion: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -462,7 +462,7 @@ imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d.get = (args: { devolucion: nu
 })
 /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/prestamos/eventos/devoluciones/{devolucion}/imprimir'
  */
 imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d.head = (args: { devolucion: number | { id: number } } | [devolucion: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -472,7 +472,7 @@ imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d.head = (args: { devolucion: n
 
     /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/prestamos/eventos/devoluciones/{devolucion}/imprimir'
  */
     const imprimirDevolucionf04dd621edbf800439ea7f3e06010d3dForm = (args: { devolucion: number | { id: number } } | [devolucion: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -482,7 +482,7 @@ imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d.head = (args: { devolucion: n
 
             /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/prestamos/eventos/devoluciones/{devolucion}/imprimir'
  */
         imprimirDevolucionf04dd621edbf800439ea7f3e06010d3dForm.get = (args: { devolucion: number | { id: number } } | [devolucion: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -491,7 +491,7 @@ imprimirDevolucionf04dd621edbf800439ea7f3e06010d3d.head = (args: { devolucion: n
         })
             /**
 * @see \App\Http\Controllers\PrestamoEventoController::imprimirDevolucion
- * @see app/Http/Controllers/PrestamoEventoController.php:771
+ * @see app/Http/Controllers/PrestamoEventoController.php:779
  * @route '/prestamos/eventos/devoluciones/{devolucion}/imprimir'
  */
         imprimirDevolucionf04dd621edbf800439ea7f3e06010d3dForm.head = (args: { devolucion: number | { id: number } } | [devolucion: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\TipoVisitaPreventista;
 use App\Enums\EstadoVisitaPreventista;
 use App\Enums\MotivoNoAtencionVisita;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -77,11 +78,14 @@ class VisitaPreventistaCliente extends Model
     }
 
     /**
-     * Scope: Visitas por rango de fechas
+     * Scope: Visitas por rango de fechas, con los dos días completos
      */
     public function scopeEntreFechas($query, $fechaInicio, $fechaFin)
     {
-        return $query->whereBetween('fecha_hora_visita', [$fechaInicio, $fechaFin]);
+        return $query->whereBetween('fecha_hora_visita', [
+            Carbon::parse($fechaInicio)->startOfDay(),
+            Carbon::parse($fechaFin)->endOfDay(),
+        ]);
     }
 
     /**

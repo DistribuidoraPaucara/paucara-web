@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\EstadoDocumento;
-use App\Models\User;
+use App\Services\ProductosVendidosService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class ApiReporteVentasController extends Controller
 {
@@ -21,12 +19,15 @@ class ApiReporteVentasController extends Controller
      * - fecha_desde: YYYY-MM-DD (default: hace 30 días)
      * - fecha_hasta: YYYY-MM-DD (default: hoy)
      * - usuario_creador_id: ID del preventista (opcional, usa el usuario actual si es preventista)
+     * - todos: 1 = de todos los preventistas (si el usuario puede verlos)
      * - cliente_id: ID del cliente (opcional)
      */
     public function productosVendidos(Request $request): JsonResponse
     {
+        $user = auth()->user();
+        abort_unless(ProductosVendidosService::puedeVer($user), 403, 'No tienes permiso para ver el reporte de ventas.');
+
         try {
-            $user = auth()->user();
 
             // Preparar filtros
             $filtros = [
@@ -35,19 +36,19 @@ class ApiReporteVentasController extends Controller
                 'cliente_id' => $request->integer('cliente_id') ?: null,
             ];
 
-            // Determinar preventista_id
-            // Prioridad: parámetro > usuario actual (si es preventista)
-            if ($request->filled('usuario_creador_id')) {
-                $filtros['preventista_id'] = $request->integer('usuario_creador_id');
-            } elseif ($user->hasRole('Preventista')) {
-                $filtros['preventista_id'] = $user->id;
-            }
+            $filtros['preventista_id'] = ProductosVendidosService::preventistaPedido($request, $user);
 
             // Usar el service para calcular
-            $resultado = \App\Services\ProductosVendidosService::obtenerProductosVendidos($filtros);
+            $resultado = ProductosVendidosService::obtenerProductosVendidos($filtros);
 
             // Agregar información adicional
             $resultado['es_preventista'] = $user->hasRole('Preventista');
+            // De quién es este reporte; null = de todos
+            $resultado['preventista_id'] = $filtros['preventista_id'];
+            // Para elegir de quién ver las ventas; vacío = solo las propias
+            $resultado['preventistas'] = ProductosVendidosService::puedeVerTodos($user)
+                ? ProductosVendidosService::preventistas()->map->only(['id', 'name'])->values()
+                : [];
 
             return response()->json($resultado);
 

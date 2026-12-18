@@ -9,6 +9,7 @@ use App\Models\PrestamoProveedorAlmacen;
 use App\Models\DevolucionProveedor;
 use App\Models\DevolucionProveedorDetalle;
 use App\Models\DevolucionProveedorDetalleAlmacen;
+use App\Models\MovimientoPrestable;
 use App\Models\PrestableStock;
 use App\Services\MovimientoPrestableService;
 use App\Services\Prestamos\Concerns\RepartoDevolucionAlmacenes;
@@ -702,7 +703,7 @@ class PrestamoProveedorService
                     throw new \Exception('Préstamo a proveedor no encontrado');
                 }
 
-                if ($prestamo->estado === 'ANULADO') {
+                if ($prestamo->estado === 'CANCELADO') {
                     throw new \Exception('El préstamo ya está anulado');
                 }
 
@@ -710,7 +711,7 @@ class PrestamoProveedorService
                 foreach ($prestamo->detalles as $detalle) {
                     // Si el detalle ya está completamente devuelto, solo cambiar estado
                     if ($detalle->estado === 'COMPLETAMENTE_DEVUELTO') {
-                        $detalle->update(['estado' => 'ANULADO']);
+                        $detalle->update(['estado' => 'CANCELADO']);
                         continue;
                     }
 
@@ -724,6 +725,8 @@ class PrestamoProveedorService
                         // Calcular cantidad ya devuelta de ESTE almacén específico
                         $cantidadDevueltaDelAlmacen = (int) DB::table('devolucion_proveedor_detalle_almacenes as dpda')
                             ->join('devolucion_proveedor_detalle as dpd', 'dpda.devolucion_proveedor_detalle_id', '=', 'dpd.id')
+                            ->join('devolucion_proveedor as dev', 'dpd.devolucion_proveedor_id', '=', 'dev.id')
+                            ->where(fn($w) => $w->whereNull('dev.estado')->orWhere('dev.estado', '!=', 'ANULADA')) // lo anulado sigue pendiente
                             ->where('dpd.prestamo_proveedor_detalle_id', $detalle->id)
                             ->where('dpda.almacenes_prestables_id', $almacenDetalle->almacenes_prestables_id)
                             ->sum(DB::raw('dpda.cantidad_devuelta + dpda.cantidad_dañada_total'));
@@ -738,9 +741,22 @@ class PrestamoProveedorService
 
                             $proveedorAcreedorAntes = $stock->cantidad_proveedor_acreedor;
 
-                            // ✅ CORREGIDO: Préstamo a proveedor SOLO disminuye cantidad_proveedor_acreedor
-                            // (El proveedor nos presta a nosotros, no es una venta)
+                            $sinLiquidoAntes = (int) $stock->cantidad_sin_liquido;
+
+                            // Inverso de crear: baja la deuda y repone lo que se descontó de sin_liquido.
+                            // Al crear, sin_liquido no baja de cero: se repone solo lo realmente descontado
+                            // (según su movimiento), menos lo que ya repusieron las devoluciones vigentes.
+                            $descontado = MovimientoPrestable::where('prestable_stock_id', $stock->id)
+                                ->where('referencia_tipo', 'PRESTAMO_PROVEEDOR')
+                                ->where('referencia_id', $prestamo->id)
+                                ->selectRaw('SUM(cantidad_sin_liquido_anterior - cantidad_sin_liquido_posterior) as total')
+                                ->value('total');
+                            $reponer = $descontado === null
+                                ? $cantidadPendienteDelAlmacen
+                                : max(0, min($cantidadPendienteDelAlmacen, (int) $descontado - $cantidadDevueltaDelAlmacen));
+
                             $stock->update([
+                                'cantidad_sin_liquido' => $sinLiquidoAntes + $reponer,
                                 'cantidad_proveedor_acreedor' => max(0, $stock->cantidad_proveedor_acreedor - $cantidadPendienteDelAlmacen),
                             ]);
 
@@ -751,6 +767,8 @@ class PrestamoProveedorService
                                 'usuario_id' => Auth::id(),
                                 'tipo' => 'ENTRADA',
                                 'cantidad' => $cantidadPendienteDelAlmacen,
+                                'cantidad_sin_liquido_anterior' => $sinLiquidoAntes,
+                                'cantidad_sin_liquido_posterior' => $stock->cantidad_sin_liquido,
                                 'prestamo_proveedor_anterior' => $proveedorAcreedorAntes,
                                 'prestamo_proveedor_posterior' => $stock->cantidad_proveedor_acreedor,
                                 'categoria_afectada' => 'prestamo_proveedor',
@@ -773,13 +791,13 @@ class PrestamoProveedorService
                         }
                     }
 
-                    // Cambiar estado del detalle a ANULADO
-                    $detalle->update(['estado' => 'ANULADO']);
+                    // Cambiar estado del detalle a CANCELADO
+                    $detalle->update(['estado' => 'CANCELADO']);
                 }
 
                 // Actualizar estado del préstamo
                 $prestamo->update([
-                    'estado' => 'ANULADO',
+                    'estado' => 'CANCELADO',
                     'anulada_por' => auth()->id(),
                     'fecha_anulacion' => now(),
                     'razon_anulacion' => $razonAnulacion,

@@ -440,6 +440,8 @@ class CuentaPorCobrarController extends Controller
 
     public function registrarPago(Request $request, CuentaPorCobrar $cuentaPorCobrar): JsonResponse
     {
+        abort_unless(auth()->user()->can('ventas.pagos.registrar'), 403, 'No tienes permiso para registrar pagos');
+
         try {
             Log::info('📝 [PAGO CUENTAS POR COBRAR] Iniciando registro de pago', [
                 'cuenta_id'  => $cuentaPorCobrar->id,
@@ -577,6 +579,8 @@ class CuentaPorCobrarController extends Controller
     // ✅ NUEVO (2026-07-23): Registrar múltiples pagos en una sola transacción
     public function registrarPagos(Request $request, CuentaPorCobrar $cuentaPorCobrar): JsonResponse
     {
+        abort_unless(auth()->user()->can('ventas.pagos.registrar'), 403, 'No tienes permiso para registrar pagos');
+
         try {
             Log::info('📝 [PAGOS MÚLTIPLES CUENTAS POR COBRAR] Iniciando registro', [
                 'cuenta_id'  => $cuentaPorCobrar->id,

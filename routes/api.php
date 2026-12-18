@@ -58,6 +58,7 @@ use App\Http\Controllers\PrestamoClienteController;
 use App\Http\Controllers\PrestamoProveedorController;
 use App\Http\Controllers\PrestamoEventoController;
 use App\Http\Controllers\ReportesController;
+use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\TipoOperacionCajaController;
 use App\Http\Controllers\Api\EgresosAnalisisController;
 use Illuminate\Support\Facades\Route;
@@ -487,7 +488,8 @@ Route::middleware(['auth:sanctum,web', 'platform'])->group(function () {
 
     // Búsquedas desde frontend (debe ir antes de {proforma})
     Route::get('/proformas/search/clientes', [ApiProformaController::class, 'searchClientes']);  // ✅ NUEVO: Buscar clientes
-    Route::get('/proformas/search/usuarios', [ApiProformaController::class, 'searchUsuarios']);  // ✅ NUEVO: Buscar usuarios
+    Route::get('/proformas/search/usuarios', [ApiProformaController::class, 'searchUsuarios']);
+    Route::get('/proformas/filtros/personas', [ApiProformaController::class, 'personasParaFiltrar']);  // ✅ NUEVO: Buscar usuarios
     Route::get('/proformas/cliente/{clienteId}/deuda', [\App\Http\Controllers\ProformaController::class, 'obtenerClienteConDeuda']);  // ✅ NUEVO (2026-07-18): Cliente con deuda
 
     // Impresión de proformas filtradas (debe ir antes de {proforma})
@@ -689,6 +691,8 @@ Route::middleware(['auth:sanctum,web', 'platform'])->group(function () {
             ->name('api.ventas.pagos.reporte-caja');
     });
 
+    Route::get('ventas/filtros/personas', [VentaController::class, 'personasParaFiltrar'])
+        ->name('api.ventas.filtros.personas');
     Route::apiResource('ventas', VentaController::class)->names('api.ventas');
 });
 
@@ -786,6 +790,10 @@ Route::middleware(['auth:sanctum,web', 'platform'])->group(function () {
         Route::post('/sugerir', [VehiculoController::class, 'apiSugerir']);
     });
 
+    // Cambiar la contraseña propia desde la app
+    Route::put('settings/password', [PasswordController::class, 'updateApi'])
+        ->middleware('throttle:6,1');
+
     // Rutas API para clientes
     Route::group(['prefix' => 'clientes'], function () {
         Route::get('/', [ClienteController::class, 'index']);
@@ -793,6 +801,7 @@ Route::middleware(['auth:sanctum,web', 'platform'])->group(function () {
         Route::get('buscar', [ClienteController::class, 'buscarApi']);
         Route::get('search', [ClienteController::class, 'search']);
         Route::get('index-json', [ClienteController::class, 'indexJson']);
+        Route::get('filtros/personas', [ClienteController::class, 'personasParaFiltrar']);
 
         // Ruta especial para obtener el perfil del cliente autenticado (debe ir antes de {cliente})
         Route::get('mi-perfil', [ClienteController::class, 'miPerfil']);
@@ -917,6 +926,7 @@ Route::middleware(['auth:sanctum', 'platform'])->group(function () {
 
         // Nuevo endpoint que combina entregas + envios
         Route::get('/trabajos', [EntregaController::class, 'misTrabjos']);
+        Route::get('/trabajos/filtros/personas', [EntregaController::class, 'personasParaFiltrar']);
 
         // Endpoints legacy (mantener para compatibilidad)
         Route::get('/entregas', [EntregaController::class, 'entregasAsignadas']);
@@ -1963,8 +1973,10 @@ Route::prefix('productos-comida')->group(function () {
 Route::post('/ventas-comidas', [\App\Http\Controllers\Api\VentasComidasController::class, 'store']);
 
 // ✅ NUEVO 2026-06-23: API endpoint para Cuentas por Cobrar (para app Flutter)
-Route::get('/cuentas-por-cobrar', [CuentaPorCobrarController::class, 'indexApi'])->name('api.cuentas-por-cobrar.index');
-Route::get('/cuentas-por-cobrar/{cuentaPorCobrar}', [CuentaPorCobrarController::class, 'showApi'])->name('api.cuentas-por-cobrar.show');
+Route::middleware(['auth:sanctum,web', 'platform', 'permission:cuentas_por_cobrar.index.app'])->group(function () {
+    Route::get('/cuentas-por-cobrar', [CuentaPorCobrarController::class, 'indexApi'])->name('api.cuentas-por-cobrar.index');
+    Route::get('/cuentas-por-cobrar/{cuentaPorCobrar}', [CuentaPorCobrarController::class, 'showApi'])->name('api.cuentas-por-cobrar.show');
+});
 
 // ✅ NUEVO 2026-07-22: API endpoint para Análisis de Egresos
 Route::prefix('egresos-analisis')->group(function () {

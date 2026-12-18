@@ -554,7 +554,7 @@ class DashboardService
             'total' => Cliente::where('activo', true)->count(),
             'nuevos' => $clientesNuevos,
             'activos' => $clientesActivos,
-            'con_credito' => Cliente::where('limite_credito', '>', 0)->count(),
+            'con_credito' => Cliente::where('puede_tener_credito', true)->count(),
         ];
     }
 
@@ -1148,40 +1148,21 @@ class DashboardService
         // Total de clientes activos
         $totalClientes = Cliente::where('activo', true)->count();
 
-        // Clientes con crédito habilitado
         $clientesConCredito = Cliente::where('activo', true)
             ->where('puede_tener_credito', true)
-            ->count();
-
-        // Calcular crédito total disponible y utilizado
-        $clientesConCredito = Cliente::where('activo', true)
-            ->where('puede_tener_credito', true)
-            ->with(['cuentasPorCobrar' => function ($q) {
-                $q->where('estado', 'pendiente');
-            }])
+            ->with('cuentasPorCobrar')
             ->get();
+        $creditos = $clientesConCredito->map(fn (Cliente $cliente) => $cliente->resumenCredito());
 
-        $limiteTotalCredito = 0;
-        $saldoUtilizado = 0;
-        $clientesCercaLimite = 0;
+        $limiteTotalCredito = $creditos->sum('limite_credito');
+        $saldoUtilizado = $creditos->sum('saldo_utilizado');
+        $saldoDisponible = $creditos->sum('saldo_disponible');
+        $clientesCercaLimite = $creditos->where('porcentaje_utilizado', '>', 80)->count();
 
-        foreach ($clientesConCredito as $cliente) {
-            $limiteTotalCredito += $cliente->limite_credito;
-            $saldoPendiente = $cliente->cuentasPorCobrar->sum('saldo_pendiente');
-            $saldoUtilizado += $saldoPendiente;
-
-            // Contar clientes que están usando >80% de su crédito
-            if ($cliente->limite_credito > 0) {
-                $porcentajeUtilizacion = ($saldoPendiente / $cliente->limite_credito) * 100;
-                if ($porcentajeUtilizacion > 80) {
-                    $clientesCercaLimite++;
-                }
-            }
-        }
-
-        $saldoDisponible = $limiteTotalCredito - $saldoUtilizado;
+        // Los que no tienen límite no cuentan para el porcentaje
+        $utilizadoConLimite = $creditos->where('sin_limite', false)->sum('saldo_utilizado');
         $porcentajeUtilizacion = $limiteTotalCredito > 0
-            ? round(($saldoUtilizado / $limiteTotalCredito) * 100, 1)
+            ? round(($utilizadoConLimite / $limiteTotalCredito) * 100, 1)
             : 0;
 
         return [

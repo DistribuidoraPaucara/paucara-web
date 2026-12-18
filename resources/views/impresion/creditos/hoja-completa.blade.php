@@ -22,8 +22,8 @@
         </div>
         <div class="documento-info-seccion" style="text-align: right;">
             <p><strong>Fecha Generación:</strong> {{ now()->format('d/m/Y H:i') }}</p>
-            <p><strong>Límite de Crédito:</strong> <span style="color: #3498db; font-weight: bold;">Bs. {{ number_format($credito['limite_credito'], 2) }}</span></p>
-            <p><strong>Saldo Disponible:</strong> <span style="color: #27ae60; font-weight: bold;">Bs. {{ number_format($credito['saldo_disponible'], 2) }}</span></p>
+            <p><strong>Límite de Crédito:</strong> <span style="color: #3498db; font-weight: bold;">{{ ($credito['sin_limite'] ?? false) ? 'Sin límite' : 'Bs. ' . number_format($credito['limite_credito'], 2) }}</span></p>
+            <p><strong>Saldo Disponible:</strong> <span style="color: #27ae60; font-weight: bold;">{{ ($credito['sin_limite'] ?? false) ? 'Sin límite' : 'Bs. ' . number_format($credito['saldo_disponible'] ?? 0, 2) }}</span></p>
             <p><strong>Utilización:</strong>
                 <span style="padding: 3px 8px; border-radius: 3px;
                     @if($credito['porcentaje_utilizacion'] >= 100) background: #f8d7da; color: #721c24;
@@ -50,14 +50,14 @@
         </tr>
         <tr>
             <td style="padding: 5px;"><strong>Saldo Disponible:</strong></td>
-            <td style="padding: 5px; text-align: right;"><strong style="color: #27ae60;">Bs. {{ number_format($credito['saldo_disponible'], 2) }}</strong></td>
+            <td style="padding: 5px; text-align: right;"><strong style="color: #27ae60;">{{ ($credito['sin_limite'] ?? false) ? 'Sin límite' : 'Bs. ' . number_format($credito['saldo_disponible'] ?? 0, 2) }}</strong></td>
             <td style="width: 30%;"></td>
             <td style="padding: 5px;"><strong>Cuentas Vencidas:</strong></td>
             <td style="padding: 5px; text-align: right;"><strong style="color: #e74c3c;">{{ $cuentas_pendientes['cuentas_vencidas'] }}</strong></td>
         </tr>
         <tr>
             <td style="padding: 5px;"><strong>Límite de Crédito:</strong></td>
-            <td style="padding: 5px; text-align: right;"><strong>Bs. {{ number_format($credito['limite_credito'], 2) }}</strong></td>
+            <td style="padding: 5px; text-align: right;"><strong>{{ ($credito['sin_limite'] ?? false) ? 'Sin límite' : 'Bs. ' . number_format($credito['limite_credito'], 2) }}</strong></td>
             <td style="width: 30%;"></td>
             <td style="padding: 5px;"><strong>Días Máximo Vencido:</strong></td>
             <td style="padding: 5px; text-align: right;"><strong>{{ $cuentas_pendientes['dias_maximo_vencido'] }} días</strong></td>

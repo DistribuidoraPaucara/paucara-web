@@ -6,6 +6,7 @@ use App\Enums\TipoVisitaPreventista;
 use App\Enums\EstadoVisitaPreventista;
 use App\Enums\MotivoNoAtencionVisita;
 use App\Models\Cliente;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Enum;
 
@@ -17,6 +18,11 @@ class StoreVisitaPreventistaRequest extends FormRequest
         // Solo se valida que el usuario esté autenticado y tenga un empleado asociado
         $empleado = auth()->user()->empleado;
         return (bool) $empleado;
+    }
+
+    protected function failedAuthorization(): void
+    {
+        throw new AuthorizationException('Para registrar visitas, tu usuario necesita una ficha de empleado.');
     }
 
     public function rules(): array

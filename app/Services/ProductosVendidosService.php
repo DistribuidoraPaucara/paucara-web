@@ -2,12 +2,59 @@
 
 namespace App\Services;
 
+use App\Models\User;
+use App\Models\Venta;
 use App\Services\Reportes\ExpansorCombos;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class ProductosVendidosService
 {
+    /**
+     * Quién puede ver el reporte desde la app. Un cliente no puede.
+     */
+    public static function puedeVer(User $user): bool
+    {
+        return $user->canAny(['ventas.index', 'ventas.index.app']);
+    }
+
+    /**
+     * Un preventista ve lo suyo; si además administra, puede ver lo de todos.
+     */
+    public static function puedeVerTodos(User $user): bool
+    {
+        return !$user->hasRole('Preventista') || $user->hasRole(['Super Admin', 'admin', 'manager']);
+    }
+
+    /**
+     * De qué preventista es el reporte que se pide; null = de todos.
+     * El pedido puede traer usuario_creador_id, o todos=1.
+     */
+    public static function preventistaPedido(Request $request, User $user): ?int
+    {
+        if ($request->filled('usuario_creador_id')) {
+            return $request->integer('usuario_creador_id');
+        }
+        if (!$user->hasRole('Preventista') || ($request->boolean('todos') && self::puedeVerTodos($user))) {
+            return null;
+        }
+
+        return $user->id;
+    }
+
+    /**
+     * Preventistas para elegir: con ese rol o asignados en alguna venta
+     * (ventas.preventista_id → users.id; hay usuarios asignados sin el rol)
+     */
+    public static function preventistas(): Collection
+    {
+        return User::where(function ($q) {
+            $q->whereHas('roles', fn ($r) => $r->where('name', 'preventista'))
+                ->orWhereIn('id', Venta::query()->whereNotNull('preventista_id')->select('preventista_id'));
+        })->select('id', 'name', 'email')->orderBy('name')->get();
+    }
+
     /**
      * Obtener reporte de productos vendidos por preventista
      *
@@ -132,6 +179,8 @@ class ProductosVendidosService
                     'ventas.created_at as fecha_venta',
                     'estados_documento.codigo as estado_codigo',
                     DB::raw("COALESCE(estados_logistica.codigo, 'SIN_ENTREGA') as estado_entrega"),
+                    'estados_logistica.nombre as estado_entrega_nombre',
+                    'estados_logistica.color as estado_entrega_color',
                     'ventas.preventista_id',
                     'preventistas.name as preventista_nombre'
                 )
@@ -171,6 +220,8 @@ class ProductosVendidosService
                         'fecha' => $item->fecha_venta,
                         'estado' => $item->estado_codigo,
                         'estado_entrega' => $item->estado_entrega,
+                        'estado_entrega_nombre' => $item->estado_entrega_nombre ?? 'Sin entrega asignada',
+                        'estado_entrega_color' => $item->estado_entrega_color,
                         'preventista_id' => $item->preventista_id,
                         'preventista' => $item->preventista_nombre,
                     ];
@@ -223,7 +274,7 @@ class ProductosVendidosService
      */
     private static function obtenerRechazos($fechaDesde, $fechaHasta, ?int $preventistaId, ?int $clienteId): array
     {
-        $ventas = \App\Models\Venta::query()
+        $ventas = Venta::query()
             ->whereNotNull('preventista_id')
             ->whereDate('created_at', '>=', $fechaDesde)
             ->whereDate('created_at', '<=', $fechaHasta)

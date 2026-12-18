@@ -179,9 +179,6 @@ class ApiPoliticaPagoController extends Controller
                 if (!$cliente->puede_tener_credito) {
                     $puedeUsar = false;
                     $razon = "El cliente no tiene permiso para solicitar crédito";
-                } elseif (!$cliente->limite_credito || $cliente->limite_credito <= 0) {
-                    $puedeUsar = false;
-                    $razon = "El cliente no tiene límite de crédito configurado";
                 }
             }
 

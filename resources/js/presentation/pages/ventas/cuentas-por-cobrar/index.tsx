@@ -1,4 +1,5 @@
 import AppLayout from '@/layouts/app-layout';
+import { useAuth } from '@/application/hooks/use-auth';
 import RegistrarPagoModal from '@/presentation/components/clientes/RegistrarPagoModal';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import { Alert, AlertDescription } from '@/presentation/components/ui/alert';
@@ -150,6 +151,7 @@ interface Props extends InertiaPageProps {
 }
 
 const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
+    const { can } = useAuth();
     // Inicializar hooks con valores por defecto seguros
     const filtrosDefault: FiltrosCuentasPorCobrar = {};
     const [filtros, setFiltros] = useState<FiltrosCuentasPorCobrar>(cuentasPorCobrar?.filtros || filtrosDefault);
@@ -1033,7 +1035,7 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                                                     }`}
                                                 >
                                                     <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                                                        {activa && (
+                                                        {activa && can('ventas.pagos.registrar') && (
                                                             <Button
                                                                 size="sm"
                                                                 onClick={() => handleAbrirModalPago(cuenta)}
@@ -1417,7 +1419,7 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                                     <Button variant="outline" onClick={() => setModalDetalle({ isOpen: false })}>
                                         Cerrar
                                     </Button>
-                                    {modalDetalle.cuenta.estado !== 'PAGADO' && (
+                                    {modalDetalle.cuenta.estado !== 'PAGADO' && can('ventas.pagos.registrar') && (
                                         <Button
                                             onClick={() => {
                                                 setModalDetalle({ isOpen: false });

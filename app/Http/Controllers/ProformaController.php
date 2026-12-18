@@ -1636,7 +1636,8 @@ class ProformaController extends Controller
                     'proformas_pendientes' => (float) $deudaProformasPendientes,
                     'total_deuda' => (float) $totalDeuda,
                     'disponible_credito' => (float) $disponibleCredito,
-                    'puede_hacer_credito' => $totalDeuda < ($cliente->limite_credito ?? 0),
+                    'puede_hacer_credito' => $cliente->puede_tener_credito
+                        && ($cliente->limite_credito <= 0 || $totalDeuda < $cliente->limite_credito), // 0 = sin límite
                 ],
             ]);
         } catch (\Exception $e) {

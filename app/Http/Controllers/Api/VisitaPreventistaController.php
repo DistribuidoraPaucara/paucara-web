@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\EstadoVisitaPreventista;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreVisitaPreventistaRequest;
 use App\Models\VisitaPreventistaCliente;
@@ -58,53 +59,67 @@ class VisitaPreventistaController extends Controller
     }
 
     /**
+     * Los empleados ven siempre las visitas; los demás (p. ej. un administrador
+     * sin ficha de empleado), si pueden ver clientes. Un cliente no puede.
+     */
+    private function puedeVerVisitas(): bool
+    {
+        $user = Auth::user();
+
+        return $user && ($user->empleado || $user->can('clientes.index'));
+    }
+
+    /**
+     * Visitas de todos los preventistas, con los filtros que comparten la lista
+     * y el resumen: fechas, tipo, cliente, preventista y solo_mias.
+     */
+    private function filtrarVisitas(Request $request)
+    {
+        $query = VisitaPreventistaCliente::query();
+
+        if ($request->filled('fecha_inicio') && $request->filled('fecha_fin')) {
+            $query->entreFechas($request->fecha_inicio, $request->fecha_fin);
+        }
+
+        foreach (['tipo_visita', 'cliente_id', 'preventista_id'] as $campo) {
+            if ($request->filled($campo)) {
+                $query->where($campo, $request->get($campo));
+            }
+        }
+
+        if ($request->boolean('solo_mias')) {
+            $query->where('preventista_id', Auth::user()->empleado?->id);
+        }
+
+        return $query;
+    }
+
+    /**
      * GET /api/visitas
-     * ✅ Listar TODAS las visitas (sin filtrar por preventista)
-     * Cualquier preventista puede ver y gestionar visitas de otros preventistas
+     * Historial de visitas, de la más reciente a la más antigua.
      */
     public function index(Request $request)
     {
+        if (!$this->puedeVerVisitas()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No tienes permiso para ver las visitas.',
+            ], 403);
+        }
+
         try {
-            $empleado = auth()->user()->empleado;
+            $query = $this->filtrarVisitas($request)
+                ->with(['cliente', 'ventanaEntrega', 'preventista']);
 
-            if (!$empleado) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Usuario sin empleado asociado.',
-                ], 403);
-            }
-
-            // ✅ SIN FILTRO por preventista_id - muestra todas las visitas
-            $query = VisitaPreventistaCliente::with(['cliente', 'ventanaEntrega', 'preventista']);
-
-            // Filtros opcionales
-            if ($request->has('fecha_inicio') && $request->has('fecha_fin')) {
-                $query->entreFechas($request->fecha_inicio, $request->fecha_fin);
-            }
-
-            if ($request->has('estado_visita')) {
+            if ($request->filled('estado_visita')) {
                 $query->where('estado_visita', $request->estado_visita);
             }
 
-            if ($request->has('tipo_visita')) {
-                $query->where('tipo_visita', $request->tipo_visita);
-            }
-
-            if ($request->has('cliente_id')) {
-                $query->where('cliente_id', $request->cliente_id);
-            }
-
-            // ✅ NUEVO: Filtro opcional por preventista_id si se proporciona
-            if ($request->has('preventista_id')) {
-                $query->where('preventista_id', $request->preventista_id);
-            }
-
-            $visitas = $query->orderBy('fecha_hora_visita', 'desc')
-                ->paginate($request->get('per_page', 20));
-
             return response()->json([
                 'success' => true,
-                'data' => $visitas,
+                'data' => $query->orderByDesc('fecha_hora_visita')
+                    ->orderByDesc('id')
+                    ->paginate($request->get('per_page', 20)),
             ]);
 
         } catch (\Exception $e) {
@@ -122,67 +137,42 @@ class VisitaPreventistaController extends Controller
      */
     public function show(VisitaPreventistaCliente $visita)
     {
-        // ✅ CAMBIO: Removida validación de policy
-        // $this->authorize('view', $visita);
+        if (!$this->puedeVerVisitas()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No tienes permiso para ver las visitas.',
+            ], 403);
+        }
 
         return response()->json([
             'success' => true,
-            'data' => $visita->load(['cliente', 'preventista', 'ventanaEntrega', 'fotosVisita']),
+            'data' => $visita->load(['cliente', 'preventista', 'ventanaEntrega']),
         ]);
     }
 
     /**
      * GET /api/visitas/estadisticas
-     * ✅ Obtener estadísticas (todas o de un preventista específico)
-     * - Sin parámetros: retorna estadísticas GLOBALES
-     * - Con preventista_id: retorna estadísticas de ese preventista
+     * Resumen de las visitas, con los mismos filtros que el historial.
      */
     public function estadisticas(Request $request)
     {
+        if (!$this->puedeVerVisitas()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No tienes permiso para ver las visitas.',
+            ], 403);
+        }
+
         try {
-            $empleado = auth()->user()->empleado;
-
-            if (!$empleado) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Usuario sin empleado asociado.',
-                ], 403);
-            }
-
-            // ✅ NUEVO: Permitir filtro por preventista_id
-            $preventistaId = $request->get('preventista_id');
-
-            if ($preventistaId) {
-                // Estadísticas de un preventista específico
-                $estadisticas = $this->visitaService->obtenerEstadisticasPreventista(
-                    $preventistaId,
-                    $request->fecha_inicio,
-                    $request->fecha_fin
-                );
-
-                $desgloseTipo = $this->visitaService->obtenerDesgloseporTipo(
-                    $preventistaId,
-                    $request->fecha_inicio,
-                    $request->fecha_fin
-                );
-            } else {
-                // Estadísticas globales (todas las visitas)
-                $estadisticas = $this->visitaService->obtenerEstadisticasGlobales(
-                    $request->fecha_inicio,
-                    $request->fecha_fin
-                );
-
-                $desgloseTipo = $this->visitaService->obtenerDesgloseGlobal(
-                    $request->fecha_inicio,
-                    $request->fecha_fin
-                );
-            }
+            $query = $this->filtrarVisitas($request);
 
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'estadisticas_generales' => $estadisticas,
-                    'desglose_por_tipo' => $desgloseTipo,
+                    'estadisticas_generales' => $this->visitaService->resumir($query),
+                    'desglose_por_tipo' => $this->visitaService->contarPorTipo($query),
+                    // Sin ficha de empleado no hay visitas propias que filtrar
+                    'es_empleado' => (bool) Auth::user()->empleado,
                 ],
             ]);
 
@@ -318,13 +308,14 @@ class VisitaPreventistaController extends Controller
     public function ordenDelDia(Request $request)
     {
         try {
-            // Obtener el empleado (preventista) autenticado
             $user = Auth::user();
 
-            if (!$user || !$user->empleado) {
+            // Los empleados la ven siempre; los demás (p. ej. un administrador sin
+            // ficha de empleado) si pueden ver clientes. Un cliente no puede.
+            if (!$user || (!$user->empleado && !$user->can('clientes.index'))) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Usuario sin empleado asociado o no autenticado.',
+                    'message' => 'No tienes permiso para ver la orden del día.',
                 ], 403);
             }
 
@@ -351,13 +342,13 @@ class VisitaPreventistaController extends Controller
             if ($request->has('cliente_nombre')) {
                 $clienteNombre = $request->get('cliente_nombre');
                 $query->where(function ($q) use ($clienteNombre) {
-                    $q->where('nombre', 'like', "%{$clienteNombre}%")
-                      ->orWhere('codigo_cliente', 'like', "%{$clienteNombre}%");
+                    $q->where('nombre', 'ilike', "%{$clienteNombre}%")
+                      ->orWhere('codigo_cliente', 'ilike', "%{$clienteNombre}%");
                 });
             }
 
             if ($request->has('cliente_codigo')) {
-                $query->where('codigo_cliente', 'like', "%{$request->get('cliente_codigo')}%");
+                $query->where('codigo_cliente', 'ilike', "%{$request->get('cliente_codigo')}%");
             }
 
             // ✅ NUEVO: Filtro por horario (ventana de entrega)
@@ -417,7 +408,7 @@ class VisitaPreventistaController extends Controller
                     'telefono' => $cliente->telefono,
                     'email' => $cliente->email,
                     'codigo_cliente' => $cliente->codigo_cliente,
-                    'foto_perfil' => $cliente->foto_url ?? null,
+                    'foto_perfil' => $cliente->foto_perfil,
                     'direccion' => [
                         'direccion' => $direccion?->direccion ?? 'N/A',
                         'ciudad' => $direccion?->ciudad ?? 'N/A',
@@ -478,10 +469,12 @@ class VisitaPreventistaController extends Controller
                     'fecha' => $fechaHoy,
                     'dia_semana' => $diaSemanaEspanol,
                     'preventista' => [
-                        'id' => $empleadoActual->id,
-                        'nombre' => $empleadoActual->user->name ?? 'N/A',
-                        'codigo' => $empleadoActual->codigo_empleado,
+                        'id' => $empleadoActual?->id,
+                        'nombre' => $user->name,
+                        'codigo' => $empleadoActual?->codigo_empleado,
                     ],
+                    // Registrar una visita exige ficha de empleado
+                    'puede_registrar_visitas' => (bool) $empleadoActual,
                     'clientes' => $ordenDelDia,
                     'resumen' => [
                         'total_clientes' => $ordenDelDia->count(),
@@ -543,13 +536,13 @@ class VisitaPreventistaController extends Controller
                 ->leftJoin('visitas_preventista_cliente', function ($join) use ($hoy) {
                     $join->on('clientes.id', '=', 'visitas_preventista_cliente.cliente_id')
                         ->whereDate('visitas_preventista_cliente.fecha_hora_visita', $hoy)
-                        ->where('visitas_preventista_cliente.estado_visita', 'completada');
+                        ->where('visitas_preventista_cliente.estado_visita', EstadoVisitaPreventista::EXITOSA->value);
                 })
                 ->where('clientes.preventista_id', $empleado->id)
                 ->select(
                     DB::raw("COALESCE(localidades.nombre, 'Sin localidad') as localidad"),
                     DB::raw('COUNT(DISTINCT clientes.id) as total'),
-                    DB::raw('COUNT(DISTINCT visitas_preventista_cliente.id) as completadas')
+                    DB::raw('COUNT(DISTINCT visitas_preventista_cliente.cliente_id) as completadas')
                 )
                 ->groupBy('localidad')
                 ->get()

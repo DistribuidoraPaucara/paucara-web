@@ -6,6 +6,7 @@ import { Button } from '@/presentation/components/ui/button';
 import { Badge } from '@/presentation/components/ui/badge';
 import { Alert, AlertDescription } from '@/presentation/components/ui/alert';
 import { ArrowLeft, AlertTriangle, ChevronRight, ChevronDown, DollarSign } from 'lucide-react';
+import { useAuth } from '@/application/hooks/use-auth';
 import RegistrarPagoModal from '@/presentation/components/clientes/RegistrarPagoModal';
 import { FormatoSelector, ImprimirCuentaButton, ImprimirPagoButton } from '@/presentation/components/impresion';
 
@@ -32,7 +33,10 @@ interface CreditoDetallesData {
     credito: {
         limite_credito: number;
         saldo_utilizado: number;
-        saldo_disponible: number;
+        saldo_disponible: number | null; // nulo = sin límite
+        sin_limite: boolean;
+        habilitado: boolean;
+        monto_vencido: number;
         porcentaje_utilizacion: number;
         estado: CreditoEstado;
     };
@@ -48,14 +52,28 @@ interface CreditoDetallesData {
     auditoria: AuditoriaCredito[];
 }
 
+const estaAnulada = (c: CuentaPorCobrarDetalle) => c.estado.toUpperCase() === 'ANULADO';
+const estaPagada = (c: CuentaPorCobrarDetalle) => c.saldo_pendiente <= 0 && !estaAnulada(c);
+
+// La fecha viene sin hora: se separa para que la zona horaria no la mueva un día
+const fechaCorta = (fecha?: string | null) => {
+    if (!fecha) return '—';
+    const [a, m, d] = fecha.slice(0, 10).split('-');
+    return `${d}/${m}/${a}`;
+};
+
+const nombreDe = (c: CuentaPorCobrarDetalle) => c.numero_venta ?? c.referencia ?? `Cuenta #${c.id}`;
+
 export default function CreditoPage() {
+    const { can } = useAuth();
+    const puedeCobrar = can('ventas.pagos.registrar');
     const { clienteId, tipos_pago = [] } = usePage<{ clienteId: number; tipos_pago?: Array<{ id: number; nombre: string; codigo: string }> }>().props;
     const [credito, setCredito] = useState<CreditoDetallesData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [showModal, setShowModal] = useState(false);
     const [selectedCuentaId, setSelectedCuentaId] = useState<number | undefined>(undefined);
-    const [filtroEstado, setFiltroEstado] = useState<'todos' | 'pendientes' | 'pagados'>('pendientes');
+    const [filtroEstado, setFiltroEstado] = useState<'todos' | 'pendientes' | 'pagados' | 'anulados'>('todos');
     const [expandedCuentaId, setExpandedCuentaId] = useState<number | null>(null);
 
     // ✅ Nuevos filtros FASE 1
@@ -145,7 +163,7 @@ export default function CreditoPage() {
 
         // Si la búsqueda no está activada, mostrar cuentas pendientes por defecto
         if (!buscarActivado) {
-            return credito.todas_las_cuentas.filter(c => c.saldo_pendiente > 0);
+            return credito.todas_las_cuentas;
         }
 
         let cuentas = credito.todas_las_cuentas;
@@ -157,7 +175,10 @@ export default function CreditoPage() {
                 cuentas = cuentas.filter(c => c.saldo_pendiente > 0);
                 break;
             case 'pagados':
-                cuentas = cuentas.filter(c => c.saldo_pendiente === 0);
+                cuentas = cuentas.filter(estaPagada);
+                break;
+            case 'anulados':
+                cuentas = cuentas.filter(estaAnulada);
                 break;
             default:
                 break;
@@ -197,9 +218,15 @@ export default function CreditoPage() {
         const cuentasOrdenadas = [...cuentas];
         switch (ordenarPor) {
             case 'vencimiento':
-                cuentasOrdenadas.sort((a, b) =>
-                    new Date(a.fecha_vencimiento).getTime() - new Date(b.fecha_vencimiento).getTime()
-                );
+                // Primero lo que se debe (lo más atrasado arriba); después el historial, lo más nuevo arriba
+                cuentasOrdenadas.sort((a, b) => {
+                    const debeA = a.saldo_pendiente > 0;
+                    const debeB = b.saldo_pendiente > 0;
+                    if (debeA !== debeB) return debeA ? -1 : 1;
+                    return debeA
+                        ? a.fecha_vencimiento.localeCompare(b.fecha_vencimiento)
+                        : b.fecha_vencimiento.localeCompare(a.fecha_vencimiento);
+                });
                 break;
             case 'monto':
                 cuentasOrdenadas.sort((a, b) => b.saldo_pendiente - a.saldo_pendiente);
@@ -272,14 +299,16 @@ export default function CreditoPage() {
                             tipoDocumento="credito"
                             className="bg-green-600 text-white hover:bg-green-700"
                         />
-                        <Button
-                            onClick={() => setShowModal(true)}
-                            disabled={!credito?.todas_las_cuentas?.some((c) => Number(c.saldo_pendiente ?? 0) > 0)}
-                            title="Registra un pago en la cuenta más urgente"
-                            className="bg-blue-600 text-white hover:bg-blue-700"
-                        >
-                            Registrar Pago
-                        </Button>
+                        {puedeCobrar && (
+                            <Button
+                                onClick={() => setShowModal(true)}
+                                disabled={!credito?.todas_las_cuentas?.some((c) => Number(c.saldo_pendiente ?? 0) > 0)}
+                                title="Registra un pago en la cuenta más urgente"
+                                className="bg-blue-600 text-white hover:bg-blue-700"
+                            >
+                                Registrar Pago
+                            </Button>
+                        )}
                     </div>
                 </div>
 
@@ -289,7 +318,7 @@ export default function CreditoPage() {
                         <AlertTriangle className="h-4 w-4" />
                         <AlertDescription>
                             ⚠️ Este cliente tiene {cuentas_pendientes.cuentas_vencidas} cuenta(s) vencida(s) por{' '}
-                            {cuentas_pendientes.dias_maximo_vencido} días
+                            {formatCurrency(creditoData.monto_vencido)}. La más atrasada, hace {cuentas_pendientes.dias_maximo_vencido} días
                         </AlertDescription>
                     </Alert>
                 )}
@@ -319,18 +348,18 @@ export default function CreditoPage() {
                                 <div>
                                     <p className="text-sm text-gray-600 dark:text-gray-400">Límite de Crédito</p>
                                     <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                                        {formatCurrency(creditoData.limite_credito)}
+                                        {creditoData.sin_limite ? 'Sin límite' : creditoData.habilitado ? formatCurrency(creditoData.limite_credito) : 'No habilitado'}
                                     </p>
                                 </div>
                                 <div>
                                     <p className="text-sm text-gray-600 dark:text-gray-400">Saldo Disponible</p>
                                     <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                                        {formatCurrency(creditoData.saldo_disponible)}
+                                        {creditoData.sin_limite ? 'Sin límite' : formatCurrency(creditoData.habilitado ? (creditoData.saldo_disponible ?? 0) : 0)}
                                     </p>
                                 </div>
                             </div>
 
-                            <div>
+                            <div className={creditoData.sin_limite || !creditoData.habilitado ? 'hidden' : ''}>
                                 <div className="mb-2 flex items-center justify-between">
                                     <p className="text-sm text-gray-600 dark:text-gray-400">
                                         Utilización: {creditoData.porcentaje_utilizacion.toFixed(1)}%
@@ -400,7 +429,7 @@ export default function CreditoPage() {
                 <Card>
                     <CardHeader>
                         <div className="flex items-center justify-between">
-                            <CardTitle>Cuentas Por Cobrar</CardTitle>
+                            <CardTitle>Historial de créditos</CardTitle>
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -433,8 +462,17 @@ export default function CreditoPage() {
                                 size="sm"
                                 onClick={() => setFiltroEstado('pagados')}
                             >
-                                Pagados ({(credito?.todas_las_cuentas.length || 0) - (credito?.cuentas_pendientes.total || 0)})
+                                Pagados ({credito.todas_las_cuentas.filter(estaPagada).length})
                             </Button>
+                            {credito.todas_las_cuentas.some(estaAnulada) && (
+                                <Button
+                                    variant={filtroEstado === 'anulados' ? 'default' : 'outline'}
+                                    size="sm"
+                                    onClick={() => setFiltroEstado('anulados')}
+                                >
+                                    Anulados ({credito.todas_las_cuentas.filter(estaAnulada).length})
+                                </Button>
+                            )}
                         </div>
 
                         {/* ✅ FASE 1: Filtros Avanzados */}
@@ -546,7 +584,7 @@ export default function CreditoPage() {
                                     </Button>
                                     <Button
                                         onClick={() => {
-                                            setFiltroEstado('pendientes');
+                                            setFiltroEstado('todos');
                                             setFiltroVencimiento('todos');
                                             setFechaVencimientoDesde('');
                                             setFechaVencimientoHasta('');
@@ -604,7 +642,8 @@ export default function CreditoPage() {
                                     </thead>
                                     <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                                         {cuentasFiltradas.map((cuenta) => {
-                                            const montoPagado = cuenta.monto_original - cuenta.saldo_pendiente;
+                                            const anulada = estaAnulada(cuenta);
+                                            const montoPagado = anulada ? 0 : cuenta.monto_original - cuenta.saldo_pendiente;
                                             const isExpanded = expandedCuentaId === cuenta.id;
 
                                             return (
@@ -623,9 +662,9 @@ export default function CreditoPage() {
                                                             )}
                                                         </td>
 
-                                                        <td className="px-4 py-3 text-gray-900 dark:text-white">#{cuenta.numero_venta} | #{cuenta.venta_id}</td>
+                                                        <td className="px-4 py-3 text-gray-900 dark:text-white">{nombreDe(cuenta)}{cuenta.venta_id && <span className="ml-1 text-xs text-gray-500">#{cuenta.venta_id}</span>}</td>
                                                         <td className="px-4 py-3 text-gray-600 dark:text-gray-400">
-                                                            {new Date(cuenta.fecha_venta).toLocaleDateString('es-BO')}
+                                                            {fechaCorta(cuenta.fecha_venta ?? cuenta.fecha_registro)}
                                                         </td>
                                                         <td className="px-4 py-3 text-right text-gray-900 dark:text-white">
                                                             {formatCurrency(cuenta.monto_original)}
@@ -637,12 +676,16 @@ export default function CreditoPage() {
                                                             {formatCurrency(cuenta.saldo_pendiente)}
                                                         </td>
                                                         <td className="px-4 py-3 text-gray-600 dark:text-gray-400">
-                                                            {new Date(cuenta.fecha_vencimiento).toLocaleDateString('es-BO')}
+                                                            {fechaCorta(cuenta.fecha_vencimiento)}
                                                         </td>
                                                         <td className="px-4 py-3">
                                                             {cuenta.dias_vencido > 0 ? (
                                                                 <Badge className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
                                                                     {cuenta.dias_vencido} días vencido
+                                                                </Badge>
+                                                            ) : anulada ? (
+                                                                <Badge className="bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                                                                    Anulado
                                                                 </Badge>
                                                             ) : cuenta.saldo_pendiente === 0 ? (
                                                                 <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
@@ -655,22 +698,25 @@ export default function CreditoPage() {
                                                             )}
                                                         </td>
                                                         <td className="px-4 py-3 text-center space-x-2 flex justify-center">
-                                                            <Button
-                                                                variant="outline"
-                                                                size="sm"
-                                                                className="h-8 w-8 p-0"
-                                                                onClick={() => {
-                                                                    setSelectedCuentaId(cuenta.id);
-                                                                    setShowModal(true);
-                                                                }}
-                                                                title={`Registrar pago para ${cuenta.numero_venta}`}
-                                                            >
-                                                                <DollarSign className="h-4 w-4 text-green-600" />
-                                                            </Button>
+                                                            {puedeCobrar && (
+                                                                <Button
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    className="h-8 w-8 p-0"
+                                                                    onClick={() => {
+                                                                        setSelectedCuentaId(cuenta.id);
+                                                                        setShowModal(true);
+                                                                    }}
+                                                                    disabled={cuenta.saldo_pendiente <= 0}
+                                                                    title={`Registrar pago para ${nombreDe(cuenta)}`}
+                                                                >
+                                                                    <DollarSign className="h-4 w-4 text-green-600" />
+                                                                </Button>
+                                                            )}
                                                             <ImprimirCuentaButton
                                                                 clienteId={Number(clienteId)}
                                                                 cuentaId={cuenta.id}
-                                                                numeroVenta={cuenta.numero_venta}
+                                                                numeroVenta={nombreDe(cuenta)}
                                                             />
                                                         </td>
                                                     </tr>
@@ -742,7 +788,7 @@ export default function CreditoPage() {
                                                                 ) : (
                                                                     <div className="py-6 text-center text-gray-500 dark:text-gray-400">
                                                                         <p className="text-sm">📋 No hay pagos registrados para esta cuenta</p>
-                                                                        <p className="text-xs mt-2">Usa el botón "Registrar Pago" en la parte superior para registrar un pago</p>
+                                                                        {puedeCobrar && <p className="text-xs mt-2">Usa el botón "Registrar Pago" en la parte superior para registrar un pago</p>}
                                                                     </div>
                                                                 )}
                                                             </td>

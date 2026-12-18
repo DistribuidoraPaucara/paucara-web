@@ -156,12 +156,6 @@ class ProformaService
                     "El cliente '{$cliente->nombre}' no tiene permiso para solicitar crédito"
                 );
             }
-
-            if (! $cliente->limite_credito || $cliente->limite_credito <= 0) {
-                throw new \Exception(
-                    "El cliente '{$cliente->nombre}' no tiene límite de crédito configurado"
-                );
-            }
         }
 
         // 3. Validar stock ANTES de transacción (SOLO si NO es BORRADOR)
@@ -1101,11 +1095,7 @@ class ProformaService
         // ====================================
         // 2. MONTO UTILIZADO (desde cuentas_por_cobrar)
         // ====================================
-        $montoUtilizado = DB::table('cuentas_por_cobrar')
-            ->where('cliente_id', $cliente->id)
-            ->where('saldo_pendiente', '>', 0)  // ✅ Solo deudas pendientes
-            ->sum('saldo_pendiente');  // ✅ Columna correcta: saldo_pendiente
-        $montoUtilizado = (float) ($montoUtilizado ?? 0);
+        $montoUtilizado = $cliente->cuentas_por_cobrar_activas;
 
         // ====================================
         // 3. PROFORMAS PENDIENTES CON CRÉDITO (INTENCIONES)
@@ -1173,6 +1163,13 @@ class ProformaService
             $advertencia = "⚠️ Solo Bs. " . number_format($disponibleReal, 2, ',', '.') . " disponible";
         }
 
+        // Límite 0 = crédito sin límite
+        $sinLimite = $limiteCredito <= 0;
+        if ($sinLimite) {
+            $puedeConvertir = true;
+            $advertencia = null;
+        }
+
         if (!$cliente->puede_tener_credito) {
             $advertencia = "Cliente no tiene permiso para solicitar crédito";
             $puedeConvertir = false;
@@ -1185,6 +1182,7 @@ class ProformaService
             'cliente_id' => $cliente->id,
             'cliente_nombre' => $cliente->nombre,
             'limite_credito' => $limiteCredito,
+            'sin_limite' => $sinLimite,
             'monto_utilizado' => $montoUtilizado,
             'proformas_pendientes' => $proformasPendientes,
             'total_intenciones' => $totalIntenciones,

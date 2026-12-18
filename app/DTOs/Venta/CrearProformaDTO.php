@@ -47,17 +47,15 @@ class CrearProformaDTO extends BaseDTO
         $usuarioAutenticado = \Illuminate\Support\Facades\Auth::user();
         $usuarioId = $usuarioAutenticado?->id;
 
-        // ✅ NUEVO (2026-07-22): Si el usuario autenticado tiene rol "preventista", asignarlo automáticamente
-        $preventistaId = null;
-        if ($usuarioAutenticado?->hasRole('preventista')) {
+        // El elegido en el formulario manda: en caja registran pedidos de otro preventista.
+        // Si no eligen ninguno y quien la crea tiene el rol, es suya.
+        $preventistaId = $request->input('preventista_id');
+        if (! $preventistaId && $usuarioAutenticado?->hasRole('preventista')) {
             $preventistaId = $usuarioId;
             \Illuminate\Support\Facades\Log::info('🎯 [CrearProformaDTO::fromRequest] Usuario autenticado es preventista - asignado automáticamente', [
                 'usuario_id' => $usuarioId,
                 'preventista_id' => $preventistaId,
             ]);
-        } else {
-            // Si no es preventista, usar lo que viene del request
-            $preventistaId = $request->input('preventista_id');
         }
 
         // ✅ Debug log para preventista_id

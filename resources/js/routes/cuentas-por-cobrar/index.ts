@@ -158,7 +158,7 @@ registrarPago.post = (args: { cuentaPorCobrar: number | { id: number } } | [cuen
     registrarPago.form = registrarPagoForm
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::registrarPagos
- * @see app/Http/Controllers/CuentaPorCobrarController.php:578
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:580
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/registrar-pagos'
  */
 export const registrarPagos = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -173,7 +173,7 @@ registrarPagos.definition = {
 
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::registrarPagos
- * @see app/Http/Controllers/CuentaPorCobrarController.php:578
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:580
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/registrar-pagos'
  */
 registrarPagos.url = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -206,7 +206,7 @@ registrarPagos.url = (args: { cuentaPorCobrar: number | { id: number } } | [cuen
 
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::registrarPagos
- * @see app/Http/Controllers/CuentaPorCobrarController.php:578
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:580
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/registrar-pagos'
  */
 registrarPagos.post = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -216,7 +216,7 @@ registrarPagos.post = (args: { cuentaPorCobrar: number | { id: number } } | [cue
 
     /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::registrarPagos
- * @see app/Http/Controllers/CuentaPorCobrarController.php:578
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:580
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/registrar-pagos'
  */
     const registrarPagosForm = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -226,7 +226,7 @@ registrarPagos.post = (args: { cuentaPorCobrar: number | { id: number } } | [cue
 
             /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::registrarPagos
- * @see app/Http/Controllers/CuentaPorCobrarController.php:578
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:580
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/registrar-pagos'
  */
         registrarPagosForm.post = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -237,7 +237,7 @@ registrarPagos.post = (args: { cuentaPorCobrar: number | { id: number } } | [cue
     registrarPagos.form = registrarPagosForm
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anularPago
- * @see app/Http/Controllers/CuentaPorCobrarController.php:716
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:720
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular-pago/{pago}'
  */
 export const anularPago = (args: { cuentaPorCobrar: number | { id: number }, pago: number | { id: number } } | [cuentaPorCobrar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -252,7 +252,7 @@ anularPago.definition = {
 
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anularPago
- * @see app/Http/Controllers/CuentaPorCobrarController.php:716
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:720
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular-pago/{pago}'
  */
 anularPago.url = (args: { cuentaPorCobrar: number | { id: number }, pago: number | { id: number } } | [cuentaPorCobrar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions) => {
@@ -282,7 +282,7 @@ anularPago.url = (args: { cuentaPorCobrar: number | { id: number }, pago: number
 
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anularPago
- * @see app/Http/Controllers/CuentaPorCobrarController.php:716
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:720
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular-pago/{pago}'
  */
 anularPago.post = (args: { cuentaPorCobrar: number | { id: number }, pago: number | { id: number } } | [cuentaPorCobrar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -292,7 +292,7 @@ anularPago.post = (args: { cuentaPorCobrar: number | { id: number }, pago: numbe
 
     /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anularPago
- * @see app/Http/Controllers/CuentaPorCobrarController.php:716
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:720
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular-pago/{pago}'
  */
     const anularPagoForm = (args: { cuentaPorCobrar: number | { id: number }, pago: number | { id: number } } | [cuentaPorCobrar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -302,7 +302,7 @@ anularPago.post = (args: { cuentaPorCobrar: number | { id: number }, pago: numbe
 
             /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anularPago
- * @see app/Http/Controllers/CuentaPorCobrarController.php:716
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:720
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular-pago/{pago}'
  */
         anularPagoForm.post = (args: { cuentaPorCobrar: number | { id: number }, pago: number | { id: number } } | [cuentaPorCobrar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

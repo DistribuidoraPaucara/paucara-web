@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
-use App\Enums\EstadoVisitaPreventista;
 use App\Models\VisitaPreventistaCliente;
 use App\Models\VentanaEntregaCliente;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 
 class VisitaPreventistaService
@@ -77,28 +77,18 @@ class VisitaPreventistaService
     }
 
     /**
-     * Obtener estadísticas de visitas por preventista
+     * Cuántas visitas hay en la consulta y cómo fueron
      */
-    public function obtenerEstadisticasPreventista(int $preventistaId, ?string $fechaInicio = null, ?string $fechaFin = null): array
+    public function resumir(Builder $query): array
     {
-        $query = VisitaPreventistaCliente::where('preventista_id', $preventistaId);
-
-        if ($fechaInicio && $fechaFin) {
-            $query->whereBetween('fecha_hora_visita', [
-                Carbon::parse($fechaInicio)->startOfDay(),
-                Carbon::parse($fechaFin)->endOfDay()
-            ]);
-        }
-
-        $total = $query->count();
-        $exitosas = $query->clone()->where('estado_visita', EstadoVisitaPreventista::EXITOSA)->count();
-        $noAtendidas = $query->clone()->where('estado_visita', EstadoVisitaPreventista::NO_ATENDIDO)->count();
-        $fueraHorario = $query->clone()->where('dentro_ventana_horaria', false)->count();
+        $total = $query->clone()->count();
+        $exitosas = $query->clone()->exitosas()->count();
+        $fueraHorario = $query->clone()->fueraDeHorario()->count();
 
         return [
             'total_visitas' => $total,
             'visitas_exitosas' => $exitosas,
-            'visitas_no_atendidas' => $noAtendidas,
+            'visitas_no_atendidas' => $query->clone()->noAtendidas()->count(),
             'visitas_fuera_horario' => $fueraHorario,
             'porcentaje_exitosas' => $total > 0 ? round(($exitosas / $total) * 100, 2) : 0,
             'porcentaje_fuera_horario' => $total > 0 ? round(($fueraHorario / $total) * 100, 2) : 0,
@@ -106,26 +96,14 @@ class VisitaPreventistaService
     }
 
     /**
-     * Obtener desglose por tipo de visita
+     * Cuántas visitas hay de cada tipo
      */
-    public function obtenerDesgloseporTipo(int $preventistaId, ?string $fechaInicio = null, ?string $fechaFin = null): array
+    public function contarPorTipo(Builder $query): array
     {
-        $query = VisitaPreventistaCliente::where('preventista_id', $preventistaId);
-
-        if ($fechaInicio && $fechaFin) {
-            $query->whereBetween('fecha_hora_visita', [
-                Carbon::parse($fechaInicio)->startOfDay(),
-                Carbon::parse($fechaFin)->endOfDay()
-            ]);
-        }
-
-        $desglose = $query->selectRaw('tipo_visita, COUNT(*) as total')
+        return $query->clone()->toBase()
+            ->selectRaw('tipo_visita, COUNT(*) as total')
             ->groupBy('tipo_visita')
-            ->get()
-            ->mapWithKeys(function($item) {
-                return [$item->tipo_visita->value => $item->total];
-            });
-
-        return $desglose->toArray();
+            ->pluck('total', 'tipo_visita')
+            ->all();
     }
 }

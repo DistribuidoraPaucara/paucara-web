@@ -172,45 +172,15 @@ class ApiProformaController extends Controller
                         'message' => "El cliente '{$cliente->nombre}' no tiene permiso para solicitar crédito",
                     ], 422);
                 }
-
-                if (! $cliente->limite_credito || $cliente->limite_credito <= 0) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => "El cliente '{$cliente->nombre}' no tiene límite de crédito configurado",
-                    ], 422);
-                }
             }
 
                                           // ✅ Obtener el usuario autenticado que está creando la proforma
                                           // IMPORTANTE: usuario_creador_id debe ser el usuario autenticado ACTUAL, no el user_id del cliente
             $usuarioCreador = Auth::id(); // El usuario que CREA la proforma (quien hace la solicitud API)
 
-            // ✅ NUEVO (2026-04-06): Obtener preventista_id si el usuario es preventista
-            // Buscar en la tabla empleados si existe un preventista con este user_id
-            $preventistaId      = null;
+            // proformas.preventista_id es FK a users (clientes.preventista_id, en cambio, a empleados)
             $usuarioAutenticado = auth()->user();
-
-            try {
-                $empleado = \DB::table('empleados')->where('user_id', $usuarioCreador)->first();
-                if ($empleado && $empleado->id) {
-                    $preventistaId = $empleado->id;
-                    \Log::info('✅ Usuario autenticado es empleado/preventista', [
-                        'user_id'        => $usuarioCreador,
-                        'preventista_id' => $preventistaId,
-                        'usuario_nick'   => $usuarioAutenticado->usernick,
-                    ]);
-                } else {
-                    \Log::info('ℹ️  Usuario autenticado NO está en tabla empleados', [
-                        'user_id'      => $usuarioCreador,
-                        'usuario_nick' => $usuarioAutenticado?->usernick ?? 'desconocido',
-                    ]);
-                }
-            } catch (\Exception $e) {
-                \Log::warning('⚠️  Error buscando empleado/preventista', [
-                    'user_id' => $usuarioCreador,
-                    'error'   => $e->getMessage(),
-                ]);
-            }
+            $preventistaId      = $usuarioAutenticado->hasRole('preventista') ? $usuarioCreador : null;
 
             // ✅ NUEVO: Instanciar servicio de precios con rangos
             $precioRangoService = app(PrecioRangoProductoService::class);
@@ -798,6 +768,8 @@ class ApiProformaController extends Controller
         // ✅ MEJORADO 2026-06-29: Formatear respuesta con mejoras para combos y dirección
         $responseData = $proforma->toArray();
 
+        $responseData['preventista'] = Proforma::preventistasDe([$proforma])[$proforma->id];
+
         // ✅ NUEVO: Mejorar estructura de detalles para combos
         if (isset($responseData['detalles']) && is_array($responseData['detalles'])) {
             $responseData['detalles'] = collect($responseData['detalles'])->map(function ($detalle) use ($proforma) {
@@ -935,13 +907,6 @@ class ApiProformaController extends Controller
                     return response()->json([
                         'success' => false,
                         'message' => "El cliente '{$cliente->nombre}' no tiene permiso para solicitar crédito",
-                    ], 422);
-                }
-
-                if (! $cliente->limite_credito || $cliente->limite_credito <= 0) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => "El cliente '{$cliente->nombre}' no tiene límite de crédito configurado",
                     ], 422);
                 }
             }
@@ -1260,6 +1225,8 @@ class ApiProformaController extends Controller
             // Filtros de cliente y usuario
             'cliente_id'                     => 'nullable|integer|exists:clientes,id',
             'usuario_creador_id'             => 'nullable|integer|exists:users,id',
+            'preventista_id'                 => 'nullable|integer',
+            'creado_por_cliente'             => 'nullable|boolean',
             // Filtros de fecha
             'fecha_desde'                    => 'nullable|date',
             'fecha_hasta'                    => 'nullable|date|after_or_equal:fecha_desde',
@@ -1428,6 +1395,15 @@ class ApiProformaController extends Controller
             $query->where('usuario_creador_id', $request->usuario_creador_id);
         }
 
+        // El preventista que se muestra en cada pedido (asignado, creador o el del cliente)
+        if ($request->filled('preventista_id')) {
+            $query->delPreventista((int) $request->preventista_id);
+        }
+
+        if ($request->boolean('creado_por_cliente')) {
+            $query->creadasPorCliente();
+        }
+
         // ✅ Filtro por monto mínimo
         if ($request->filled('total_min')) {
             $query->where('total', '>=', floatval($request->total_min));
@@ -1512,6 +1488,8 @@ class ApiProformaController extends Controller
 
         $perPage   = min($request->get('per_page', 20), 100);
         $proformas = $query->paginate($perPage);
+
+        $preventistas = Proforma::preventistasDe($proformas->items());
 
         // ========================================
         // FORMATO DE RESPUESTA
@@ -1643,8 +1621,9 @@ class ApiProformaController extends Controller
 
         // Formato default (dashboard web + app móvil)
         // ✅ NUEVO: Mapear venta_id y venta_numero para app móvil
-        $data = $proformas->map(function ($proforma) {
+        $data = $proformas->map(function ($proforma) use ($preventistas) {
             $item = $proforma->toArray();
+            $item['preventista'] = $preventistas[$proforma->id];
             // Agregar información de venta si está convertida
             $item['venta_id']     = $proforma->venta?->id;
             $item['venta_numero'] = $proforma->venta?->numero;
@@ -3020,6 +2999,7 @@ class ApiProformaController extends Controller
                     'observaciones'       => $proforma->observaciones,
                     'cliente_id'          => $proforma->cliente_id,
                     'usuario_id'          => request()->user()->id,
+                    'preventista_id'      => $proforma->preventistaParaVenta(),
                     'moneda_id'           => $proforma->moneda_id,
                     'proforma_id'         => $proforma->id,
                     // Campos de logística
@@ -3276,21 +3256,7 @@ class ApiProformaController extends Controller
                         ]));
                     }
 
-                    if (! $cliente->limite_credito || $cliente->limite_credito <= 0) {
-                        Log::warning('⚠️ Cliente sin límite de crédito', [
-                            'cliente_id'  => $cliente->id,
-                            'proforma_id' => $proforma->id,
-                        ]);
-
-                        throw new \Exception(json_encode([
-                            'success' => false,
-                            'message' => "El cliente '{$cliente->nombre}' no tiene límite de crédito configurado",
-                            'code'   => 'CLIENTE_SIN_LIMITE_CREDITO',
-                            'status' => 422,
-                        ]));
-                    }
-
-                    // Calcular saldo disponible
+                    // Calcular saldo disponible (con límite 0 no hay tope)
                     $saldoDisponible = $cliente->calcularSaldoDisponible();
                     $totalProforma   = (float) $proforma->total;
 
@@ -3512,21 +3478,7 @@ class ApiProformaController extends Controller
                     'numero_venta' => $numeroVenta,
                 ]);
 
-                // ✅ NUEVO: Asignar preventista si el usuario creador de la proforma es preventista
-                if ($proforma->usuarioCreador && $proforma->usuarioCreador->hasRole('preventista')) {
-                    $venta->update(['preventista_id' => $proforma->usuarioCreador->id]);
-                    Log::info('✅ [convertirAVenta] Preventista asignado a la venta', [
-                        'venta_id'       => $venta->id,
-                        'preventista_id' => $proforma->usuarioCreador->id,
-                        'preventista'    => $proforma->usuarioCreador->name,
-                    ]);
-                } else {
-                    Log::info('ℹ️ [convertirAVenta] Usuario creador NO es preventista', [
-                        'venta_id'           => $venta->id,
-                        'usuario_creador_id' => $proforma->usuarioCreador?->id,
-                        'usuario_creador'    => $proforma->usuarioCreador?->name,
-                    ]);
-                }
+                $venta->update(['preventista_id' => $proforma->preventistaParaVenta()]);
 
                 // ✅ DISPARO MANUAL DEL EVENTO: VentaCreada (para que se registre en caja)
                 // caja_id ya fue asignado correctamente en $datosVenta (línea 3174)
@@ -4710,13 +4662,6 @@ class ApiProformaController extends Controller
                         'message' => "El cliente '{$clienteCredito->nombre}' no tiene permiso para solicitar crédito",
                     ], 422);
                 }
-
-                if (! $clienteCredito->limite_credito || $clienteCredito->limite_credito <= 0) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => "El cliente '{$clienteCredito->nombre}' no tiene límite de crédito configurado",
-                    ], 422);
-                }
             }
 
             // Obtener los detalles enviados
@@ -5282,6 +5227,35 @@ class ApiProformaController extends Controller
 
         return response()->json([
             'data' => $usuarios,
+        ]);
+    }
+
+    /**
+     * Personas por las que se filtran las proformas en la app.
+     * GET /api/proformas/filtros/personas
+     *
+     * Creadores: el personal que hizo alguna; los clientes se filtran juntos
+     * con creado_por_cliente.
+     */
+    public function personasParaFiltrar(Request $request)
+    {
+        if (! $request->user()->can('proformas.index')) {
+            return response()->json(['success' => false, 'message' => 'No tienes permiso para ver proformas'], 403);
+        }
+
+        $deClientes = DB::table('clientes')->whereNotNull('user_id')->select('user_id');
+
+        return response()->json([
+            'success' => true,
+            'data'    => [
+                // También los asignados a clientes sin el rol: sus pedidos los muestran
+                'preventistas' => \App\Models\User::whereIn('id', Proforma::idsPreventistas())
+                    ->orWhereIn('id', DB::table('empleados')->whereIn('id', DB::table('clientes')->select('preventista_id'))->select('user_id'))
+                    ->orderBy('name')->get(['id', 'name']),
+                'creadores'    => \App\Models\User::whereIn('id', Proforma::select('usuario_creador_id')->distinct())
+                    ->whereNotIn('id', $deClientes)
+                    ->orderBy('name')->get(['id', 'name']),
+            ],
         ]);
     }
 

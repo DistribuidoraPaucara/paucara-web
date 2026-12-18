@@ -382,6 +382,10 @@ class RoleController extends Controller
 
             // Clientes
             'clientes.manage'               => 'Gestión completa de clientes',
+            'clientes.edit'                 => 'Editar cualquier cliente, incluidos su usuario y contraseña',
+            'clientes.edit-own'             => 'Editar solo los clientes que tiene asignados',
+            'clientes.credito'              => 'Habilitar el crédito de un cliente y cambiar su límite',
+            'clientes.direcciones.propias'  => 'El cliente maneja solo sus propias direcciones',
             'clientes.direcciones.*'        => 'Gestión de direcciones de clientes',
             'clientes.fotos.*'              => 'Gestión de fotos/documentos',
             'clientes.ventanas-entrega.*'   => 'Gestión de ventanas de entrega',
@@ -393,6 +397,7 @@ class RoleController extends Controller
             'ventas.store'                  => 'Guardar ventas',
             'ventas.show'                   => 'Ver detalle de venta',
             'ventas.edit'                   => 'Editar ventas',
+            'ventas.pagos.registrar'        => 'Registrar pagos de ventas y de cuentas por cobrar',
             'ventas.update'                 => 'Actualizar ventas',
             'ventas.destroy'                => 'Eliminar ventas',
 

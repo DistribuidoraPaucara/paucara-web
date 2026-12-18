@@ -455,6 +455,10 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             section: 'Configuración de Crédito',
             description: 'Monto máximo que el cliente puede comprar a crédito',
             visible: (data) => data.puede_tener_credito === true,
+            aviso: (data) =>
+                Number(data.limite_credito) > 0
+                    ? null
+                    : 'Sin límite: el cliente puede comprar a crédito por cualquier monto.',
             validation: {
                 minValue: 0,
                 step: '0.01',

@@ -265,14 +265,16 @@ export interface QuickSearchResult {
  */
 export interface CuentaPorCobrarDetalle {
   id: number;
-  venta_id: number;
-  numero_venta: string;
-  fecha_venta: string;
+  venta_id: number | null;
+  numero_venta: string | null;
+  fecha_venta: string | null;
   monto_original: number;
   saldo_pendiente: number;
   dias_vencido: number;
   fecha_vencimiento: string;
   estado: string;
+  referencia?: string | null;       // Folio de las deudas cargadas a mano, que no tienen venta
+  fecha_registro?: string | null;
 }
 
 /**
@@ -296,6 +298,8 @@ export interface PagoDetalle {
   numero_recibo?: string;
   usuario?: string;
   observaciones?: string;
+  numero_pago?: string;
+  estado?: string;
 }
 
 /**

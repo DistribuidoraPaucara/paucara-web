@@ -484,6 +484,14 @@ class PrestamoProveedorController extends Controller
                 'razon_anulacion' => 'required|string|min:10|max:500',
             ]);
 
+            // Al anular el préstamo ya se ajustó el stock de lo pendiente
+            if ($prestamo->estado === 'CANCELADO') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El préstamo ya está anulado; no se pueden anular sus devoluciones',
+                ], 422);
+            }
+
             // Anular devolución
             $devolucionAnulada = $this->prestamoService->anularDevolucion(
                 $prestamo->id,

@@ -44,19 +44,33 @@ export function useBandejaNotificaciones(enabled: boolean) {
   const [vencidas, setVencidas] = useState<ResumenVencidas | null>(null);
   const [cargando, setCargando] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Pestaña abierta: se pide al servidor para no depender de las 50 más recientes de todo tipo. */
+  const categoriaRef = useRef<CategoriaNotificacion | null>(null);
+  /** Número de la última petición: descarta respuestas viejas que llegan tarde. */
+  const peticionRef = useRef(0);
 
   const cargarBandeja = useCallback(async () => {
+    const peticion = ++peticionRef.current;
     try {
       setCargando(true);
-      const { data } = await axios.get('/api/mis-notificaciones/bandeja', { params: { limit: 50 } });
+      const { data } = await axios.get('/api/mis-notificaciones/bandeja', {
+        params: { limit: 50, categoria: categoriaRef.current ?? undefined },
+      });
+      if (peticion !== peticionRef.current) return;
       setItems(data.data ?? []);
       setMeta(data.meta ?? META_VACIA);
     } catch (e) {
       console.warn('No se pudo cargar la bandeja de notificaciones', e);
     } finally {
-      setCargando(false);
+      if (peticion === peticionRef.current) setCargando(false);
     }
   }, []);
+
+  /** Cambia de categoría (null = todas) y trae sus notificaciones. */
+  const verCategoria = useCallback((categoria: CategoriaNotificacion | null) => {
+    categoriaRef.current = categoria;
+    cargarBandeja();
+  }, [cargarBandeja]);
 
   const cargarVencidas = useCallback(async () => {
     try {
@@ -126,6 +140,7 @@ export function useBandejaNotificaciones(enabled: boolean) {
     cargando,
     refrescar,
     recargar: cargarBandeja,
+    verCategoria,
     marcarLeida,
     marcarTodasLeidas,
   };

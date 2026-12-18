@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\EstadoVisitaPreventista;
 use App\Models\Cliente;
 use App\Models\Empleado;
 use App\Models\VisitaPreventistaCliente;
@@ -124,8 +125,8 @@ class PreventistStatisticsService
             })->map(function ($visitas) {
                 return [
                     'total' => $visitas->count(),
-                    'completadas' => $visitas->where('estado_visita', 'completada')->count(),
-                    'pendientes' => $visitas->where('estado_visita', '!=', 'completada')->count(),
+                    'completadas' => $visitas->where('estado_visita', EstadoVisitaPreventista::EXITOSA)->count(),
+                    'pendientes' => $visitas->where('estado_visita', '!=', EstadoVisitaPreventista::EXITOSA)->count(),
                 ];
             });
 

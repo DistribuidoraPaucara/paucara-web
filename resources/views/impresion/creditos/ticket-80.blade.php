@@ -36,7 +36,7 @@
     <table style="width: 100%; font-size: 7px;">
         <tr>
             <td>Límite:</td>
-            <td style="text-align: right;">Bs. {{ number_format($credito['limite_credito'], 2) }}</td>
+            <td style="text-align: right;">{{ ($credito['sin_limite'] ?? false) ? 'Sin límite' : 'Bs. ' . number_format($credito['limite_credito'], 2) }}</td>
         </tr>
         <tr>
             <td>Utilizado:</td>
@@ -44,7 +44,7 @@
         </tr>
         <tr>
             <td>Disponible:</td>
-            <td style="text-align: right; color: #27ae60;"><strong>Bs. {{ number_format($credito['saldo_disponible'], 2) }}</strong></td>
+            <td style="text-align: right; color: #27ae60;"><strong>{{ ($credito['sin_limite'] ?? false) ? 'Sin límite' : 'Bs. ' . number_format($credito['saldo_disponible'] ?? 0, 2) }}</strong></td>
         </tr>
         <tr>
             <td>Utilización:</td>

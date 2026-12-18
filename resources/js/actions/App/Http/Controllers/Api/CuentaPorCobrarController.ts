@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Api\CuentaPorCobrarController::indexApi
- * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:103
+ * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:104
  * @route '/api/cuentas-por-cobrar'
  */
 export const indexApi = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ indexApi.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\CuentaPorCobrarController::indexApi
- * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:103
+ * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:104
  * @route '/api/cuentas-por-cobrar'
  */
 indexApi.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ indexApi.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\CuentaPorCobrarController::indexApi
- * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:103
+ * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:104
  * @route '/api/cuentas-por-cobrar'
  */
 indexApi.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ indexApi.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Api\CuentaPorCobrarController::indexApi
- * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:103
+ * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:104
  * @route '/api/cuentas-por-cobrar'
  */
 indexApi.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ indexApi.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Api\CuentaPorCobrarController::indexApi
- * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:103
+ * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:104
  * @route '/api/cuentas-por-cobrar'
  */
     const indexApiForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ indexApi.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Api\CuentaPorCobrarController::indexApi
- * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:103
+ * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:104
  * @route '/api/cuentas-por-cobrar'
  */
         indexApiForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ indexApi.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Api\CuentaPorCobrarController::indexApi
- * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:103
+ * @see app/Http/Controllers/Api/CuentaPorCobrarController.php:104
  * @route '/api/cuentas-por-cobrar'
  */
         indexApiForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

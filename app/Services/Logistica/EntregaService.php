@@ -1016,8 +1016,9 @@ class EntregaService
                 throw new \Exception('Estado EN_TRANSITO no encontrado en tabla estados_logistica (categoría: venta_logistica)');
             }
 
-            // 2. Actualizar todas las ventas de la entrega (relación 1:N via FK)
+            // 2. Actualizar todas las ventas de la entrega (relación 1:N via FK), menos las anuladas
             $ventasActualizadas = $entrega->ventas()
+                ->vigentes()
                 ->update([
                     'estado_logistico_id' => $estadoVentaEnTransitoId,
                     'updated_at'          => now(),

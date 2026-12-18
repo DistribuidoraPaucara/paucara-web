@@ -597,6 +597,18 @@ class Venta extends Model
         return ! in_array($this->estadoDocumento?->codigo, EstadoDocumento::CODIGOS_SIN_EFECTO, true);
     }
 
+    /**
+     * Un usuario con rol cliente solo ve sus propias ventas (ninguna si no
+     * tiene ficha de cliente). A los demás no los limita.
+     */
+    public function scopeVisiblesPara($query, ?User $user)
+    {
+        return $query->when(
+            $user?->tieneRolCliente(),
+            fn ($q) => $q->where('cliente_id', $user->cliente?->id)
+        );
+    }
+
     public function scopeVigentes($query)
     {
         return $query->whereDoesntHave(

@@ -91,6 +91,7 @@ class NotificationPresenter
             'proforma_id' => $n->proforma_id,
             'venta_id'    => $n->venta_id ?: (isset($d['venta_id']) ? (int) $d['venta_id'] : null),
             'entrega_id'  => isset($d['entrega_id']) ? (int) $d['entrega_id'] : null,
+            'producto_id' => isset($d['producto_id']) ? (int) $d['producto_id'] : null,
             'leida'      => (bool) $n->read,
             'created_at' => $n->created_at?->toIso8601String(),
         ];
@@ -125,8 +126,9 @@ class NotificationPresenter
             'venta.preparacion_carga'                => ['📦 Preparando carga', trim("{$entrega} · {$cliente}", ' ·')],
             'venta.estado_logistico_cambio'          => ['🔁 Cambio de estado logístico', trim("{$entrega} · " . self::estado($d['estado_nuevo'] ?? ''), ' ·')],
             'venta.confirmada.entrega',
+            'venta.confirmada.entregada',
             'cliente.venta.confirmada',
-            'preventista.venta.confirmada'           => ['✅ Venta entregada', trim("{$venta} · {$cliente} · " . self::estado($d['tipo_confirmacion'] ?? ''), ' ·')],
+            'preventista.venta.confirmada'           => [self::tituloConfirmacion($d['tipo_confirmacion'] ?? null), trim("{$venta} · {$cliente}", ' ·')],
             'cliente.entrega_listo'                  => ['📤 Pedido salió a entrega', trim("{$venta}" . ($chofer ? " · {$chofer}" : ''), ' ·')],
 
             'stock.disponible' => [$d['titulo'] ?? '📦 Nuevo stock disponible', trim(($d['compra_numero'] ?? '') . ' · ' . ($d['proveedor_nombre'] ?? ''), ' ·')],
@@ -167,6 +169,19 @@ class NotificationPresenter
         }
 
         return null;
+    }
+
+    /** Título según el resultado de la visita de entrega. */
+    private static function tituloConfirmacion(?string $tipo): string
+    {
+        return match ($tipo) {
+            'COMPLETA'           => '✅ Venta entregada',
+            'RECHAZADO'          => '❌ Venta rechazada',
+            'DEVOLUCION_PARCIAL' => '⚠️ Venta con devolución parcial',
+            'CLIENTE_CERRADO'    => '🏪 Local cerrado',
+            'NO_CONTACTADO'      => '📞 Cliente no contactado',
+            default              => '🧾 Visita de entrega registrada',
+        };
     }
 
     private static function estado(string $codigo): string

@@ -40,11 +40,23 @@ const COLOR_CATEGORIA: Record<CategoriaNotificacion, string> = {
  */
 export default function ProformaNotificationPanel() {
   const { bandeja, requestNotificationPermission } = useNotifications();
-  const { items, noLeidas, porCategoria, vencidas, cargando, marcarLeida, marcarTodasLeidas } = bandeja;
+  const { items, noLeidas, porCategoria, vencidas, cargando, recargar, verCategoria, marcarLeida, marcarTodasLeidas } =
+    bandeja;
   const [pestana, setPestana] = useState<Pestana>('todas');
   const [abierto, setAbierto] = useState(false);
 
   const visibles = pestana === 'todas' ? items : items.filter((n) => n.categoria === pestana);
+
+  const cambiarPestana = (p: Pestana) => {
+    setPestana(p);
+    verCategoria(p === 'todas' ? null : p);
+  };
+
+  const alAbrir = (abrir: boolean) => {
+    setAbierto(abrir);
+    // Traer lo último al abrir, aunque el aviso en vivo no haya llegado
+    if (abrir) recargar();
+  };
 
   const abrirNotificacion = (n: NotificacionBandeja) => {
     marcarLeida(n.id);
@@ -55,7 +67,7 @@ export default function ProformaNotificationPanel() {
   };
 
   return (
-    <DropdownMenu open={abierto} onOpenChange={setAbierto}>
+    <DropdownMenu open={abierto} onOpenChange={alAbrir}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="relative" title="Notificaciones">
           <Bell className="h-5 w-5" />
@@ -128,7 +140,7 @@ export default function ProformaNotificationPanel() {
               <button
                 key={p.id}
                 type="button"
-                onClick={() => setPestana(p.id)}
+                onClick={() => cambiarPestana(p.id)}
                 className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs transition ${
                   activa
                     ? 'bg-primary text-primary-foreground'
@@ -149,7 +161,7 @@ export default function ProformaNotificationPanel() {
           {visibles.length === 0 ? (
             <div className="py-10 text-center text-sm text-muted-foreground">
               <Bell className="mx-auto mb-2 h-8 w-8 opacity-40" />
-              <p>{cargando ? 'Cargando…' : 'No hay notificaciones de hoy'}</p>
+              <p>{cargando ? 'Cargando…' : 'No hay notificaciones de hoy ni pendientes'}</p>
             </div>
           ) : (
             visibles.map((n) => (

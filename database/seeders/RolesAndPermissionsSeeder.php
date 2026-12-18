@@ -141,6 +141,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'ventas.index', 'ventas.create', 'ventas.store', 'ventas.show', 'ventas.edit', 'ventas.update', 'ventas.destroy',
                 'ventas.detalles.index', 'ventas.detalles.store', 'ventas.detalles.update', 'ventas.detalles.destroy',
                 'ventas.verificar-stock', 'ventas.stock.bajo', 'ventas.stock.producto', 'ventas.stock.verificar', 'ventas.stock.resumen',
+                'ventas.pagos.registrar',
             ],
             'proformas'      => [
                 'proformas.index', 'proformas.create', 'proformas.store', 'proformas.show', 'proformas.edit', 'proformas.update',
@@ -197,9 +198,10 @@ class RolesAndPermissionsSeeder extends Seeder
                 'reportes.inventario.movimientos', 'reportes.inventario.export',
             ],
             'clientes'       => [
-                'clientes.manage',
+                'clientes.manage', 'clientes.edit', 'clientes.edit-own',
                 'clientes.direcciones.index', 'clientes.direcciones.create', 'clientes.direcciones.store',
                 'clientes.direcciones.edit', 'clientes.direcciones.update', 'clientes.direcciones.destroy',
+                'clientes.direcciones.propias',
                 'clientes.ventanas-entrega.index', 'clientes.ventanas-entrega.create', 'clientes.ventanas-entrega.store',
                 'clientes.ventanas-entrega.edit', 'clientes.ventanas-entrega.update', 'clientes.ventanas-entrega.destroy',
                 'clientes.fotos.index', 'clientes.fotos.store', 'clientes.fotos.destroy',
@@ -234,7 +236,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'admin.config', 'admin.system', 'admin.image-backup.manage', 'admin.creditos.importar',
             ],
             'creditos'       => [
-                'admin.creditos.importar',
+                'admin.creditos.importar', 'clientes.credito',
             ],
         ];
     }
@@ -309,7 +311,7 @@ class RolesAndPermissionsSeeder extends Seeder
             ],
             'cajero'               => [
                  ...$modules['cajas'],
-                'ventas.index', 'ventas.create', 'ventas.store', 'ventas.show', 'ventas.edit', 'ventas.update',
+                'ventas.index', 'ventas.create', 'ventas.store', 'ventas.show', 'ventas.edit', 'ventas.update', 'ventas.pagos.registrar',
                 ...$modules['proformas'],
                 'clientes.manage',
                 ...$modules['envios'],
@@ -333,12 +335,12 @@ class RolesAndPermissionsSeeder extends Seeder
                 'reportes-carga.show', 'reportes-carga.view', 'reportes-carga.actualizar-detalle', 'reportes-carga.verificar-detalle',
                 'reportes-carga.confirmar',
                 'cajas.index', 'cajas.show', 'cajas.abrir', 'cajas.cerrar', 'cajas.transacciones',
-                'ventas.index', 'ventas.show',
+                'ventas.index', 'ventas.show', 'ventas.pagos.registrar',
                 'clientes.manage',
                 'empleados.show',
             ],
             'cliente'              => [
-                'clientes.manage',
+                'clientes.direcciones.propias',
             ],
             'Gestor de Almacén'    => [
                 'inventario.dashboard', 'inventario.stock-bajo', 'inventario.proximos-vencer', 'inventario.vencidos', 'inventario.movimientos',
@@ -379,6 +381,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'configuracion-global.ganancias', 'configuracion-global.ganancias.update',
                 'modulos-sidebar.index', 'modulos-sidebar.show',
                 'admin.config',
+                'clientes.credito',
             ],
             'empleado'             => [
                 'empleados.show',

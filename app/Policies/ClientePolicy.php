@@ -15,6 +15,8 @@ use App\Services\AbacService;
  * - Super-Admin: Acceso total a cualquier operación
  * - Admin: Acceso total a cualquier operación (crear, editar, eliminar, etc.)
  * - Preventista: Gestión completa solo de SUS clientes (preventista_id)
+ * - Editar: por permiso, sin importar el rol ('clientes.edit' = cualquier cliente)
+ * - Crédito: por el permiso 'clientes.credito', aparte del de editar
  * - Cliente: Ver solo su propio registro
  */
 class ClientePolicy
@@ -106,13 +108,34 @@ class ClientePolicy
     }
 
     /**
-     * ✅ Editar cliente
-     * Super-Admin, Admin: editan cualquier cliente
-     * Preventista: solo SUS clientes
+     * ✅ Editar cliente (sus datos, fotos, y el usuario y contraseña con que entra)
+     * Depende del permiso, no del rol:
+     * - clientes.edit: cualquier cliente
+     * - clientes.edit-own: solo los que tiene asignados
+     *
+     * A qué preventista pertenece el cliente no se cambia al editarlo.
      */
     public function update(User $user, Cliente $cliente): bool
     {
-        // ✅ Preventista (cualquier variante): editar solo SUS clientes
+        if ($user->can('clientes.edit')) {
+            return true;
+        }
+
+        $empleadoId = $user->empleado?->id;
+
+        return $empleadoId !== null
+            && $empleadoId === $cliente->preventista_id
+            && $user->can('clientes.edit-own');
+    }
+
+    /**
+     * ✅ Registrar y anular pagos del cliente
+     * Super-Admin, Admin: de cualquier cliente
+     * Preventista: solo de SUS clientes
+     */
+    public function gestionarPagos(User $user, Cliente $cliente): bool
+    {
+        // ✅ Preventista (cualquier variante): solo SUS clientes
         if ($user->hasRole(['Preventista', 'preventista'])) {
             // Verificar que sea el preventista asignado al cliente
             if ($user->empleado?->id !== $cliente->preventista_id) {

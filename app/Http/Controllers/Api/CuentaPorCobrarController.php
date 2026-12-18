@@ -20,7 +20,7 @@ class CuentaPorCobrarController extends Controller
     public function showApi(CuentaPorCobrar $cuentaPorCobrar)
     {
         try {
-            $cuentaPorCobrar->load(['cliente', 'venta', 'pagos']);
+            $cuentaPorCobrar->load(['cliente', 'venta', 'pagos' => fn ($q) => $q->latest('fecha_pago')->latest('id'), 'pagos.tipoPago', 'pagos.usuario']);
 
             return response()->json([
                 'success' => true,
@@ -33,10 +33,11 @@ class CuentaPorCobrarController extends Controller
                     'monto_pagado' => (float)($cuentaPorCobrar->monto_original - $cuentaPorCobrar->saldo_pendiente),
                     'saldo_pendiente' => (float)$cuentaPorCobrar->saldo_pendiente,
                     'fecha_vencimiento' => $cuentaPorCobrar->fecha_vencimiento?->toDateString(),
-                    'dias_vencido' => $cuentaPorCobrar->dias_vencido,
+                    'dias_vencido' => $cuentaPorCobrar->diasDeAtraso(),
                     'estado' => $cuentaPorCobrar->estado,
                     'referencia_documento' => $cuentaPorCobrar->referencia_documento,
                     'observaciones' => $cuentaPorCobrar->observaciones,
+                    'created_at' => $cuentaPorCobrar->created_at?->toDateTimeString(),
                     'cliente' => $cuentaPorCobrar->cliente ? [
                         'id' => $cuentaPorCobrar->cliente->id,
                         'nombre' => $cuentaPorCobrar->cliente->nombre,
@@ -44,8 +45,8 @@ class CuentaPorCobrarController extends Controller
                     ] : null,
                     'venta' => $cuentaPorCobrar->venta ? [
                         'id' => $cuentaPorCobrar->venta->id,
-                        'numero' => $cuentaPorCobrar->venta->numero_venta,
-                        'fecha' => $cuentaPorCobrar->venta->fecha->toDateString(),
+                        'numero' => $cuentaPorCobrar->venta->numero,
+                        'fecha' => $cuentaPorCobrar->venta->fecha?->toDateString(),
                     ] : null,
                     'pagos' => $cuentaPorCobrar->pagos->map(function ($pago) {
                         return [
@@ -120,34 +121,20 @@ class CuentaPorCobrarController extends Controller
             $sortOrder = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
 
             // Construir query
-            $query = CuentaPorCobrar::with(['cliente', 'venta', 'pagos'])
+            $query = CuentaPorCobrar::with(['cliente', 'venta'])
+                ->withCount(['pagos' => fn ($q) => $q->whereRaw("UPPER(COALESCE(estado, '')) <> 'ANULADO'")])
                 ->where('estado', '!=', 'ANULADO'); // Excluir anuladas
-
-            // Filtro por estado (case-insensitive con PostgreSQL ILIKE)
-            // PENDIENTE incluye tanto PENDIENTE como PARCIAL (ambos indican saldo pendiente)
-            if ($estado) {
-                $estadoUpper = mb_strtoupper($estado, 'UTF-8');
-                if ($estadoUpper === 'PENDIENTE') {
-                    // PENDIENTE incluye PENDIENTE y PARCIAL
-                    $query->where(function ($q) {
-                        $q->whereRaw('estado ILIKE ?', ['PENDIENTE'])
-                            ->orWhereRaw('estado ILIKE ?', ['PARCIAL']);
-                    });
-                } else {
-                    // Para otros estados: PAGADO, ANULADO
-                    $query->whereRaw('estado ILIKE ?', [$estado]);
-                }
-            }
 
             // Filtro por cliente
             if ($clienteId) {
                 $query->where('cliente_id', $clienteId);
             }
 
-            // Búsqueda por referencia (case-insensitive con PostgreSQL ILIKE)
+            // Búsqueda por referencia, venta o cliente (case-insensitive con PostgreSQL ILIKE)
             if ($busqueda) {
                 $query->where(function ($q) use ($busqueda) {
                     $q->whereRaw('referencia_documento ILIKE ?', ["%{$busqueda}%"])
+                        ->orWhereHas('venta', fn ($ventaQ) => $ventaQ->whereRaw('numero ILIKE ?', ["%{$busqueda}%"]))
                         ->orWhereHas('cliente', function ($clienteQ) use ($busqueda) {
                             $clienteQ->whereRaw('nombre ILIKE ?', ["%{$busqueda}%"])
                                 ->orWhereRaw('nit ILIKE ?', ["%{$busqueda}%"]);
@@ -172,21 +159,30 @@ class CuentaPorCobrarController extends Controller
                 }
             }
 
-            // Filtro de solo vencidas
-            if ($soloVencidas === 'true' || $soloVencidas === '1') {
-                $query->vencidas();
+            // Estadísticas antes de filtrar por estado: la app muestra cuántas hay en cada uno.
+            // Solo se debe (y vence) lo que no está pagado.
+            $stats = [
+                'total' => (clone $query)->count(),
+                'pendientes' => (clone $query)->conDeuda()->count(),
+                'parciales' => (clone $query)->conDeuda()->whereRaw("UPPER(estado) = 'PARCIAL'")->count(),
+                'pagadas' => (clone $query)->whereRaw("UPPER(estado) = 'PAGADO'")->count(),
+                'clientes_con_deuda' => (clone $query)->conDeuda()->distinct()->count('cliente_id'),
+                'cuentas_vencidas' => (clone $query)->conDeuda()->vencidas()->count(),
+                'monto_total_pendiente' => (float) (clone $query)->conDeuda()->sum('saldo_pendiente'),
+                'monto_total_vencido' => (float) (clone $query)->conDeuda()->vencidas()->sum('saldo_pendiente'),
+            ];
+
+            // Filtro por estado. PENDIENTE = todo lo que se debe, también con pagos parciales
+            if ($estado) {
+                mb_strtoupper($estado) === 'PENDIENTE'
+                    ? $query->conDeuda()
+                    : $query->whereRaw('UPPER(estado) = ?', [mb_strtoupper($estado)]);
             }
 
-            // Obtener estadísticas antes de paginar
-            $totalCuentas = (clone $query)->count();
-
-            $stats = [
-                'total' => $totalCuentas,
-                'pendientes' => (clone $query)->where('saldo_pendiente', '>', 0)->count(),
-                'cuentas_vencidas' => (clone $query)->vencidas()->count(),
-                'monto_total_pendiente' => (clone $query)->sum('saldo_pendiente'),
-                'monto_total_vencido' => (clone $query)->vencidas()->sum('saldo_pendiente'),
-            ];
+            // Filtro de solo vencidas
+            if ($soloVencidas === 'true' || $soloVencidas === '1') {
+                $query->conDeuda()->vencidas();
+            }
 
             // Ordenamiento
             $validSortBy = ['id', 'cliente_id', 'fecha_vencimiento', 'saldo_pendiente', 'monto_original'];
@@ -194,18 +190,7 @@ class CuentaPorCobrarController extends Controller
                 $sortBy = 'fecha_vencimiento';
             }
 
-            $query->orderBy($sortBy, $sortOrder);
-
-            // 🔍 DEBUG: Log the query
-            Log::info('CuentaPorCobrar Query', [
-                'sql' => $query->toSql(),
-                'bindings' => $query->getBindings(),
-                'filters' => [
-                    'estado' => $estado,
-                    'busqueda' => $busqueda,
-                    'clienteId' => $clienteId,
-                ],
-            ]);
+            $query->orderBy($sortBy, $sortOrder)->orderBy('id', $sortOrder);
 
             // Paginación
             $cuentas = $query->paginate($perPage, ['*'], 'page', $page);
@@ -220,7 +205,7 @@ class CuentaPorCobrarController extends Controller
                     'monto_pagado' => (float)($cuenta->monto_original - $cuenta->saldo_pendiente),
                     'saldo_pendiente' => (float)$cuenta->saldo_pendiente,
                     'fecha_vencimiento' => $cuenta->fecha_vencimiento?->toDateString(),
-                    'dias_vencido' => $cuenta->dias_vencido,
+                    'dias_vencido' => $cuenta->diasDeAtraso(),
                     'estado' => $cuenta->estado,
                     'referencia_documento' => $cuenta->referencia_documento,
                     'observaciones' => $cuenta->observaciones,
@@ -232,8 +217,8 @@ class CuentaPorCobrarController extends Controller
                     ] : null,
                     'venta' => $cuenta->venta ? [
                         'id' => $cuenta->venta->id,
-                        'numero' => $cuenta->venta->numero_venta,
-                        'fecha' => $cuenta->venta->fecha->toDateString(),
+                        'numero' => $cuenta->venta->numero,
+                        'fecha' => $cuenta->venta->fecha?->toDateString(),
                     ] : null,
                     'pagos_count' => $cuenta->pagos_count ?? 0,
                 ];

@@ -60,10 +60,17 @@ class NotificationController extends Controller
     /**
      * Bandeja de la campana: notificaciones de HOY + no leídas anteriores.
      *
-     * GET /api/mis-notificaciones/bandeja?limit=50
+     * GET /api/mis-notificaciones/bandeja?limit=50&categoria=entregas
+     *
+     * `categoria` es opcional: sin ella, el límite se reparte entre todas y una
+     * categoría con poco movimiento puede quedar fuera de las más recientes.
      */
     public function bandeja(Request $request): JsonResponse
     {
+        $request->validate([
+            'categoria' => 'nullable|in:' . implode(',', NotificationPresenter::CATEGORIAS),
+        ]);
+
         $user  = $request->user();
         $limit = min((int) $request->input('limit', 50), 100);
 
@@ -72,7 +79,11 @@ class NotificationController extends Controller
                 $q->where('created_at', '>=', today())->orWhere('read', false);
             });
 
-        $items = (clone $base)->orderByDesc('created_at')->limit($limit)->get();
+        if ($categoria = $request->input('categoria')) {
+            NotificationPresenter::aplicarCategoria($base, $categoria);
+        }
+
+        $items = $base->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get();
 
         // Conteo de no leídas por categoría (para badges de las pestañas)
         $porCategoria = array_fill_keys(NotificationPresenter::CATEGORIAS, 0);

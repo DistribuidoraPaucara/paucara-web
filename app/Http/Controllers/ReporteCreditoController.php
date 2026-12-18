@@ -47,7 +47,7 @@ class ReporteCreditoController extends Controller
             ->get()
             ->map(function ($cliente) {
                 $saldoUtilizado = $cliente->cuentasPorCobrar->sum('saldo_pendiente');
-                $saldoDisponible = $cliente->calcularSaldoDisponible();
+                $saldoDisponible = $cliente->resumenCredito()['saldo_disponible']; // nulo = sin límite
                 $porcentajeUtilizacion = $cliente->limite_credito > 0
                     ? ($saldoUtilizado / $cliente->limite_credito) * 100
                     : 0;
@@ -62,7 +62,7 @@ class ReporteCreditoController extends Controller
 
                 // Obtener cuentas vencidas
                 $cuentasVencidas = $cliente->cuentasPorCobrar
-                    ->where('fecha_vencimiento', '<', now())
+                    ->where('fecha_vencimiento', '<', today())
                     ->values();
 
                 if ($cuentasVencidas->count() > 0) {
@@ -84,7 +84,7 @@ class ReporteCreditoController extends Controller
                     'cantidad_cuentas_vencidas' => $cuentasVencidas->count(),
                     'monto_vencido' => $cuentasVencidas->sum('saldo_pendiente'),
                     'dias_maximo_vencido' => $cuentasVencidas->count() > 0
-                        ? max($cuentasVencidas->map(fn($c) => now()->diffInDays($c->fecha_vencimiento))->toArray())
+                        ? max($cuentasVencidas->map(fn($c) => $c->diasDeAtraso())->toArray())
                         : 0,
                 ];
             })
@@ -173,7 +173,7 @@ class ReporteCreditoController extends Controller
                 return [
                     'nombre' => $cliente->nombre,
                     'utilizado' => $saldoUtilizado,
-                    'disponible' => $cliente->calcularSaldoDisponible(),
+                    'disponible' => $cliente->resumenCredito()['saldo_disponible'],
                     'limite' => $cliente->limite_credito,
                 ];
             })
@@ -247,7 +247,7 @@ class ReporteCreditoController extends Controller
             ->map(function ($cuentas) {
                 $cliente = $cuentas->first()->cliente;
                 $montoVencido = $cuentas->sum('saldo_pendiente');
-                $diasMaximo = $cuentas->max(fn($c) => now()->diffInDays($c->fecha_vencimiento));
+                $diasMaximo = $cuentas->max(fn($c) => $c->diasDeAtraso());
 
                 return [
                     'cliente_id' => $cliente->id,

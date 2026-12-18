@@ -18,7 +18,6 @@ use App\Services\ImpresionEntregaService;           // ✅ NUEVO: WebSocket serv
 use App\Services\WebSocket\EntregaWebSocketService; // ✅ NUEVO: Servicio de localidades de entrega
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -138,6 +137,30 @@ class EntregaController extends Controller
      * Obtener ENTREGAS + ENVIOS asignados al chofer (combinados)
      * Este es el endpoint recomendado para ver todas las cargas del chofer
      */
+    /**
+     * Personas por las que se filtran las entregas en la app.
+     * GET /api/chofer/trabajos/filtros/personas
+     *
+     * Preventistas de las ventas que fueron en alguna entrega y quienes
+     * crearon entregas.
+     */
+    public function personasParaFiltrar(Request $request)
+    {
+        if ($request->user()->hasRole(['cliente', 'Cliente'])) {
+            return response()->json(['success' => false, 'message' => 'No autorizado'], 403);
+        }
+
+        $de = fn($ids) => \App\Models\User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name']);
+
+        return response()->json([
+            'success' => true,
+            'data'    => [
+                'preventistas' => $de(\App\Models\Venta::whereNotNull('entrega_id')->whereNotNull('preventista_id')->select('preventista_id')),
+                'creadores'    => $de(Entrega::whereNotNull('created_by')->select('created_by')),
+            ],
+        ]);
+    }
+
     public function misTrabjos(Request $request)
     {
         try {
@@ -161,37 +184,11 @@ class EntregaController extends Controller
                 'es_chofer' => $esChofer,
             ]);
 
-            // DEBUG: Log de todas las entregas en la BD agrupadas por chofer_id
-            $entregasPorChofer = Entrega::select('chofer_id')
-                ->groupBy('chofer_id')
-                ->selectRaw('chofer_id, COUNT(*) as cantidad')
-                ->get();
-            Log::info('📱 [misTrabjos] Entregas en BD por chofer_id', [
-                'resumen' => $entregasPorChofer->toArray(),
-            ]);
-
             // Obtener entregas asignadas al chofer (user actual) o todas si es admin
             // FK chofer_id en entregas apunta a users.id
             $perPage = $request->per_page ?? 15;
             $page    = $request->page ?? 1;
             $estado  = $request->estado;
-
-            // DEBUG: Log todas las entregas del chofer sin filtro
-            if ($esChofer) {
-                $todasEntregas = Entrega::where('chofer_id', $user->id)->get();
-                Log::info('📱 [misTrabjos] Chofer - Todas las entregas sin filtro', [
-                    'user_id'             => $user->id,
-                    'chofer_id'           => $user->id,
-                    'cantidad_total'      => count($todasEntregas),
-                    'estados'             => $todasEntregas->pluck('estado')->unique()->toArray(),
-                    'entregas_por_estado' => $todasEntregas->groupBy('estado')->map(fn($grupo) => count($grupo))->toArray(),
-                ]);
-            } else {
-                $todasEntregas = Entrega::get();
-                Log::info('📱 [misTrabjos] Admin - Todas las entregas sin filtro', [
-                    'cantidad_total' => count($todasEntregas),
-                ]);
-            }
 
                                                       // Obtener entregas asignadas al chofer (user actual) o todas si es admin
                                                       // Parámetros opcionales:
@@ -211,8 +208,8 @@ class EntregaController extends Controller
 
             // Seleccionar solo campos necesarios para la lista
             $entregas = Entrega::when(!$esAdmin, function ($q) use ($user) {
-                    // Si NO es admin, filtrar por chofer actual
-                    return $q->where('chofer_id', $user->id);
+                    // Si NO es admin, las suyas como chofer o entregador
+                    return $q->deUsuario($user->id);
                 })
                 ->when($entregaId, function ($q) use ($entregaId) {
                     return $q->where('id', $entregaId);
@@ -249,15 +246,21 @@ class EntregaController extends Controller
                 ->when($estado, function ($q) use ($estado) {
                     return $q->where('estado', $estado);
                 })
+                // Solo las que siguen en curso (ni entregadas ni canceladas)
+                ->when($request->boolean('pendientes'), function ($q) {
+                    return $q->whereHas('estadoEntrega', fn($e) => $e->where('es_estado_final', false));
+                })
             // ✅ NUEVO: Búsqueda case-insensitive por ID, número entrega, número venta, y cliente info
                 ->when($search, function ($q) use ($search) {
                     $searchLower = strtolower($search);
                     return $q->where(function ($query) use ($searchLower, $search) {
-                        // Buscar en el ID de la entrega
-                        $query->where('id', $search);
-
                         // Buscar en número de entrega (case-insensitive)
-                        $query->orWhereRaw('LOWER(numero_entrega) LIKE ?', ["%{$searchLower}%"]);
+                        $query->whereRaw('LOWER(numero_entrega) LIKE ?', ["%{$searchLower}%"]);
+
+                        // Con texto, comparar el ID da error en PostgreSQL
+                        if (ctype_digit((string) $search) && strlen($search) < 10) {
+                            $query->orWhere('id', $search);
+                        }
 
                         // Buscar en ventas relacionadas (número, cliente nombre, telefono)
                         $query->orWhereHas('ventas', function ($q) use ($searchLower, $search) {
@@ -278,21 +281,33 @@ class EntregaController extends Controller
                         $query->where('id', $localidadId);
                     });
                 })
+                // Las que llevan alguna venta de ese preventista
+                ->when($request->integer('preventista_id'), function ($q, $preventistaId) {
+                    return $q->whereHas('ventas', fn($v) => $v->where('preventista_id', $preventistaId));
+                })
+                ->when($request->integer('creado_por_id'), function ($q, $userId) {
+                    return $q->where('created_by', $userId);
+                })
                 ->select([
                     'id', 'numero_entrega', 'estado', 'estado_entrega_id',
                     'fecha_asignacion', 'fecha_entrega', 'observaciones',
-                    'peso_kg', 'vehiculo_id', 'chofer_id',
+                    'peso_kg', 'vehiculo_id', 'chofer_id', 'entregador_id',
                 ])
                 ->with([
                     'estadoEntrega:id,codigo,nombre,color,icono', // Solo campos necesarios
-                    'ventas:id,numero,subtotal,impuesto,total,estado_logistico_id,fecha_entrega_comprometida,cliente_id,direccion_cliente_id,entrega_id',
-                    'ventas.cliente:id,nombre,nit,telefono,razon_social,localidad_id', // ✅ AGREGADO: razon_social
+                    'ventas:id,numero,subtotal,impuesto,total,estado_logistico_id,estado_documento_id,fecha_entrega_comprometida,cliente_id,direccion_cliente_id,entrega_id',
+                    'ventas.cliente:id,nombre,nit,telefono,razon_social,localidad_id,foto_perfil', // ✅ AGREGADO: razon_social
                     'ventas.cliente.localidad:id,nombre,codigo',
                     'ventas.direccionCliente:id,direccion,latitud,longitud',
                     'ventas.estadoLogistica:id,codigo,nombre,color,icono',
+                    'ventas.estadoDocumento:id,codigo,nombre',
                     'vehiculo:id,placa,marca,modelo',
+                    'chofer:id,name',
+                    'entregador:id,name',
                 ])
-                ->get();
+                ->orderByRaw('fecha_asignacion DESC NULLS LAST')
+                ->orderByDesc('id')
+                ->paginate($perPage, ['*'], 'page', $page);
 
             // DEBUG: Log cantidad de entregas encontradas CON filtro
             Log::info('📱 [misTrabjos] Entregas encontradas CON FILTRO', [
@@ -305,12 +320,12 @@ class EntregaController extends Controller
                 'estado_filtro'           => $estado,
                 'search'                  => $search,
                 'localidad_id'            => $localidadId,
-                'cantidad'                => count($entregas),
-                'entregas'                => $entregas->pluck('id')->toArray(),
+                'cantidad'                => $entregas->total(),
+                'entregas'                => $entregas->getCollection()->pluck('id')->toArray(),
             ]);
 
             // ✅ Transformar a estructura limpia (sin duplicación)
-            $entregas = $entregas->map(function ($entrega) {
+            $trabajos = $entregas->getCollection()->map(function ($entrega) {
                 // Calcular totales
                 $subtotalTotal = $entrega->ventas->sum('subtotal');
                 $impuestoTotal = $entrega->ventas->sum('impuesto');
@@ -332,6 +347,7 @@ class EntregaController extends Controller
                             'nit'          => $venta->cliente->nit,
                             'telefono'     => $venta->cliente->telefono,
                             'razon_social' => $venta->cliente->razon_social, // ✅ AGREGADO
+                            'foto_perfil'  => $venta->cliente->foto_perfil,
                             'localidad'    => $venta->cliente->localidad ? [
                                 'id'     => $venta->cliente->localidad->id,
                                 'nombre' => $venta->cliente->localidad->nombre,
@@ -351,6 +367,7 @@ class EntregaController extends Controller
                             'color'  => $venta->estadoLogistica->color,
                             'icono'  => $venta->estadoLogistica->icono,
                         ] : null,
+                        'estado_documento'           => $venta->estadoDocumento?->only(['id', 'codigo', 'nombre']),
                     ];
                 })->toArray();
 
@@ -380,6 +397,13 @@ class EntregaController extends Controller
                         'marca'  => $entrega->vehiculo->marca,
                         'modelo' => $entrega->vehiculo->modelo,
                     ] : null,
+                    'chofer'               => $entrega->chofer ? [
+                        'id'   => $entrega->chofer->id,
+                        'name' => $entrega->chofer->name,
+                    ] : null,
+                    // Quien entrega en el lugar; suele ser el mismo chofer
+                    'entregador_id'        => $entrega->entregador_id,
+                    'entregador'           => $entrega->entregador?->name,
                     'subtotal_total'       => (float) $subtotalTotal,
                     'impuesto_total'       => (float) $impuestoTotal,
                     'total_general'        => (float) $totalGeneral,
@@ -394,36 +418,16 @@ class EntregaController extends Controller
                 ];
             });
 
-            // Combinar entregas (sin legacy envios, ya que fueron eliminados)
-            $trabajos = $entregas
-                ->sortByDesc('fecha_asignacion')
-                ->values();
-
-            // Aplicar paginación manual
-            $total = count($trabajos);
-            $items = $trabajos->slice(($page - 1) * $perPage, $perPage)->values();
-
-            $paginado = new LengthAwarePaginator(
-                $items,
-                $total,
-                $perPage,
-                $page,
-                [
-                    'path'  => $request->url(),
-                    'query' => $request->query(),
-                ]
-            );
-
             return response()->json([
                 'success'    => true,
-                'data'       => $paginado->items(),
+                'data'       => $trabajos->values(),
                 'pagination' => [
-                    'total'        => $paginado->total(),
-                    'per_page'     => $paginado->perPage(),
-                    'current_page' => $paginado->currentPage(),
-                    'last_page'    => $paginado->lastPage(),
-                    'from'         => $paginado->firstItem(),
-                    'to'           => $paginado->lastItem(),
+                    'total'        => $entregas->total(),
+                    'per_page'     => $entregas->perPage(),
+                    'current_page' => $entregas->currentPage(),
+                    'last_page'    => $entregas->lastPage(),
+                    'from'         => $entregas->firstItem(),
+                    'to'           => $entregas->lastItem(),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -457,10 +461,10 @@ class EntregaController extends Controller
 
             // Obtener todas las entregas del chofer (SIN filtro de fecha por ahora)
             // Usar with() para cargar relación estadoEntrega
-            $entregas = Entrega::where('chofer_id', $user->id)
+            $entregas = Entrega::deUsuario($user->id)
             // DEBUG: Quitamos el filtro de fecha temporalmente para ver si hay entregas
             // ->whereDate('fecha_asignacion', '>=', $hoy)
-                ->select(['id', 'estado_entrega_id', 'numero_entrega', 'fecha_asignacion', 'fecha_entrega'])
+                ->select(['id', 'estado_entrega_id', 'numero_entrega', 'fecha_asignacion', 'fecha_entrega', 'created_at'])
                 ->with(['estadoEntrega:id,codigo,es_estado_final', 'vehiculo:id,placa'])
                 ->get();
 
@@ -507,13 +511,20 @@ class EntregaController extends Controller
                 return ! ($e->estadoEntrega && $e->estadoEntrega->es_estado_final);
             })->count();
 
+            // Lo de este último mes: hay entregas viejas que nunca se cerraron y
+            // taparían lo que el chofer tiene entre manos
+            $enCurso   = $entregas->filter(fn($e) => $e->estadoEntrega && ! $e->estadoEntrega->es_estado_final);
+            $recientes = $enCurso->filter(fn($e) => $e->created_at >= $hoy->copy()->subDays(30))
+                ->countBy(fn($e) => $e->estadoEntrega->codigo);
+            $sumar = fn(array $codigos) => $recientes->only($codigos)->sum();
+
             $tasaExito = $totalEntregas > 0
                 ? round(($entregasCompletadas / $totalEntregas) * 100, 2)
                 : 0;
 
             // Obtener próxima entrega pendiente (para mostrar en dashboard)
             // Filtrar entregas que NO estén en estado final
-            $proximaEntrega = Entrega::where('chofer_id', $user->id)
+            $proximaEntrega = Entrega::deUsuario($user->id)
                 ->whereHas('estadoEntrega', function ($q) {
                     // Solo entregas cuyo estado NO sea final
                     $q->where('es_estado_final', false);
@@ -529,7 +540,7 @@ class EntregaController extends Controller
 
             // Calcular tiempo promedio de entrega (de las completadas hoy)
             $tiempoPromedio         = 0;
-            $entregasCompletadasHoy = Entrega::where('chofer_id', $user->id)
+            $entregasCompletadasHoy = Entrega::deUsuario($user->id)
                 ->whereDate('fecha_entrega', $hoy)
                 ->whereHas('estadoEntrega', function ($q) {
                     // Solo entregas completadas (estado final)
@@ -561,6 +572,13 @@ class EntregaController extends Controller
                     'entregas_listas_entrega' => $entregasListasEntrega, // LISTO_PARA_ENTREGA
                     'entregas_en_ruta'        => $entregasEnRuta,        // EN_TRANSITO + EN_CAMINO + LLEGO
                     'entregas_entregadas'     => $entregasEntregadas,    // ENTREGADO
+
+                    'recientes'               => [
+                        'por_cargar' => $sumar(['PROGRAMADO', 'ASIGNADA', 'PREPARACION_CARGA', 'EN_CARGA']),
+                        'listas'     => $sumar(['LISTO_PARA_ENTREGA']),
+                        'en_camino'  => $sumar(['EN_TRANSITO', 'EN_CAMINO', 'LLEGO']),
+                        'antiguas'   => $enCurso->count() - $recientes->sum(),
+                    ],
 
                     // KPIs
                     'tasa_exito'              => $tasaExito,
@@ -606,7 +624,7 @@ class EntregaController extends Controller
 
             // Obtener entregas asignadas al chofer (user actual)
             // FK chofer_id en entregas apunta a users.id
-            $entregas = Entrega::where('chofer_id', $user->id)
+            $entregas = Entrega::deUsuario($user->id)
                 ->with([
                     'ventas.cliente',
                     'ventas.direccionCliente',        // NUEVO: Cargar ubicación de entrega desde venta
@@ -648,13 +666,13 @@ class EntregaController extends Controller
                 'ventas.direccionCliente.localidad', // ✅ Ventas con direcciones de cliente
                 'ventas.cliente',                   // ✅ Cliente de cada venta
                 'ventas.estadoLogistica',           // ✅ Estado logístico de cada venta
+                'ventas.estadoDocumento:id,codigo,nombre', // Para distinguir las anuladas
                 'ventas.confirmaciones',            // ✅ Confirmaciones de cada venta
             ])->findOrFail($id);
 
             // Verificar autorización
-            // Solo el chofer asignado o admin pueden ver la entrega
-            // (En el futuro se pueden agregar más validaciones)
-            if ($entrega->chofer_id !== $user->id && ! auth()->user()->can('entregas.ver-todas')) {
+            // Solo el chofer, el entregador o quien puede ver todas
+            if (! $entrega->esDeUsuario($user->id) && ! auth()->user()->can('entregas.ver-todas')) {
                 return response()->json([
                     'success' => false,
                     'message' => 'No autorizado',
@@ -671,9 +689,12 @@ class EntregaController extends Controller
                 'localidades'          => array_column($localidades['localidades'], 'nombre'),
             ]);
 
+            $datos               = $entrega->toArray();
+            $datos['entregador'] = $entrega->entregador?->name; // la app lo lee como texto
+
             return response()->json([
                 'success'     => true,
-                'data'        => $entrega,
+                'data'        => $datos,
                 'localidades' => $localidades, // ✅ NUEVO: Incluir localidades
             ]);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
@@ -807,10 +828,11 @@ class EntregaController extends Controller
 
                 if ($estadoEnTransitoId) {
                     // ✅ ACTUALIZAR TODAS LAS VENTAS A EN_TRANSITO
-                    // Independientemente de su estado anterior
+                    // Independientemente de su estado anterior, menos las anuladas
                     $ventasCount = $entrega->ventas()
+                        ->vigentes()
                         ->update([
-                            'estado_entrega_id' => $estadoEnTransitoId,
+                            'estado_logistico_id' => $estadoEnTransitoId,
                             'updated_at'          => now(),
                         ]);
 
@@ -819,7 +841,7 @@ class EntregaController extends Controller
                         'estado_entrega'       => $nuevoEstado,
                         'categoria_estado'     => 'venta_logistica',
                         'codigo_estado'        => 'EN_TRANSITO',
-                        'estado_entrega_id'  => $estadoEnTransitoId,
+                        'estado_logistico_id'  => $estadoEnTransitoId,
                         'ventas_totales'       => $entrega->ventas()->count(),
                         'ventas_actualizadas'  => $ventasCount,
                     ]);
@@ -1047,11 +1069,6 @@ class EntregaController extends Controller
                 ], 422);
             }
 
-            // ✅ Obtener estado ENTREGADA para venta
-            $estadoEntregada = EstadoLogistica::where('codigo', 'ENTREGADA')
-                ->where('categoria', 'venta_logistica')
-                ->firstOrFail();
-
             // ✅ NUEVO: Procesar múltiples pagos o pago único
             $desglosePagos       = null;
             $totalDineroRecibido = 0;
@@ -1083,49 +1100,18 @@ class EntregaController extends Controller
                 $totalDineroRecibido = (float) $validated['monto_recibido'];
             }
 
-            // Calcular monto pendiente (si hubo crédito o pago parcial)
-            $montoPendiente = max(0, $venta->total - $totalDineroRecibido);
+            // Productos devueltos: lo que el cliente no aceptó no se le cobra
+            $productosDevueltos = $this->leerProductosDevueltos($validated['productos_rechazados'] ?? [], $venta) ?: null;
+            $montoDevuelto      = (float) array_sum(array_column($productosDevueltos ?? [], 'subtotal'));
+            $montoAceptado      = max(0, (float) $venta->total - $montoDevuelto);
+            $montoPendiente     = max(0, $montoAceptado - $totalDineroRecibido);
 
-            // ✅ CAMBIO: Determinar estado de pago
-            $estadoPago = 'NO_PAGADO';
-            if (isset($validated['es_credito']) && $validated['es_credito']) {
-                // Si es crédito, marca como CREDITO (promesa de pago, no dinero real)
+            if ($validated['es_credito'] ?? false) {
+                // Promesa de pago: no entra dinero a caja
                 $estadoPago          = 'CREDITO';
-                $totalDineroRecibido = 0; // NO entra dinero a caja
-            } else if ($totalDineroRecibido >= $venta->total) {
-                $estadoPago = 'PAGADO';
-            } else if ($totalDineroRecibido > 0) {
-                $estadoPago = 'PARCIAL';
-            }
-
-            \Log::debug('💰 [PAGO] Total recibido: $' . $totalDineroRecibido .
-                ' | Pendiente: $' . $montoPendiente .
-                ' | Estado: ' . $estadoPago);
-
-            // ✅ NUEVO: Procesar productos rechazados (devolución parcial)
-            $productosDevueltos = null;
-            $montoDevuelto      = 0;
-            $montoAceptado      = $venta->total;
-
-            if (isset($validated['productos_rechazados']) && ! empty($validated['productos_rechazados'])) {
-                $productosDevueltos = [];
-                foreach ($validated['productos_rechazados'] as $producto) {
-                    $productosDevueltos[]  = [
-                        'producto_id'     => (int) $producto['producto_id'],
-                        'producto_nombre' => $producto['producto_nombre'],
-                        'cantidad'        => (float) $producto['cantidad'],
-                        'precio_unitario' => (float) $producto['precio_unitario'],
-                        'subtotal'        => (float) $producto['subtotal'],
-                    ];
-                    $montoDevuelto += (float) $producto['subtotal'];
-                }
-                // Calcular lo que fue aceptado
-                $montoAceptado = $venta->total - $montoDevuelto;
-                $montoAceptado = max(0, $montoAceptado); // No negativo
-
-                \Log::debug('📦 [DEVOLUCIÓN PARCIAL] Productos rechazados: ' . count($productosDevueltos) .
-                    ' | Monto devuelto: $' . $montoDevuelto .
-                    ' | Monto aceptado: $' . $montoAceptado);
+                $totalDineroRecibido = 0;
+            } else {
+                $estadoPago = $this->estadoPagoDe($totalDineroRecibido, $montoAceptado);
             }
 
             // ✅ FIX 2026-03-05: Guardar fotos opcionalmente (MERGE con existentes en edición)
@@ -1161,69 +1147,18 @@ class EntregaController extends Controller
                 $observacionesFinales = $confirmacionExistente->observaciones_logistica;
             }
 
-            // ✅ CAMBIAR ESTADO LOGÍSTICO DE VENTA basado en tipo_confirmacion
-            // COMPLETA → ENTREGADO
-            // RECHAZADO → RECHAZADO
-            // DEVOLUCION_PARCIAL → DEVOLUCION_PARCIAL
-            // CLIENTE_CERRADO → CLIENTE_CERRADO
-            // NO_CONTACTADO → SIN_ENTREGA (default para entregas no completadas)
             $tipoConfirmacion = $validated['tipo_confirmacion'] ?? 'COMPLETA';
-            $nuevoEstadoLogisticoId = null;
-
-            // Mapeo de tipo_confirmacion a código de estado logístico
-            $mapeoEstados = [
-                'COMPLETA'           => 'ENTREGADO',
-                'RECHAZADO'          => 'RECHAZADO',
-                'DEVOLUCION_PARCIAL' => 'DEVOLUCION_PARCIAL',
-                'CLIENTE_CERRADO'    => 'CLIENTE_CERRADO',
-                'NO_CONTACTADO'      => 'SIN_ENTREGA',
-            ];
-
-            $codigoEstado = $mapeoEstados[$tipoConfirmacion] ?? 'SIN_ENTREGA';
-
-            // Buscar el estado logístico en la BD
-            $estadoLogistico = \App\Models\EstadoLogistica::where('codigo', $codigoEstado)
-                ->where('categoria', 'venta_logistica')
-                ->first();
-
-            if ($estadoLogistico) {
-                $nuevoEstadoLogisticoId = $estadoLogistico->id;
-                Log::info('✅ Estado logístico asignado según tipo_confirmacion', [
-                    'venta_id'                => $venta_id,
-                    'tipo_confirmacion'       => $tipoConfirmacion,
-                    'codigo_estado'           => $codigoEstado,
-                    'estado_entrega_id'     => $nuevoEstadoLogisticoId,
-                ]);
-            } else {
-                Log::warning('⚠️ Estado logístico NO ENCONTRADO para código: ' . $codigoEstado, [
-                    'venta_id'          => $venta_id,
-                    'tipo_confirmacion' => $tipoConfirmacion,
-                    'codigo_estado'     => $codigoEstado,
-                ]);
-                // Fallback a EN_TRANSITO si no encuentra el estado
-                $estadoFallback = \App\Models\EstadoLogistica::where('codigo', 'EN_TRANSITO')
-                    ->where('categoria', 'venta_logistica')
-                    ->first();
-                $nuevoEstadoLogisticoId = $estadoFallback?->id;
-            }
 
             $datosActualizacion = [
-                'estado_entrega_id'     => $nuevoEstadoLogisticoId,
+                'estado_logistico_id'     => $this->estadoLogisticoDeVisita($tipoConfirmacion) ?? $venta->estado_logistico_id,
                 'observaciones_logistica' => $observacionesFinales,
             ];
 
-            // ✅ NUEVO: Si la entrega es completa, cambiar estado_pago a PAGADO
-            if (($validated['observaciones_logistica'] ?? null) === 'Entrega completa') {
+            if ($tipoConfirmacion === 'COMPLETA' && $estadoPago === 'PAGADO') {
                 $datosActualizacion['estado_pago'] = 'PAGADO';
-                Log::info('💳 Estado de pago actualizado a PAGADO por entrega completa', [
-                    'venta_id' => $venta_id,
-                ]);
             }
 
             $venta->update($datosActualizacion);
-
-            // ✅ REFACTORIZADO 2026-06-13: Mapear tipo_confirmacion a tipo_entrega
-            $tipoConfirmacion = $validated['tipo_confirmacion'] ?? 'COMPLETA';
 
             // tipo_entrega solo puede ser COMPLETA o CON_NOVEDAD
             // tipo_confirmacion tiene valores específicos: COMPLETA, RECHAZADO, CLIENTE_CERRADO, DEVOLUCION_PARCIAL, NO_CONTACTADO
@@ -1337,6 +1272,8 @@ class EntregaController extends Controller
                     ],
                 ],
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e; // 422 con el detalle
         } catch (\Exception $e) {
             Log::error('❌ Error en confirmarVentaEntregada', [
                 'entrega_id' => $id ?? null,
@@ -1361,246 +1298,16 @@ class EntregaController extends Controller
      */
     public function actualizarConfirmacionVenta(Request $request, $id, $venta_id, $confirmacion_id)
     {
-        try {
-            // ✅ Validar datos (misma validación que confirmarVentaEntregada)
-            $validated = $request->validate([
-                'fotos'                                 => 'nullable|array',
-                'fotos.*'                               => 'string',
-                'observaciones'                         => 'nullable|string|max:500',
-                'observaciones_logistica'               => 'nullable|string|max:1000',
-                'tienda_abierta'                        => 'nullable|boolean',
-                'cliente_presente'                      => 'nullable|boolean',
-                'motivo_rechazo'                        => 'nullable|string|in:TIENDA_CERRADA,CLIENTE_AUSENTE,CLIENTE_RECHAZA,DIRECCION_INCORRECTA,CLIENTE_NO_IDENTIFICADO,OTRO',
+        $visita = EntregaVentaConfirmacion::find($confirmacion_id);
 
-                // ✅ Múltiples pagos (nuevo)
-                'pagos'                                 => 'nullable|array',
-                'pagos.*.tipo_pago_id'                  => 'required_with:pagos|exists:tipos_pago,id',
-                'pagos.*.monto'                         => 'required_with:pagos|numeric|min:0',
-                'pagos.*.referencia'                    => 'nullable|string|max:100',
-
-                // ✅ Pago único (backward compatibility)
-                'monto_recibido'                        => 'nullable|numeric|min:0',
-                'tipo_pago_id'                          => 'nullable|exists:tipos_pago,id',
-
-                // ✅ REFACTORIZADO 2026-06-13: Tipo de confirmación específico
-                'tipo_confirmacion'                     => 'nullable|in:COMPLETA,RECHAZADO,CLIENTE_CERRADO,DEVOLUCION_PARCIAL,NO_CONTACTADO',
-                // ⚠️ DEPRECADO: tipo_novedad solo para compatibility
-                'tipo_novedad'                          => 'nullable|string|in:CLIENTE_CERRADO,DEVOLUCION_PARCIAL,RECHAZADO,NO_CONTACTADO',
-
-                // ✅ Productos devueltos (devolución parcial)
-                'productos_devueltos'                   => 'nullable|array',
-                'productos_devueltos.*.producto_id'     => 'required_with:productos_devueltos|integer',
-                'productos_devueltos.*.producto_nombre' => 'required_with:productos_devueltos|string|max:255',
-                'productos_devueltos.*.cantidad'        => 'required_with:productos_devueltos|numeric|min:0',
-                'productos_devueltos.*.precio_unitario' => 'required_with:productos_devueltos|numeric|min:0',
-                'productos_devueltos.*.subtotal'        => 'required_with:productos_devueltos|numeric|min:0',
-            ]);
-
-            // ✅ Obtener la confirmación existente
-            $confirmacion = EntregaVentaConfirmacion::findOrFail($confirmacion_id);
-
-            if ($confirmacion->entrega_id != $id || $confirmacion->venta_id != $venta_id) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'La confirmación no coincide con la entrega y venta proporcionadas',
-                ], 422);
-            }
-
-            $entrega = Entrega::findOrFail($id);
-            $venta   = Venta::findOrFail($venta_id);
-
-            // ✅ Procesar múltiples pagos o pago único
-            $desglosePagos       = null;
-            $totalDineroRecibido = 0;
-            $montoPendiente      = 0;
-
-            if (isset($validated['pagos']) && ! empty($validated['pagos'])) {
-                // Opción A: Múltiples pagos
-                $desglosePagos = [];
-                foreach ($validated['pagos'] as $pago) {
-                    $tipoPago         = \App\Models\TipoPago::find($pago['tipo_pago_id']);
-                    $desglosePagos[]  = [
-                        'tipo_pago_id'     => $pago['tipo_pago_id'],
-                        'tipo_pago_nombre' => $tipoPago->nombre ?? 'Desconocido',
-                        'monto'            => (float) $pago['monto'],
-                        'referencia'       => $pago['referencia'] ?? null,
-                    ];
-                    $totalDineroRecibido += (float) $pago['monto'];
-                }
-            } else if (isset($validated['monto_recibido']) && $validated['monto_recibido'] > 0) {
-                // Opción B: Pago único
-                $tipoPago      = \App\Models\TipoPago::find($validated['tipo_pago_id']);
-                $desglosePagos = [[
-                    'tipo_pago_id'     => $validated['tipo_pago_id'],
-                    'tipo_pago_nombre' => $tipoPago->nombre ?? 'Desconocido',
-                    'monto'            => (float) $validated['monto_recibido'],
-                    'referencia'       => null,
-                ]];
-                $totalDineroRecibido = (float) $validated['monto_recibido'];
-            }
-
-            // Calcular monto pendiente
-            $montoAjustado = $venta->total;
-            if (isset($validated['productos_devueltos']) && ! empty($validated['productos_devueltos'])) {
-                foreach ($validated['productos_devueltos'] as $producto) {
-                    $montoAjustado -= (float) $producto['subtotal'];
-                }
-            }
-            $montoPendiente = max(0, $montoAjustado - $totalDineroRecibido);
-
-            // ✅ Determinar estado de pago
-            $estadoPago = 'NO_PAGADO';
-            if ($totalDineroRecibido >= $montoAjustado) {
-                $estadoPago = 'PAGADO';
-            } else if ($totalDineroRecibido > 0) {
-                $estadoPago = 'PARCIAL';
-            }
-
-            // ✅ Procesar productos devueltos
-            $productosDevueltos = null;
-            $montoDevuelto      = 0;
-            $montoAceptado      = $venta->total;
-
-            if (isset($validated['productos_devueltos']) && ! empty($validated['productos_devueltos'])) {
-                $productosDevueltos = [];
-                foreach ($validated['productos_devueltos'] as $producto) {
-                    $productosDevueltos[]  = [
-                        'producto_id'     => (int) $producto['producto_id'],
-                        'producto_nombre' => $producto['producto_nombre'],
-                        'cantidad'        => (float) $producto['cantidad'],
-                        'precio_unitario' => (float) $producto['precio_unitario'],
-                        'subtotal'        => (float) $producto['subtotal'],
-                    ];
-                    $montoDevuelto += (float) $producto['subtotal'];
-                }
-                $montoAceptado = max(0, $venta->total - $montoDevuelto);
-            }
-
-            // ✅ Guardar fotos nuevas (opcionalmente)
-            $fotosUrls = $confirmacion->fotos ?? [];
-            if (! empty($validated['fotos'])) {
-                $fotosUrls = []; // Reemplazar fotos existentes
-                foreach ($validated['fotos'] as $foto) {
-                    // Si es una URL ya existente (starts with http), mantenerla
-                    if (strpos($foto, 'http') === 0) {
-                        $fotosUrls[] = $foto;
-                    } else {
-                        // Si es base64, guardarla como archivo
-                        $fotoUrl = $this->guardarArchivoBase64($foto, 'entregas');
-                        if ($fotoUrl) {
-                            $fotosUrls[] = $fotoUrl;
-                        }
-                    }
-                }
-            }
-
-            // ✅ REFACTORIZADO 2026-06-13: Mapear tipo_confirmacion a tipo_entrega correctamente
-            $tipoConfirmacionActualizado = $validated['tipo_confirmacion'] ?? $confirmacion->tipo_confirmacion ?? 'COMPLETA';
-
-            // Mapear: COMPLETA → COMPLETA, cualquier otro → CON_NOVEDAD
-            $tipoEntregaActualizado = $tipoConfirmacionActualizado === 'COMPLETA' ? 'COMPLETA' : 'CON_NOVEDAD';
-
-            // ⚠️ DEPRECADO: tipo_novedad solo para backward compatibility
-            $tipoNovedadActualizado  = $validated['tipo_novedad'] ?? $confirmacion->tipo_novedad;
-
-            // ✅ Actualizar la confirmación
-            $confirmacion->update([
-                'tipo_entrega'            => $tipoEntregaActualizado,
-                'tipo_confirmacion'       => $tipoConfirmacionActualizado,
-                'tipo_novedad'            => $tipoNovedadActualizado,
-                'tienda_abierta'          => $validated['tienda_abierta'] ?? $confirmacion->tienda_abierta,
-                'cliente_presente'        => $validated['cliente_presente'] ?? $confirmacion->cliente_presente,
-                'motivo_rechazo'          => $validated['motivo_rechazo'] ?? $confirmacion->motivo_rechazo,
-                'observaciones_logistica' => $validated['observaciones_logistica'] ?? $confirmacion->observaciones_logistica,
-                'observaciones'           => $validated['observaciones'] ?? $confirmacion->observaciones,
-
-                // Pagos
-                'desglose_pagos'          => $desglosePagos ?? $confirmacion->desglose_pagos,
-                'total_dinero_recibido'   => $totalDineroRecibido ?: $confirmacion->total_dinero_recibido,
-                'monto_pendiente'         => $montoPendiente,
-                'estado_pago'             => $estadoPago,
-                'tipo_pago_id'            => $desglosePagos ? $desglosePagos[0]['tipo_pago_id'] : $confirmacion->tipo_pago_id,
-                'monto_recibido'          => $totalDineroRecibido ?: $confirmacion->monto_recibido,
-
-                // Devoluciones
-                'productos_devueltos'     => $productosDevueltos ?? $confirmacion->productos_devueltos,
-                'monto_devuelto'          => $montoDevuelto > 0 ? $montoDevuelto : $confirmacion->monto_devuelto,
-                'monto_aceptado'          => $montoAceptado,
-
-                // Fotos
-                'fotos'                   => (is_array($fotosUrls) && count($fotosUrls) > 0) ? $fotosUrls : null,
-
-                'confirmado_por'          => Auth::id(),
-                'confirmado_en'           => now(),
-            ]);
-
-            // ✅ NUEVO: Actualizar estado logístico de la venta basado en tipo_confirmacion
-            $nuevoEstadoLogisticoId = null;
-
-            // Mapeo de tipo_confirmacion a código de estado logístico
-            $mapeoEstados = [
-                'COMPLETA'           => 'ENTREGADO',
-                'RECHAZADO'          => 'RECHAZADO',
-                'DEVOLUCION_PARCIAL' => 'DEVOLUCION_PARCIAL',
-                'CLIENTE_CERRADO'    => 'CLIENTE_CERRADO',
-                'NO_CONTACTADO'      => 'EN_TRANSITO',
-            ];
-
-            $codigoEstado = $mapeoEstados[$tipoConfirmacionActualizado] ?? 'EN_TRANSITO';
-
-            // Buscar el estado logístico en la BD
-            $estadoLogistico = \App\Models\EstadoLogistica::where('codigo', $codigoEstado)
-                ->where('categoria', 'venta_logistica')
-                ->first();
-
-            if ($estadoLogistico) {
-                $nuevoEstadoLogisticoId = $estadoLogistico->id;
-
-                // Actualizar la venta con el nuevo estado logístico
-                $venta->update([
-                    'estado_entrega_id' => $nuevoEstadoLogisticoId,
-                    'observaciones_logistica' => $validated['observaciones_logistica'] ?? $venta->observaciones_logistica,
-                ]);
-
-                Log::info('✅ [ACTUALIZAR_CONFIRMACION] Estado logístico de venta actualizado', [
-                    'venta_id'              => $venta_id,
-                    'tipo_confirmacion'     => $tipoConfirmacionActualizado,
-                    'codigo_estado'         => $codigoEstado,
-                    'estado_entrega_id'   => $nuevoEstadoLogisticoId,
-                ]);
-            }
-
-            Log::info('✅ Confirmación de entrega actualizada', [
-                'entrega_id'            => $id,
-                'venta_id'              => $venta_id,
-                'confirmacion_id'       => $confirmacion_id,
-                'estado_pago'           => $estadoPago,
-                'total_dinero_recibido' => $totalDineroRecibido,
-                'estado_logistico'      => $codigoEstado,
-            ]);
-
-            return response()->json([
-                'success'      => true,
-                'message'      => 'Confirmación actualizada correctamente',
-                'confirmacion' => $confirmacion->fresh(),
-            ]);
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        if ($visita && ($visita->entrega_id != $id || $visita->venta_id != $venta_id)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Errores de validación',
-                'errors'  => $e->errors(),
+                'message' => 'La confirmación no coincide con la entrega y venta proporcionadas',
             ], 422);
-        } catch (\Exception $e) {
-            Log::error('❌ Error en actualizarConfirmacionVenta', [
-                'error'           => $e->getMessage(),
-                'confirmacion_id' => $confirmacion_id,
-            ]);
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 500);
         }
+
+        return $this->editarVisita($request, $visita);
     }
 
     /**
@@ -1958,7 +1665,7 @@ class EntregaController extends Controller
 
             // Obtener entregas completadas del chofer (user actual)
             // FK chofer_id en entregas apunta a users.id
-            $entregas = Entrega::where('chofer_id', $user->id)
+            $entregas = Entrega::deUsuario($user->id)
                 ->where('estado', Entrega::ESTADO_ENTREGADO)
                 ->with(['ventas.cliente', 'historialEstados'])
                 ->latest('fecha_entrega')
@@ -3571,7 +3278,7 @@ class EntregaController extends Controller
     public function obtenerEntregaPorVenta($ventaId)
     {
         try {
-            $venta = Venta::find($ventaId);
+            $venta = Venta::visiblesPara(auth()->user())->find($ventaId);
 
             if (! $venta) {
                 return response()->json([
@@ -4047,17 +3754,19 @@ class EntregaController extends Controller
 
             // ✅ NUEVO: Usar transacción para garantizar consistencia
             DB::transaction(function () use ($venta, $id, $estadoPendienteEnvio, $venta_id) {
+                $estadoAnterior = $venta->estado_logistico_id;
+
                 // Desasignar la venta (entrega_id = null) y restaurar estado logístico
                 $venta->update([
                     'entrega_id' => null,
-                    'estado_entrega_id' => $estadoPendienteEnvio->id,
+                    'estado_logistico_id' => $estadoPendienteEnvio->id,
                 ]);
 
                 Log::info('✅ Venta removida de la entrega y estado restaurado a SIN_ENTREGA', [
                     'venta_id'     => $venta_id,
                     'venta_numero' => $venta->numero,
                     'entrega_id'   => $id,
-                    'estado_anterior' => $venta->getOriginal('estado_entrega_id'),
+                    'estado_anterior' => $estadoAnterior,
                     'estado_nuevo' => $estadoPendienteEnvio->id,
                     'usuario_id'   => Auth::id(),
                     'timestamp'    => now(),
@@ -4071,7 +3780,7 @@ class EntregaController extends Controller
                     'venta_id'            => $venta_id,
                     'entrega_id'          => $id,
                     'nuevo_estado'        => 'SIN_ENTREGA',
-                    'estado_entrega_id' => $estadoPendienteEnvio->id,
+                    'estado_logistico_id' => $estadoPendienteEnvio->id,
                 ],
             ]);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
@@ -4112,7 +3821,7 @@ class EntregaController extends Controller
     {
         try {
             // ✅ Obtener venta
-            $venta = Venta::where('id', $venta_id)
+            $venta = Venta::visiblesPara(auth()->user())->where('id', $venta_id)
                 ->select(['id', 'numero', 'cliente_id', 'total', 'tipo_pago_id', 'entrega_id', 'estado_entrega_id'])
                 ->with([
                     'cliente:id,nombre,telefono,foto_perfil',
@@ -4547,179 +4256,7 @@ class EntregaController extends Controller
      */
     public function actualizarConfirmacionPorId(Request $request, $confirmacion_id)
     {
-        try {
-            $validated = $request->validate([
-                'fotos'                                 => 'nullable|array',
-                'fotos.*'                               => 'string',
-                'observaciones'                         => 'nullable|string|max:500',
-                'observaciones_logistica'               => 'nullable|string|max:1000',
-                'tienda_abierta'                        => 'nullable|boolean',
-                'cliente_presente'                      => 'nullable|boolean',
-                'motivo_rechazo'                        => 'nullable|string|in:TIENDA_CERRADA,CLIENTE_AUSENTE,CLIENTE_RECHAZA,DIRECCION_INCORRECTA,CLIENTE_NO_IDENTIFICADO,OTRO',
-                'tipo_confirmacion'                     => 'nullable|in:COMPLETA,RECHAZADO,CLIENTE_CERRADO,DEVOLUCION_PARCIAL,NO_CONTACTADO',
-                'pagos'                                 => 'nullable|array',
-                'pagos.*.tipo_pago_id'                  => 'required_with:pagos|exists:tipos_pago,id',
-                'pagos.*.monto'                         => 'required_with:pagos|numeric|min:0',
-                'pagos.*.referencia'                    => 'nullable|string|max:100',
-                'monto_recibido'                        => 'nullable|numeric|min:0',
-                'tipo_pago_id'                          => 'nullable|exists:tipos_pago,id',
-                'productos_devueltos'                   => 'nullable|array',
-                'productos_devueltos.*.producto_id'     => 'required_with:productos_devueltos|integer',
-                'productos_devueltos.*.producto_nombre' => 'required_with:productos_devueltos|string|max:255',
-                'productos_devueltos.*.cantidad'        => 'required_with:productos_devueltos|numeric|min:0',
-                'productos_devueltos.*.precio_unitario' => 'required_with:productos_devueltos|numeric|min:0',
-                'productos_devueltos.*.subtotal'        => 'required_with:productos_devueltos|numeric|min:0',
-            ]);
-
-            // Obtener confirmación por ID
-            $confirmacion = EntregaVentaConfirmacion::findOrFail($confirmacion_id);
-            $venta        = $confirmacion->venta;
-
-            if (! $venta) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Venta no encontrada para esta confirmación',
-                ], 422);
-            }
-
-            // Procesar múltiples pagos
-            $desglosePagos       = null;
-            $totalDineroRecibido = 0;
-            $montoPendiente      = 0;
-
-            if (isset($validated['pagos']) && ! empty($validated['pagos'])) {
-                $desglosePagos = [];
-                foreach ($validated['pagos'] as $pago) {
-                    $tipoPago         = \App\Models\TipoPago::find($pago['tipo_pago_id']);
-                    $desglosePagos[]  = [
-                        'tipo_pago_id'     => $pago['tipo_pago_id'],
-                        'tipo_pago_nombre' => $tipoPago->nombre ?? 'Desconocido',
-                        'monto'            => (float) $pago['monto'],
-                        'referencia'       => $pago['referencia'] ?? null,
-                    ];
-                    $totalDineroRecibido += (float) $pago['monto'];
-                }
-            } elseif (isset($validated['monto_recibido']) && $validated['monto_recibido'] > 0) {
-                $tipoPago      = \App\Models\TipoPago::find($validated['tipo_pago_id']);
-                $desglosePagos = [[
-                    'tipo_pago_id'     => $validated['tipo_pago_id'],
-                    'tipo_pago_nombre' => $tipoPago->nombre ?? 'Desconocido',
-                    'monto'            => (float) $validated['monto_recibido'],
-                    'referencia'       => null,
-                ]];
-                $totalDineroRecibido = (float) $validated['monto_recibido'];
-            }
-
-            // Calcular monto pendiente
-            $montoAjustado = $venta->total;
-            if (isset($validated['productos_devueltos']) && ! empty($validated['productos_devueltos'])) {
-                foreach ($validated['productos_devueltos'] as $producto) {
-                    $montoAjustado -= (float) $producto['subtotal'];
-                }
-            }
-            $montoPendiente = max(0, $montoAjustado - $totalDineroRecibido);
-
-            // Determinar estado de pago
-            $estadoPago = 'NO_PAGADO';
-            if ($totalDineroRecibido >= $montoAjustado) {
-                $estadoPago = 'PAGADO';
-            } elseif ($totalDineroRecibido > 0) {
-                $estadoPago = 'PARCIAL';
-            }
-
-            // Procesar productos devueltos
-            $productosDevueltos = null;
-            $montoDevuelto      = 0;
-            $montoAceptado      = $venta->total;
-
-            if (isset($validated['productos_devueltos']) && ! empty($validated['productos_devueltos'])) {
-                $productosDevueltos = [];
-                foreach ($validated['productos_devueltos'] as $producto) {
-                    $productosDevueltos[]  = [
-                        'producto_id'     => (int) $producto['producto_id'],
-                        'producto_nombre' => $producto['producto_nombre'],
-                        'cantidad'        => (float) $producto['cantidad'],
-                        'precio_unitario' => (float) $producto['precio_unitario'],
-                        'subtotal'        => (float) $producto['subtotal'],
-                    ];
-                    $montoDevuelto += (float) $producto['subtotal'];
-                }
-                $montoAceptado = max(0, $venta->total - $montoDevuelto);
-            }
-
-            // Procesar fotos
-            $fotosUrls = $confirmacion->fotos ?? [];
-            if (! empty($validated['fotos'])) {
-                $fotosUrls = [];
-                foreach ($validated['fotos'] as $foto) {
-                    if (strpos($foto, 'http') === 0) {
-                        $fotosUrls[] = $foto;
-                    } else {
-                        $fotoUrl = $this->guardarArchivoBase64($foto, 'entregas');
-                        if ($fotoUrl) {
-                            $fotosUrls[] = $fotoUrl;
-                        }
-                    }
-                }
-            }
-
-            // Mapear tipo_confirmacion a tipo_entrega
-            $tipoConfirmacionActualizado = $validated['tipo_confirmacion'] ?? $confirmacion->tipo_confirmacion ?? 'COMPLETA';
-            $tipoEntregaActualizado      = $tipoConfirmacionActualizado === 'COMPLETA' ? 'COMPLETA' : 'CON_NOVEDAD';
-
-            // Actualizar confirmación
-            $confirmacion->update([
-                'tipo_entrega'            => $tipoEntregaActualizado,
-                'tipo_confirmacion'       => $tipoConfirmacionActualizado,
-                'tienda_abierta'          => $validated['tienda_abierta'] ?? $confirmacion->tienda_abierta,
-                'cliente_presente'        => $validated['cliente_presente'] ?? $confirmacion->cliente_presente,
-                'motivo_rechazo'          => $validated['motivo_rechazo'] ?? $confirmacion->motivo_rechazo,
-                'observaciones_logistica' => $validated['observaciones_logistica'] ?? $confirmacion->observaciones_logistica,
-                'observaciones'           => $validated['observaciones'] ?? $confirmacion->observaciones,
-                'desglose_pagos'          => $desglosePagos ?? $confirmacion->desglose_pagos,
-                'total_dinero_recibido'   => $totalDineroRecibido ?: $confirmacion->total_dinero_recibido,
-                'monto_pendiente'         => $montoPendiente,
-                'estado_pago'             => $estadoPago,
-                'tipo_pago_id'            => $desglosePagos ? $desglosePagos[0]['tipo_pago_id'] : $confirmacion->tipo_pago_id,
-                'monto_recibido'          => $totalDineroRecibido ?: $confirmacion->monto_recibido,
-                'productos_devueltos'     => $productosDevueltos ?? $confirmacion->productos_devueltos,
-                'monto_devuelto'          => $montoDevuelto > 0 ? $montoDevuelto : $confirmacion->monto_devuelto,
-                'monto_aceptado'          => $montoAceptado,
-                'fotos'                   => ! empty($fotosUrls) ? $fotosUrls : null,
-            ]);
-
-            Log::info('✅ Confirmación actualizada por ID', [
-                'confirmacion_id'   => $confirmacion->id,
-                'venta_id'          => $venta->id,
-                'tipo_confirmacion' => $tipoConfirmacionActualizado,
-                'estado_pago'       => $estadoPago,
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Confirmación actualizada exitosamente',
-                'data'    => $confirmacion->fresh(),
-            ], 200);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Confirmación no encontrada',
-            ], 404);
-
-        } catch (\Exception $e) {
-            Log::error('❌ Error en actualizarConfirmacionPorId', [
-                'confirmacion_id' => $confirmacion_id,
-                'error'           => $e->getMessage(),
-                'trace'           => $e->getTraceAsString(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al actualizar confirmación',
-                'error'   => $e->getMessage(),
-            ], 500);
-        }
+        return $this->editarVisita($request, EntregaVentaConfirmacion::find($confirmacion_id));
     }
 
     /**
@@ -4796,79 +4333,18 @@ class EntregaController extends Controller
                 $totalDineroRecibido = (float) $validated['monto_recibido'];
             }
 
-            // Calcular monto pendiente
-            $montoPendiente = max(0, $venta->total - $totalDineroRecibido);
+            // Productos devueltos: lo que el cliente no aceptó no se le cobra
+            $productosDevueltos = $this->leerProductosDevueltos($validated['productos_devueltos'] ?? $validated['productos_rechazados'] ?? [], $venta) ?: null;
+            $montoDevuelto      = (float) array_sum(array_column($productosDevueltos ?? [], 'subtotal'));
+            $montoAceptado      = max(0, (float) $venta->total - $montoDevuelto);
+            $montoPendiente     = max(0, $montoAceptado - $totalDineroRecibido);
 
-            // Determinar estado de pago
-            $estadoPago = 'NO_PAGADO';
-            if (isset($validated['es_credito']) && $validated['es_credito']) {
+            if ($validated['es_credito'] ?? false) {
+                // Promesa de pago: no entra dinero a caja
                 $estadoPago          = 'CREDITO';
                 $totalDineroRecibido = 0;
-            } elseif ($totalDineroRecibido >= $venta->total) {
-                $estadoPago = 'PAGADO';
-            } elseif ($totalDineroRecibido > 0) {
-                $estadoPago = 'PARCIAL';
-            }
-
-            // Procesar productos devueltos
-            $productosDevueltos = null;
-            $montoDevuelto      = 0;
-            $montoAceptado      = $venta->total;
-
-            // ✅ NUEVO: Aceptar formato del frontend (productos_rechazados con detalleVentaId)
-            $productosADevolver = $validated['productos_devueltos'] ?? $validated['productos_rechazados'] ?? [];
-
-            if (!empty($productosADevolver)) {
-                $productosDevueltos = [];
-
-                foreach ($productosADevolver as $producto) {
-                    // Si viene del frontend con detalleVentaId, convertir al formato esperado
-                    if (isset($producto['detalleVentaId'])) {
-                        // Buscar el detalle en la venta cargada
-                        $detalle = $venta->detalles->firstWhere('id', $producto['detalleVentaId']);
-
-                        if ($detalle) {
-                            $cantidadRechazada = (float) ($producto['cantidadRechazada'] ?? 0);
-                            $subtotal = $cantidadRechazada * (float) $detalle->precio_unitario;
-
-                            $productosDevueltos[] = [
-                                'producto_id'     => (int) $detalle->producto_id,
-                                'producto_nombre' => $detalle->producto->nombre ?? 'Desconocido',
-                                'cantidad'        => $cantidadRechazada,
-                                'precio_unitario' => (float) $detalle->precio_unitario,
-                                'subtotal'        => $subtotal,
-                            ];
-                            $montoDevuelto += $subtotal;
-
-                            Log::info('✅ [PRODUCTOS_RECHAZADOS] Producto procesado desde detalleVentaId', [
-                                'venta_id'               => $venta_id,
-                                'detalle_venta_id'      => $producto['detalleVentaId'],
-                                'producto_nombre'       => $detalle->producto->nombre,
-                                'cantidad_rechazada'    => $cantidadRechazada,
-                                'subtotal'              => $subtotal,
-                            ]);
-                        }
-                    } else {
-                        // Formato esperado del backend
-                        $productosDevueltos[]  = [
-                            'producto_id'     => (int) $producto['producto_id'],
-                            'producto_nombre' => $producto['producto_nombre'],
-                            'cantidad'        => (float) $producto['cantidad'],
-                            'precio_unitario' => (float) $producto['precio_unitario'],
-                            'subtotal'        => (float) $producto['subtotal'],
-                        ];
-                        $montoDevuelto += (float) $producto['subtotal'];
-                    }
-                }
-
-                $montoAceptado = max(0, $venta->total - $montoDevuelto);
-
-                Log::info('✅ [PRODUCTOS_RECHAZADOS] Total procesado', [
-                    'venta_id'         => $venta_id,
-                    'total_productos'  => count($productosDevueltos),
-                    'monto_devuelto'   => $montoDevuelto,
-                    'monto_aceptado'   => $montoAceptado,
-                ]);
+            } else {
+                $estadoPago = $this->estadoPagoDe($totalDineroRecibido, $montoAceptado);
             }
 
             // Procesar fotos
@@ -4917,50 +4393,7 @@ class EntregaController extends Controller
                 'confirmado_en'           => now(),
             ]);
 
-            // ✅ ACTUALIZAR estado logístico de la venta basado en tipo_confirmacion
-            // COMPLETA → ENTREGADO
-            // RECHAZADO → RECHAZADO
-            // DEVOLUCION_PARCIAL → DEVOLUCION_PARCIAL
-            // CLIENTE_CERRADO → CLIENTE_CERRADO
-            // NO_CONTACTADO → EN_TRANSITO (fallback)
-            $nuevoEstadoLogisticoId = null;
-
-            // Mapeo de tipo_confirmacion a código de estado logístico
-            $mapeoEstados = [
-                'COMPLETA'           => 'ENTREGADO',
-                'RECHAZADO'          => 'RECHAZADO',
-                'DEVOLUCION_PARCIAL' => 'DEVOLUCION_PARCIAL',
-                'CLIENTE_CERRADO'    => 'CLIENTE_CERRADO',
-                'NO_CONTACTADO'      => 'EN_TRANSITO',
-            ];
-
-            $codigoEstado = $mapeoEstados[$tipoConfirmacion] ?? 'EN_TRANSITO';
-
-            // Buscar el estado logístico en la BD
-            $estadoLogistico = \App\Models\EstadoLogistica::where('codigo', $codigoEstado)
-                ->where('categoria', 'venta_logistica')
-                ->first();
-
-            if ($estadoLogistico) {
-                $nuevoEstadoLogisticoId = $estadoLogistico->id;
-                Log::info('✅ Estado logístico asignado según tipo_confirmacion', [
-                    'venta_id'                => $venta_id,
-                    'tipo_confirmacion'       => $tipoConfirmacion,
-                    'codigo_estado'           => $codigoEstado,
-                    'estado_entrega_id'     => $nuevoEstadoLogisticoId,
-                ]);
-            } else {
-                Log::warning('⚠️ Estado logístico NO ENCONTRADO para código: ' . $codigoEstado, [
-                    'venta_id'          => $venta_id,
-                    'tipo_confirmacion' => $tipoConfirmacion,
-                    'codigo_estado'     => $codigoEstado,
-                ]);
-                // Fallback a EN_TRANSITO si no encuentra el estado
-                $estadoFallback = \App\Models\EstadoLogistica::where('codigo', 'EN_TRANSITO')
-                    ->where('categoria', 'venta_logistica')
-                    ->first();
-                $nuevoEstadoLogisticoId = $estadoFallback?->id;
-            }
+            $nuevoEstadoLogisticoId = $this->estadoLogisticoDeVisita($tipoConfirmacion);
 
             // Actualizar la venta con el nuevo estado logístico y observaciones
             $actualizarVenta = [
@@ -5025,6 +4458,8 @@ class EntregaController extends Controller
                 'message' => 'Entrega o venta no encontrada',
             ], 404);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e; // 422 con el detalle
         } catch (\Exception $e) {
             Log::error('❌ Error en crearConfirmacion', [
                 'entrega_id' => $id,
@@ -5047,189 +4482,235 @@ class EntregaController extends Controller
      */
     public function actualizarConfirmacion(Request $request, $confirmacion_id)
     {
-        try {
-            // ✅ VALIDACIÓN: Rechazar IDs inválidos
-            if (!$confirmacion_id || $confirmacion_id <= 0) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'El ID de la confirmación es inválido',
-                ], 400);
-            }
+        return $this->editarVisita($request, EntregaVentaConfirmacion::find($confirmacion_id));
+    }
 
-            $confirmacion = EntregaVentaConfirmacion::findOrFail($confirmacion_id);
-            $venta = $confirmacion->venta; // ✅ Cargar venta relacionada
+    /**
+     * Corrige una visita ya registrada y deja la venta en el estado que corresponde.
+     *
+     * Lo que no llega en la petición se conserva. Si el cliente no recibió nada
+     * (rechazo, cerrado, no contactado) la visita queda sin cobros ni devoluciones.
+     * No cambia quién ni cuándo la confirmó: esos datos se usan en los reportes del chofer.
+     */
+    private function editarVisita(Request $request, ?EntregaVentaConfirmacion $visita)
+    {
+        $venta = $visita?->venta()->with('detalles.producto')->first();
 
-            $validated = $request->validate([
-                'fotos'                                  => 'nullable|array',
-                'fotos.*'                                => 'string',
-                'observaciones'                          => 'nullable|string|max:500',
-                'observaciones_logistica'                => 'nullable|string|max:1000',
-                'tienda_abierta'                         => 'nullable|boolean',
-                'cliente_presente'                       => 'nullable|boolean',
-                'motivo_rechazo'                         => 'nullable|string|in:TIENDA_CERRADA,CLIENTE_AUSENTE,CLIENTE_RECHAZA,DIRECCION_INCORRECTA,CLIENTE_NO_IDENTIFICADO,OTRO',
-                'tipo_confirmacion'                      => 'nullable|in:COMPLETA,RECHAZADO,CLIENTE_CERRADO,DEVOLUCION_PARCIAL,NO_CONTACTADO',
-                'pagos'                                  => 'nullable|array',
-                'pagos.*.tipo_pago_id'                   => 'required_with:pagos|exists:tipos_pago,id',
-                'pagos.*.monto'                          => 'required_with:pagos|numeric|min:0',
-                'pagos.*.referencia'                     => 'nullable|string|max:100',
-                'monto_recibido'                         => 'nullable|numeric|min:0',
-                'tipo_pago_id'                           => 'nullable|exists:tipos_pago,id',
-                'es_credito'                             => 'nullable|boolean',
-                'productos_devueltos'                    => 'nullable|array',
-                'productos_devueltos.*.producto_id'      => 'required_with:productos_devueltos|integer',
-                'productos_devueltos.*.producto_nombre'  => 'required_with:productos_devueltos|string|max:255',
-                'productos_devueltos.*.cantidad'         => 'required_with:productos_devueltos|numeric|min:0',
-                'productos_devueltos.*.precio_unitario'  => 'required_with:productos_devueltos|numeric|min:0',
-                'productos_devueltos.*.subtotal'         => 'required_with:productos_devueltos|numeric|min:0',
-            ]);
-
-            // ✅ PROCESAR PAGOS
-            $desglosePagos       = null;
-            $totalDineroRecibido = 0;
-            $montoPendiente      = 0;
-
-            if (isset($validated['pagos']) && !empty($validated['pagos'])) {
-                $desglosePagos = [];
-                foreach ($validated['pagos'] as $pago) {
-                    $tipoPago         = \App\Models\TipoPago::find($pago['tipo_pago_id']);
-                    $desglosePagos[]  = [
-                        'tipo_pago_id'     => $pago['tipo_pago_id'],
-                        'tipo_pago_nombre' => $tipoPago->nombre ?? 'Desconocido',
-                        'monto'            => (float) $pago['monto'],
-                        'referencia'       => $pago['referencia'] ?? null,
-                    ];
-                    $totalDineroRecibido += (float) $pago['monto'];
-                }
-            } elseif (isset($validated['monto_recibido']) && $validated['monto_recibido'] > 0) {
-                $tipoPago      = \App\Models\TipoPago::find($validated['tipo_pago_id']);
-                $desglosePagos = [[
-                    'tipo_pago_id'     => $validated['tipo_pago_id'],
-                    'tipo_pago_nombre' => $tipoPago->nombre ?? 'Desconocido',
-                    'monto'            => (float) $validated['monto_recibido'],
-                    'referencia'       => null,
-                ]];
-                $totalDineroRecibido = (float) $validated['monto_recibido'];
-            }
-
-            // Calcular monto pendiente
-            $montoPendiente = max(0, $venta->total - $totalDineroRecibido);
-
-            // Determinar estado de pago
-            $estadoPago = 'NO_PAGADO';
-            if (isset($validated['es_credito']) && $validated['es_credito']) {
-                $estadoPago          = 'CREDITO';
-                $totalDineroRecibido = 0;
-            } elseif ($totalDineroRecibido >= $venta->total) {
-                $estadoPago = 'PAGADO';
-            } elseif ($totalDineroRecibido > 0) {
-                $estadoPago = 'PARCIAL';
-            }
-
-            // ✅ PROCESAR PRODUCTOS DEVUELTOS
-            $productosDevueltos = null;
-            $montoDevuelto      = 0;
-            $montoAceptado      = $venta->total;
-
-            if (isset($validated['productos_devueltos']) && !empty($validated['productos_devueltos'])) {
-                $productosDevueltos = [];
-                foreach ($validated['productos_devueltos'] as $producto) {
-                    $productosDevueltos[] = [
-                        'producto_id'     => (int) $producto['producto_id'],
-                        'producto_nombre' => $producto['producto_nombre'],
-                        'cantidad'        => (float) $producto['cantidad'],
-                        'precio_unitario' => (float) $producto['precio_unitario'],
-                        'subtotal'        => (float) $producto['subtotal'],
-                    ];
-                    $montoDevuelto += (float) $producto['subtotal'];
-                }
-                $montoAceptado = max(0, $venta->total - $montoDevuelto);
-            }
-
-            // ✅ PROCESAR FOTOS
-            $fotosUrls = $confirmacion->fotos ?? [];
-            if (!empty($validated['fotos'])) {
-                foreach ($validated['fotos'] as $foto) {
-                    if (strpos($foto, 'http') === 0) {
-                        if (!in_array($foto, $fotosUrls)) {
-                            $fotosUrls[] = $foto;
-                        }
-                    } else {
-                        $fotoUrl = $this->guardarArchivoBase64($foto, 'entregas');
-                        if ($fotoUrl && !in_array($fotoUrl, $fotosUrls)) {
-                            $fotosUrls[] = $fotoUrl;
-                        }
-                    }
-                }
-            }
-
-            // ✅ ACTUALIZAR (no eliminar)
-            $tipoConfirmacion = $validated['tipo_confirmacion'] ?? $confirmacion->tipo_confirmacion;
-            $tipoEntrega      = $tipoConfirmacion === 'COMPLETA' ? 'COMPLETA' : 'CON_NOVEDAD';
-
-            $confirmacion->update([
-                'tipo_entrega'            => $tipoEntrega,
-                'tipo_confirmacion'       => $tipoConfirmacion,
-                'tuvo_problema'           => $tipoEntrega === 'CON_NOVEDAD',
-                'fotos'                   => !empty($fotosUrls) ? $fotosUrls : null,
-                'observaciones_logistica' => $validated['observaciones_logistica'] ?? $confirmacion->observaciones_logistica,
-                'observaciones'           => $validated['observaciones'] ?? $confirmacion->observaciones,
-                'tienda_abierta'          => $validated['tienda_abierta'] ?? $confirmacion->tienda_abierta,
-                'cliente_presente'        => $validated['cliente_presente'] ?? $confirmacion->cliente_presente,
-                'motivo_rechazo'          => $validated['motivo_rechazo'] ?? $confirmacion->motivo_rechazo,
-                'desglose_pagos'          => $desglosePagos ?? $confirmacion->desglose_pagos,
-                'total_dinero_recibido'   => $totalDineroRecibido > 0 ? $totalDineroRecibido : $confirmacion->total_dinero_recibido,
-                'monto_pendiente'         => $montoPendiente,
-                'estado_pago'             => $estadoPago,
-                'tipo_pago_id'            => $desglosePagos ? $desglosePagos[0]['tipo_pago_id'] : $confirmacion->tipo_pago_id,
-                'monto_recibido'          => $totalDineroRecibido > 0 ? $totalDineroRecibido : $confirmacion->monto_recibido,
-                'productos_devueltos'     => $productosDevueltos ?? $confirmacion->productos_devueltos,
-                'monto_devuelto'          => $montoDevuelto > 0 ? $montoDevuelto : $confirmacion->monto_devuelto,
-                'monto_aceptado'          => $montoAceptado,
-            ]);
-
-            // ✅ ACTUALIZAR estado logístico de la venta
-            $nuevoEstadoLogisticoId = 13; // Default: ENTREGADA
-            if ($tipoConfirmacion && in_array($tipoConfirmacion, ['RECHAZADO', 'CLIENTE_CERRADO', 'DEVOLUCION_PARCIAL', 'NO_CONTACTADO'])) {
-                $nuevoEstadoLogisticoId = 14; // PROBLEMAS
-            }
-
-            $venta->update([
-                'estado_entrega_id'     => $nuevoEstadoLogisticoId,
-                'observaciones_logistica' => $validated['observaciones_logistica'] ?? $venta->observaciones_logistica,
-            ]);
-
-            Log::info('✅ Confirmación actualizada', [
-                'confirmacion_id'   => $confirmacion->id,
-                'venta_id'          => $venta->id,
-                'tipo_confirmacion' => $tipoConfirmacion,
-                'estado_logistico'  => $nuevoEstadoLogisticoId,
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Confirmación actualizada exitosamente',
-                'data'    => $confirmacion->fresh()->load('confirmadoPor', 'tipoPago'),
-            ], 200);
-
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Confirmación no encontrada',
-            ], 404);
-
-        } catch (\Exception $e) {
-            Log::error('❌ Error en actualizarConfirmacion', [
-                'confirmacion_id' => $confirmacion_id,
-                'error'           => $e->getMessage(),
-                'trace'           => $e->getTraceAsString(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al actualizar confirmación',
-                'error'   => $e->getMessage(),
-            ], 500);
+        if (! $venta) {
+            return response()->json(['success' => false, 'message' => 'Confirmación no encontrada'], 404);
         }
+
+        $datos = $request->validate([
+            'fotos'                                    => 'nullable|array',
+            'fotos.*'                                  => 'string',
+            'observaciones_logistica'                  => 'nullable|string|max:1000',
+            'tienda_abierta'                           => 'nullable|boolean',
+            'cliente_presente'                         => 'nullable|boolean',
+            'motivo_rechazo'                           => 'nullable|string|in:TIENDA_CERRADA,CLIENTE_AUSENTE,CLIENTE_RECHAZA,DIRECCION_INCORRECTA,CLIENTE_NO_IDENTIFICADO,OTRO',
+            'tipo_confirmacion'                        => 'nullable|in:COMPLETA,RECHAZADO,CLIENTE_CERRADO,DEVOLUCION_PARCIAL,NO_CONTACTADO',
+            'pagos'                                    => 'nullable|array',
+            'pagos.*.tipo_pago_id'                     => 'required|exists:tipos_pago,id',
+            'pagos.*.monto'                            => 'required|numeric|min:0',
+            'pagos.*.referencia'                       => 'nullable|string|max:100',
+            'monto_recibido'                           => 'nullable|numeric|min:0',
+            'tipo_pago_id'                             => 'nullable|required_with:monto_recibido|exists:tipos_pago,id',
+            'es_credito'                               => 'nullable|boolean',
+            'productos_devueltos'                      => 'nullable|array',
+            'productos_devueltos.*.producto_id'        => 'required|integer',
+            'productos_devueltos.*.producto_nombre'    => 'required|string|max:255',
+            'productos_devueltos.*.cantidad'           => 'required|numeric|min:0',
+            'productos_devueltos.*.precio_unitario'    => 'required|numeric|min:0',
+            'productos_devueltos.*.subtotal'           => 'required|numeric|min:0',
+            'productos_rechazados'                     => 'nullable|array',
+            'productos_rechazados.*.detalleVentaId'    => 'required|integer',
+            'productos_rechazados.*.cantidadRechazada' => 'required|numeric|min:0',
+        ]);
+
+        // Las visitas antiguas guardaban CON_NOVEDAD y el motivo real en tipo_novedad
+        $tipoAnterior = $visita->tipo_confirmacion === 'CON_NOVEDAD' ? $visita->tipo_novedad : $visita->tipo_confirmacion;
+        $tipo         = $datos['tipo_confirmacion'] ?? $tipoAnterior ?? 'COMPLETA';
+        $completa     = $tipo === 'COMPLETA';
+        $sinEntrega   = in_array($tipo, EntregaVentaConfirmacion::TIPOS_SIN_ENTREGA, true);
+
+        // Cobros
+        $pagos = $datos['pagos'] ?? (($datos['monto_recibido'] ?? 0) > 0
+            ? [['tipo_pago_id' => $datos['tipo_pago_id'], 'monto' => $datos['monto_recibido']]]
+            : null);
+        $esCredito = ! $sinEntrega && ($datos['es_credito'] ?? ($visita->estado_pago === 'CREDITO' && empty($pagos)));
+
+        if ($sinEntrega || $esCredito) {
+            $pagos = [];
+        }
+
+        if ($pagos === null) {
+            $desglose = $visita->desglose_pagos;
+            $recibido = (float) ($visita->total_dinero_recibido ?? $visita->monto_recibido ?? 0);
+        } else {
+            $nombres  = \App\Models\TipoPago::pluck('nombre', 'id');
+            $desglose = array_map(fn($pago) => [
+                'tipo_pago_id'     => (int) $pago['tipo_pago_id'],
+                'tipo_pago_nombre' => $nombres[$pago['tipo_pago_id']] ?? 'Desconocido',
+                'monto'            => (float) $pago['monto'],
+                'referencia'       => $pago['referencia'] ?? null,
+            ], $pagos);
+            $recibido = (float) array_sum(array_column($desglose, 'monto'));
+        }
+
+        // Productos devueltos: solo hay en una devolución parcial
+        $productos = $datos['productos_rechazados'] ?? $datos['productos_devueltos'] ?? null;
+        if ($productos !== null) {
+            $devueltos = $sinEntrega ? [] : $this->leerProductosDevueltos($productos, $venta);
+            $devuelto  = (float) array_sum(array_column($devueltos, 'subtotal'));
+        } elseif ($tipo === $tipoAnterior) {
+            $devueltos = $visita->productos_devueltos;
+            $devuelto  = (float) $visita->monto_devuelto;
+        } else {
+            $devueltos = [];
+            $devuelto  = 0.0;
+        }
+
+        $aceptado   = max(0, (float) $venta->total - $devuelto);
+        $estadoPago = $esCredito ? 'CREDITO' : $this->estadoPagoDe($recibido, $aceptado);
+        $dejoPagada = $tipoAnterior === 'COMPLETA' && $visita->estado_pago === 'PAGADO';
+
+        $cambios = [
+            'tipo_entrega'            => $completa ? 'COMPLETA' : 'CON_NOVEDAD',
+            'tipo_confirmacion'       => $tipo,
+            'tipo_novedad'            => $completa ? null : $tipo,
+            'tuvo_problema'           => ! $completa,
+            'observaciones_logistica' => $datos['observaciones_logistica'] ?? $visita->observaciones_logistica,
+            'tienda_abierta'          => $completa ? null : ($datos['tienda_abierta'] ?? $visita->tienda_abierta),
+            'cliente_presente'        => $completa ? null : ($datos['cliente_presente'] ?? $visita->cliente_presente),
+            'motivo_rechazo'          => $completa ? null : ($datos['motivo_rechazo'] ?? $visita->motivo_rechazo),
+            'desglose_pagos'          => $desglose ?: null,
+            'total_dinero_recibido'   => $recibido,
+            'monto_recibido'          => $recibido ?: null,
+            'tipo_pago_id'            => $pagos === null ? $visita->tipo_pago_id : ($desglose[0]['tipo_pago_id'] ?? null),
+            'monto_pendiente'         => max(0, $aceptado - $recibido),
+            'estado_pago'             => $estadoPago,
+            'productos_devueltos'     => $devueltos ?: null,
+            'monto_devuelto'          => $devuelto ?: null,
+            'monto_aceptado'          => $aceptado,
+        ];
+
+        // Las fotos que llegan son la lista completa: enlaces ya guardados y nuevas en base64
+        if (isset($datos['fotos'])) {
+            $cambios['fotos'] = array_values(array_filter(array_map(
+                fn($foto) => str_starts_with($foto, 'http') || in_array($foto, $visita->fotos ?? [], true) ? $foto : $this->guardarArchivoBase64($foto, 'entregas'),
+                $datos['fotos']
+            ))) ?: null;
+        }
+
+        DB::transaction(function () use ($visita, $venta, $cambios, $dejoPagada) {
+            $visita->update($cambios);
+            $this->llevarVisitaALaVenta($visita, $venta, $dejoPagada);
+        });
+
+        Log::info('✅ Visita de entrega corregida', [
+            'confirmacion_id'   => $visita->id,
+            'venta_id'          => $venta->id,
+            'tipo_anterior'     => $tipoAnterior,
+            'tipo_confirmacion' => $tipo,
+            'estado_pago'       => $estadoPago,
+            'usuario_id'        => Auth::id(),
+        ]);
+
+        $visita = $visita->fresh(['confirmadoPor', 'tipoPago']);
+
+        return response()->json([
+            'success'      => true,
+            'message'      => 'Confirmación actualizada exitosamente',
+            'data'         => $visita,
+            'confirmacion' => $visita,
+        ]);
+    }
+
+    /**
+     * Refleja en la venta el resultado de una visita corregida.
+     * Solo manda la última visita, y una venta anulada conserva su estado.
+     */
+    private function llevarVisitaALaVenta(EntregaVentaConfirmacion $visita, Venta $venta, bool $dejoPagada): void
+    {
+        $hayOtraPosterior = EntregaVentaConfirmacion::where('venta_id', $venta->id)
+            ->where('id', '>', $visita->id)
+            ->exists();
+
+        if ($hayOtraPosterior || ! Venta::vigentes()->whereKey($venta->id)->exists()) {
+            return;
+        }
+
+        $cambios = [
+            'estado_logistico_id'     => $this->estadoLogisticoDeVisita($visita->tipo_confirmacion) ?? $venta->estado_logistico_id,
+            'observaciones_logistica' => $visita->observaciones_logistica ?? $venta->observaciones_logistica,
+        ];
+
+        if ($visita->tipo_confirmacion === 'COMPLETA' && $visita->estado_pago === 'PAGADO') {
+            $cambios['estado_pago'] = 'PAGADO';
+        } elseif ($dejoPagada) {
+            $cambios['estado_pago'] = 'PENDIENTE';
+        }
+
+        $venta->update($cambios);
+    }
+
+    /** Estado logístico en que queda una venta según el resultado de la visita. */
+    private function estadoLogisticoDeVisita(string $tipo): ?int
+    {
+        $codigo = match ($tipo) {
+            'COMPLETA' => 'ENTREGADO',
+            'RECHAZADO', 'DEVOLUCION_PARCIAL', 'CLIENTE_CERRADO' => $tipo,
+            default => 'EN_TRANSITO',
+        };
+
+        return EstadoLogistica::where('categoria', 'venta_logistica')->where('codigo', $codigo)->value('id');
+    }
+
+    /** Se compara con lo que el cliente aceptó: lo devuelto no se le cobra. */
+    private function estadoPagoDe(float $recibido, float $aceptado): string
+    {
+        if ($recibido >= $aceptado - 0.005) {
+            return 'PAGADO';
+        }
+
+        return $recibido > 0 ? 'PARCIAL' : 'NO_PAGADO';
+    }
+
+    /**
+     * Productos devueltos con el formato en que se guardan. La app manda
+     * detalleVentaId y cantidadRechazada; la web, el producto ya armado.
+     */
+    private function leerProductosDevueltos(array $productos, Venta $venta): array
+    {
+        $devueltos = [];
+
+        foreach ($productos as $producto) {
+            if (isset($producto['detalleVentaId'])) {
+                $detalle = $venta->detalles->firstWhere('id', $producto['detalleVentaId']);
+                if (! $detalle) {
+                    continue;
+                }
+                $cantidad = min((float) $producto['cantidadRechazada'], (float) $detalle->cantidad);
+                $producto = [
+                    'producto_id'     => $detalle->producto_id,
+                    'producto_nombre' => $detalle->producto->nombre ?? 'Desconocido',
+                    'cantidad'        => $cantidad,
+                    'precio_unitario' => $detalle->precio_unitario,
+                    'subtotal'        => $cantidad * (float) $detalle->precio_unitario,
+                ];
+            }
+
+            if ($producto['cantidad'] > 0) {
+                $devueltos[] = [
+                    'producto_id'     => (int) $producto['producto_id'],
+                    'producto_nombre' => $producto['producto_nombre'],
+                    'cantidad'        => (float) $producto['cantidad'],
+                    'precio_unitario' => (float) $producto['precio_unitario'],
+                    'subtotal'        => (float) $producto['subtotal'],
+                ];
+            }
+        }
+
+        return $devueltos;
     }
 
     /**
