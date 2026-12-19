@@ -352,7 +352,17 @@ class EntregaNotificationService
             })->where('activo', true)->get();
             $users = $users->merge($adminsCajeros);
 
-            // 4. Creador de la entrega
+            // 4. Chofer asignado (para su bandeja), salvo que él mismo hizo el cambio
+            if ($entrega->chofer_id && auth()->id() !== (int) $entrega->chofer_id) {
+                $chofer = User::where('id', $entrega->chofer_id)
+                    ->where('activo', true)
+                    ->first();
+                if ($chofer) {
+                    $users->push($chofer);
+                }
+            }
+
+            // 5. Creador de la entrega
             if ($entrega->created_by) {
                 $creador = User::where('id', $entrega->created_by)
                     ->where('activo', true)
@@ -848,14 +858,16 @@ class EntregaNotificationService
                 'venta.confirmada.entrega',
                 $notificationData,
                 userIds: array_filter([$entrega->creador?->id]), // Creador de la entrega
-                roles: ['admin', 'manager', 'preventista', 'chofer']
+                // Solo supervisión: el preventista recibe su propio aviso
+                // (preventista.venta.confirmada) y el chofer es quien registró la visita.
+                roles: ['admin', 'manager']
             );
 
             Log::info('✅ EntregaNotificationService::notifyVentaConfirmadaEntrega enviado a roles', [
                 'entrega_id' => $entrega->id,
                 'venta_id' => $venta->id,
                 'tipo_confirmacion' => $tipoConfirmacion,
-                'roles' => ['admin', 'manager', 'preventista', 'chofer'],
+                'roles' => ['admin', 'manager'],
                 'usuarios_guardados' => $destinatarios,
             ]);
 

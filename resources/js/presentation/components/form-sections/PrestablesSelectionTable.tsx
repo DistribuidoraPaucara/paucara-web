@@ -29,7 +29,6 @@ interface PrestablesSelectionTableProps {
     emptyMessage?: string;
     almacen_prestable_id?: number;
     esPrestamoProveedor?: boolean;
-    canastillasUsadasEnVenta?: Map<number, number>;
 }
 
 type Variante = 'canastilla' | 'embase-vinculado' | 'embase-suelto' | 'otro';
@@ -64,7 +63,6 @@ export default function PrestablesSelectionTable({
     emptyMessage = 'Busca arriba para agregar prestables',
     almacen_prestable_id,
     esPrestamoProveedor = false,
-    canastillasUsadasEnVenta,
 }: PrestablesSelectionTableProps) {
     const [busqueda, setBusqueda] = useState('');
     const [abierto, setAbierto] = useState(false);
@@ -126,9 +124,6 @@ export default function PrestablesSelectionTable({
         } else if (almacen_prestable_id) {
             const s = prestable.stocks?.find((st) => Number(st.almacenes_prestables_id) === almacen_prestable_id);
             total = s ? Number(s.cantidad_disponible || 0) : 0;
-        }
-        if (canastillasUsadasEnVenta && prestable.tipo === 'CANASTILLA') {
-            total = Math.max(0, total - (canastillasUsadasEnVenta.get(Number(prestable.id)) || 0));
         }
         return total;
     };

@@ -2,7 +2,7 @@ import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFo
 import conPrestables from './con-prestables'
 /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2370
+ * @see app/Http/Controllers/CompraController.php:2371
  * @route '/api/compras/index-json'
  */
 export const indexJson = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -17,7 +17,7 @@ indexJson.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2370
+ * @see app/Http/Controllers/CompraController.php:2371
  * @route '/api/compras/index-json'
  */
 indexJson.url = (options?: RouteQueryOptions) => {
@@ -26,7 +26,7 @@ indexJson.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2370
+ * @see app/Http/Controllers/CompraController.php:2371
  * @route '/api/compras/index-json'
  */
 indexJson.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -35,7 +35,7 @@ indexJson.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2370
+ * @see app/Http/Controllers/CompraController.php:2371
  * @route '/api/compras/index-json'
  */
 indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -45,7 +45,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2370
+ * @see app/Http/Controllers/CompraController.php:2371
  * @route '/api/compras/index-json'
  */
     const indexJsonForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -55,7 +55,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2370
+ * @see app/Http/Controllers/CompraController.php:2371
  * @route '/api/compras/index-json'
  */
         indexJsonForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -64,7 +64,7 @@ indexJson.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\CompraController::indexJson
- * @see app/Http/Controllers/CompraController.php:2370
+ * @see app/Http/Controllers/CompraController.php:2371
  * @route '/api/compras/index-json'
  */
         indexJsonForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -310,7 +310,7 @@ show.head = (args: { compra: string | number } | [compra: string | number ] | st
     show.form = showForm
 /**
 * @see \App\Http\Controllers\CompraController::update
- * @see app/Http/Controllers/CompraController.php:779
+ * @see app/Http/Controllers/CompraController.php:782
  * @route '/api/compras/{compra}'
  */
 export const update = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -325,7 +325,7 @@ update.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::update
- * @see app/Http/Controllers/CompraController.php:779
+ * @see app/Http/Controllers/CompraController.php:782
  * @route '/api/compras/{compra}'
  */
 update.url = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -353,7 +353,7 @@ update.url = (args: { compra: string | number } | [compra: string | number ] | s
 
 /**
 * @see \App\Http\Controllers\CompraController::update
- * @see app/Http/Controllers/CompraController.php:779
+ * @see app/Http/Controllers/CompraController.php:782
  * @route '/api/compras/{compra}'
  */
 update.put = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -362,7 +362,7 @@ update.put = (args: { compra: string | number } | [compra: string | number ] | s
 })
 /**
 * @see \App\Http\Controllers\CompraController::update
- * @see app/Http/Controllers/CompraController.php:779
+ * @see app/Http/Controllers/CompraController.php:782
  * @route '/api/compras/{compra}'
  */
 update.patch = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -372,7 +372,7 @@ update.patch = (args: { compra: string | number } | [compra: string | number ] |
 
     /**
 * @see \App\Http\Controllers\CompraController::update
- * @see app/Http/Controllers/CompraController.php:779
+ * @see app/Http/Controllers/CompraController.php:782
  * @route '/api/compras/{compra}'
  */
     const updateForm = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -387,7 +387,7 @@ update.patch = (args: { compra: string | number } | [compra: string | number ] |
 
             /**
 * @see \App\Http\Controllers\CompraController::update
- * @see app/Http/Controllers/CompraController.php:779
+ * @see app/Http/Controllers/CompraController.php:782
  * @route '/api/compras/{compra}'
  */
         updateForm.put = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -401,7 +401,7 @@ update.patch = (args: { compra: string | number } | [compra: string | number ] |
         })
             /**
 * @see \App\Http\Controllers\CompraController::update
- * @see app/Http/Controllers/CompraController.php:779
+ * @see app/Http/Controllers/CompraController.php:782
  * @route '/api/compras/{compra}'
  */
         updateForm.patch = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -417,7 +417,7 @@ update.patch = (args: { compra: string | number } | [compra: string | number ] |
     update.form = updateForm
 /**
 * @see \App\Http\Controllers\CompraController::destroy
- * @see app/Http/Controllers/CompraController.php:1261
+ * @see app/Http/Controllers/CompraController.php:1264
  * @route '/api/compras/{compra}'
  */
 export const destroy = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -432,7 +432,7 @@ destroy.definition = {
 
 /**
 * @see \App\Http\Controllers\CompraController::destroy
- * @see app/Http/Controllers/CompraController.php:1261
+ * @see app/Http/Controllers/CompraController.php:1264
  * @route '/api/compras/{compra}'
  */
 destroy.url = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -460,7 +460,7 @@ destroy.url = (args: { compra: string | number } | [compra: string | number ] | 
 
 /**
 * @see \App\Http\Controllers\CompraController::destroy
- * @see app/Http/Controllers/CompraController.php:1261
+ * @see app/Http/Controllers/CompraController.php:1264
  * @route '/api/compras/{compra}'
  */
 destroy.delete = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -470,7 +470,7 @@ destroy.delete = (args: { compra: string | number } | [compra: string | number ]
 
     /**
 * @see \App\Http\Controllers\CompraController::destroy
- * @see app/Http/Controllers/CompraController.php:1261
+ * @see app/Http/Controllers/CompraController.php:1264
  * @route '/api/compras/{compra}'
  */
     const destroyForm = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -485,7 +485,7 @@ destroy.delete = (args: { compra: string | number } | [compra: string | number ]
 
             /**
 * @see \App\Http\Controllers\CompraController::destroy
- * @see app/Http/Controllers/CompraController.php:1261
+ * @see app/Http/Controllers/CompraController.php:1264
  * @route '/api/compras/{compra}'
  */
         destroyForm.delete = (args: { compra: string | number } | [compra: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

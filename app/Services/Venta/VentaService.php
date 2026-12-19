@@ -152,15 +152,6 @@ class VentaService
                 ]);
             }
 
-                                       // ✅ MODIFICADO (2026-02-10): Estado pago siempre PENDIENTE para ventas nuevas
-            // Las ventas se crean siempre sin pago (estado_pago = PENDIENTE)
-            // El pago se registra después en movimientos_caja
-            $estadoPago = 'PENDIENTE';
-            Log::info('💰 [VentaService::crear] Estado pago: PENDIENTE (nuevas ventas siempre sin pago)', [
-                'politica_pago' => $dto->politica_pago,
-                'nota'          => 'El pago se registra después en movimientos_caja, no al crear',
-            ]);
-
             // ✅ NUEVO (2026-03-02): Si tipo_pago NO es CRÉDITO y monto_pagado_inicial es 0
             // Automáticamente asignar monto_pagado = total
             // PERO: Si hay pagos_parciales, NO auto-asignar (será calculado desde los pagos)
@@ -207,6 +198,12 @@ class VentaService
                     ]);
                 }
             }
+
+            // Regla de negocio (2026-12-18): una venta nace PAGADA, sea directa o desde
+            // proforma. Si no se entrega o hay rechazo se anula y se vuelve a crear, así que
+            // la entrega no cambia el estado de pago. Excepción: crédito, que queda
+            // PENDIENTE hasta saldar su cuenta por cobrar.
+            $estadoPago = \App\Models\Venta::estadoPagoInicial($politicaPago, $tipoPagoId);
 
             // 3.1 Crear Venta
             Log::debug('📝 [VentaService::crear] Creando registro de Venta en BD', [

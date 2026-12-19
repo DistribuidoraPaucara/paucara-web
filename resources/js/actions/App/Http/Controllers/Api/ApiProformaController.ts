@@ -157,7 +157,7 @@ stats.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     stats.form = statsForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchClientes
- * @see app/Http/Controllers/Api/ApiProformaController.php:5154
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5139
  * @route '/api/proformas/search/clientes'
  */
 export const searchClientes = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -172,7 +172,7 @@ searchClientes.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchClientes
- * @see app/Http/Controllers/Api/ApiProformaController.php:5154
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5139
  * @route '/api/proformas/search/clientes'
  */
 searchClientes.url = (options?: RouteQueryOptions) => {
@@ -181,7 +181,7 @@ searchClientes.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchClientes
- * @see app/Http/Controllers/Api/ApiProformaController.php:5154
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5139
  * @route '/api/proformas/search/clientes'
  */
 searchClientes.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -190,7 +190,7 @@ searchClientes.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchClientes
- * @see app/Http/Controllers/Api/ApiProformaController.php:5154
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5139
  * @route '/api/proformas/search/clientes'
  */
 searchClientes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -200,7 +200,7 @@ searchClientes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchClientes
- * @see app/Http/Controllers/Api/ApiProformaController.php:5154
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5139
  * @route '/api/proformas/search/clientes'
  */
     const searchClientesForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -210,7 +210,7 @@ searchClientes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchClientes
- * @see app/Http/Controllers/Api/ApiProformaController.php:5154
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5139
  * @route '/api/proformas/search/clientes'
  */
         searchClientesForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -219,7 +219,7 @@ searchClientes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
         })
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchClientes
- * @see app/Http/Controllers/Api/ApiProformaController.php:5154
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5139
  * @route '/api/proformas/search/clientes'
  */
         searchClientesForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -235,7 +235,7 @@ searchClientes.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
     searchClientes.form = searchClientesForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchUsuarios
- * @see app/Http/Controllers/Api/ApiProformaController.php:5196
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5181
  * @route '/api/proformas/search/usuarios'
  */
 export const searchUsuarios = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -250,7 +250,7 @@ searchUsuarios.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchUsuarios
- * @see app/Http/Controllers/Api/ApiProformaController.php:5196
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5181
  * @route '/api/proformas/search/usuarios'
  */
 searchUsuarios.url = (options?: RouteQueryOptions) => {
@@ -259,7 +259,7 @@ searchUsuarios.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchUsuarios
- * @see app/Http/Controllers/Api/ApiProformaController.php:5196
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5181
  * @route '/api/proformas/search/usuarios'
  */
 searchUsuarios.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -268,7 +268,7 @@ searchUsuarios.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchUsuarios
- * @see app/Http/Controllers/Api/ApiProformaController.php:5196
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5181
  * @route '/api/proformas/search/usuarios'
  */
 searchUsuarios.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -278,7 +278,7 @@ searchUsuarios.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchUsuarios
- * @see app/Http/Controllers/Api/ApiProformaController.php:5196
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5181
  * @route '/api/proformas/search/usuarios'
  */
     const searchUsuariosForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -288,7 +288,7 @@ searchUsuarios.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchUsuarios
- * @see app/Http/Controllers/Api/ApiProformaController.php:5196
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5181
  * @route '/api/proformas/search/usuarios'
  */
         searchUsuariosForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -297,7 +297,7 @@ searchUsuarios.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
         })
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::searchUsuarios
- * @see app/Http/Controllers/Api/ApiProformaController.php:5196
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5181
  * @route '/api/proformas/search/usuarios'
  */
         searchUsuariosForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -313,7 +313,7 @@ searchUsuarios.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
     searchUsuarios.form = searchUsuariosForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::personasParaFiltrar
- * @see app/Http/Controllers/Api/ApiProformaController.php:5240
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5225
  * @route '/api/proformas/filtros/personas'
  */
 export const personasParaFiltrar = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -328,7 +328,7 @@ personasParaFiltrar.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::personasParaFiltrar
- * @see app/Http/Controllers/Api/ApiProformaController.php:5240
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5225
  * @route '/api/proformas/filtros/personas'
  */
 personasParaFiltrar.url = (options?: RouteQueryOptions) => {
@@ -337,7 +337,7 @@ personasParaFiltrar.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::personasParaFiltrar
- * @see app/Http/Controllers/Api/ApiProformaController.php:5240
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5225
  * @route '/api/proformas/filtros/personas'
  */
 personasParaFiltrar.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -346,7 +346,7 @@ personasParaFiltrar.get = (options?: RouteQueryOptions): RouteDefinition<'get'> 
 })
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::personasParaFiltrar
- * @see app/Http/Controllers/Api/ApiProformaController.php:5240
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5225
  * @route '/api/proformas/filtros/personas'
  */
 personasParaFiltrar.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -356,7 +356,7 @@ personasParaFiltrar.head = (options?: RouteQueryOptions): RouteDefinition<'head'
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::personasParaFiltrar
- * @see app/Http/Controllers/Api/ApiProformaController.php:5240
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5225
  * @route '/api/proformas/filtros/personas'
  */
     const personasParaFiltrarForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -366,7 +366,7 @@ personasParaFiltrar.head = (options?: RouteQueryOptions): RouteDefinition<'head'
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::personasParaFiltrar
- * @see app/Http/Controllers/Api/ApiProformaController.php:5240
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5225
  * @route '/api/proformas/filtros/personas'
  */
         personasParaFiltrarForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -375,7 +375,7 @@ personasParaFiltrar.head = (options?: RouteQueryOptions): RouteDefinition<'head'
         })
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::personasParaFiltrar
- * @see app/Http/Controllers/Api/ApiProformaController.php:5240
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5225
  * @route '/api/proformas/filtros/personas'
  */
         personasParaFiltrarForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -391,7 +391,7 @@ personasParaFiltrar.head = (options?: RouteQueryOptions): RouteDefinition<'head'
     personasParaFiltrar.form = personasParaFiltrarForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::prepararImpresion
- * @see app/Http/Controllers/Api/ApiProformaController.php:5268
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5253
  * @route '/api/proformas/preparar-impresion'
  */
 export const prepararImpresion = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -406,7 +406,7 @@ prepararImpresion.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::prepararImpresion
- * @see app/Http/Controllers/Api/ApiProformaController.php:5268
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5253
  * @route '/api/proformas/preparar-impresion'
  */
 prepararImpresion.url = (options?: RouteQueryOptions) => {
@@ -415,7 +415,7 @@ prepararImpresion.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::prepararImpresion
- * @see app/Http/Controllers/Api/ApiProformaController.php:5268
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5253
  * @route '/api/proformas/preparar-impresion'
  */
 prepararImpresion.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -425,7 +425,7 @@ prepararImpresion.post = (options?: RouteQueryOptions): RouteDefinition<'post'> 
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::prepararImpresion
- * @see app/Http/Controllers/Api/ApiProformaController.php:5268
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5253
  * @route '/api/proformas/preparar-impresion'
  */
     const prepararImpresionForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -435,7 +435,7 @@ prepararImpresion.post = (options?: RouteQueryOptions): RouteDefinition<'post'> 
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::prepararImpresion
- * @see app/Http/Controllers/Api/ApiProformaController.php:5268
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5253
  * @route '/api/proformas/preparar-impresion'
  */
         prepararImpresionForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -446,7 +446,7 @@ prepararImpresion.post = (options?: RouteQueryOptions): RouteDefinition<'post'> 
     prepararImpresion.form = prepararImpresionForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformas
- * @see app/Http/Controllers/Api/ApiProformaController.php:5478
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5463
  * @route '/api/proformas/descargar-pdf'
  */
 export const descargarPdfProformas = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -461,7 +461,7 @@ descargarPdfProformas.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformas
- * @see app/Http/Controllers/Api/ApiProformaController.php:5478
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5463
  * @route '/api/proformas/descargar-pdf'
  */
 descargarPdfProformas.url = (options?: RouteQueryOptions) => {
@@ -470,7 +470,7 @@ descargarPdfProformas.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformas
- * @see app/Http/Controllers/Api/ApiProformaController.php:5478
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5463
  * @route '/api/proformas/descargar-pdf'
  */
 descargarPdfProformas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -479,7 +479,7 @@ descargarPdfProformas.get = (options?: RouteQueryOptions): RouteDefinition<'get'
 })
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformas
- * @see app/Http/Controllers/Api/ApiProformaController.php:5478
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5463
  * @route '/api/proformas/descargar-pdf'
  */
 descargarPdfProformas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -489,7 +489,7 @@ descargarPdfProformas.head = (options?: RouteQueryOptions): RouteDefinition<'hea
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformas
- * @see app/Http/Controllers/Api/ApiProformaController.php:5478
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5463
  * @route '/api/proformas/descargar-pdf'
  */
     const descargarPdfProformasForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -499,7 +499,7 @@ descargarPdfProformas.head = (options?: RouteQueryOptions): RouteDefinition<'hea
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformas
- * @see app/Http/Controllers/Api/ApiProformaController.php:5478
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5463
  * @route '/api/proformas/descargar-pdf'
  */
         descargarPdfProformasForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -508,7 +508,7 @@ descargarPdfProformas.head = (options?: RouteQueryOptions): RouteDefinition<'hea
         })
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformas
- * @see app/Http/Controllers/Api/ApiProformaController.php:5478
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5463
  * @route '/api/proformas/descargar-pdf'
  */
         descargarPdfProformasForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -524,7 +524,7 @@ descargarPdfProformas.head = (options?: RouteQueryOptions): RouteDefinition<'hea
     descargarPdfProformas.form = descargarPdfProformasForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformasConFiltros
- * @see app/Http/Controllers/Api/ApiProformaController.php:5361
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5346
  * @route '/api/proformas/descargar-pdf-con-filtros'
  */
 export const descargarPdfProformasConFiltros = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -539,7 +539,7 @@ descargarPdfProformasConFiltros.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformasConFiltros
- * @see app/Http/Controllers/Api/ApiProformaController.php:5361
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5346
  * @route '/api/proformas/descargar-pdf-con-filtros'
  */
 descargarPdfProformasConFiltros.url = (options?: RouteQueryOptions) => {
@@ -548,7 +548,7 @@ descargarPdfProformasConFiltros.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformasConFiltros
- * @see app/Http/Controllers/Api/ApiProformaController.php:5361
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5346
  * @route '/api/proformas/descargar-pdf-con-filtros'
  */
 descargarPdfProformasConFiltros.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -557,7 +557,7 @@ descargarPdfProformasConFiltros.get = (options?: RouteQueryOptions): RouteDefini
 })
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformasConFiltros
- * @see app/Http/Controllers/Api/ApiProformaController.php:5361
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5346
  * @route '/api/proformas/descargar-pdf-con-filtros'
  */
 descargarPdfProformasConFiltros.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -567,7 +567,7 @@ descargarPdfProformasConFiltros.head = (options?: RouteQueryOptions): RouteDefin
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformasConFiltros
- * @see app/Http/Controllers/Api/ApiProformaController.php:5361
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5346
  * @route '/api/proformas/descargar-pdf-con-filtros'
  */
     const descargarPdfProformasConFiltrosForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -577,7 +577,7 @@ descargarPdfProformasConFiltros.head = (options?: RouteQueryOptions): RouteDefin
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformasConFiltros
- * @see app/Http/Controllers/Api/ApiProformaController.php:5361
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5346
  * @route '/api/proformas/descargar-pdf-con-filtros'
  */
         descargarPdfProformasConFiltrosForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -586,7 +586,7 @@ descargarPdfProformasConFiltros.head = (options?: RouteQueryOptions): RouteDefin
         })
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::descargarPdfProformasConFiltros
- * @see app/Http/Controllers/Api/ApiProformaController.php:5361
+ * @see app/Http/Controllers/Api/ApiProformaController.php:5346
  * @route '/api/proformas/descargar-pdf-con-filtros'
  */
         descargarPdfProformasConFiltrosForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1006,7 +1006,7 @@ rechazar.post = (args: { proforma: number | { id: number } } | [proforma: number
     rechazar.form = rechazarForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::convertirAVenta
- * @see app/Http/Controllers/Api/ApiProformaController.php:3139
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3142
  * @route '/api/proformas/{proforma}/convertir-venta'
  */
 export const convertirAVenta = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1021,7 +1021,7 @@ convertirAVenta.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::convertirAVenta
- * @see app/Http/Controllers/Api/ApiProformaController.php:3139
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3142
  * @route '/api/proformas/{proforma}/convertir-venta'
  */
 convertirAVenta.url = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -1054,7 +1054,7 @@ convertirAVenta.url = (args: { proforma: number | { id: number } } | [proforma: 
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::convertirAVenta
- * @see app/Http/Controllers/Api/ApiProformaController.php:3139
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3142
  * @route '/api/proformas/{proforma}/convertir-venta'
  */
 convertirAVenta.post = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1064,7 +1064,7 @@ convertirAVenta.post = (args: { proforma: number | { id: number } } | [proforma:
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::convertirAVenta
- * @see app/Http/Controllers/Api/ApiProformaController.php:3139
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3142
  * @route '/api/proformas/{proforma}/convertir-venta'
  */
     const convertirAVentaForm = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1074,7 +1074,7 @@ convertirAVenta.post = (args: { proforma: number | { id: number } } | [proforma:
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::convertirAVenta
- * @see app/Http/Controllers/Api/ApiProformaController.php:3139
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3142
  * @route '/api/proformas/{proforma}/convertir-venta'
  */
         convertirAVentaForm.post = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1322,7 +1322,7 @@ coordinarEntrega.post = (args: { proforma: number | { id: number } } | [proforma
     coordinarEntrega.form = coordinarEntregaForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::actualizarDetalles
- * @see app/Http/Controllers/Api/ApiProformaController.php:4620
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4605
  * @route '/api/proformas/{proforma}/actualizar-detalles'
  */
 export const actualizarDetalles = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1337,7 +1337,7 @@ actualizarDetalles.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::actualizarDetalles
- * @see app/Http/Controllers/Api/ApiProformaController.php:4620
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4605
  * @route '/api/proformas/{proforma}/actualizar-detalles'
  */
 actualizarDetalles.url = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -1370,7 +1370,7 @@ actualizarDetalles.url = (args: { proforma: number | { id: number } } | [proform
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::actualizarDetalles
- * @see app/Http/Controllers/Api/ApiProformaController.php:4620
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4605
  * @route '/api/proformas/{proforma}/actualizar-detalles'
  */
 actualizarDetalles.post = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -1380,7 +1380,7 @@ actualizarDetalles.post = (args: { proforma: number | { id: number } } | [profor
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::actualizarDetalles
- * @see app/Http/Controllers/Api/ApiProformaController.php:4620
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4605
  * @route '/api/proformas/{proforma}/actualizar-detalles'
  */
     const actualizarDetallesForm = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1390,7 +1390,7 @@ actualizarDetalles.post = (args: { proforma: number | { id: number } } | [profor
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::actualizarDetalles
- * @see app/Http/Controllers/Api/ApiProformaController.php:4620
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4605
  * @route '/api/proformas/{proforma}/actualizar-detalles'
  */
         actualizarDetallesForm.post = (args: { proforma: number | { id: number } } | [proforma: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1817,7 +1817,7 @@ obtenerProductosDisponibles.head = (options?: RouteQueryOptions): RouteDefinitio
     obtenerProductosDisponibles.form = obtenerProductosDisponiblesForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerSiguientePendiente
- * @see app/Http/Controllers/Api/ApiProformaController.php:4919
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4904
  * @route '/api/proformas/siguiente-pendiente'
  */
 export const obtenerSiguientePendiente = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1832,7 +1832,7 @@ obtenerSiguientePendiente.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerSiguientePendiente
- * @see app/Http/Controllers/Api/ApiProformaController.php:4919
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4904
  * @route '/api/proformas/siguiente-pendiente'
  */
 obtenerSiguientePendiente.url = (options?: RouteQueryOptions) => {
@@ -1841,7 +1841,7 @@ obtenerSiguientePendiente.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerSiguientePendiente
- * @see app/Http/Controllers/Api/ApiProformaController.php:4919
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4904
  * @route '/api/proformas/siguiente-pendiente'
  */
 obtenerSiguientePendiente.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -1850,7 +1850,7 @@ obtenerSiguientePendiente.get = (options?: RouteQueryOptions): RouteDefinition<'
 })
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerSiguientePendiente
- * @see app/Http/Controllers/Api/ApiProformaController.php:4919
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4904
  * @route '/api/proformas/siguiente-pendiente'
  */
 obtenerSiguientePendiente.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -1860,7 +1860,7 @@ obtenerSiguientePendiente.head = (options?: RouteQueryOptions): RouteDefinition<
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerSiguientePendiente
- * @see app/Http/Controllers/Api/ApiProformaController.php:4919
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4904
  * @route '/api/proformas/siguiente-pendiente'
  */
     const obtenerSiguientePendienteForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1870,7 +1870,7 @@ obtenerSiguientePendiente.head = (options?: RouteQueryOptions): RouteDefinition<
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerSiguientePendiente
- * @see app/Http/Controllers/Api/ApiProformaController.php:4919
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4904
  * @route '/api/proformas/siguiente-pendiente'
  */
         obtenerSiguientePendienteForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1879,7 +1879,7 @@ obtenerSiguientePendiente.head = (options?: RouteQueryOptions): RouteDefinition<
         })
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerSiguientePendiente
- * @see app/Http/Controllers/Api/ApiProformaController.php:4919
+ * @see app/Http/Controllers/Api/ApiProformaController.php:4904
  * @route '/api/proformas/siguiente-pendiente'
  */
         obtenerSiguientePendienteForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2144,7 +2144,7 @@ obtenerEstadoPedido.head = (args: { id: string | number } | [id: string | number
     obtenerEstadoPedido.form = obtenerEstadoPedidoForm
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerUltimoCarrito
- * @see app/Http/Controllers/Api/ApiProformaController.php:3727
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3712
  * @route '/api/carritos/usuario/{usuarioId}/ultimo'
  */
 export const obtenerUltimoCarrito = (args: { usuarioId: string | number } | [usuarioId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -2159,7 +2159,7 @@ obtenerUltimoCarrito.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerUltimoCarrito
- * @see app/Http/Controllers/Api/ApiProformaController.php:3727
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3712
  * @route '/api/carritos/usuario/{usuarioId}/ultimo'
  */
 obtenerUltimoCarrito.url = (args: { usuarioId: string | number } | [usuarioId: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -2187,7 +2187,7 @@ obtenerUltimoCarrito.url = (args: { usuarioId: string | number } | [usuarioId: s
 
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerUltimoCarrito
- * @see app/Http/Controllers/Api/ApiProformaController.php:3727
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3712
  * @route '/api/carritos/usuario/{usuarioId}/ultimo'
  */
 obtenerUltimoCarrito.get = (args: { usuarioId: string | number } | [usuarioId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -2196,7 +2196,7 @@ obtenerUltimoCarrito.get = (args: { usuarioId: string | number } | [usuarioId: s
 })
 /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerUltimoCarrito
- * @see app/Http/Controllers/Api/ApiProformaController.php:3727
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3712
  * @route '/api/carritos/usuario/{usuarioId}/ultimo'
  */
 obtenerUltimoCarrito.head = (args: { usuarioId: string | number } | [usuarioId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -2206,7 +2206,7 @@ obtenerUltimoCarrito.head = (args: { usuarioId: string | number } | [usuarioId: 
 
     /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerUltimoCarrito
- * @see app/Http/Controllers/Api/ApiProformaController.php:3727
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3712
  * @route '/api/carritos/usuario/{usuarioId}/ultimo'
  */
     const obtenerUltimoCarritoForm = (args: { usuarioId: string | number } | [usuarioId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2216,7 +2216,7 @@ obtenerUltimoCarrito.head = (args: { usuarioId: string | number } | [usuarioId: 
 
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerUltimoCarrito
- * @see app/Http/Controllers/Api/ApiProformaController.php:3727
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3712
  * @route '/api/carritos/usuario/{usuarioId}/ultimo'
  */
         obtenerUltimoCarritoForm.get = (args: { usuarioId: string | number } | [usuarioId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -2225,7 +2225,7 @@ obtenerUltimoCarrito.head = (args: { usuarioId: string | number } | [usuarioId: 
         })
             /**
 * @see \App\Http\Controllers\Api\ApiProformaController::obtenerUltimoCarrito
- * @see app/Http/Controllers/Api/ApiProformaController.php:3727
+ * @see app/Http/Controllers/Api/ApiProformaController.php:3712
  * @route '/api/carritos/usuario/{usuarioId}/ultimo'
  */
         obtenerUltimoCarritoForm.head = (args: { usuarioId: string | number } | [usuarioId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

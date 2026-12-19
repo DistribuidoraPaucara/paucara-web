@@ -783,253 +783,89 @@ class PrestableController extends Controller
      */
     public function ajustarStock(Request $request, Prestable $prestable): JsonResponse
     {
+        $campos = PrestableStock::CAMPOS_AJUSTABLES;
+
         try {
             Log::info('📥 RECIBIDO DEL FRONTEND - ajustarStock', [
                 'prestable_id' => $prestable->id,
                 'request_input' => $request->all(),
             ]);
 
-            $validated = $request->validate([
+            $rules = [
                 'almacen_id' => 'required|exists:almacenes_prestables,id',
-                'cantidad_disponible' => 'required|integer|min:0',
-                'cantidad_cliente_deudor' => 'nullable|integer|min:0',
-                'cantidad_cliente_devuelto' => 'nullable|integer|min:0',
-                'cantidad_evento_deudor' => 'nullable|integer|min:0',
-                'cantidad_evento_devuelto' => 'nullable|integer|min:0',
-                'cantidad_proveedor_acreedor' => 'nullable|integer|min:0',
-                'cantidad_proveedor_devuelto' => 'nullable|integer|min:0',
                 'motivo' => 'nullable|string|max:255',
                 'comentarios' => 'nullable|string|max:500',
                 'actualizar_embase' => 'nullable|boolean',
                 'embase_prestable_id' => 'nullable|integer|exists:prestables,id',
-                // Valores editados del embase (manual)
-                'embase_cantidad_disponible' => 'nullable|integer|min:0',
-                'embase_cantidad_cliente_deudor' => 'nullable|integer|min:0',
-                'embase_cantidad_cliente_devuelto' => 'nullable|integer|min:0',
-                'embase_cantidad_evento_deudor' => 'nullable|integer|min:0',
-                'embase_cantidad_evento_devuelto' => 'nullable|integer|min:0',
-                'embase_cantidad_proveedor_acreedor' => 'nullable|integer|min:0',
-                'embase_cantidad_proveedor_devuelto' => 'nullable|integer|min:0',
-            ]);
+            ];
+            foreach ($campos as $campo) {
+                $rules[$campo] = 'nullable|integer|min:0';
+                $rules["embase_{$campo}"] = 'nullable|integer|min:0';
+            }
+            $validated = $request->validate($rules);
 
             $stock = PrestableStock::where('prestable_id', $prestable->id)
                 ->where('almacenes_prestables_id', $validated['almacen_id'])
                 ->firstOrFail();
 
-            // Valores anteriores para auditoría
-            $valoresAnteriores = [
-                'disponible' => $stock->cantidad_disponible,
-                'cliente_deudor' => $stock->cantidad_cliente_deudor,
-                'cliente_devuelto' => $stock->cantidad_cliente_devuelto,
-                'evento_deudor' => $stock->cantidad_evento_deudor,
-                'evento_devuelto' => $stock->cantidad_evento_devuelto,
-                'proveedor_acreedor' => $stock->cantidad_proveedor_acreedor,
-                'proveedor_devuelto' => $stock->cantidad_proveedor_devuelto,
-            ];
+            $snapshot = fn (PrestableStock $s) => collect($campos)
+                ->mapWithKeys(fn ($c) => [$c => (int) ($s->{$c} ?? 0)])
+                ->all();
 
-            // Construir array de actualización
-            $updateData = [
-                'cantidad_disponible' => $validated['cantidad_disponible'],
-            ];
+            $valoresAnteriores = $snapshot($stock);
 
-            if (isset($validated['cantidad_cliente_deudor'])) {
-                $updateData['cantidad_cliente_deudor'] = $validated['cantidad_cliente_deudor'];
-            }
-            if (isset($validated['cantidad_cliente_devuelto'])) {
-                $updateData['cantidad_cliente_devuelto'] = $validated['cantidad_cliente_devuelto'];
-            }
-            if (isset($validated['cantidad_evento_deudor'])) {
-                $updateData['cantidad_evento_deudor'] = $validated['cantidad_evento_deudor'];
-            }
-            if (isset($validated['cantidad_evento_devuelto'])) {
-                $updateData['cantidad_evento_devuelto'] = $validated['cantidad_evento_devuelto'];
-            }
-            if (isset($validated['cantidad_proveedor_acreedor'])) {
-                $updateData['cantidad_proveedor_acreedor'] = $validated['cantidad_proveedor_acreedor'];
-            }
-            if (isset($validated['cantidad_proveedor_devuelto'])) {
-                $updateData['cantidad_proveedor_devuelto'] = $validated['cantidad_proveedor_devuelto'];
+            // Solo las columnas enviadas
+            $updateData = [];
+            foreach ($campos as $campo) {
+                if (isset($validated[$campo])) {
+                    $updateData[$campo] = (int) $validated[$campo];
+                }
             }
 
-            DB::transaction(function () use ($stock, $updateData, $validated, $prestable, $valoresAnteriores) {
-                // Actualizar stock con todos los campos
+            DB::transaction(function () use ($stock, $updateData, $validated, $prestable, $valoresAnteriores, $campos, $snapshot) {
                 $stock->update($updateData);
+                $this->registrarAjusteStock($stock, $prestable->id, $valoresAnteriores, $snapshot($stock->fresh()), $validated);
 
-                Log::info('✅ STOCK ACTUALIZADO CORRECTAMENTE', [
-                    'prestable_id' => $prestable->id,
-                    'stock_id' => $stock->id,
-                    'nuevos_valores' => $stock->fresh()->toArray(),
-                ]);
-
-                // Si se solicitó actualizar embase relacionado
-                if ($validated['actualizar_embase'] && $validated['embase_prestable_id']) {
+                // Embase relacionado
+                if (!empty($validated['actualizar_embase']) && !empty($validated['embase_prestable_id'])) {
                     $embaseStock = PrestableStock::where('prestable_id', $validated['embase_prestable_id'])
                         ->where('almacenes_prestables_id', $validated['almacen_id'])
                         ->first();
 
                     if ($embaseStock) {
+                        $embaseAntes = $snapshot($embaseStock);
                         $embaseUpdateData = [];
 
-                        // Verificar si hay valores editados del embase (Opción B - Manual)
-                        $tieneValoresEmbase = isset($validated['embase_cantidad_disponible']) ||
-                                             isset($validated['embase_cantidad_cliente_deudor']) ||
-                                             isset($validated['embase_cantidad_cliente_devuelto']) ||
-                                             isset($validated['embase_cantidad_evento_deudor']) ||
-                                             isset($validated['embase_cantidad_evento_devuelto']) ||
-                                             isset($validated['embase_cantidad_proveedor_acreedor']) ||
-                                             isset($validated['embase_cantidad_proveedor_devuelto']);
+                        foreach ($campos as $campo) {
+                            if (isset($validated["embase_{$campo}"])) {
+                                $embaseUpdateData[$campo] = (int) $validated["embase_{$campo}"];
+                            }
+                        }
 
-                        if ($tieneValoresEmbase) {
-                            // OPCIÓN B: Usar valores editados directamente del frontend
-                            if (isset($validated['embase_cantidad_disponible'])) {
-                                $embaseUpdateData['cantidad_disponible'] = $validated['embase_cantidad_disponible'];
+                        // Sin valores manuales: calcular por capacidad de la canastilla
+                        if (empty($embaseUpdateData) && $stock->prestable->capacidad) {
+                            $capacidad = (int) $stock->prestable->capacidad;
+                            foreach ($updateData as $campo => $nuevo) {
+                                $diferencia = $nuevo - $valoresAnteriores[$campo];
+                                if ($diferencia !== 0) {
+                                    $embaseUpdateData[$campo] = max(0, $embaseAntes[$campo] + $diferencia * $capacidad);
+                                }
                             }
-                            if (isset($validated['embase_cantidad_cliente_deudor'])) {
-                                $embaseUpdateData['cantidad_cliente_deudor'] = $validated['embase_cantidad_cliente_deudor'];
-                            }
-                            if (isset($validated['embase_cantidad_cliente_devuelto'])) {
-                                $embaseUpdateData['cantidad_cliente_devuelto'] = $validated['embase_cantidad_cliente_devuelto'];
-                            }
-                            if (isset($validated['embase_cantidad_evento_deudor'])) {
-                                $embaseUpdateData['cantidad_evento_deudor'] = $validated['embase_cantidad_evento_deudor'];
-                            }
-                            if (isset($validated['embase_cantidad_evento_devuelto'])) {
-                                $embaseUpdateData['cantidad_evento_devuelto'] = $validated['embase_cantidad_evento_devuelto'];
-                            }
-                            if (isset($validated['embase_cantidad_proveedor_acreedor'])) {
-                                $embaseUpdateData['cantidad_proveedor_acreedor'] = $validated['embase_cantidad_proveedor_acreedor'];
-                            }
-                            if (isset($validated['embase_cantidad_proveedor_devuelto'])) {
-                                $embaseUpdateData['cantidad_proveedor_devuelto'] = $validated['embase_cantidad_proveedor_devuelto'];
-                            }
+                        }
 
+                        if (!empty($embaseUpdateData)) {
                             $embaseStock->update($embaseUpdateData);
-                            Log::info('✅ EMBASE RELACIONADO ACTUALIZADO (VALORES MANUALES DEL FRONTEND)', [
-                                'embase_prestable_id' => $validated['embase_prestable_id'],
-                                'embase_stock_id' => $embaseStock->id,
-                                'cambios_aplicados' => $embaseUpdateData,
-                                'nuevos_valores' => $embaseStock->fresh()->toArray(),
-                            ]);
-                        } elseif ($stock->prestable->capacidad) {
-                            // OPCIÓN A: Calcular automáticamente por capacidad (compatibilidad)
-                            $capacidad = $stock->prestable->capacidad;
-                            $embaseUpdateData = [];
-
-                            // Disponible
-                            $diferencia_disponible = $updateData['cantidad_disponible'] - $valoresAnteriores['disponible'];
-                            $embaseUpdateData['cantidad_disponible'] = $embaseStock->cantidad_disponible + ($diferencia_disponible * $capacidad);
-
-                            // Cliente Deudor
-                            if (isset($updateData['cantidad_cliente_deudor'])) {
-                                $diferencia_cliente_deudor = $updateData['cantidad_cliente_deudor'] - $valoresAnteriores['cliente_deudor'];
-                                $embaseUpdateData['cantidad_cliente_deudor'] = $embaseStock->cantidad_cliente_deudor + ($diferencia_cliente_deudor * $capacidad);
-                            }
-
-                            // Cliente Devuelto
-                            if (isset($updateData['cantidad_cliente_devuelto'])) {
-                                $diferencia_cliente_devuelto = $updateData['cantidad_cliente_devuelto'] - $valoresAnteriores['cliente_devuelto'];
-                                $embaseUpdateData['cantidad_cliente_devuelto'] = $embaseStock->cantidad_cliente_devuelto + ($diferencia_cliente_devuelto * $capacidad);
-                            }
-
-                            // Evento Deudor
-                            if (isset($updateData['cantidad_evento_deudor'])) {
-                                $diferencia_evento_deudor = $updateData['cantidad_evento_deudor'] - $valoresAnteriores['evento_deudor'];
-                                $embaseUpdateData['cantidad_evento_deudor'] = $embaseStock->cantidad_evento_deudor + ($diferencia_evento_deudor * $capacidad);
-                            }
-
-                            // Evento Devuelto
-                            if (isset($updateData['cantidad_evento_devuelto'])) {
-                                $diferencia_evento_devuelto = $updateData['cantidad_evento_devuelto'] - $valoresAnteriores['evento_devuelto'];
-                                $embaseUpdateData['cantidad_evento_devuelto'] = $embaseStock->cantidad_evento_devuelto + ($diferencia_evento_devuelto * $capacidad);
-                            }
-
-                            // Proveedor Acreedor
-                            if (isset($updateData['cantidad_proveedor_acreedor'])) {
-                                $diferencia_proveedor_acreedor = $updateData['cantidad_proveedor_acreedor'] - $valoresAnteriores['proveedor_acreedor'];
-                                $embaseUpdateData['cantidad_proveedor_acreedor'] = $embaseStock->cantidad_proveedor_acreedor + ($diferencia_proveedor_acreedor * $capacidad);
-                            }
-
-                            // Proveedor Devuelto
-                            if (isset($updateData['cantidad_proveedor_devuelto'])) {
-                                $diferencia_proveedor_devuelto = $updateData['cantidad_proveedor_devuelto'] - $valoresAnteriores['proveedor_devuelto'];
-                                $embaseUpdateData['cantidad_proveedor_devuelto'] = $embaseStock->cantidad_proveedor_devuelto + ($diferencia_proveedor_devuelto * $capacidad);
-                            }
-
-                            // Asegurar que no haya valores negativos
-                            foreach ($embaseUpdateData as $key => $value) {
-                                $embaseUpdateData[$key] = max(0, $value);
-                            }
-
-                            $embaseStock->update($embaseUpdateData);
-                            Log::info('✅ EMBASE RELACIONADO ACTUALIZADO (CON CONVERSIÓN POR CAPACIDAD)', [
-                                'capacidad_canastilla' => $capacidad,
-                                'embase_prestable_id' => $validated['embase_prestable_id'],
-                                'embase_stock_id' => $embaseStock->id,
-                                'cambios_aplicados' => $embaseUpdateData,
-                                'nuevos_valores' => $embaseStock->fresh()->toArray(),
-                            ]);
+                            $this->registrarAjusteStock(
+                                $embaseStock,
+                                (int) $validated['embase_prestable_id'],
+                                $embaseAntes,
+                                $snapshot($embaseStock->fresh()),
+                                $validated,
+                                "Ajuste vinculado a canastilla {$prestable->nombre}"
+                            );
                         }
                     }
                 }
-
-                // 📊 Guardar ajuste en auditoría
-                $ajuste = AjusteStockPrestable::create([
-                    'prestable_id' => $prestable->id,
-                    'prestable_stock_id' => $stock->id,
-                    'almacenes_prestables_id' => $validated['almacen_id'],
-                    'usuario_id' => auth()->id(),
-                    'cantidad_disponible_antes' => $valoresAnteriores['disponible'],
-                    'cantidad_en_prestamo_cliente_antes' => $valoresAnteriores['cliente_deudor'],
-                    'cantidad_en_prestamo_proveedor_antes' => $valoresAnteriores['proveedor_acreedor'],
-                    'cantidad_vendida_antes' => 0,
-                    'cantidad_disponible_despues' => $updateData['cantidad_disponible'],
-                    'cantidad_en_prestamo_cliente_despues' => $updateData['cantidad_cliente_deudor'] ?? $valoresAnteriores['cliente_deudor'],
-                    'cantidad_en_prestamo_proveedor_despues' => $updateData['cantidad_proveedor_acreedor'] ?? $valoresAnteriores['proveedor_acreedor'],
-                    'cantidad_vendida_despues' => 0,
-                    'motivo' => $validated['motivo'] ?? null,
-                    'comentarios' => $validated['comentarios'] ?? null,
-                    'tipo_ajuste' => 'edicion_directa',
-                    'ip_usuario' => request()->ip(),
-                    'user_agent' => request()->userAgent(),
-                ]);
-
-                // 📈 Registrar movimiento
-                MovimientoPrestable::create([
-                    'prestable_stock_id' => $stock->id,
-                    'almacenes_prestables_id' => $validated['almacen_id'],
-                    'usuario_id' => auth()->id(),
-                    'tipo' => 'AJUSTE_DIRECTO',
-                    'cantidad' => abs(
-                        ($updateData['cantidad_disponible'] - $valoresAnteriores['disponible']) +
-                        (($updateData['cantidad_cliente_deudor'] ?? $valoresAnteriores['cliente_deudor']) - $valoresAnteriores['cliente_deudor']) +
-                        (($updateData['cantidad_proveedor_acreedor'] ?? $valoresAnteriores['proveedor_acreedor']) - $valoresAnteriores['proveedor_acreedor'])
-                    ),
-                    'disponible_anterior' => $valoresAnteriores['disponible'],
-                    'prestamo_cliente_anterior' => $valoresAnteriores['cliente_deudor'],
-                    'prestamo_proveedor_anterior' => $valoresAnteriores['proveedor_acreedor'],
-                    'vendida_anterior' => 0,
-                    'disponible_posterior' => $updateData['cantidad_disponible'],
-                    'prestamo_cliente_posterior' => $updateData['cantidad_cliente_deudor'] ?? $valoresAnteriores['cliente_deudor'],
-                    'prestamo_proveedor_posterior' => $updateData['cantidad_proveedor_acreedor'] ?? $valoresAnteriores['proveedor_acreedor'],
-                    'vendida_posterior' => 0,
-                    'categoria_afectada' => null,
-                    'motivo' => $validated['motivo'] ?? null,
-                    'observaciones' => $validated['comentarios'] ?? null,
-                    'numero_referencia' => "AJUSTE-{$ajuste->id}",
-                    'referencia_tipo' => 'AJUSTE',
-                    'referencia_id' => $ajuste->id,
-                    'ip_usuario' => request()->ip(),
-                    'user_agent' => request()->userAgent(),
-                ]);
-
-                Log::info('📊 AJUSTE DE STOCK PRESTABLE - GUARDADO EN AUDITORÍA', [
-                    'prestable_id' => $prestable->id,
-                    'almacen_id' => $validated['almacen_id'],
-                    'usuario_id' => auth()->id(),
-                    'valores_anteriores' => $valoresAnteriores,
-                    'valores_nuevos' => $updateData,
-                    'motivo' => $validated['motivo'] ?? 'Sin especificar',
-                ]);
             });
 
             $stock->refresh();
@@ -1039,6 +875,12 @@ class PrestableController extends Controller
                 'message' => 'Stock ajustado exitosamente',
                 'data' => $stock,
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Datos inválidos',
+                'errors' => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             Log::error('❌ Error ajustando stock', [
                 'prestable_id' => $prestable->id,
@@ -1049,6 +891,85 @@ class PrestableController extends Controller
                 'message' => $e->getMessage(),
             ], 422);
         }
+    }
+
+    /**
+     * Guarda la auditoría (ajustes_stock_prestables) y el movimiento (AJUSTE_DIRECTO) de un ajuste.
+     * $antes / $despues: snapshot de todas las columnas de prestable_stock.
+     */
+    private function registrarAjusteStock(
+        PrestableStock $stock,
+        int $prestableId,
+        array $antes,
+        array $despues,
+        array $validated,
+        ?string $nota = null
+    ): void {
+        $cambios = array_filter(
+            array_map(fn ($c) => $despues[$c] - $antes[$c], array_keys($antes)),
+            fn ($d) => $d !== 0
+        );
+        if (empty($cambios)) {
+            return;
+        }
+
+        $comentarios = trim(implode(' · ', array_filter([$validated['comentarios'] ?? null, $nota])));
+
+        $ajuste = AjusteStockPrestable::create([
+            'prestable_id' => $prestableId,
+            'prestable_stock_id' => $stock->id,
+            'almacenes_prestables_id' => $validated['almacen_id'],
+            'usuario_id' => auth()->id(),
+            'cantidad_disponible_antes' => $antes['cantidad_disponible'],
+            'cantidad_en_prestamo_cliente_antes' => $antes['cantidad_cliente_deudor'],
+            'cantidad_en_prestamo_proveedor_antes' => $antes['cantidad_proveedor_acreedor'],
+            'cantidad_vendida_antes' => 0,
+            'cantidad_disponible_despues' => $despues['cantidad_disponible'],
+            'cantidad_en_prestamo_cliente_despues' => $despues['cantidad_cliente_deudor'],
+            'cantidad_en_prestamo_proveedor_despues' => $despues['cantidad_proveedor_acreedor'],
+            'cantidad_vendida_despues' => 0,
+            'valores_antes' => $antes,
+            'valores_despues' => $despues,
+            'motivo' => $validated['motivo'] ?? null,
+            'comentarios' => $comentarios !== '' ? $comentarios : null,
+            'tipo_ajuste' => 'edicion_directa',
+            'ip_usuario' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+
+        MovimientoPrestable::create([
+            'prestable_stock_id' => $stock->id,
+            'almacenes_prestables_id' => $validated['almacen_id'],
+            'usuario_id' => auth()->id(),
+            'tipo' => 'AJUSTE_DIRECTO',
+            'cantidad' => array_sum(array_map('abs', $cambios)),
+            'disponible_anterior' => $antes['cantidad_disponible'],
+            'disponible_posterior' => $despues['cantidad_disponible'],
+            'cantidad_sin_liquido_anterior' => $antes['cantidad_sin_liquido'],
+            'cantidad_sin_liquido_posterior' => $despues['cantidad_sin_liquido'],
+            'prestamo_cliente_anterior' => $antes['cantidad_cliente_deudor'],
+            'prestamo_cliente_posterior' => $despues['cantidad_cliente_deudor'],
+            'cantidad_cliente_dañada_anterior' => $antes['cantidad_cliente_dañada'],
+            'cantidad_cliente_dañada_posterior' => $despues['cantidad_cliente_dañada'],
+            'prestamo_evento_anterior' => $antes['cantidad_evento_deudor'],
+            'prestamo_evento_posterior' => $despues['cantidad_evento_deudor'],
+            'cantidad_evento_dañada_anterior' => $antes['cantidad_evento_dañada'],
+            'cantidad_evento_dañada_posterior' => $despues['cantidad_evento_dañada'],
+            'prestamo_proveedor_anterior' => $antes['cantidad_proveedor_acreedor'],
+            'prestamo_proveedor_posterior' => $despues['cantidad_proveedor_acreedor'],
+            'cantidad_proveedor_dañada_anterior' => $antes['cantidad_proveedor_dañada'],
+            'cantidad_proveedor_dañada_posterior' => $despues['cantidad_proveedor_dañada'],
+            'vendida_anterior' => 0,
+            'vendida_posterior' => 0,
+            'categoria_afectada' => null,
+            'motivo' => $validated['motivo'] ?? null,
+            'observaciones' => $comentarios !== '' ? $comentarios : null,
+            'numero_referencia' => "AJUSTE-{$ajuste->id}",
+            'referencia_tipo' => 'AJUSTE',
+            'referencia_id' => $ajuste->id,
+            'ip_usuario' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
     }
 
     /**
@@ -1092,6 +1013,11 @@ class PrestableController extends Controller
             }
 
             $ajustes = $query->paginate(20);
+            $ajustes->getCollection()->transform(function (AjusteStockPrestable $ajuste) {
+                $ajuste->setAttribute('filas', $ajuste->filasDetalle());
+                $ajuste->setAttribute('detalle_completo', $ajuste->tieneDetalleCompleto());
+                return $ajuste;
+            });
 
             return response()->json([
                 'success' => true,
@@ -1115,49 +1041,76 @@ class PrestableController extends Controller
     public function ajusteDocumento(Prestable $prestable, Request $request)
     {
         try {
-            $datos = [
-                'fecha' => $request->input('fecha', now()->format('d/m/Y H:i')),
-                'prestable_nombre' => $prestable->nombre,
-                'prestable_codigo' => $prestable->codigo,
-                'almacen' => $request->input('almacen', 'N/A'),
-                'valores_antes' => [
-                    'disponible' => (int) $request->input('disponible_antes', 0),
-                    'prestamo_cliente' => (int) $request->input('prestamo_cliente_antes', 0),
-                    'prestamo_proveedor' => (int) $request->input('prestamo_proveedor_antes', 0),
-                    'vendida' => (int) $request->input('vendida_antes', 0),
-                ],
-                'valores_despues' => [
-                    'disponible' => (int) $request->input('disponible_despues', 0),
-                    'prestamo_cliente' => (int) $request->input('prestamo_cliente_despues', 0),
-                    'prestamo_proveedor' => (int) $request->input('prestamo_proveedor_despues', 0),
-                    'vendida' => (int) $request->input('vendida_despues', 0),
-                ],
-                'motivo' => $request->input('motivo', ''),
-                'comentarios' => $request->input('comentarios', ''),
-                'usuario' => auth()->user()->name,
-                'empresa' => config('app.name'),
+            // Fila de la tabla del documento
+            $fila = fn (string $grupo, string $etiqueta, int $antes, int $despues) => [
+                'grupo' => $grupo,
+                'etiqueta' => $etiqueta,
+                'antes' => $antes,
+                'despues' => $despues,
+                'cambio' => $despues - $antes,
             ];
 
-            // 🔗 Si se actualizó el embase, incluir su información
-            if ($request->has('embase_nombre')) {
-                $datos['embase'] = [
-                    'nombre' => $request->input('embase_nombre'),
-                    'codigo' => $request->input('embase_codigo'),
-                    'multiplicador' => (int) $request->input('multiplicador', 1),
-                    'valores_antes' => [
-                        'disponible' => (int) $request->input('embase_disponible_antes', 0),
-                        'prestamo_cliente' => (int) $request->input('embase_prestamo_cliente_antes', 0),
-                        'prestamo_proveedor' => (int) $request->input('embase_prestamo_proveedor_antes', 0),
-                        'vendida' => (int) $request->input('embase_vendida_antes', 0),
-                    ],
-                    'valores_despues' => [
-                        'disponible' => (int) $request->input('embase_disponible_despues', 0),
-                        'prestamo_cliente' => (int) $request->input('embase_prestamo_cliente_despues', 0),
-                        'prestamo_proveedor' => (int) $request->input('embase_prestamo_proveedor_despues', 0),
-                        'vendida' => (int) $request->input('embase_vendida_despues', 0),
-                    ],
+            if ($request->filled('ajuste_id')) {
+                // Reimpresión desde el historial: todas las columnas guardadas en el ajuste
+                $ajuste = AjusteStockPrestable::with(['almacenPrestable', 'usuario'])
+                    ->where('prestable_id', $prestable->id)
+                    ->findOrFail($request->integer('ajuste_id'));
+
+                $datos = [
+                    'fecha' => $ajuste->created_at->format('d/m/Y H:i'),
+                    'almacen' => $ajuste->almacenPrestable->nombre ?? 'N/A',
+                    'usuario' => $ajuste->usuario->name ?? 'N/A',
+                    'motivo' => $ajuste->motivo ?? '',
+                    'comentarios' => $ajuste->comentarios ?? '',
+                    'numero' => "AJUSTE-{$ajuste->id}",
+                    'detalle_completo' => $ajuste->tieneDetalleCompleto(),
+                    'secciones' => [[
+                        'titulo' => 'Estados de stock',
+                        'nombre' => $prestable->nombre,
+                        'codigo' => $prestable->codigo,
+                        'filas' => $ajuste->filasDetalle(),
+                    ]],
+                ];
+            } else {
+                // Compatibilidad: valores enviados por query string
+                $filasDe = fn (string $prefijo) => [
+                    $fila('En almacén', 'Disponible', (int) $request->input("{$prefijo}disponible_antes", 0), (int) $request->input("{$prefijo}disponible_despues", 0)),
+                    $fila('Clientes', 'Prestado', (int) $request->input("{$prefijo}prestamo_cliente_antes", 0), (int) $request->input("{$prefijo}prestamo_cliente_despues", 0)),
+                    $fila('Proveedores', 'Por devolver', (int) $request->input("{$prefijo}prestamo_proveedor_antes", 0), (int) $request->input("{$prefijo}prestamo_proveedor_despues", 0)),
+                ];
+
+                $secciones = [[
+                    'titulo' => 'Estados de stock',
+                    'nombre' => $prestable->nombre,
+                    'codigo' => $prestable->codigo,
+                    'filas' => $filasDe(''),
+                ]];
+                if ($request->has('embase_nombre')) {
+                    $secciones[] = [
+                        'titulo' => 'Embase relacionado (× ' . (int) $request->input('multiplicador', 1) . ')',
+                        'nombre' => $request->input('embase_nombre'),
+                        'codigo' => $request->input('embase_codigo'),
+                        'filas' => $filasDe('embase_'),
+                    ];
+                }
+
+                $datos = [
+                    'fecha' => $request->input('fecha', now()->format('d/m/Y H:i')),
+                    'almacen' => $request->input('almacen', 'N/A'),
+                    'usuario' => auth()->user()->name,
+                    'motivo' => $request->input('motivo', ''),
+                    'comentarios' => $request->input('comentarios', ''),
+                    'numero' => null,
+                    'detalle_completo' => false,
+                    'secciones' => $secciones,
                 ];
             }
+
+            $datos += [
+                'prestable_nombre' => $prestable->nombre,
+                'prestable_codigo' => $prestable->codigo,
+                'empresa' => config('app.name'),
+            ];
 
             $html = view('documentos.ajuste-stock', $datos)->render();
             $pdf = Pdf::loadHTML($html);

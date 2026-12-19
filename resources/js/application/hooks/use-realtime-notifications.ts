@@ -220,53 +220,34 @@ export function useRealtimeNotifications(
     };
   }, [isConnected, hasRole, on, off, addNotification]);
 
-  // Escuchar devoluciones de clientes registradas (admins, cajeros, managers)
+  // Escuchar devoluciones de préstamos (cliente / evento / proveedor).
+  // El backend (PrestamoAvisos) envía título y mensaje ya armados con ids, ítems y cantidades.
   useEffect(() => {
     if (!isConnected) return;
 
-    on('devolucion.registrada', (data: any) => {
-      const clienteNombre = data.data?.cliente?.nombre || 'Cliente';
-      const prestamoId = data.data?.prestamo_id || 'N/A';
-      const cantidadItems = data.data?.cantidad_items || 0;
+    const eventos = [
+      'devolucion.cliente.registrada',
+      'devolucion.evento.registrada',
+      'devolucion.proveedor.registrada',
+    ];
 
-      addNotification({
-        id: `devolucion-${data.data?.devolucion_id || Date.now()}`,
-        type: 'estado',
-        title: '🔄 Devolución Cliente Registrada',
-        message: `Folio #${prestamoId} | Cliente: ${clienteNombre} | Items: ${cantidadItems}`,
-        data: data.data,
-        timestamp: new Date().toISOString(),
-        read: false,
+    eventos.forEach((evento) => {
+      on(evento, (payload: any) => {
+        const d = payload?.data ?? payload; // multi-channel emite los datos planos
+        addNotification({
+          id: `${evento}-${d?.devolucion_id || Date.now()}`,
+          type: 'estado',
+          title: d?.titulo || '🔄 Devolución registrada',
+          message: d?.mensaje || `Préstamo #${d?.prestamo_id ?? 'N/A'} · ${d?.contraparte ?? ''}`,
+          data: d,
+          timestamp: new Date().toISOString(),
+          read: false,
+        });
       });
     });
 
     return () => {
-      off('devolucion.registrada');
-    };
-  }, [isConnected, on, off, addNotification]);
-
-  // Escuchar devoluciones de eventos registradas (admins, cajeros, managers)
-  useEffect(() => {
-    if (!isConnected) return;
-
-    on('devolucion_evento.registrada', (data: any) => {
-      const nombreEvento = data.data?.nombre_evento || 'Evento';
-      const prestamoId = data.data?.prestamo_id || 'N/A';
-      const cantidadItems = data.data?.cantidad_items || 0;
-
-      addNotification({
-        id: `devolucion-evento-${data.data?.devolucion_id || Date.now()}`,
-        type: 'estado',
-        title: '🔄 Devolución Evento Registrada',
-        message: `Folio #${prestamoId} | Evento: ${nombreEvento} | Items: ${cantidadItems}`,
-        data: data.data,
-        timestamp: new Date().toISOString(),
-        read: false,
-      });
-    });
-
-    return () => {
-      off('devolucion_evento.registrada');
+      eventos.forEach((evento) => off(evento));
     };
   }, [isConnected, on, off, addNotification]);
 

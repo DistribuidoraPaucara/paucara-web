@@ -450,15 +450,15 @@ class WebSocketService {
 
   // ==================== DEVOLUCIÓN EVENTS ====================
   onDevolucionRegistrada(callback: (data: any) => void): void {
-    this.on('devolucion_cliente.registrada', callback);
+    this.on('devolucion.cliente.registrada', callback);
   }
 
   onDevolucionEventoRegistrada(callback: (data: any) => void): void {
-    this.on('devolucion_evento.registrada', callback);
+    this.on('devolucion.evento.registrada', callback);
   }
 
   onDevolucionProveedorRegistrada(callback: (data: any) => void): void {
-    this.on('devolucion_proveedor.registrada', callback);
+    this.on('devolucion.proveedor.registrada', callback);
   }
 
   // ==================== DASHBOARD EVENTS ====================

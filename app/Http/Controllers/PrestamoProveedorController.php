@@ -511,6 +511,9 @@ class PrestamoProveedorController extends Controller
                 'devolucion_id' => $devolucionAnulada->id,
             ]);
 
+            // Notificación (web + app), igual que cliente y evento
+            event(new \App\Events\DevolucionProveedorAnulada($devolucionAnulada, $validated['razon_anulacion']));
+
             return response()->json([
                 'success' => true,
                 'data' => $devolucionAnulada->load(['detalles.detallePrestamoProveedor.prestable', 'creador', 'anulador']),

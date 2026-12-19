@@ -2995,7 +2995,7 @@ class ApiProformaController extends Controller
                     'monto_pagado'        => $montoPagadoInicial, // ✅ CAMBIO: = total para CONTRA_ENTREGA
                     'monto_pendiente'     => $montoPendiente,     // ✅ CAMBIO: 0 para CONTRA_ENTREGA
                     'politica_pago'       => $politicaPago,
-                    'estado_pago'         => 'PENDIENTE',
+                    'estado_pago'         => \App\Models\Venta::estadoPagoInicial($politicaPago, $request->input('tipo_pago_id') ?? $proforma->tipo_pago_id),
                     'observaciones'       => $proforma->observaciones,
                     'cliente_id'          => $proforma->cliente_id,
                     'usuario_id'          => request()->user()->id,
@@ -3063,6 +3063,9 @@ class ApiProformaController extends Controller
                 if (! $proforma->marcarComoConvertida()) {
                     throw new \Exception('Error al marcar la proforma como convertida');
                 }
+
+                // Prestables (canastillas/envases): igual que una venta directa
+                app(\App\Services\Venta\VentaService::class)->procesarPrestablesEnVenta($venta->fresh('detalles.producto'));
 
                 // Cargar relaciones para la respuesta
                 $venta->load(['cliente', 'detalles.producto']);
@@ -3341,30 +3344,9 @@ class ApiProformaController extends Controller
                 // ✅ CAMBIO: Total SIN impuesto (subtotal - descuento)
                 $total = max(0, $proforma->subtotal - ($proforma->descuento ?? 0));
 
-                // Lógica mejorada para determinar estado de pago según política
-                $estadoPago = match ($politica) {
-                    // CREDITO: No requiere pago inmediato, se registra como cuenta por cobrar
-                    'CREDITO'        => 'PENDIENTE',
-
-                    // ANTICIPADO_100: Requiere 100% de pago, si se pagó todo = PAGADO
-                    'ANTICIPADO_100' => ($montoPagado >= $total) ? 'PAGADO' : 'PARCIAL',
-
-                    // MEDIO_MEDIO: Requiere 50% mínimo
-                    // Si se pagó el 100% = PAGADO
-                    // Si se pagó entre 50%-100% = PARCIAL
-                    // Si se pagó menos de 50% = PENDIENTE
-                    'MEDIO_MEDIO'    => match (true) {
-                        $montoPagado >= $total       => 'PAGADO',
-                        $montoPagado >= ($total / 2) => 'PARCIAL',
-                        default                      => 'PENDIENTE',
-                    },
-
-                    // CONTRA_ENTREGA: Se paga en la entrega, siempre inicia como PENDIENTE
-                    'CONTRA_ENTREGA' => 'PENDIENTE',
-
-                // Default: PENDIENTE (seguridad)
-                    default          => 'PENDIENTE',
-                };
+                // Regla de negocio (2026-12-18): la venta nace PAGADA; solo crédito queda
+                // PENDIENTE hasta saldar su cuenta por cobrar. Ver Venta::estadoPagoInicial().
+                $estadoPago = \App\Models\Venta::estadoPagoInicial($politica, $request->input('tipo_pago_id'));
 
                 // NUEVO: Determinar requiere_envio y estado_logistico según tipo_entrega
                 $tipoEntrega   = $proforma->tipo_entrega ?? 'DELIVERY';
@@ -3617,6 +3599,9 @@ class ApiProformaController extends Controller
                         request()->user()
                     );
                 }
+
+                // Prestables (canastillas/envases): igual que una venta directa
+                app(\App\Services\Venta\VentaService::class)->procesarPrestablesEnVenta($venta->fresh('detalles.producto'));
 
                 // Cargar relaciones para la respuesta
                 $venta->load(['cliente', 'detalles.producto', 'moneda', 'estadoDocumento']);

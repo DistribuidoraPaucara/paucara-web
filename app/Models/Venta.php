@@ -381,6 +381,52 @@ class Venta extends Model
     }
 
     /**
+     * Estado de pago con el que nace una venta.
+     *
+     * Regla de negocio: la venta se considera pagada desde que se crea, sea directa o
+     * convertida de proforma. Si no se entrega, se rechaza o hay devolución, se anula y
+     * se vuelve a crear; por eso la entrega no cambia este estado.
+     * Excepción: crédito, que queda PENDIENTE hasta saldar su cuenta por cobrar.
+     */
+    /**
+     * De estas ventas, cuáles tienen productos con prestables (canastillas/envases).
+     * Sirve para ofrecer "Registrar préstamo".
+     *
+     * @param int[] $ventaIds
+     * @return int[]
+     */
+    public static function idsConPrestables(array $ventaIds): array
+    {
+        if (empty($ventaIds)) {
+            return [];
+        }
+
+        return \Illuminate\Support\Facades\DB::table('detalle_ventas as dv')
+            ->join('productos_relacionado_prestables as pp', 'pp.producto_id', '=', 'dv.producto_id')
+            ->whereIn('dv.venta_id', $ventaIds)
+            ->distinct()
+            ->pluck('dv.venta_id')
+            ->map(fn($id) => (int) $id)
+            ->all();
+    }
+
+    public static function estadoPagoInicial(?string $politicaPago, $tipoPagoId = null): string
+    {
+        if ($politicaPago === 'CREDITO') {
+            return 'PENDIENTE';
+        }
+
+        if ($tipoPagoId) {
+            $tipoPago = TipoPago::find($tipoPagoId);
+            if ($tipoPago && ($tipoPago->es_credito || strtoupper((string) $tipoPago->codigo) === 'CREDITO')) {
+                return 'PENDIENTE';
+            }
+        }
+
+        return 'PAGADO';
+    }
+
+    /**
      * ✅ NUEVO (2026-09-23): Préstamos a clientes relacionados a esta venta
      */
     public function prestamoCliente()

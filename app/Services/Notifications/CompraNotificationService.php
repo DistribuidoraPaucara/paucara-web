@@ -16,8 +16,9 @@ use Illuminate\Support\Facades\Log;
  *
  * Destinatarios (todos por user_id):
  * - Internos: usuarios activos con rol admin, manager, cajero o preventista,
- *   más el usuario autenticado que creó/aprobó la compra → VEN CANTIDADES
- * - Clientes: todos los clientes activos con usuario activo → SIN cantidades (solo "hay nuevo stock")
+ *   más el usuario autenticado que creó/aprobó la compra
+ * - Clientes: todos los clientes activos con usuario activo
+ * Todos reciben el mismo aviso: "hay nuevo stock" + productos, sin cantidades ni nº de compra.
  */
 class CompraNotificationService
 {
@@ -52,28 +53,12 @@ class CompraNotificationService
         // 2. Clientes (si un usuario es interno y cliente a la vez, recibe solo la versión interna)
         $userIdsClientes = array_values(array_diff($this->getUserIdsClientes(), $userIdsInternos));
 
-        $base = [
-            'titulo'             => '📦 Nuevo Stock Disponible',
-            'compra_id'          => $compra->id,
-            'compra_numero'      => $compra->numero,
-            'proveedor_nombre'   => $compra->proveedor->nombre ?? 'Proveedor',
-            'cantidad_productos' => $compra->detalles->count(),
-        ];
+        // Mismo aviso para todos: solo que hay nuevo stock y de qué productos (sin cantidades ni nº de compra)
+        $data = self::aviso($compra);
 
-        // 3. Guardar en BD: internos con cantidades, clientes sin cantidades
-        $this->dbNotificationService->createBulk($userIdsInternos, 'stock.disponible', $base + [
-            'productos' => $compra->detalles->map(fn($detalle) => [
-                'nombre'   => $detalle->producto?->nombre ?? 'Producto',
-                'cantidad' => $detalle->cantidad,
-            ])->toArray(),
-        ]);
-
-        $this->dbNotificationService->createBulk($userIdsClientes, 'stock.disponible', $base + [
-            'productos' => $compra->detalles->map(fn($detalle) => [
-                'nombre' => $detalle->producto?->nombre ?? 'Producto',
-            ])->toArray(),
-            'show_quantities' => false,
-        ]);
+        // 3. Guardar en BD
+        $this->dbNotificationService->createBulk($userIdsInternos, 'stock.disponible', $data);
+        $this->dbNotificationService->createBulk($userIdsClientes, 'stock.disponible', $data);
 
         Log::info('📦 Notificación de nuevo stock', [
             'compra_numero'    => $compra->numero,
@@ -83,7 +68,31 @@ class CompraNotificationService
         ]);
 
         // 4. Tiempo real vía WebSocket
-        return $this->wsService->notifyCompleted($compra, $userIdsInternos, $userIdsClientes);
+        return $this->wsService->notifyCompleted($data, array_merge($userIdsInternos, $userIdsClientes));
+    }
+
+    /**
+     * Contenido del aviso: "hay nuevo stock" + nombres de productos.
+     * No incluye cantidades ni el número de compra.
+     */
+    public static function aviso(Compra $compra): array
+    {
+        $nombres = $compra->detalles
+            ->map(fn($detalle) => $detalle->producto?->nombre)
+            ->filter()
+            ->unique()
+            ->values();
+
+        $mensaje = $nombres->isEmpty()
+            ? 'Hay productos nuevos disponibles'
+            : 'Ya hay stock de: ' . $nombres->take(5)->implode(', ')
+                . ($nombres->count() > 5 ? ' y ' . ($nombres->count() - 5) . ' más' : '');
+
+        return [
+            'titulo'    => '📦 Nuevo stock disponible',
+            'mensaje'   => $mensaje,
+            'productos' => $nombres->map(fn($nombre) => ['producto_nombre' => $nombre])->all(),
+        ];
     }
 
     /** IDs de usuarios activos con rol interno */

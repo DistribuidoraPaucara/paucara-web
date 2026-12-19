@@ -4401,16 +4401,9 @@ class EntregaController extends Controller
                 'observaciones_logistica'    => $validated['observaciones_logistica'] ?? $venta->observaciones_logistica,
             ];
 
-            // ✅ NUEVO: Si tipo_confirmacion=COMPLETA y estado_pago=PAGADO, actualizar estado_pago de la venta
-            if ($tipoConfirmacion === 'COMPLETA' && $estadoPago === 'PAGADO') {
-                $actualizarVenta['estado_pago'] = 'PAGADO';
-                Log::info('✅ [crearConfirmacion] Actualizando estado_pago a PAGADO', [
-                    'venta_id'           => $venta_id,
-                    'tipo_confirmacion'  => $tipoConfirmacion,
-                    'dinero_recibido'    => $totalDineroRecibido,
-                    'total_venta'        => $venta->total,
-                ]);
-            }
+            // El estado_pago de la venta no cambia con la visita: la venta nace pagada
+            // (Venta::estadoPagoInicial) y si algo sale mal se anula y se vuelve a crear.
+            // Lo cobrado en la visita queda en la confirmación (estado_pago, desglose_pagos).
 
             if ($nuevoEstadoLogisticoId) {
                 $venta->update($actualizarVenta);
@@ -4571,7 +4564,6 @@ class EntregaController extends Controller
 
         $aceptado   = max(0, (float) $venta->total - $devuelto);
         $estadoPago = $esCredito ? 'CREDITO' : $this->estadoPagoDe($recibido, $aceptado);
-        $dejoPagada = $tipoAnterior === 'COMPLETA' && $visita->estado_pago === 'PAGADO';
 
         $cambios = [
             'tipo_entrega'            => $completa ? 'COMPLETA' : 'CON_NOVEDAD',
@@ -4601,9 +4593,9 @@ class EntregaController extends Controller
             ))) ?: null;
         }
 
-        DB::transaction(function () use ($visita, $venta, $cambios, $dejoPagada) {
+        DB::transaction(function () use ($visita, $venta, $cambios) {
             $visita->update($cambios);
-            $this->llevarVisitaALaVenta($visita, $venta, $dejoPagada);
+            $this->llevarVisitaALaVenta($visita, $venta);
         });
 
         Log::info('✅ Visita de entrega corregida', [
@@ -4629,7 +4621,7 @@ class EntregaController extends Controller
      * Refleja en la venta el resultado de una visita corregida.
      * Solo manda la última visita, y una venta anulada conserva su estado.
      */
-    private function llevarVisitaALaVenta(EntregaVentaConfirmacion $visita, Venta $venta, bool $dejoPagada): void
+    private function llevarVisitaALaVenta(EntregaVentaConfirmacion $visita, Venta $venta): void
     {
         $hayOtraPosterior = EntregaVentaConfirmacion::where('venta_id', $venta->id)
             ->where('id', '>', $visita->id)
@@ -4644,12 +4636,7 @@ class EntregaController extends Controller
             'observaciones_logistica' => $visita->observaciones_logistica ?? $venta->observaciones_logistica,
         ];
 
-        if ($visita->tipo_confirmacion === 'COMPLETA' && $visita->estado_pago === 'PAGADO') {
-            $cambios['estado_pago'] = 'PAGADO';
-        } elseif ($dejoPagada) {
-            $cambios['estado_pago'] = 'PENDIENTE';
-        }
-
+        // estado_pago no se toca: la venta nace pagada (Venta::estadoPagoInicial)
         $venta->update($cambios);
     }
 

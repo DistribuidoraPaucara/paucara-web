@@ -729,8 +729,10 @@ class CompraController extends Controller
             }
 
             // ✅ NUEVO: Procesar prestables cuando se crea compra (entrada de stock al almacén)
+            // Devuelve los vacíos que faltaron para el intercambio (se avisa para registrar el préstamo de proveedor)
+            $faltantesVacios = [];
             try {
-                $this->procesarPrestablesEnCompra($compra);
+                $faltantesVacios = $this->procesarPrestablesEnCompra($compra);
             } catch (\Exception $e) {
                 Log::error('Error procesando prestables en compra', [
                     'compra_id' => $compra->id,
@@ -755,6 +757,7 @@ class CompraController extends Controller
                     'almacen'
                 ]),
                 'success' => $mensaje,
+                'faltantes_vacios' => $faltantesVacios,
                 // Mantener los props originales para el formulario
                 'proveedores' => Proveedor::all(),
                 'monedas' => Moneda::all(),
@@ -1528,7 +1531,11 @@ class CompraController extends Controller
             $motivos[] = 'La compra tiene un asiento contable cerrado que no puede revertirse.';
         }
 
-        return array_merge($motivos, $this->compraAnulacionStockService->motivosBloqueo($compra));
+        return array_merge(
+            $motivos,
+            $this->compraAnulacionStockService->motivosBloqueo($compra),
+            $this->compraPrestablesReverseService->motivosBloqueo($compra),
+        );
     }
 
     /**
@@ -1609,15 +1616,9 @@ class CompraController extends Controller
                     ]);
                 }
 
-                // Revertir prestables (si existen préstamos a proveedores)
-                try {
-                    $this->compraPrestablesReverseService->revertirPrestables($compra, $motivo);
-                } catch (\Exception $e) {
-                    Log::warning('No se pudo revertir prestables al anular compra', [
-                        'compra_id' => $compra->id,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+                // Revertir prestables: resta el disponible que sumó la compra y cancela préstamos a proveedor.
+                // Si falla, se revierte toda la anulación.
+                $this->compraPrestablesReverseService->revertirPrestables($compra, $motivo);
 
                 // Actualizar observaciones
                 $fechaActual = now()->toDateTimeString();
@@ -3213,12 +3214,17 @@ class CompraController extends Controller
 
     /**
      * ✅ NUEVO: Procesar prestables cuando se crea una compra
-     * En una compra (entrada de productos al almacén):
-     * - cantidad_disponible aumenta (se reciben prestables nuevos)
-     * - cantidad_sin_liquido disminuye (se reciben llenos, no vacíos)
+     * Compra = intercambio con el proveedor: recibo N llenos y entrego N vacíos.
+     * - cantidad_disponible (= con líquido) +N
+     * - cantidad_sin_liquido −N (puede quedar negativo: indica vacíos que faltan → registrar préstamo de proveedor)
+     * Si no llevé todos los vacíos, el préstamo de proveedor devuelve esos k a sin_liquido.
      */
-    private function procesarPrestablesEnCompra(Compra $compra): void
+    private function procesarPrestablesEnCompra(Compra $compra): array
     {
+        // sin_liquido de cada stock antes de la compra, para calcular cuántos vacíos faltaron
+        $sinLiquidoInicial = [];
+        $prestablesTocados = [];
+
         try {
             // ✅ CORREGIDO: Usar AlmacenPrestable con nombre='Distribuidora' (no el almacén general)
             $almacenPrestable = \App\Models\AlmacenPrestable::where('nombre', 'Distribuidora')->first();
@@ -3279,15 +3285,13 @@ class CompraController extends Controller
                     // Guardar valores anteriores
                     $disponibleAnterior = $stockPrestable->cantidad_disponible;
                     $sinLiquidoAnterior = $stockPrestable->cantidad_sin_liquido ?? 0;
+                    $sinLiquidoInicial[$stockPrestable->id] ??= (int) $sinLiquidoAnterior;
+                    $prestablesTocados[$stockPrestable->id] = $prestable;
 
-                    // ✅ LÓGICA DE COMPRA (inversa a venta):
-                    // - cantidad_disponible AUMENTA (se reciben prestables nuevos del proveedor)
-                    // - cantidad_sin_liquido DISMINUYE (se reciben llenos, no vacíos)
-                    $nuevosSinLiquido = max(0, $sinLiquidoAnterior - $cantidadPrestable);
-
+                    // Intercambio: entran N llenos, salen N vacíos
                     $stockPrestable->update([
                         'cantidad_disponible' => $stockPrestable->cantidad_disponible + $cantidadPrestable,
-                        'cantidad_sin_liquido' => $nuevosSinLiquido,
+                        'cantidad_sin_liquido' => $sinLiquidoAnterior - $cantidadPrestable,
                     ]);
                     $stockPrestable->refresh();
 
@@ -3312,7 +3316,7 @@ class CompraController extends Controller
                         'referencia_tipo' => 'COMPRA',
                         'referencia_id' => $compra->id,
                         'compra_id' => $compra->id,
-                        'observaciones' => "Se compraron {$detalle->cantidad}x{$detalle->producto->nombre}. Se incrementan {$cantidadPrestable} {$prestable->nombre} disponibles (compra_disponible+) y se decrementan sin_liquido (los nuevos no son vacíos).",
+                        'observaciones' => "Se compraron {$detalle->cantidad}x{$detalle->producto->nombre}. Entran {$cantidadPrestable} {$prestable->nombre} llenos (disponible+) y salen {$cantidadPrestable} vacíos al proveedor (sin_liquido-).",
                     ]);
 
                     Log::info('✅ Prestable procesado en compra', [
@@ -3331,10 +3335,29 @@ class CompraController extends Controller
                 }
             }
 
+            // Faltantes: lo que la compra dejó en negativo (sin contar lo que ya era negativo antes)
+            $faltantes = [];
+            foreach ($prestablesTocados as $stockId => $prestable) {
+                $final = (int) \App\Models\PrestableStock::whereKey($stockId)->value('cantidad_sin_liquido');
+                $falta = max(0, -$final) - max(0, -$sinLiquidoInicial[$stockId]);
+                if ($falta > 0) {
+                    $faltantes[] = [
+                        'prestable_id' => $prestable->id,
+                        'nombre' => $prestable->nombre,
+                        'tipo' => $prestable->tipo,
+                        'cantidad' => $falta,
+                        'vacios_antes' => $sinLiquidoInicial[$stockId],
+                    ];
+                }
+            }
+
             Log::info('✅ Prestables procesados en compra', [
                 'compra_id' => $compra->id,
                 'compra_numero' => $compra->numero,
+                'faltantes_vacios' => $faltantes,
             ]);
+
+            return $faltantes;
         } catch (\Exception $e) {
             Log::error('❌ Error procesando prestables en compra', [
                 'compra_id' => $compra->id,

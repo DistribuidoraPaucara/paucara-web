@@ -369,7 +369,7 @@ export const actualizarConfirmacionPorId = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:4729
+ * @see app/Http/Controllers/Api/EntregaController.php:4716
  * @route '/api/entregas/actualizar-confirmado-por'
  */
 export const actualizarConfirmadoPorMasivo = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -384,7 +384,7 @@ actualizarConfirmadoPorMasivo.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:4729
+ * @see app/Http/Controllers/Api/EntregaController.php:4716
  * @route '/api/entregas/actualizar-confirmado-por'
  */
 actualizarConfirmadoPorMasivo.url = (options?: RouteQueryOptions) => {
@@ -393,7 +393,7 @@ actualizarConfirmadoPorMasivo.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:4729
+ * @see app/Http/Controllers/Api/EntregaController.php:4716
  * @route '/api/entregas/actualizar-confirmado-por'
  */
 actualizarConfirmadoPorMasivo.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -403,7 +403,7 @@ actualizarConfirmadoPorMasivo.post = (options?: RouteQueryOptions): RouteDefinit
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:4729
+ * @see app/Http/Controllers/Api/EntregaController.php:4716
  * @route '/api/entregas/actualizar-confirmado-por'
  */
     const actualizarConfirmadoPorMasivoForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -413,7 +413,7 @@ actualizarConfirmadoPorMasivo.post = (options?: RouteQueryOptions): RouteDefinit
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmadoPorMasivo
- * @see app/Http/Controllers/Api/EntregaController.php:4729
+ * @see app/Http/Controllers/Api/EntregaController.php:4716
  * @route '/api/entregas/actualizar-confirmado-por'
  */
         actualizarConfirmadoPorMasivoForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1302,7 +1302,7 @@ crearConfirmacion.post = (args: { id: string | number, venta_id: string | number
     crearConfirmacion.form = crearConfirmacionForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4483
+ * @see app/Http/Controllers/Api/EntregaController.php:4476
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
 export const actualizarConfirmacion = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -1317,7 +1317,7 @@ actualizarConfirmacion.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4483
+ * @see app/Http/Controllers/Api/EntregaController.php:4476
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacion.url = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1345,7 +1345,7 @@ actualizarConfirmacion.url = (args: { confirmacion_id: string | number } | [conf
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4483
+ * @see app/Http/Controllers/Api/EntregaController.php:4476
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
 actualizarConfirmacion.put = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -1355,7 +1355,7 @@ actualizarConfirmacion.put = (args: { confirmacion_id: string | number } | [conf
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4483
+ * @see app/Http/Controllers/Api/EntregaController.php:4476
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
     const actualizarConfirmacionForm = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1370,7 +1370,7 @@ actualizarConfirmacion.put = (args: { confirmacion_id: string | number } | [conf
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::actualizarConfirmacion
- * @see app/Http/Controllers/Api/EntregaController.php:4483
+ * @see app/Http/Controllers/Api/EntregaController.php:4476
  * @route '/api/chofer/entregas/confirmaciones/{confirmacion_id}'
  */
         actualizarConfirmacionForm.put = (args: { confirmacion_id: string | number } | [confirmacion_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

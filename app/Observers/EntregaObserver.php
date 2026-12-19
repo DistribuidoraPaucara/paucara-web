@@ -91,9 +91,14 @@ class EntregaObserver
                 $estadoAnterior = $cambioEstadoEnum ? $entrega->getOriginal('estado') : null;
                 $estadoNuevo = $entrega->estado;
 
-                if ($cambioEstadoFk && $entrega->estadoEntrega) {
-                    $estadoNuevo = $entrega->estadoEntrega->codigo;
+                // Si solo cambió la FK, leer el código del estado nuevo desde BD.
+                // No usar $entrega->estadoEntrega: si la relación ya estaba cargada
+                // trae el estado ANTERIOR (p. ej. EN_TRANSITO en vez de ENTREGADO).
+                if ($cambioEstadoFk && ! $cambioEstadoEnum && $entrega->estado_entrega_id) {
+                    $estadoNuevo = \App\Models\EstadoLogistica::find($entrega->estado_entrega_id)?->codigo
+                        ?? $estadoNuevo;
                 }
+                $entrega->unsetRelation('estadoEntrega');
 
                 Log::info('🔔 EntregaObserver: Cambio de estado detectado', [
                     'entrega_id' => $entrega->id,

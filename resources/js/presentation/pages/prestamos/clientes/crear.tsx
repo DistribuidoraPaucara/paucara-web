@@ -176,7 +176,6 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
     const [ventasLoading, setVentasLoading] = useState(false);
     const [ventaSeleccionada, setVentaSeleccionada] = useState<any>(null);
     const busquedaVentaRef = useRef<{ timer?: ReturnType<typeof setTimeout>; seq: number }>({ seq: 0 });
-    const [canastillasUsadasEnVenta, setCanastillasUsadasEnVenta] = useState<Map<number, number>>(new Map());
 
     // Búsquedas locales
     const [clientesSearch, setClientesSearch] = useState('');
@@ -309,7 +308,6 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                         deVenta: true,
                     });
             };
-            const canastillasUsadas = new Map<number, number>();
             (ventaData.detalles || []).forEach((detalle: any) => {
                 const cantidad = Number(detalle.cantidad) || 0;
                 const lista: any[] = Array.isArray(detalle.producto?.prestables) ? detalle.producto.prestables : [];
@@ -318,7 +316,6 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                 const canastillaId = Number(canastilla.id || canastilla.prestable_id);
                 // Preferir el prestable del catálogo: trae stock y la relación canastilla → embase
                 const canastillaCat = buscarPrestable(canastillaId) ?? canastilla;
-                canastillasUsadas.set(canastillaId, (canastillasUsadas.get(canastillaId) || 0) + cantidad);
                 sumar(canastillaId, cantidad, canastillaCat, false);
                 lista
                     .filter((p) => p.tipo === 'EMBASES')
@@ -330,7 +327,6 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
             const nuevos = [...porPrestable.values()];
 
             setVentaSeleccionada(ventaData);
-            setCanastillasUsadasEnVenta(canastillasUsadas);
             setFormData((prev) => ({
                 ...prev,
                 venta_id: Number(ventaData.id ?? venta.id),
@@ -356,7 +352,6 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
     const limpiarVenta = () => {
         setVentaSeleccionada(null);
         setVentasSearch('');
-        setCanastillasUsadasEnVenta(new Map());
         setPrestablesAgregados((prev) => prev.filter((p) => !p.deVenta));
         if (ubicacion?.direccion_cliente_id) setUbicacion(null);
         actualizar({ venta_id: undefined, es_venta: false, direccion_cliente_id: undefined });
@@ -788,7 +783,6 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                 onEditAlmacenes={handleEditAlmacenes}
                                 getStockDisponibleTotal={getStockDisponibleTotal}
                                 almacen_prestable_id={formData.almacenes_prestables_id}
-                                canastillasUsadasEnVenta={canastillasUsadasEnVenta}
                                 emptyMessage="Busca y agrega canastillas o embases."
                             />
                         </Seccion>

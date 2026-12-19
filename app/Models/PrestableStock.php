@@ -9,6 +9,21 @@ class PrestableStock extends Model
 {
     protected $table = 'prestable_stock';
 
+    /** Columnas de cantidad que se pueden corregir con un ajuste directo */
+    public const CAMPOS_AJUSTABLES = [
+        'cantidad_disponible',
+        'cantidad_sin_liquido',
+        'cantidad_cliente_deudor',
+        'cantidad_cliente_devuelto',
+        'cantidad_cliente_dañada',
+        'cantidad_evento_deudor',
+        'cantidad_evento_devuelto',
+        'cantidad_evento_dañada',
+        'cantidad_proveedor_acreedor',
+        'cantidad_proveedor_devuelto',
+        'cantidad_proveedor_dañada',
+    ];
+
     protected $fillable = [
         'prestable_id',
         'almacenes_prestables_id',
@@ -137,11 +152,11 @@ class PrestableStock extends Model
     }
 
     /**
-     * ✅ NUEVO: Cantidad de unidades con líquido (llenas)
+     * Unidades con líquido (llenas) = cantidad_disponible. Los vacíos van aparte en cantidad_sin_liquido.
      */
     public function getCantidadConLiquidoAttribute(): int
     {
-        return $this->cantidad_disponible - ($this->attributes['cantidad_sin_liquido'] ?? 0);
+        return (int) $this->cantidad_disponible;
     }
 
     /**
@@ -149,9 +164,10 @@ class PrestableStock extends Model
      */
     public function getPorcentajeSinLiquidoAttribute(): float
     {
-        $sinLiquido = $this->attributes['cantidad_sin_liquido'] ?? 0;
-        return $this->cantidad_disponible > 0
-            ? round(($sinLiquido / $this->cantidad_disponible) * 100, 2)
+        $sinLiquido = (int) ($this->attributes['cantidad_sin_liquido'] ?? 0);
+        $total = (int) $this->cantidad_disponible + $sinLiquido; // llenos + vacíos
+        return $total > 0
+            ? round(($sinLiquido / $total) * 100, 2)
             : 0;
     }
 

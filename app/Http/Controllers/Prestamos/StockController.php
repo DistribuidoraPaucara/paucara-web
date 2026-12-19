@@ -604,19 +604,14 @@ class StockController extends Controller
             'cantidad_disponible' => $stock->cantidad_disponible ?? 0,
         ];
 
-        if ($tipo === 'clientes') {
-            $item['cantidad_cliente_deudor'] = $stock->cantidad_cliente_deudor ?? 0;
-            $item['cantidad_cliente_devuelto'] = $stock->cantidad_cliente_devuelto ?? 0;
-            $item['cantidad_cliente_dañada'] = $stock->cantidad_cliente_dañada ?? 0;
-        } elseif ($tipo === 'eventos') {
-            $item['cantidad_evento_deudor'] = $stock->cantidad_evento_deudor ?? 0;
-            $item['cantidad_evento_devuelto'] = $stock->cantidad_evento_devuelto ?? 0;
-            $item['cantidad_evento_dañada'] = $stock->cantidad_evento_dañada ?? 0;
-        } else {
-            $item['cantidad_proveedor_acreedor'] = $stock->cantidad_proveedor_acreedor ?? 0;
-            $item['cantidad_proveedor_devuelto'] = $stock->cantidad_proveedor_devuelto ?? 0;
-            $item['cantidad_proveedor_dañada'] = $stock->cantidad_proveedor_dañada ?? 0;
+        // Todas las columnas de prestable_stock (el ajuste puede tocar cualquiera)
+        foreach (PrestableStock::CAMPOS_AJUSTABLES as $campo) {
+            $item[$campo] = (int) ($stock->{$campo} ?? 0);
         }
+
+        // Referencia: con líquido calculado desde el stock de productos (debe coincidir con disponible)
+        $prestableStockService = app(PrestableStockService::class);
+        $item['cantidad_con_liquido'] = $prestableStockService->calcularCantidadConLiquido($stock->prestable, (int) $almacen_id);
 
         // Si es CANASTILLA, buscar EMBASE que la tiene como relacionada
         $embaseRelacionado = null;
@@ -650,20 +645,10 @@ class StockController extends Controller
                     'cantidad_disponible' => $embaseStock->cantidad_disponible ?? 0,
                 ];
 
-                // Agregar solo los campos del tipo correspondiente
-                if ($tipo === 'clientes') {
-                    $embaseRelacionado['cantidad_cliente_deudor'] = $embaseStock->cantidad_cliente_deudor ?? 0;
-                    $embaseRelacionado['cantidad_cliente_devuelto'] = $embaseStock->cantidad_cliente_devuelto ?? 0;
-                    $embaseRelacionado['cantidad_cliente_dañada'] = $embaseStock->cantidad_cliente_dañada ?? 0;
-                } elseif ($tipo === 'eventos') {
-                    $embaseRelacionado['cantidad_evento_deudor'] = $embaseStock->cantidad_evento_deudor ?? 0;
-                    $embaseRelacionado['cantidad_evento_devuelto'] = $embaseStock->cantidad_evento_devuelto ?? 0;
-                    $embaseRelacionado['cantidad_evento_dañada'] = $embaseStock->cantidad_evento_dañada ?? 0;
-                } else {
-                    $embaseRelacionado['cantidad_proveedor_acreedor'] = $embaseStock->cantidad_proveedor_acreedor ?? 0;
-                    $embaseRelacionado['cantidad_proveedor_devuelto'] = $embaseStock->cantidad_proveedor_devuelto ?? 0;
-                    $embaseRelacionado['cantidad_proveedor_dañada'] = $embaseStock->cantidad_proveedor_dañada ?? 0;
+                foreach (PrestableStock::CAMPOS_AJUSTABLES as $campo) {
+                    $embaseRelacionado[$campo] = (int) ($embaseStock->{$campo} ?? 0);
                 }
+                $embaseRelacionado['cantidad_con_liquido'] = $prestableStockService->calcularCantidadConLiquido($embaseStock->prestable, (int) $almacen_id);
             } else {
                 \Log::warning('⚠️ Embase NO encontrado en PrestableStock, buscando en Prestable...', [
                     'canastilla_id' => $stock->prestable_id,
@@ -709,20 +694,10 @@ class StockController extends Controller
                         'cantidad_disponible' => 0,
                     ];
 
-                    // Agregar solo los campos del tipo correspondiente
-                    if ($tipo === 'clientes') {
-                        $embaseRelacionado['cantidad_cliente_deudor'] = 0;
-                        $embaseRelacionado['cantidad_cliente_devuelto'] = 0;
-                        $embaseRelacionado['cantidad_cliente_dañada'] = 0;
-                    } elseif ($tipo === 'eventos') {
-                        $embaseRelacionado['cantidad_evento_deudor'] = 0;
-                        $embaseRelacionado['cantidad_evento_devuelto'] = 0;
-                        $embaseRelacionado['cantidad_evento_dañada'] = 0;
-                    } else {
-                        $embaseRelacionado['cantidad_proveedor_acreedor'] = 0;
-                        $embaseRelacionado['cantidad_proveedor_devuelto'] = 0;
-                        $embaseRelacionado['cantidad_proveedor_dañada'] = 0;
+                    foreach (PrestableStock::CAMPOS_AJUSTABLES as $campo) {
+                        $embaseRelacionado[$campo] = 0;
                     }
+                    $embaseRelacionado['cantidad_con_liquido'] = $prestableStockService->calcularCantidadConLiquido($embasePrestable, (int) $almacen_id);
 
                     \Log::info('✅ Registro creado en PrestableStock', [
                         'embase_nombre' => $embasePrestable->nombre,

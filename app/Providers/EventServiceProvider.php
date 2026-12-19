@@ -92,9 +92,6 @@ use App\Listeners\SendDevolucionEventoRegistradaNotification;
 use App\Listeners\SendDevolucionEventoAnuladaNotification;
 use App\Listeners\SendDevolucionProveedorRegistradaNotification;
 use App\Listeners\SendDevolucionProveedorAnuladaNotification;
-use App\Listeners\SendDevolucionRegisteredNotification;
-use App\Listeners\SendDevolucionEventoRegisteredNotification;
-use App\Listeners\SendDevolucionProveedorRegisteredNotification;
 use App\Events\CompraCompletada;
 use App\Listeners\SendCompraCompletedNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
@@ -371,23 +368,10 @@ class EventServiceProvider extends ServiceProvider
             SendDevolucionProveedorAnuladaNotification::class,
         ],
 
-        // ✅ NUEVO: Notificar cuando se registra una devolución de préstamo
-        // Listeners notifican a: admins, cajeros, choferes
-        DevolucionRegistrada::class => [
-            SendDevolucionRegisteredNotification::class,
-        ],
-
-        // ✅ NUEVO: Notificar cuando se registra una devolución de préstamo a evento
-        // Listeners notifican a: admins, cajeros, choferes
-        DevolucionEventoRegistrada::class => [
-            SendDevolucionEventoRegisteredNotification::class,
-        ],
-
-        // ✅ NUEVO: Notificar cuando se registra una devolución de préstamo a proveedor
-        // Listeners notifican a: admins, cajeros, choferes
-        DevolucionProveedorRegistrada::class => [
-            SendDevolucionProveedorRegisteredNotification::class,
-        ],
+        // DevolucionRegistrada (lo dispara PrestamoClienteService) ya no notifica:
+        // el aviso de la devolución lo envía DevolucionClienteRegistrada (arriba).
+        // Antes cada devolución llegaba dos veces. Las claves duplicadas de evento y
+        // proveedor también se quitaron: en un array PHP la segunda pisaba a la primera.
 
         // ══════════════════════════════════════════════════════════
         // COMPRA EVENTS

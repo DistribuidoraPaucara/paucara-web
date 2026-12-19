@@ -3,32 +3,15 @@ import { toast } from 'react-toastify';
 import { useWebSocketContext } from '@/application/contexts/WebSocketContext';
 
 interface StockNotification {
-    titulo: string;
-    compra_numero: string;
-    proveedor: {
-        id: number;
-        nombre: string;
-    };
-    productos: Array<{
-        producto_id: number;
-        producto_nombre: string;
-        sku: string;
-        cantidad_llegada?: number;  // Solo si no es cliente
-        lote?: string;
-        fecha_vencimiento?: string;
-    }>;
-    cantidad_productos: number;
-    cantidad_total_items?: number;  // Solo si no es cliente
-    show_quantities?: boolean;       // Flag para clientes
-    fecha_ingreso: string;
+    titulo?: string;
+    mensaje?: string;
+    productos?: Array<{ producto_nombre: string }>;
 }
 
 /**
  * Hook para escuchar notificaciones de nuevo stock disponible
  *
- * Comportamiento:
- * - Usuarios internos: ven cantidades, lotes, vencimientos
- * - Clientes: solo ven "hay nuevo stock" sin detalles
+ * Muestra solo que hay nuevo stock y de qué productos (sin cantidades ni nº de compra).
  */
 export function useStockNotification() {
     const { on, off } = useWebSocketContext();
@@ -37,13 +20,9 @@ export function useStockNotification() {
         const handleStockDisponible = (data: StockNotification) => {
             console.log('📦 [useStockNotification] Evento recibido:', data);
 
-            // Mensaje simplificado: solo nombre, SKU y cantidad
-            const productosSimple = data.productos
-                .map(p => `${p.producto_nombre} (SKU: ${p.sku}) - ${p.cantidad_llegada || '?'} unidades`)
-                .join('\n');
-
+            // Solo avisa que hay nuevo stock (sin cantidades ni nº de compra)
             toast.success(
-                `📦 Nuevo Stock\n${productosSimple}`,
+                `📦 Nuevo stock disponible\n${data.mensaje ?? 'Hay productos nuevos disponibles'}`,
                 {
                     autoClose: 5000,
                     hideProgressBar: false,

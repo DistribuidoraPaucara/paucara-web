@@ -193,7 +193,7 @@ class Prestable extends Model
             ];
 
             $resultado[$pid]['disponible']          += $disponible;
-            $resultado[$pid]['con_liquido']         += $disponible - $sinLiquido;
+            $resultado[$pid]['con_liquido']         += $disponible; // disponible = llenos
             $resultado[$pid]['sin_liquido']         += $sinLiquido;
             $resultado[$pid]['prestado_clientes']   += $prestadoCli;
             $resultado[$pid]['prestado_eventos']    += $prestadoEvt;
