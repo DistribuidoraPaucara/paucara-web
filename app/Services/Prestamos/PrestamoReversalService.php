@@ -242,9 +242,9 @@ class PrestamoReversalService
             $eventoDeudorPosterior = $eventoDeudorAnterior; // ← Sin cambios
             $proveedorAcreedorPosterior = $proveedorAcreedorAnterior; // ← Sin cambios
         } else { // PROVEEDOR
-            // Revertir PRESTAMO: disminuir proveedor_acreedor
-            $disponiblePosterior = $disponibleAnterior; // ← Sin cambios (ya revirtió COMPRA_ENTRADA)
-            $sinLiquidoPosterior = $sinLiquidoAnterior; // ← Sin cambios
+            // Revertir PRESTAMO: los k vacíos que se sumaron a sin_liquido al prestar salen, y baja la deuda
+            $disponiblePosterior = $disponibleAnterior; // ← Sin cambios (lo revierte CompraPrestablesReverseService)
+            $sinLiquidoPosterior = $sinLiquidoAnterior - $cantidad;
             $clienteDeudorPosterior = $clienteDeudorAnterior; // ← Sin cambios
             $eventoDeudorPosterior = $eventoDeudorAnterior; // ← Sin cambios
             $proveedorAcreedorPosterior = max(0, $proveedorAcreedorAnterior - $cantidad); // ← Decrementa
@@ -342,65 +342,10 @@ class PrestamoReversalService
     }
 
     /**
-     * Obtener cuánto una COMPRA agregó a cantidad_disponible
-     *
-     * Busca en MovimientoPrestable registros donde:
-     * - compra_id = compra que se está anulando
-     * - prestable_id = prestable específico
-     * - almacenes_prestables_id = almacén específico
-     * - tipo = 'COMPRA_ENTRADA'
-     *
-     * @return float Cantidad que la compra agregó a disponible
-     */
-    private function obtenerCantidadCompra(int $prestableId, int $almacenId, int $compraId): float
-    {
-        // Buscar MovimientoPrestable de la COMPRA
-        $movimientos = MovimientoPrestable::where('compra_id', $compraId)
-            ->where('almacenes_prestables_id', $almacenId)
-            ->whereHas('prestableStock', function ($q) use ($prestableId) {
-                $q->where('prestable_id', $prestableId);
-            })
-            ->get();
-
-        if ($movimientos->isEmpty()) {
-            Log::warning('⚠️ No se encontró MovimientoPrestable de COMPRA', [
-                'prestable_id' => $prestableId,
-                'almacen_id' => $almacenId,
-                'compra_id' => $compraId,
-            ]);
-            return 0;
-        }
-
-        // Sumar todos los cambios en disponible causados por la COMPRA
-        $totalCantidad = 0;
-        foreach ($movimientos as $mov) {
-            $cambioDisponible = $mov->disponible_posterior - $mov->disponible_anterior;
-            $totalCantidad += $cambioDisponible;
-
-            Log::debug('📝 Movimiento de compra encontrado', [
-                'movimiento_id' => $mov->id,
-                'disponible_anterior' => $mov->disponible_anterior,
-                'disponible_posterior' => $mov->disponible_posterior,
-                'cambio' => $cambioDisponible,
-            ]);
-        }
-
-        Log::info('✅ Cantidad de COMPRA encontrada', [
-            'prestable_id' => $prestableId,
-            'almacen_id' => $almacenId,
-            'compra_id' => $compraId,
-            'cantidad_total' => $totalCantidad,
-        ]);
-
-        return $totalCantidad;
-    }
-
-    /**
      * Revertir PrestamoProveedor cuando se anula una compra
      *
-     * Lógica de reversión (OPUESTA a anularPrestamo):
-     * ├─ cantidad_disponible -= (revierte lo que la compra agregó)
-     * ├─ cantidad_proveedor_acreedor -= (revierte el préstamo)
+     * Lógica de reversión:
+     * ├─ cantidad_proveedor_acreedor -= (revierte el préstamo; el disponible lo revierte CompraPrestablesReverseService)
      * └─ MovimientoPrestable tipo='SALIDA' (auditoría completa)
      *
      * @param PrestamoProveedor $prestamo El préstamo a revertir
@@ -435,33 +380,8 @@ class PrestamoReversalService
                     ->get();
 
                 foreach ($almacenes as $almacen) {
-                    // BUSCAR cuánto la COMPRA agregó a disponible para este prestable/almacén
-                    $cantidadCompra = $this->obtenerCantidadCompra(
-                        $detalle->prestable_id,
-                        $almacen->almacenes_prestables_id,
-                        $compra->id
-                    );
-
-                    Log::info('📊 Cantidad que la COMPRA agregó a disponible', [
-                        'prestable_id' => $detalle->prestable_id,
-                        'almacen_id' => $almacen->almacenes_prestables_id,
-                        'cantidad_compra' => $cantidadCompra,
-                        'cantidad_prestamo' => $almacen->cantidad,
-                    ]);
-
-                    // Revertir COMPRA (disminuir disponible)
-                    if ($cantidadCompra > 0) {
-                        $this->revertirStockDelAlmacen(
-                            $detalle->prestable_id,
-                            $almacen->almacenes_prestables_id,
-                            $cantidadCompra,
-                            'COMPRA_ENTRADA',
-                            $compra,
-                            $prestamo,
-                            'canastillas_embases'
-                        );
-                    }
-
+                    // El disponible que sumó la compra lo revierte CompraPrestablesReverseService;
+                    // el préstamo a proveedor solo mueve cantidad_proveedor_acreedor.
                     // Revertir PRESTAMO (disminuir proveedor_acreedor)
                     $this->revertirStockDelAlmacen(
                         $detalle->prestable_id,

@@ -1,7 +1,8 @@
 import { useAuth } from '@/application/hooks/use-auth';
 import { useCajaWarning } from '@/application/hooks/use-caja-warning';
 import type { Pagination } from '@/domain/entities/shared';
-import type { FiltrosVentas, Venta } from '@/domain/entities/ventas';
+import { urlRegistrarPrestamo, type FiltrosVentas, type Venta } from '@/domain/entities/ventas';
+import { nombreEstadoPrestamo } from '@/domain/entities/prestamos';
 import ventasService from '@/infrastructure/services/ventas.service';
 import { formatCurrencyWith2Decimals, formatDate } from '@/lib/utils';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
@@ -362,6 +363,40 @@ export default function TablaVentas({ ventas, filtros }: TablaVentasProps) {
                                             {venta.numero && (
                                                 <div className="hidden text-[11px] text-slate-400 tabular-nums xl:block dark:text-slate-500">{venta.numero}</div>
                                             )}
+                                            {/* Préstamos de envases/prestables hechos con esta venta */}
+                                            {[
+                                                ...(venta.prestamos_cliente ?? []).map((p) => ({ ...p, ruta: 'clientes', tipo: '' })),
+                                                ...(venta.prestamos_evento ?? []).map((p) => ({ ...p, ruta: 'eventos', tipo: ' (evento)' })),
+                                            ].map((p) => (
+                                                <Link
+                                                    key={`${p.ruta}-${p.id}`}
+                                                    href={`/prestamos/${p.ruta}/${p.id}`}
+                                                    title={`Préstamo #${p.id}${p.tipo} · ${nombreEstadoPrestamo(p.estado)}`}
+                                                    className={`mt-0.5 flex items-center gap-1 text-[11px] font-medium tabular-nums hover:underline ${
+                                                        p.estado === 'COMPLETAMENTE_DEVUELTO'
+                                                            ? 'text-slate-400 dark:text-slate-500'
+                                                            : 'text-violet-700 dark:text-violet-300'
+                                                    }`}
+                                                >
+                                                    <Package className="h-3 w-3" />
+                                                    Préstamo #{p.id}
+                                                </Link>
+                                            ))}
+                                            {/* Sin préstamo vigente y con canastillas/envases: registrar uno con esta venta */}
+                                            {!anulada &&
+                                                venta.tiene_prestables &&
+                                                ![...(venta.prestamos_cliente ?? []), ...(venta.prestamos_evento ?? [])].some((p) => p.estado !== 'CANCELADO') && (
+                                                    <a
+                                                        href={urlRegistrarPrestamo(venta.id, venta.cliente_id ?? venta.cliente?.id)}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        title="Registrar préstamo de canastillas/envases con esta venta"
+                                                        className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-amber-700 hover:underline dark:text-amber-400"
+                                                    >
+                                                        <Plus className="h-3 w-3" />
+                                                        Registrar préstamo
+                                                    </a>
+                                                )}
                                         </TableCell>
                                         <TableCell className="max-w-[200px] px-2 py-2">
                                             <div className="truncate font-medium text-slate-900 dark:text-white" title={venta.cliente?.nombre}>

@@ -126,10 +126,29 @@ export interface EstadoLogistica extends BaseEntity {
     categoria?: string;
 }
 
+/** Referencia a un préstamo de prestables ligado a una venta (lista de ventas). */
+export interface PrestamoDeVentaRef {
+    id: Id;
+    estado: string;
+    fecha_prestamo?: string;
+    fecha_esperada_devolucion?: string;
+}
+
+/** cliente_id del cliente genérico EVENTOS: sus ventas se prestan como préstamo a evento */
+export const CLIENTE_EVENTOS_ID = 51;
+
+/** Pantalla para registrar el préstamo de prestables de una venta (cliente o evento), con la venta ya cargada. */
+export const urlRegistrarPrestamo = (ventaId: Id, clienteId: Id | null | undefined) =>
+    `/prestamos/${Number(clienteId) === CLIENTE_EVENTOS_ID ? 'eventos' : 'clientes'}/crear?venta_id=${ventaId}`;
+
 export interface Venta extends BaseEntity {
     id: Id;
     numero: string;
     fecha: string;
+    prestamos_cliente?: PrestamoDeVentaRef[];
+    prestamos_evento?: PrestamoDeVentaRef[];
+    /** Tiene productos con canastillas/envases: se puede registrar un préstamo */
+    tiene_prestables?: boolean;
     subtotal: number;
     descuento: number;
     impuesto: number;

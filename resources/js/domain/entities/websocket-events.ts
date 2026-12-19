@@ -425,11 +425,8 @@ export const EVENT_ROLE_MAPPING: Record<string, string[]> = {
 
   'dashboard.metrics-updated': ['manager', 'admin'],
 
-  'prestamo.cliente.creado': ['admin', 'cajero', 'manager'],
-  'prestamo.evento.creado': ['admin', 'cajero', 'manager'],
-  'prestamo.proveedor.creado': ['admin', 'cajero', 'manager'],
-  'devolucion.registrada': ['admin', 'cajero', 'manager', 'chofer'],
-  'devolucion_evento.registrada': ['admin', 'cajero', 'manager', 'chofer'],
+  // prestamo.* y devolucion.*: sin filtro por rol. El servidor (PrestamoAvisos) ya
+  // los envía solo a staff, creador, chofer y cliente/proveedor involucrados.
 };
 
 export const getEventCategory = (eventName: string): NotificationType => {

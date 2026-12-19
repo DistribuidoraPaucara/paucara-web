@@ -131,7 +131,7 @@ class NotificationPresenter
             'preventista.venta.confirmada'           => [self::tituloConfirmacion($d['tipo_confirmacion'] ?? null), trim("{$venta} · {$cliente}", ' ·')],
             'cliente.entrega_listo'                  => ['📤 Pedido salió a entrega', trim("{$venta}" . ($chofer ? " · {$chofer}" : ''), ' ·')],
 
-            'stock.disponible' => [$d['titulo'] ?? '📦 Nuevo stock disponible', trim(($d['compra_numero'] ?? '') . ' · ' . ($d['proveedor_nombre'] ?? ''), ' ·')],
+            'stock.disponible' => ['📦 Nuevo stock disponible', (string) ($d['mensaje'] ?? 'Hay productos nuevos disponibles')],
 
             default => self::generico($type, $d),
         };
@@ -142,6 +142,12 @@ class NotificationPresenter
     {
         if (str_starts_with($type, 'recurrente.')) {
             return ['🔔 ' . ($d['titulo'] ?? 'Aviso'), (string) ($d['descripcion'] ?? '')];
+        }
+
+        // Préstamos y devoluciones: PrestamoAvisos ya arma título (con emoji) y mensaje
+        if ((str_starts_with($type, 'prestamo.') || str_starts_with($type, 'devolucion'))
+            && ! empty($d['titulo'])) {
+            return [(string) $d['titulo'], (string) ($d['mensaje'] ?? '')];
         }
 
         $titulo = $d['titulo'] ?? ucfirst(str_replace(['.', '_', '-'], ' ', $type));

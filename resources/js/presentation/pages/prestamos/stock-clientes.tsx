@@ -95,16 +95,17 @@ const SEP = 'border-l border-slate-200 dark:border-slate-700/70';
 
 const n = (v: number) => Number(v || 0).toLocaleString('es-BO');
 
-/** Cantidad total de un registro: en almacén + fuera (clientes, eventos, proveedor) + dañados */
+/**
+ * Envases propios de un registro: en almacén (llenos + vacíos) + en clientes y eventos (prestados y dañados).
+ * Lo del proveedor no cuenta: "le debemos" es solo referencia y sus dañados ya se le entregaron.
+ */
 const sumaFila = (i: StockItem) =>
     i.cantidad_sin_liquido +
     i.cantidad_disponible +
     i.cantidad_cliente_deudor +
     i.cantidad_cliente_dañada +
     i.cantidad_evento_deudor +
-    i.cantidad_evento_dañada +
-    i.cantidad_proveedor_acreedor +
-    i.cantidad_proveedor_dañada;
+    i.cantidad_evento_dañada;
 
 const danados = (i: StockItem) => i.cantidad_cliente_dañada + i.cantidad_evento_dañada + i.cantidad_proveedor_dañada;
 

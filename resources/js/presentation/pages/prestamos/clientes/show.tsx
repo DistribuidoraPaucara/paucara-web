@@ -1,6 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import AnularDevolucionModal from '@/presentation/components/modals/AnularDevolucionModal';
+import AnularPrestamoModal from '@/presentation/components/modals/AnularPrestamoModal';
 import { UbicacionMapModal } from '@/presentation/pages/prestamos/clientes/components/UbicacionMapModal';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
@@ -23,6 +24,7 @@ import {
     Truck,
     User,
     type LucideIcon,
+    XCircle,
 } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
@@ -200,6 +202,7 @@ export default function PrestamosClientesShow() {
     const [expandedDetalles, setExpandedDetalles] = useState<number[]>([]);
     const [expandedDevoluciones, setExpandedDevoluciones] = useState<number[]>([]);
     const [modalAnularOpen, setModalAnularOpen] = useState(false);
+    const [anularPrestamoOpen, setAnularPrestamoOpen] = useState(false);
     const [devolucionSeleccionada, setDevolucionSeleccionada] = useState<{ id: number; numero: number } | null>(null);
     const [modalUbicacionOpen, setModalUbicacionOpen] = useState(false);
 
@@ -359,6 +362,15 @@ export default function PrestamosClientesShow() {
                         <button type="button" onClick={() => setImprimirOpen(true)} className={BTN_SEC}>
                             <Printer className="h-3.5 w-3.5" /> Imprimir
                         </button>
+                        {prestamo.estado !== 'CANCELADO' && (
+                            <button
+                                type="button"
+                                onClick={() => setAnularPrestamoOpen(true)}
+                                className={`${BTN_SEC} !border-red-200 !text-red-600 hover:!bg-red-50 dark:!border-red-500/30 dark:!text-red-400 dark:hover:!bg-red-500/10`}
+                            >
+                                <XCircle className="h-3.5 w-3.5" /> Anular préstamo
+                            </button>
+                        )}
                         {pendiente && (
                             <Link href={`/prestamos/clientes/${prestamo.id}/registrar-devolucion`} className={BTN_PRI}>
                                 <RotateCcw className="h-3.5 w-3.5" /> Registrar devolución
@@ -931,6 +943,14 @@ export default function PrestamosClientesShow() {
                         }}
                     />
                 )}
+
+                <AnularPrestamoModal
+                    prestamoId={prestamo.id}
+                    endpoint="/api/prestamos-cliente"
+                    isOpen={anularPrestamoOpen}
+                    onClose={() => setAnularPrestamoOpen(false)}
+                    onAnulado={() => cargarPrestamo(prestamo.id)}
+                />
 
                 <OutputSelectionModal
                     isOpen={imprimirOpen}

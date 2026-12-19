@@ -1,6 +1,6 @@
 import { useAuth } from '@/application/hooks/use-auth';
 import { useCajaWarning } from '@/application/hooks/use-caja-warning';
-import type { VentaShow } from '@/domain/entities/ventas';
+import { urlRegistrarPrestamo, type VentaShow } from '@/domain/entities/ventas';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrencyWith2Decimals } from '@/lib/utils';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
@@ -18,6 +18,7 @@ import ConfirmacionEntregaModal from '@/presentation/components/ventas/confirmac
 import { ConfirmacionesModal } from '@/presentation/components/ventas/ConfirmacionesModal';
 import RegistrarConfirmacionModal from '@/presentation/components/ventas/RegistrarConfirmacionModal';
 import { UbicacionesMultiplesModal } from '@/presentation/pages/logistica/entregas/components/UbicacionesMultiplesModal';
+import { nombreEstadoPrestamo } from '@/domain/entities/prestamos';
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
@@ -32,6 +33,7 @@ import {
     MapPin,
     MessageCircle,
     Package,
+    Plus,
     Printer,
     Receipt,
     RotateCcw,
@@ -783,21 +785,37 @@ export default function VentaShow() {
                     </div>
                 </div>
 
-                {/* Préstamos relacionados */}
-                {((venta.prestamos_cliente?.length ?? 0) > 0 || (venta.prestamos_evento?.length ?? 0) > 0) && (
+                {/* Préstamos relacionados (y registrar uno si la venta lleva canastillas/envases) */}
+                {(venta.tiene_prestables || (venta.prestamos_cliente?.length ?? 0) > 0 || (venta.prestamos_evento?.length ?? 0) > 0) && (
                     <section className={CARD}>
                         <div className={CARD_HEAD}>
                             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-600/10 text-violet-700 ring-1 ring-violet-600/20 ring-inset dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-400/25">
                                 <Link2 className="h-4 w-4" />
                             </span>
                             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Préstamos relacionados</h2>
+                            {venta.tiene_prestables && !esAnulada && (
+                                <a
+                                    href={urlRegistrarPrestamo(venta.id, venta.cliente_id ?? venta.cliente?.id)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="ml-auto inline-flex items-center gap-1 rounded-lg border border-violet-300 px-2.5 py-1 text-xs font-medium text-violet-700 transition hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 dark:hover:bg-violet-950/40"
+                                >
+                                    <Plus className="h-3.5 w-3.5" />
+                                    Registrar préstamo
+                                </a>
+                            )}
                         </div>
+                        {(venta.prestamos_cliente?.length ?? 0) === 0 && (venta.prestamos_evento?.length ?? 0) === 0 && (
+                            <p className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                                Esta venta lleva canastillas/envases y no tiene préstamos. Regístralo si el cliente no devolvió todos los vacíos.
+                            </p>
+                        )}
                         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                             {[
                                 ...(venta.prestamos_cliente || []).map((p) => ({
                                     clave: `pc-${p.id}`,
                                     href: `/prestamos/clientes/${p.id}`,
-                                    titulo: `PRC #${p.numero}`,
+                                    titulo: `Préstamo #${p.id}`,
                                     detalle: p.cliente_nombre,
                                     tipo: 'Cliente',
                                     ...p,
@@ -805,7 +823,7 @@ export default function VentaShow() {
                                 ...(venta.prestamos_evento || []).map((p) => ({
                                     clave: `pe-${p.id}`,
                                     href: `/prestamos/eventos/${p.id}`,
-                                    titulo: `PRE #${p.numero}`,
+                                    titulo: `Préstamo #${p.id}`,
                                     detalle: `Evento #${p.evento_id}`,
                                     tipo: 'Evento',
                                     ...p,
@@ -826,16 +844,16 @@ export default function VentaShow() {
                                         </span>
                                         <span
                                             className={`inline-flex rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
-                                                p.estado === 'DEVUELTO'
+                                                p.estado === 'COMPLETAMENTE_DEVUELTO'
                                                     ? tonoEstado.APROBADO
-                                                    : p.estado === 'VENCIDO'
+                                                    : p.estado === 'VENCIDO' || p.estado === 'ANULADO'
                                                       ? tonoEstado.ANULADO
-                                                      : p.estado === 'ACTIVO'
+                                                      : p.estado === 'ACTIVO' || p.estado === 'PARCIALMENTE_DEVUELTO'
                                                         ? tonoCxc.PARCIAL
                                                         : tonoNeutro
                                             }`}
                                         >
-                                            {p.estado}
+                                            {nombreEstadoPrestamo(p.estado)}
                                         </span>
                                         <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
                                     </a>

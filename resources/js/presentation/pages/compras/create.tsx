@@ -16,7 +16,16 @@ import ModalCrearProveedor from '@/presentation/components/ui/modal-crear-provee
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import ProductosTable from '@/presentation/components/ProductosTable';
 import { useProveedorSearch } from '@/infrastructure/hooks/use-api-search';
-import { abrirPantallaPrestamoProveedorEnNuevaVentana, calcularPrestamesParaVenta, tieneProductosPrestables } from '@/infrastructure/helpers/prestables.helper';
+import { abrirPantallaPrestamoProveedorEnNuevaVentana } from '@/infrastructure/helpers/prestables.helper';
+
+/** Vacíos que faltaron para entregar al proveedor en la compra (lo calcula el servidor) */
+interface FaltanteVacio {
+  prestable_id: number;
+  nombre: string;
+  tipo: string;
+  cantidad: number;
+  vacios_antes: number;
+}
 
 // Importar tipos del domain
 import type { Compra } from '@/domain/entities/compras';
@@ -271,6 +280,13 @@ export default function CompraForm() {
   // Estado para modal de impresión y compra creada
   const [showOutputModal, setShowOutputModal] = useState(false);
   const [compraCreada, setCompraCreada] = useState<{ id: number; numero: string; fecha: string } | null>(null);
+  // Vacíos que faltaron al registrar la compra (intercambio incompleto) → préstamo de proveedor
+  const [faltantesVacios, setFaltantesVacios] = useState<{
+    compraId: number;
+    proveedorId: number;
+    numero: string;
+    items: FaltanteVacio[];
+  } | null>(null);
 
   // Sincronizar el estado del InputSearch con los datos del formulario
   useEffect(() => {
@@ -1061,44 +1077,19 @@ export default function CompraForm() {
               fecha: page.props?.compra?.fecha || new Date().toISOString().split('T')[0],
             });
 
-            // ✅ NUEVO: Detectar si hay prestables y abrir pantalla de préstamo (en paralelo)
-            (async () => {
-              try {
-                console.log('🔄 Detectando prestables en compra...');
-
-                // Obtener detalles completos de la compra (incluyendo prestables)
-                const compraCompleta = await fetch(`/api/compras/${compraId}`, {
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'application/json',
-                  },
-                }).then((res) => res.json());
-
-                if (compraCompleta.data?.detalles) {
-                  // Verificar si hay productos con prestables
-                  if (tieneProductosPrestables(compraCompleta.data.detalles)) {
-                    console.log('✅ Detectados productos con prestables, abriendo pantalla de préstamo...');
-
-                    // Calcular prestables para la compra
-                    const prestables = calcularPrestamesParaVenta(compraCompleta.data.detalles);
-
-                    console.log('🎁 Prestables calculados:', prestables);
-
-                    // Abrir pantalla de préstamo a proveedor en nueva ventana
-                    abrirPantallaPrestamoProveedorEnNuevaVentana(
-                      compraCompleta.data.proveedor_id,
-                      compraId,
-                      prestables
-                    );
-                  } else {
-                    console.log('ℹ️ No se detectaron productos con prestables en la compra');
-                  }
-                }
-              } catch (error) {
-                console.error('⚠️ Error al detectar prestables:', error);
-                // No fallar el flujo si hay error al obtener detalles de prestables
-              }
-            })();
+            // Vacíos que faltaron para el intercambio: avisar para registrar el préstamo de proveedor
+            const faltantes: FaltanteVacio[] = page.props?.faltantes_vacios ?? [];
+            if (faltantes.length > 0) {
+              setFaltantesVacios({
+                compraId,
+                proveedorId: Number(page.props?.compra?.proveedor_id),
+                numero: page.props?.compra?.numero || `COMP-${compraId}`,
+                items: faltantes,
+              });
+              NotificationService.warning('Faltaron vacíos para esta compra: registra el préstamo de proveedor');
+            } else {
+              setFaltantesVacios(null);
+            }
 
             // Mostrar modal de impresión
             setShowOutputModal(true);
@@ -1171,6 +1162,51 @@ export default function CompraForm() {
       >
         {/* Campo hidden para moneda_id */}
         <input type="hidden" name="moneda_id" value={data.moneda_id} />
+
+        {faltantesVacios && (
+          <div className="rounded-xl border border-amber-300 border-t-2 border-t-amber-500 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                  Faltaron vacíos para la compra {faltantesVacios.numero}
+                </p>
+                <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
+                  No había suficientes envases vacíos para entregar al proveedor. Registra lo que falta como préstamo de proveedor.
+                </p>
+                <ul className="mt-2 space-y-0.5 text-sm text-amber-900 dark:text-amber-200">
+                  {faltantesVacios.items.map((f) => (
+                    <li key={f.prestable_id}>
+                      <span className="font-semibold tabular-nums">{f.cantidad}</span> {f.nombre}
+                      <span className="text-xs text-amber-700 dark:text-amber-400"> (había {Math.max(0, f.vacios_antes)} vacíos)</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    abrirPantallaPrestamoProveedorEnNuevaVentana(
+                      faltantesVacios.proveedorId,
+                      faltantesVacios.compraId,
+                      faltantesVacios.items.map((f) => ({ prestable_id: f.prestable_id, cantidad: f.cantidad, tipo: f.tipo, nombre: f.nombre })),
+                    )
+                  }
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700"
+                >
+                  Registrar préstamo de proveedor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFaltantesVacios(null)}
+                  className="rounded-lg border border-amber-300 px-3 py-1.5 text-sm text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-900/40"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {isDuplicando && (
           <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-100">

@@ -299,8 +299,10 @@ class PrestamoEventoService
                             ->where('almacenes_prestables_id', $almacenId)
                             ->firstOrFail();
 
-                        if ((int) $stock->cantidad_disponible < $cantidadAlmacen) {
-                            throw new \Exception("Stock insuficiente en almacén {$almacen->nombre}. Disponible: {$stock->cantidad_disponible}, solicitado: {$cantidadAlmacen}");
+                        // Igual que préstamo a cliente: la venta ya sacó los llenos y asumió que volvían los vacíos
+                        // (sin_liquido +N); el préstamo descuenta los vacíos que el evento se lleva.
+                        if ((int) ($stock->cantidad_sin_liquido ?? 0) < $cantidadAlmacen) {
+                            throw new \Exception("Stock sin líquido insuficiente en almacén {$almacen->nombre}. Sin líquido: " . (int) ($stock->cantidad_sin_liquido ?? 0) . ", solicitado: {$cantidadAlmacen}");
                         }
 
                         $disponibleAntes = $stock->cantidad_disponible;
@@ -312,12 +314,12 @@ class PrestamoEventoService
                         $eventoDañadaAntes = $stock->cantidad_evento_dañada ?? 0;
 
                         // Actualizar stock
-                        // ✅ NO disminuir disponible (ya disminuyó en venta)
-                        // ✅ DISMINUIR sin_liquido (vienen llenos del proveedor)
-                        // ✅ INCREMENTAR evento_deudor (evento me debe)
+                        // - disponible no cambia (los llenos ya salieron con la venta)
+                        // - sin_liquido −k (vacíos que el evento no devolvió)
+                        // - evento_deudor +k (el evento me los debe)
                         $stock->update([
                             'cantidad_evento_deudor' => $stock->cantidad_evento_deudor + $cantidadAlmacen,
-                            'cantidad_sin_liquido' => max(0, ($stock->cantidad_sin_liquido ?? 0) - $cantidadAlmacen),
+                            'cantidad_sin_liquido' => ($stock->cantidad_sin_liquido ?? 0) - $cantidadAlmacen,
                         ]);
 
                         $stock->refresh();
@@ -952,7 +954,7 @@ class PrestamoEventoService
                         // ✅ DISMINUIR evento_dañada (inverso de incrementar dañadas)
                         // ✅ INCREMENTAR evento_deudor (inverso de disminuir: regresa todo lo devuelto)
                         $stock->update([
-                            'cantidad_sin_liquido' => max(0, $stock->cantidad_sin_liquido - $cantDevuelta),
+                            'cantidad_sin_liquido' => $stock->cantidad_sin_liquido - $cantDevuelta,
                             'cantidad_evento_deudor' => $stock->cantidad_evento_deudor + $cantDevuelta + $cantDañada,
                             'cantidad_evento_dañada' => max(0, $stock->cantidad_evento_dañada - $cantDañada),
                         ]);

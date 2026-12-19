@@ -294,23 +294,18 @@ export const useUnifiedNotifications = (options: UseUnifiedNotificationsOptions 
         title: '🎁 Nuevo Préstamo a Proveedor',
         message: (d) => `${d.proveedor_nombre || 'Proveedor'} - ${d.cantidad} artículos`,
       },
-      'devolucion.registrada': {
-        title: '🔄 Devolución Cliente Registrada',
-        message: (d) => `Folio #${d.prestamo_id || 'N/A'} - ${d.cliente?.nombre || 'Cliente'} (${d.cantidad_items || 0} items)`,
-      },
-      'devolucion_evento.registrada': {
-        title: '🔄 Devolución Evento Registrada',
-        message: (d) => `Folio #${d.prestamo_id || 'N/A'} - ${d.nombre_evento || 'Evento'} (${d.cantidad_items || 0} items)`,
-      },
-      'devolucion_proveedor.registrada': {
-        title: '🔄 Devolución de Proveedor Registrada',
-        message: (d) => `${d.proveedor_nombre || d.prestamo?.proveedor?.nombre || 'Proveedor'} - ${d.total_devuelto || 0} items devueltos`,
-      },
     };
 
     const config = notificationMap[eventName];
-    const title = typeof config?.title === 'function' ? config.title(data) : (config?.title || `Evento: ${eventName}`);
-    const message = config?.message(data) || JSON.stringify(data).substring(0, 100);
+    // Préstamos y devoluciones: el backend (PrestamoAvisos) ya envía título y mensaje
+    // con números, contraparte, ítems y cantidades; se muestran tal cual.
+    const avisoArmado = (eventName.startsWith('prestamo.') || eventName.startsWith('devolucion.')) && data?.titulo;
+    const title = avisoArmado
+      ? data.titulo
+      : typeof config?.title === 'function' ? config.title(data) : (config?.title || `Evento: ${eventName}`);
+    const message = avisoArmado
+      ? (data.mensaje ?? '')
+      : config?.message(data) || JSON.stringify(data).substring(0, 100);
 
     return {
       id,
@@ -484,9 +479,15 @@ export const useUnifiedNotifications = (options: UseUnifiedNotificationsOptions 
       'prestamo.cliente.creado',
       'prestamo.evento.creado',
       'prestamo.proveedor.creado',
-      'devolucion.registrada',
-      'devolucion_evento.registrada',
-      'devolucion_proveedor.registrada',
+      'prestamo.cliente.anulado',
+      'prestamo.evento.anulado',
+      'prestamo.proveedor.anulado',
+      'devolucion.cliente.registrada',
+      'devolucion.evento.registrada',
+      'devolucion.proveedor.registrada',
+      'devolucion.cliente.anulada',
+      'devolucion.evento.anulada',
+      'devolucion.proveedor.anulada',
     ];
 
     events.forEach(setupListener);

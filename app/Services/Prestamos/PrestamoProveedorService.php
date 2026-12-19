@@ -55,7 +55,8 @@ class PrestamoProveedorService
 
     /**
      * Aplica (o revierte, con $anular) en un almacén el efecto de devolver al proveedor:
-     * buenas → sin_liquido, todo → baja la deuda con el proveedor, dañadas → proveedor_dañada.
+     * buenas → salen de sin_liquido (le entrego los vacíos), todo → baja la deuda con el proveedor,
+     * dañadas → proveedor_dañada. Disponible (llenos) no cambia.
      */
     private function moverStockDevolucion(
         int $prestableId,
@@ -90,9 +91,15 @@ class PrestamoProveedorService
             'evento_dañada' => (int) ($stock->cantidad_evento_dañada ?? 0),
         ];
 
+        // Para devolver hay que tener los vacíos (sin_liquido); al anular se reponen sin validar
+        if (!$anular && $antes['sin_liquido'] < $buenas) {
+            $nombre = \App\Models\Prestable::whereKey($prestableId)->value('nombre') ?? "#{$prestableId}";
+            throw new \Exception("Sin líquido insuficiente de {$nombre}: hay {$antes['sin_liquido']} vacíos y se quieren devolver {$buenas}.");
+        }
+
         $signo = $anular ? -1 : 1;
         $stock->update([
-            'cantidad_sin_liquido' => max(0, $antes['sin_liquido'] + $signo * $buenas),
+            'cantidad_sin_liquido' => $antes['sin_liquido'] - $signo * $buenas,
             'cantidad_proveedor_acreedor' => max(0, $antes['proveedor'] - $signo * ($buenas + $danadas)),
             'cantidad_proveedor_dañada' => max(0, $antes['proveedor_dañada'] + $signo * $danadas),
         ]);
@@ -103,7 +110,7 @@ class PrestamoProveedorService
             'almacenes_prestables_id' => $almacenId,
             'usuario_id' => Auth::id(),
             'tipo' => $anular ? 'ENTRADA' : 'SALIDA',
-            'cantidad' => $anular ? -$buenas : -($buenas + $danadas),
+            'cantidad' => $anular ? ($buenas + $danadas) : -($buenas + $danadas),
             'cantidad_dañada_registrada' => $signo * $danadas,
             'cantidad_dañada_total' => $signo * $danadas,
             'disponible_anterior' => $antes['disponible'],
@@ -359,14 +366,12 @@ class PrestamoProveedorService
                         $eventoDañadaAntes = $stock->cantidad_evento_dañada ?? 0;
                         $vendidaAntes = 0;
 
-                        // ✅ MODIFICADO:
-                        // - Incrementar cantidad_proveedor_acreedor (deuda)
-                        // - Decrementar cantidad_sin_liquido (vienen llenos del proveedor)
+                        // Préstamo de proveedor: la compra asumió que entregué todos los vacíos (sin_liquido −N).
+                        // Los k que no llevé siguen conmigo (sin_liquido +k) y quedan como deuda (proveedor +k).
                         if ($stock && !$datos['es_compra']) {
-                            // PRÉSTAMO: incrementa deuda + disminuye sin_liquido
                             $stock->update([
+                                'cantidad_sin_liquido' => $stock->cantidad_sin_liquido + $cantidad,
                                 'cantidad_proveedor_acreedor' => $stock->cantidad_proveedor_acreedor + $cantidad,
-                                'cantidad_sin_liquido' => max(0, $stock->cantidad_sin_liquido - $cantidad),
                             ]);
                             // Recargar para obtener valores posteriores actualizados
                             $stock->refresh();
@@ -743,20 +748,10 @@ class PrestamoProveedorService
 
                             $sinLiquidoAntes = (int) $stock->cantidad_sin_liquido;
 
-                            // Inverso de crear: baja la deuda y repone lo que se descontó de sin_liquido.
-                            // Al crear, sin_liquido no baja de cero: se repone solo lo realmente descontado
-                            // (según su movimiento), menos lo que ya repusieron las devoluciones vigentes.
-                            $descontado = MovimientoPrestable::where('prestable_stock_id', $stock->id)
-                                ->where('referencia_tipo', 'PRESTAMO_PROVEEDOR')
-                                ->where('referencia_id', $prestamo->id)
-                                ->selectRaw('SUM(cantidad_sin_liquido_anterior - cantidad_sin_liquido_posterior) as total')
-                                ->value('total');
-                            $reponer = $descontado === null
-                                ? $cantidadPendienteDelAlmacen
-                                : max(0, min($cantidadPendienteDelAlmacen, (int) $descontado - $cantidadDevueltaDelAlmacen));
-
+                            // Inverso de crear: los vacíos que no llevé y siguen pendientes dejan de contarse
+                            // en sin_liquido y baja la deuda con el proveedor.
                             $stock->update([
-                                'cantidad_sin_liquido' => $sinLiquidoAntes + $reponer,
+                                'cantidad_sin_liquido' => $sinLiquidoAntes - $cantidadPendienteDelAlmacen,
                                 'cantidad_proveedor_acreedor' => max(0, $stock->cantidad_proveedor_acreedor - $cantidadPendienteDelAlmacen),
                             ]);
 
@@ -767,6 +762,8 @@ class PrestamoProveedorService
                                 'usuario_id' => Auth::id(),
                                 'tipo' => 'ENTRADA',
                                 'cantidad' => $cantidadPendienteDelAlmacen,
+                                'disponible_anterior' => $stock->cantidad_disponible,
+                                'disponible_posterior' => $stock->cantidad_disponible,
                                 'cantidad_sin_liquido_anterior' => $sinLiquidoAntes,
                                 'cantidad_sin_liquido_posterior' => $stock->cantidad_sin_liquido,
                                 'prestamo_proveedor_anterior' => $proveedorAcreedorAntes,

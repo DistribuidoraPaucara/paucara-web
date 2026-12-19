@@ -277,6 +277,21 @@ class EntregaWebSocketService extends BaseWebSocketService
                     $exitosas++;
                 }
 
+                // ✅ Emitir al CHOFER asignado, salvo que él mismo haya hecho el cambio
+                // (p. ej. cuando finalizan la entrega desde la web)
+                if ($entrega->chofer_id && auth()->id() !== (int) $entrega->chofer_id) {
+                    $estadoNombre = \App\Models\EstadoLogistica::where('codigo', $estadoNuevo)
+                        ->where('categoria', 'entrega')
+                        ->value('nombre') ?? $estadoNuevo;
+
+                    $this->send('notify/entrega-estado-cambio', array_merge($datosEntrega, [
+                        'destinatario'        => 'chofer',
+                        'user_id'             => (int) $entrega->chofer_id,
+                        'estado_nuevo_nombre' => $estadoNombre,
+                    ]));
+                    $exitosas++;
+                }
+
                 $exitosas += 2; // admins + cajeros
 
                 \Log::info('✅ Notificaciones enviadas a admins, cajeros y creador', [

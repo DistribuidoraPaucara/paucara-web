@@ -194,21 +194,37 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
         const proveedorId = params.get('proveedor_id');
         const prestablesParam = params.get('prestables');
 
-        if (compraId) {
-            handleSelectCompra({ id: Number(compraId) }).then((ok) => ok && toastSuccess('Compra cargada desde el enlace'));
-        } else if (proveedorId && proveedores.some((p) => p.id === Number(proveedorId))) {
-            actualizar({ proveedor_id: Number(proveedorId) });
-        }
-
+        // Prestables del enlace (p. ej. los vacíos que faltaron en la compra): mandan sobre las cantidades de la compra
+        let lista: Array<{ prestable_id: number; cantidad: number }> | null = null;
         if (prestablesParam) {
             try {
-                const lista = JSON.parse(prestablesParam);
-                setPrestablesAgregados(
-                    lista.map((p: any) => ({ prestable_id: Number(p.prestable_id), cantidad: Number(p.cantidad) || 0, almacenes_ids: [] })),
-                );
+                lista = JSON.parse(prestablesParam).map((p: any) => ({ prestable_id: Number(p.prestable_id), cantidad: Number(p.cantidad) || 0 }));
             } catch {
                 toastError('No se pudieron leer los prestables del enlace');
             }
+        }
+        const aplicarLista = () => {
+            if (!lista) return;
+            const cantidades = new Map(lista.map((p) => [p.prestable_id, p.cantidad]));
+            setPrestablesAgregados((prev) => {
+                const deCompra = prev.filter((i) => cantidades.has(i.prestable_id)).map((i) => ({ ...i, cantidad: cantidades.get(i.prestable_id)! }));
+                const faltan = lista!
+                    .filter((p) => !deCompra.some((i) => i.prestable_id === p.prestable_id))
+                    .map((p) => ({ prestable_id: p.prestable_id, cantidad: p.cantidad, almacenes_ids: [] }));
+                return [...deCompra, ...faltan];
+            });
+        };
+
+        if (compraId) {
+            handleSelectCompra({ id: Number(compraId) }).then((ok) => {
+                if (ok) toastSuccess('Compra cargada desde el enlace');
+                aplicarLista();
+            });
+        } else {
+            if (proveedorId && proveedores.some((p) => p.id === Number(proveedorId))) {
+                actualizar({ proveedor_id: Number(proveedorId) });
+            }
+            aplicarLista();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);

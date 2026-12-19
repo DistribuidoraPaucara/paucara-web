@@ -8,6 +8,17 @@ import type { BaseEntity, BaseFormData } from './generic';
 
 export type TipoPrestable = 'CANASTILLA' | 'EMBASES' | 'OTRO';
 export type EstadoPrestamo = 'ACTIVO' | 'COMPLETAMENTE_DEVUELTO' | 'PARCIALMENTE_DEVUELTO' | 'CANCELADO';
+
+/** Nombre legible del estado de un préstamo ("COMPLETAMENTE_DEVUELTO" → "Devuelto"). */
+export const nombreEstadoPrestamo = (estado?: string | null): string =>
+    ({
+        ACTIVO: 'Pendiente',
+        PARCIALMENTE_DEVUELTO: 'Devuelto en parte',
+        COMPLETAMENTE_DEVUELTO: 'Devuelto',
+        VENCIDO: 'Vencido',
+        CANCELADO: 'Anulado',
+        ANULADO: 'Anulado',
+    })[estado ?? ''] ?? (estado || '—');
 export type TipoPrecio = 'VENTA' | 'PRESTAMO';
 
 // ============================================

@@ -589,7 +589,7 @@ class PrestamoClienteService
                                     'disponible_anterior' => $disponibleAntes,
                                     'disponible_posterior' => $disponibleAntes,  // ✅ NO CAMBIA
                                     'cantidad_sin_liquido_anterior' => $sinLiquidoAntes,
-                                    'cantidad_sin_liquido_posterior' => $sinLiquidoAntes + $totalDevueltoMovimiento,  // ✅ INCREMENTA con buenas + dañadas
+                                    'cantidad_sin_liquido_posterior' => $stock->cantidad_sin_liquido,  // sube solo con las buenas
                                     'prestamo_cliente_anterior' => $prestamoClienteActivoAntes,
                                     'prestamo_cliente_posterior' => $stock->cantidad_cliente_deudor,
                                     'prestamo_evento_anterior' => $prestamoEventoActivoAntes,
@@ -676,7 +676,7 @@ class PrestamoClienteService
                                     'devolucion_cliente_id' => $devolucion->id,
                                     'prestamo_cliente_detalle_id' => $detalleEmbase->id,
                                     'cantidad_devuelta' => $embasesADevolver,
-                                    'cantidad_dañada_total' => $detalleData['embases_danados_total'] ?? 0,
+                                    'cantidad_dañada_total' => $embasesDanados,
                                     'monto_cobrado_daño' => 0,
                                     'monto_garantia_devuelta' => 0,
                                 ]);
@@ -688,6 +688,7 @@ class PrestamoClienteService
                                 ->where('almacenes_prestables_id', $almacenIdEmbase)
                                 ->first();
                             $disponibleEmbaseAntes = $stockEmbase->cantidad_disponible ?? 0;
+                            $sinLiquidoEmbaseAntes = (int) ($stockEmbase->cantidad_sin_liquido ?? 0);
                             $prestamoClienteEmbaseAntes = $stockEmbase->cantidad_cliente_deudor ?? 0;
                             $prestamoProveedorEmbaseAntes = $stockEmbase->cantidad_proveedor_acreedor ?? 0;
                             $prestamoEventoEmbaseAntes = $stockEmbase->cantidad_evento_deudor ?? 0;
@@ -718,12 +719,12 @@ class PrestamoClienteService
                                     'prestamo_cliente_anterior' => $prestamoClienteEmbaseAntes,
                                     'prestamo_proveedor_anterior' => $prestamoProveedorEmbaseAntes,
                                     'disponible_posterior' => $disponibleEmbaseAntes,  // NO cambia
-                                    'cantidad_sin_liquido_anterior' => $stockEmbase->cantidad_sin_liquido ?? 0,
-                                    'cantidad_sin_liquido_posterior' => ($stockEmbase->cantidad_sin_liquido ?? 0) + $embasesADevolver,  // Solo buenos
+                                    'cantidad_sin_liquido_anterior' => $sinLiquidoEmbaseAntes,
+                                    'cantidad_sin_liquido_posterior' => $stockEmbase->cantidad_sin_liquido,  // + solo buenos
                                     'prestamo_cliente_posterior' => $stockEmbase->cantidad_cliente_deudor,
                                     'prestamo_proveedor_posterior' => $stockEmbase->cantidad_proveedor_acreedor,
                                     'cantidad_cliente_dañada_anterior' => $clienteDañadaEmbaseAntes,
-                                    'cantidad_cliente_dañada_posterior' => $stockEmbase->cantidad_cliente_dañada + $embasesDanados,  // Suma los dañados
+                                    'cantidad_cliente_dañada_posterior' => $stockEmbase->cantidad_cliente_dañada,
                                     'cantidad_proveedor_dañada_anterior' => $proveedorDañadaEmbaseAntes,
                                     'cantidad_proveedor_dañada_posterior' => $stockEmbase->cantidad_proveedor_dañada,
                                     'cantidad_evento_dañada_anterior' => $stockEmbase->cantidad_evento_dañada ?? 0,
@@ -1014,6 +1015,8 @@ class PrestamoClienteService
                                 'usuario_id' => auth()->id(),
                                 'tipo' => 'ENTRADA',
                                 'cantidad' => $cantidadPendienteDelAlmacen,
+                                'disponible_anterior' => $stock->cantidad_disponible,
+                                'disponible_posterior' => $stock->cantidad_disponible,
                                 'cantidad_sin_liquido_anterior' => $sinLiquidoAntes,
                                 'cantidad_sin_liquido_posterior' => $stock->cantidad_sin_liquido,
                                 'prestamo_cliente_anterior' => $prestamoClienteAntes,
@@ -1116,6 +1119,7 @@ class PrestamoClienteService
                         $prestamoClienteAntes = $stock->cantidad_cliente_deudor;
                         $prestamoProveedorAntes = $stock->cantidad_proveedor_acreedor;
                         $clienteDañadaAntes = $stock->cantidad_cliente_dañada;
+                        $sinLiquidoAntes = (int) $stock->cantidad_sin_liquido;
 
                         if ($cantidadDevuelta > 0 || $cantidadDañada > 0) {
                             // Revertir: lo que se devolvió vuelve a ser deuda, lo dañado se quita de dañada
@@ -1123,7 +1127,7 @@ class PrestamoClienteService
                             // Revertir: disminuir cantidad_sin_liquido + cantidad_cliente_dañada
                             //          incrementar cantidad_cliente_deudor
                             $stock->update([
-                                'cantidad_sin_liquido' => max(0, $stock->cantidad_sin_liquido - $cantidadDevuelta),
+                                'cantidad_sin_liquido' => $stock->cantidad_sin_liquido - $cantidadDevuelta,
                                 'cantidad_cliente_deudor' => $stock->cantidad_cliente_deudor + $cantidadDevuelta + $cantidadDañada,
                                 'cantidad_cliente_dañada' => max(0, $stock->cantidad_cliente_dañada - $cantidadDañada),
                             ]);
@@ -1140,6 +1144,8 @@ class PrestamoClienteService
                                 'prestamo_cliente_anterior' => $prestamoClienteAntes,
                                 'prestamo_proveedor_anterior' => $prestamoProveedorAntes,
                                 'disponible_posterior' => $stock->cantidad_disponible,
+                                'cantidad_sin_liquido_anterior' => $sinLiquidoAntes,
+                                'cantidad_sin_liquido_posterior' => $stock->cantidad_sin_liquido,
                                 'prestamo_cliente_posterior' => $stock->cantidad_cliente_deudor,
                                 'prestamo_proveedor_posterior' => $stock->cantidad_proveedor_acreedor,
                                 'cantidad_cliente_dañada_anterior' => $clienteDañadaAntes,

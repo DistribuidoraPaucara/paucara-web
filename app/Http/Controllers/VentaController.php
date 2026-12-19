@@ -195,7 +195,8 @@ class VentaController extends Controller
             ], 500);
         }
     }
-
+
+
     /**
      * Personas por las que se filtran las ventas en la app.
      * GET /api/ventas/filtros/personas
@@ -375,11 +376,25 @@ class VentaController extends Controller
                 sortOrder: $sortOrder
             );
 
-            $ventasPaginadas->getCollection()->transform(function ($venta) {
+            // Préstamos de prestables ligados a cada venta (una sola consulta por tipo)
+            $columnasPrestamo = 'id,venta_id,estado,fecha_prestamo,fecha_esperada_devolucion';
+            $ventasPaginadas->getCollection()->load([
+                "prestamoCliente:{$columnasPrestamo}",
+                "prestamoEvento:{$columnasPrestamo}",
+            ]);
+
+            $conPrestables = array_flip(Venta::idsConPrestables($ventasPaginadas->getCollection()->pluck('id')->all()));
+
+            $ventasPaginadas->getCollection()->transform(function ($venta) use ($conPrestables) {
                 return [
                     'id'                         => $venta->id,
                     'numero'                     => $venta->numero,
                     'fecha'                      => $venta->fecha,
+                    // Tiene productos con canastillas/envases: se puede registrar un préstamo
+                    'tiene_prestables'           => isset($conPrestables[$venta->id]),
+                    // Referencias para enlazar a sus préstamos desde la app
+                    'prestamos_cliente'          => $venta->prestamoCliente->map->only(['id', 'estado', 'fecha_prestamo', 'fecha_esperada_devolucion'])->values(),
+                    'prestamos_evento'           => $venta->prestamoEvento->map->only(['id', 'estado', 'fecha_prestamo', 'fecha_esperada_devolucion'])->values(),
                     'subtotal'                   => $venta->subtotal,
                     'descuento'                  => $venta->descuento,
                     'impuesto'                   => $venta->impuesto,
@@ -1283,6 +1298,7 @@ class VentaController extends Controller
                             'created_at'            => $venta->cuentaPorCobrar->created_at,
                             'updated_at'            => $venta->cuentaPorCobrar->updated_at,
                         ] : null,
+                        'tiene_prestables' => !empty(Venta::idsConPrestables([$venta->id])),
                         // ✅ NUEVO (2026-09-23): Incluir préstamos a clientes relacionados
                         'prestamos_cliente' => $venta->prestamoCliente ? $venta->prestamoCliente->map(fn($p) => [
                             'id'                        => $p->id,
@@ -1458,6 +1474,7 @@ class VentaController extends Controller
                     'dias_vencido'          => $venta->cuentaPorCobrar->dias_vencido ?? 0,
                     'observaciones'         => $venta->cuentaPorCobrar->observaciones,
                 ] : null,
+                'tiene_prestables'              => !empty(Venta::idsConPrestables([$venta->id])),
                 // ✅ NUEVO (2026-09-23): Incluir préstamos relacionados
                 'prestamos_cliente'             => $venta->prestamoCliente ? $venta->prestamoCliente->map(fn($p) => [
                     'id'                        => $p->id,
@@ -1695,22 +1712,8 @@ class VentaController extends Controller
 
                 // 1️⃣.5️⃣ ✅ NUEVO (2026-09-20): Revertir Prestables (canastillas/embases)
                 // Busca y anula PrestamoCliente o PrestamoEvento según el tipo de cliente
-                try {
-                    $this->ventaPrestablesReverseService->revertirPrestables($venta, $motivo);
-
-                    Log::info('✅ Prestables revertidos al anular venta', [
-                        'venta_id' => $venta->id,
-                        'venta_numero' => $venta->numero,
-                        'cliente_id' => $venta->cliente_id,
-                    ]);
-                } catch (\Exception $e) {
-                    Log::error('❌ Error revirtiendo prestables al anular venta', [
-                        'venta_id' => $venta->id,
-                        'error' => $e->getMessage(),
-                    ]);
-                    // ⚠️ NO falla la anulación si hay error en prestables
-                    // Solo registra el error en log
-                }
+                // Si falla, se revierte toda la anulación (no deja el stock de prestables a medias)
+                $this->ventaPrestablesReverseService->revertirPrestables($venta, $motivo);
 
                 // 2️⃣ Actualizar TODOS los movimientos de caja existentes si existen
                 // ✅ CORREGIDO (2026-07-24): Ahora maneja múltiples movimientos (pagos desglosados)

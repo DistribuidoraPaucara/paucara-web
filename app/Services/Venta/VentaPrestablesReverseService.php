@@ -2,212 +2,164 @@
 
 namespace App\Services\Venta;
 
-use App\Models\Venta;
+use App\Models\MovimientoPrestable;
+use App\Models\PrestableStock;
 use App\Models\PrestamoCliente;
 use App\Models\PrestamoEvento;
-use App\Services\Prestamos\PrestamoReversalService;
+use App\Models\Venta;
+use App\Services\Prestamos\PrestamoClienteService;
+use App\Services\Prestamos\PrestamoEventoService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * VentaPrestablesReverseService
+ * Reversión de prestables al anular una venta (modelo de intercambio de envases).
  *
- * Gestiona la reversión de prestables cuando se anula una venta
+ * 1. La venta (movimientos VENTA_PRODUCTO) sacó N llenos (disponible −N) y recibió N vacíos
+ *    (sin_liquido +N): se hace exactamente lo inverso. Solo una vez por venta.
+ * 2. Los préstamos a cliente / evento ligados a la venta se anulan con la misma lógica que la
+ *    anulación manual: lo pendiente vuelve a sin_liquido y baja la deuda.
  *
- * DIFERENCIA CON anularPrestamo():
- * ├─ anularPrestamo() → Para anulación MANUAL de préstamo
- * │  └─ Incrementa sin_liquido (devuelve lo prestado)
- * │
- * └─ revertirPrestables() → Para anulación AUTOMÁTICA por venta
- *    └─ Decrementa sin_liquido (revierte lo que la venta agregó)
- *
- * RESPONSABILIDADES:
- * ✓ Revertir PrestableStock (disponible↑, sin_liquido↓, deudor↓)
- * ✓ Cancelar PrestamoCliente si existe
- * ✓ Cancelar PrestamoEvento si existe
- * ✓ Crear MovimientoPrestable de auditoría
- *
- * LÓGICA:
- * - Si cliente.codigo != 'EVENTO' → Busca PrestamoCliente
- * - Si cliente.codigo == 'EVENTO' → Busca PrestamoEvento
+ * Resultado: el stock queda como antes de la venta. Si algo falla lanza excepción
+ * (la anulación de la venta se revierte entera).
  */
 class VentaPrestablesReverseService
 {
+    /** cliente_id del cliente genérico EVENTOS */
+    private const CLIENTE_EVENTOS_ID = 51;
+
+    public const CATEGORIA_REVERSION = 'reversión_sin_liquido_venta';
+
     public function __construct(
-        private PrestamoReversalService $prestamoReversalService,
+        private PrestamoClienteService $prestamoClienteService,
+        private PrestamoEventoService $prestamoEventoService,
     ) {}
 
-    /**
-     * Revertir prestables cuando se anula una venta
-     *
-     * ✅ Genera movimientos inversos en PrestableStock
-     * ✅ Anula PrestamoCliente o PrestamoEvento según cliente
-     * ✅ Registra MovimientoPrestable con tipo='ENTRADA'
-     *
-     * @param Venta $venta La venta a revertir
-     * @param string $motivo Razón de la anulación
-     * @throws \Exception Si falla la reversión
-     */
     public function revertirPrestables(Venta $venta, string $motivo): void
     {
-        try {
-            // Cargar relaciones necesarias
-            $venta->load(['cliente']);
+        Log::info('🔄 [VentaPrestablesReverseService] Revirtiendo prestables', [
+            'venta_id' => $venta->id,
+            'venta_numero' => $venta->numero,
+            'cliente_id' => $venta->cliente_id,
+        ]);
 
-            Log::info('🔄 [VentaPrestablesReverseService] Iniciando reversión de prestables', [
-                'venta_id' => $venta->id,
-                'venta_numero' => $venta->numero,
-                'cliente_id' => $venta->cliente_id,
-                'cliente_codigo' => $venta->cliente?->codigo,
-                'motivo' => $motivo,
-            ]);
+        self::revertirMovimientosVenta($venta, $motivo);
 
-            // 1️⃣ Buscar y anular PrestamoEvento (cliente_id = 51 es EVENTOS)
-            // ✅ Primero buscar por relación many-to-many (más confiable)
-            if ($venta->cliente_id === 51) {
-                $this->revertirPrestamosEvento($venta, $motivo);
-            }
-
-            // 2️⃣ Buscar y anular PrestamoCliente
-            // ✅ Clientes normales (cualquier cliente que NO sea 51)
-            if ($venta->cliente_id !== 51) {
-                $this->revertirPrestamosCliente($venta, $motivo);
-            }
-
-            Log::info('✅ Prestables revertidos correctamente al anular venta', [
-                'venta_id' => $venta->id,
-                'venta_numero' => $venta->numero,
-                'cliente_codigo' => $venta->cliente?->codigo,
-                'motivo' => $motivo,
-            ]);
-        } catch (\Exception $e) {
-            Log::error('❌ Error revirtiendo prestables al anular venta', [
-                'venta_id' => $venta->id,
-                'venta_numero' => $venta->numero,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-            throw $e;
+        if ($venta->cliente_id === self::CLIENTE_EVENTOS_ID) {
+            $this->anularPrestamosEvento($venta, $motivo);
+        } else {
+            $this->anularPrestamosCliente($venta, $motivo);
         }
     }
 
     /**
-     * Revertir PrestamoCliente asociados a la venta
-     *
-     * ✅ Busca por venta_id
-     * ✅ Usa PrestamoReversalService::revertirPrestamoCliente()
-     * ✅ Decrementa sin_liquido y cliente_deudor (reversión específica de venta)
-     *
-     * @param Venta $venta
-     * @param string $motivo
+     * Inverso exacto de VentaService::procesarPrestablesEnVenta(): disponible +N, sin_liquido −N.
+     * Idempotente: si la venta ya fue revertida no hace nada. Ventas sin movimientos VENTA_PRODUCTO
+     * (p. ej. antiguas) no movieron prestables y no se tocan.
      */
-    private function revertirPrestamosCliente(Venta $venta, string $motivo): void
+    public static function revertirMovimientosVenta(Venta $venta, string $motivo): void
     {
-        try {
-            // Buscar préstamos de cliente asociados a esta venta
-            $prestamos = PrestamoCliente::where('venta_id', $venta->id)
-                ->where('estado', '!=', 'CANCELADO')
-                ->get();
+        $yaRevertida = MovimientoPrestable::where('venta_id', $venta->id)
+            ->where('categoria_afectada', self::CATEGORIA_REVERSION)
+            ->exists();
+        if ($yaRevertida) {
+            return;
+        }
 
-            if ($prestamos->isEmpty()) {
-                Log::info('ℹ️ No hay PrestamoCliente para revertir', [
-                    'venta_id' => $venta->id,
-                ]);
-                return;
+        $movimientos = MovimientoPrestable::where('venta_id', $venta->id)
+            ->where('tipo', 'VENTA_PRODUCTO')
+            ->get();
+
+        $request = request();
+
+        foreach ($movimientos->groupBy('prestable_stock_id') as $stockId => $movs) {
+            $llenos = (int) $movs->sum(fn($m) => $m->disponible_anterior - $m->disponible_posterior);
+            $vacios = (int) $movs->sum(fn($m) => $m->cantidad_sin_liquido_posterior - $m->cantidad_sin_liquido_anterior);
+            if ($llenos === 0 && $vacios === 0) {
+                continue;
             }
 
-            foreach ($prestamos as $prestamo) {
-                Log::info('🔄 Revirtiendo PrestamoCliente', [
-                    'prestamo_id' => $prestamo->id,
-                    'cliente_id' => $prestamo->cliente_id,
-                    'venta_id' => $venta->id,
-                    'estado_actual' => $prestamo->estado,
-                ]);
-
-                // ✅ Usa PrestamoReversalService para reversión específica de venta
-                // - Decrementa sin_liquido (revierte el +10 de la venta)
-                // - Decrementa cliente_deudor (revierte el préstamo)
-                // - Incrementa disponible (revierte el -10 de la venta)
-                // - Crea MovimientoPrestable
-                // - Cambia estado a CANCELADO
-                $this->prestamoReversalService->revertirPrestamoCliente(
-                    $prestamo,
-                    $venta,
-                    $motivo
-                );
-
-                Log::info('✅ PrestamoCliente revertido correctamente', [
-                    'prestamo_id' => $prestamo->id,
-                    'venta_id' => $venta->id,
-                ]);
+            $stock = PrestableStock::lockForUpdate()->find($stockId);
+            if (!$stock) {
+                continue;
             }
-        } catch (\Exception $e) {
-            Log::error('❌ Error revirtiendo PrestamoCliente', [
-                'venta_id' => $venta->id,
-                'error' => $e->getMessage(),
+
+            $disponibleAntes = (int) $stock->cantidad_disponible;
+            $sinLiquidoAntes = (int) $stock->cantidad_sin_liquido;
+
+            $stock->update([
+                'cantidad_disponible' => $disponibleAntes + $llenos,
+                'cantidad_sin_liquido' => $sinLiquidoAntes - $vacios,
             ]);
-            throw $e;
+
+            MovimientoPrestable::create([
+                'prestable_stock_id' => $stock->id,
+                'almacenes_prestables_id' => $stock->almacenes_prestables_id,
+                'usuario_id' => Auth::id() ?? 1,
+                'tipo' => 'ENTRADA',
+                'cantidad' => $llenos,
+                'disponible_anterior' => $disponibleAntes,
+                'disponible_posterior' => $stock->cantidad_disponible,
+                'cantidad_sin_liquido_anterior' => $sinLiquidoAntes,
+                'cantidad_sin_liquido_posterior' => $stock->cantidad_sin_liquido,
+                'prestamo_cliente_anterior' => $stock->cantidad_cliente_deudor ?? 0,
+                'prestamo_cliente_posterior' => $stock->cantidad_cliente_deudor ?? 0,
+                'prestamo_evento_anterior' => $stock->cantidad_evento_deudor ?? 0,
+                'prestamo_evento_posterior' => $stock->cantidad_evento_deudor ?? 0,
+                'prestamo_proveedor_anterior' => $stock->cantidad_proveedor_acreedor ?? 0,
+                'prestamo_proveedor_posterior' => $stock->cantidad_proveedor_acreedor ?? 0,
+                'categoria_afectada' => self::CATEGORIA_REVERSION,
+                'motivo' => "Anulación de venta #{$venta->numero}: vuelven {$llenos} llenos y salen {$vacios} vacíos",
+                'observaciones' => $motivo,
+                'numero_referencia' => $venta->numero,
+                'referencia_tipo' => 'venta_anulada',
+                'referencia_id' => $venta->id,
+                'venta_id' => $venta->id,
+                'ip_usuario' => $request?->ip(),
+                'user_agent' => $request?->userAgent(),
+            ]);
+
+            Log::info('✅ Prestable revertido por anulación de venta', [
+                'venta_id' => $venta->id,
+                'prestable_stock_id' => $stock->id,
+                'llenos' => $llenos,
+                'vacios' => $vacios,
+            ]);
         }
     }
 
-    /**
-     * Revertir PrestamoEvento asociados a la venta
-     *
-     * ✅ Busca por relación many-to-many en prestamo_evento_venta
-     * ✅ Usa PrestamoReversalService::revertirPrestamoEvento()
-     * ✅ Decrementa sin_liquido y evento_deudor (reversión específica de venta)
-     *
-     * @param Venta $venta
-     * @param string $motivo
-     */
-    private function revertirPrestamosEvento(Venta $venta, string $motivo): void
+    private function anularPrestamosCliente(Venta $venta, string $motivo): void
     {
-        try {
-            // Buscar préstamos a evento asociados a esta venta
-            $prestamos = PrestamoEvento::whereHas('ventas', function ($query) use ($venta) {
-                $query->where('venta_id', $venta->id);
-            })
+        $prestamos = PrestamoCliente::where('venta_id', $venta->id)
             ->where('estado', '!=', 'CANCELADO')
             ->get();
 
-            if ($prestamos->isEmpty()) {
-                Log::info('ℹ️ No hay PrestamoEvento para revertir', [
-                    'venta_id' => $venta->id,
-                ]);
-                return;
+        foreach ($prestamos as $prestamo) {
+            $ok = $this->prestamoClienteService->anularPrestamo($prestamo->id, "Venta #{$venta->numero} anulada. {$motivo}");
+            if ($ok === false) {
+                throw new \RuntimeException("No se pudo anular el préstamo a cliente #{$prestamo->id} de la venta {$venta->numero}.");
             }
+            // Avisar solo si la anulación de la venta se confirma
+            $razon = "Venta #{$venta->numero} anulada. {$motivo}";
+            DB::afterCommit(fn() => event(new \App\Events\PrestamoClienteAnulado($ok, $razon)));
+        }
+    }
 
-            foreach ($prestamos as $prestamo) {
-                Log::info('🔄 Revirtiendo PrestamoEvento', [
-                    'prestamo_evento_id' => $prestamo->id,
-                    'cliente_id' => $prestamo->cliente_id,
-                    'venta_id' => $venta->id,
-                    'estado_actual' => $prestamo->estado,
-                ]);
+    private function anularPrestamosEvento(Venta $venta, string $motivo): void
+    {
+        $prestamos = PrestamoEvento::whereHas('ventas', fn($q) => $q->where('venta_id', $venta->id))
+            ->where('estado', '!=', 'CANCELADO')
+            ->get();
 
-                // ✅ Usa PrestamoReversalService para reversión específica de venta
-                // - Decrementa sin_liquido (revierte el +10 de la venta)
-                // - Decrementa evento_deudor (revierte el préstamo)
-                // - Incrementa disponible (revierte el -10 de la venta)
-                // - Crea MovimientoPrestable
-                // - Cambia estado a CANCELADO
-                $this->prestamoReversalService->revertirPrestamoEvento(
-                    $prestamo,
-                    $venta,
-                    $motivo
-                );
-
-                Log::info('✅ PrestamoEvento revertido correctamente', [
-                    'prestamo_evento_id' => $prestamo->id,
-                    'venta_id' => $venta->id,
-                ]);
+        foreach ($prestamos as $prestamo) {
+            $ok = $this->prestamoEventoService->anularPrestamo($prestamo->id, "Venta #{$venta->numero} anulada. {$motivo}");
+            if ($ok === false) {
+                throw new \RuntimeException("No se pudo anular el préstamo a evento #{$prestamo->id} de la venta {$venta->numero}.");
             }
-        } catch (\Exception $e) {
-            Log::error('❌ Error revirtiendo PrestamoEvento', [
-                'venta_id' => $venta->id,
-                'error' => $e->getMessage(),
-            ]);
-            throw $e;
+            // Avisar solo si la anulación de la venta se confirma
+            $razon = "Venta #{$venta->numero} anulada. {$motivo}";
+            DB::afterCommit(fn() => event(new \App\Events\PrestamoEventoAnulado($ok, $razon)));
         }
     }
 }
