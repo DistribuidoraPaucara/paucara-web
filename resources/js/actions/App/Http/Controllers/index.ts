@@ -47,6 +47,7 @@ import Prestamos from './Prestamos'
 import NotificacionRecurrenteController from './NotificacionRecurrenteController'
 import ActualizarStockMasivoController from './ActualizarStockMasivoController'
 import DispositivoTokenFcmController from './DispositivoTokenFcmController'
+import ConsumoDatosController from './ConsumoDatosController'
 import FaviconController from './FaviconController'
 import VentaPublicController from './VentaPublicController'
 import PublicStockController from './PublicStockController'
@@ -168,6 +169,7 @@ Prestamos,
 NotificacionRecurrenteController,
 ActualizarStockMasivoController,
 DispositivoTokenFcmController,
+ConsumoDatosController,
 FaviconController,
 VentaPublicController,
 PublicStockController,
