@@ -1300,6 +1300,13 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
     });
 
     // ==========================================
+    // 📶 CONSUMO DE DATOS DE LA APP (por teléfono)
+    // ==========================================
+    Route::get('consumo-datos', [\App\Http\Controllers\ConsumoDatosController::class, 'index'])
+        ->middleware('permission:consumo-datos.index')
+        ->name('consumo-datos.index');
+
+    // ==========================================
     // 💰 EGRESOS
     // ==========================================
     Route::prefix('egresos')->name('egresos.')->middleware('permission:egresos.index')->group(function () {

@@ -2036,3 +2036,8 @@ Route::prefix('fcm')->group(function () {
         ->middleware('auth:sanctum,web')
         ->name('api.fcm.enviar-prueba');
 });
+
+// Consumo de internet de la app: cada teléfono envía sus totales diarios
+Route::post('consumo-datos', [\App\Http\Controllers\ConsumoDatosController::class, 'store'])
+    ->middleware(['auth:sanctum', 'throttle:30,60'])
+    ->name('api.consumo-datos.store');
