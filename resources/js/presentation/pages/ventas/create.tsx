@@ -1,3 +1,4 @@
+import AvisoDiaBloqueado from '@/presentation/components/entregas/AvisoDiaBloqueado';
 import { evitarEnvioConEnter, irABuscadorProductos, irACampo, useAtajosDocumento } from '@/application/hooks/use-atajos-documento';
 import { useAuth } from '@/application/hooks/use-auth';
 import { useCajaWarning } from '@/application/hooks/use-caja-warning';
@@ -305,6 +306,8 @@ export default function VentaForm() {
         estado_pago: ventaBase?.estado_pago || 'PAGADO',
         // ✅ NUEVO: Dirección del cliente para envío
         direccion_cliente_id: (ventaBase?.direccion_cliente_id ? Number(ventaBase.direccion_cliente_id) : null) as number | null,
+        // Fecha en que el cliente pide la entrega (opcional)
+        fecha_entrega_comprometida: '',
         // ✅ NUEVO: Preventista (User con rol de preventista)
         preventista_id: (ventaBase?.preventista_id ? Number(ventaBase.preventista_id) : null) as number | null,
         // ✅ NUEVO: Entrega (para asignar venta a una entrega existente)
@@ -1254,6 +1257,7 @@ export default function VentaForm() {
             // ✅ IMPORTANTE: Asegurar que estos campos se envíen explícitamente
             requiere_envio: data.requiere_envio ?? false,
             direccion_cliente_id: data.requiere_envio ? (data.direccion_cliente_id ?? null) : null,
+            fecha_entrega_comprometida: (data.requiere_envio && data.fecha_entrega_comprometida) || null,
             tipo_pago_id: data.tipo_pago_id ?? 1, // ✅ NUEVO: Tipo de pago seleccionado
             politica_pago: politicaPagoFinal, // ✅ MODIFICADO: Usar politica_pago calculada
             estado_pago: data.estado_pago ?? 'PAGADO',
@@ -1769,7 +1773,24 @@ export default function VentaForm() {
                 {logistica_envios && data.requiere_envio && (
                     <section className={`${CARD} ${TONO.violet.borde} relative z-10`}>
                         <div className={CARD_HEAD}>{tituloSeccion(Truck, 'Entrega', 'violet')}</div>
-                        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:grid-cols-4">
+                            <div>
+                                <label className={LABEL} htmlFor="fecha_entrega_comprometida">
+                                    Fecha de entrega <span className="font-normal text-slate-400">(opcional)</span>
+                                </label>
+                                <input
+                                    id="fecha_entrega_comprometida"
+                                    type="date"
+                                    value={data.fecha_entrega_comprometida}
+                                    onChange={(e) => setData('fecha_entrega_comprometida', e.target.value)}
+                                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400"
+                                />
+                                <AvisoDiaBloqueado
+                                    fecha={data.fecha_entrega_comprometida}
+                                    onCambiar={(fecha) => setData('fecha_entrega_comprometida', fecha)}
+                                />
+                            </div>
+
                             <div>
                                 <label className={LABEL} htmlFor="preventista_id">
                                     Preventista <span className="font-normal text-slate-400">(opcional)</span>

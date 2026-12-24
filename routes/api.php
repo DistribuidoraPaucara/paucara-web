@@ -482,6 +482,9 @@ Route::middleware(['auth:sanctum,web', 'platform'])->group(function () {
     // Una sola fuente de verdad para todas las operaciones de proformas
     // El método index() filtra automáticamente según el rol del usuario
 
+    // Días en los que no se puede pedir entrega (web y app)
+    Route::get('/dias-bloqueados-entrega', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'proximos']);
+
     // CRUD básico
     Route::get('/proformas', [ApiProformaController::class, 'index']);                    // Lista (inteligente por rol)
     Route::get('/proformas/estadisticas', [ApiProformaController::class, 'stats']);       // Estadísticas (debe ir antes de {proforma})

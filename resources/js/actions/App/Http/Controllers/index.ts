@@ -7,6 +7,7 @@ import PermissionController from './PermissionController'
 import TipoOperacionCajaController from './TipoOperacionCajaController'
 import ProductoController from './ProductoController'
 import ComboController from './ComboController'
+import DiaBloqueadoEntregaController from './DiaBloqueadoEntregaController'
 import VentaController from './VentaController'
 import CompraController from './CompraController'
 import PrecioController from './PrecioController'
@@ -129,6 +130,7 @@ PermissionController,
 TipoOperacionCajaController,
 ProductoController,
 ComboController,
+DiaBloqueadoEntregaController,
 VentaController,
 CompraController,
 PrecioController,

@@ -63,6 +63,7 @@ class StoreVentaRequest extends FormRequest
             'preventista_id'             => 'nullable|exists:users,id',
             // ✅ NUEVO (2026-03-03): entrega_id es opcional, para asignar a una entrega existente
             'entrega_id'                 => 'nullable|exists:entregas,id',
+            'fecha_entrega_comprometida' => 'nullable|date',
             'canal_origen'               => 'nullable|string|in:APP_EXTERNA,WEB,PRESENCIAL',
             'estado_logistico'           => 'nullable|string|in:PENDIENTE_ENVIO,PREPARANDO,ENVIADO,ENTREGADO',
 
@@ -172,6 +173,14 @@ class StoreVentaRequest extends FormRequest
                     'direccion_cliente_id',
                     'La dirección de entrega es requerida cuando la venta requiere envío.'
                 );
+            }
+
+            $bloqueo = $requiereEnvio
+                ? app(\App\Services\Logistica\DiasBloqueadosEntregaService::class)
+                    ->mensajeSiBloqueado($data['fecha_entrega_comprometida'] ?? null)
+                : null;
+            if ($bloqueo) {
+                $validator->errors()->add('fecha_entrega_comprometida', $bloqueo);
             }
 
             // Validar coherencia de cálculos de detalles

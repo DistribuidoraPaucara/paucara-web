@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::exportMethod
- * @see app/Http/Controllers/CuentaPorPagarController.php:271
+ * @see app/Http/Controllers/CuentaPorPagarController.php:284
  * @route '/compras/cuentas-por-pagar/export'
  */
 export const exportMethod = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ exportMethod.definition = {
 
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::exportMethod
- * @see app/Http/Controllers/CuentaPorPagarController.php:271
+ * @see app/Http/Controllers/CuentaPorPagarController.php:284
  * @route '/compras/cuentas-por-pagar/export'
  */
 exportMethod.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ exportMethod.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::exportMethod
- * @see app/Http/Controllers/CuentaPorPagarController.php:271
+ * @see app/Http/Controllers/CuentaPorPagarController.php:284
  * @route '/compras/cuentas-por-pagar/export'
  */
 exportMethod.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -112,7 +112,7 @@ exportMethod.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::exportMethod
- * @see app/Http/Controllers/CuentaPorPagarController.php:271
+ * @see app/Http/Controllers/CuentaPorPagarController.php:284
  * @route '/compras/cuentas-por-pagar/export'
  */
 exportMethod.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -122,7 +122,7 @@ exportMethod.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\CuentaPorPagarController::exportMethod
- * @see app/Http/Controllers/CuentaPorPagarController.php:271
+ * @see app/Http/Controllers/CuentaPorPagarController.php:284
  * @route '/compras/cuentas-por-pagar/export'
  */
     const exportMethodForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -132,7 +132,7 @@ exportMethod.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\CuentaPorPagarController::exportMethod
- * @see app/Http/Controllers/CuentaPorPagarController.php:271
+ * @see app/Http/Controllers/CuentaPorPagarController.php:284
  * @route '/compras/cuentas-por-pagar/export'
  */
         exportMethodForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -141,7 +141,7 @@ exportMethod.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\CuentaPorPagarController::exportMethod
- * @see app/Http/Controllers/CuentaPorPagarController.php:271
+ * @see app/Http/Controllers/CuentaPorPagarController.php:284
  * @route '/compras/cuentas-por-pagar/export'
  */
         exportMethodForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -348,7 +348,7 @@ actualizarEstado.patch = (args: { cuenta: number | { id: number } } | [cuenta: n
     actualizarEstado.form = actualizarEstadoForm
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::registrarPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:181
+ * @see app/Http/Controllers/CuentaPorPagarController.php:194
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/registrar-pago'
  */
 export const registrarPago = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -363,7 +363,7 @@ registrarPago.definition = {
 
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::registrarPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:181
+ * @see app/Http/Controllers/CuentaPorPagarController.php:194
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/registrar-pago'
  */
 registrarPago.url = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -396,7 +396,7 @@ registrarPago.url = (args: { cuentaPorPagar: number | { id: number } } | [cuenta
 
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::registrarPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:181
+ * @see app/Http/Controllers/CuentaPorPagarController.php:194
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/registrar-pago'
  */
 registrarPago.post = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -406,7 +406,7 @@ registrarPago.post = (args: { cuentaPorPagar: number | { id: number } } | [cuent
 
     /**
 * @see \App\Http\Controllers\CuentaPorPagarController::registrarPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:181
+ * @see app/Http/Controllers/CuentaPorPagarController.php:194
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/registrar-pago'
  */
     const registrarPagoForm = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -416,7 +416,7 @@ registrarPago.post = (args: { cuentaPorPagar: number | { id: number } } | [cuent
 
             /**
 * @see \App\Http\Controllers\CuentaPorPagarController::registrarPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:181
+ * @see app/Http/Controllers/CuentaPorPagarController.php:194
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/registrar-pago'
  */
         registrarPagoForm.post = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -506,7 +506,7 @@ registrarPagos.post = (args: { cuentaPorPagar: number | { id: number } } | [cuen
     registrarPagos.form = registrarPagosForm
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::anularPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:290
+ * @see app/Http/Controllers/CuentaPorPagarController.php:303
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/anular-pago/{pago}'
  */
 export const anularPago = (args: { cuentaPorPagar: number | { id: number }, pago: number | { id: number } } | [cuentaPorPagar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -521,7 +521,7 @@ anularPago.definition = {
 
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::anularPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:290
+ * @see app/Http/Controllers/CuentaPorPagarController.php:303
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/anular-pago/{pago}'
  */
 anularPago.url = (args: { cuentaPorPagar: number | { id: number }, pago: number | { id: number } } | [cuentaPorPagar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions) => {
@@ -551,7 +551,7 @@ anularPago.url = (args: { cuentaPorPagar: number | { id: number }, pago: number 
 
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::anularPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:290
+ * @see app/Http/Controllers/CuentaPorPagarController.php:303
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/anular-pago/{pago}'
  */
 anularPago.post = (args: { cuentaPorPagar: number | { id: number }, pago: number | { id: number } } | [cuentaPorPagar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -561,7 +561,7 @@ anularPago.post = (args: { cuentaPorPagar: number | { id: number }, pago: number
 
     /**
 * @see \App\Http\Controllers\CuentaPorPagarController::anularPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:290
+ * @see app/Http/Controllers/CuentaPorPagarController.php:303
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/anular-pago/{pago}'
  */
     const anularPagoForm = (args: { cuentaPorPagar: number | { id: number }, pago: number | { id: number } } | [cuentaPorPagar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -571,7 +571,7 @@ anularPago.post = (args: { cuentaPorPagar: number | { id: number }, pago: number
 
             /**
 * @see \App\Http\Controllers\CuentaPorPagarController::anularPago
- * @see app/Http/Controllers/CuentaPorPagarController.php:290
+ * @see app/Http/Controllers/CuentaPorPagarController.php:303
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/anular-pago/{pago}'
  */
         anularPagoForm.post = (args: { cuentaPorPagar: number | { id: number }, pago: number | { id: number } } | [cuentaPorPagar: number | { id: number }, pago: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -582,7 +582,7 @@ anularPago.post = (args: { cuentaPorPagar: number | { id: number }, pago: number
     anularPago.form = anularPagoForm
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::imprimirTicket80
- * @see app/Http/Controllers/CuentaPorPagarController.php:374
+ * @see app/Http/Controllers/CuentaPorPagarController.php:387
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/imprimir-ticket-80'
  */
 export const imprimirTicket80 = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -597,7 +597,7 @@ imprimirTicket80.definition = {
 
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::imprimirTicket80
- * @see app/Http/Controllers/CuentaPorPagarController.php:374
+ * @see app/Http/Controllers/CuentaPorPagarController.php:387
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/imprimir-ticket-80'
  */
 imprimirTicket80.url = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -630,7 +630,7 @@ imprimirTicket80.url = (args: { cuentaPorPagar: number | { id: number } } | [cue
 
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::imprimirTicket80
- * @see app/Http/Controllers/CuentaPorPagarController.php:374
+ * @see app/Http/Controllers/CuentaPorPagarController.php:387
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/imprimir-ticket-80'
  */
 imprimirTicket80.get = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -639,7 +639,7 @@ imprimirTicket80.get = (args: { cuentaPorPagar: number | { id: number } } | [cue
 })
 /**
 * @see \App\Http\Controllers\CuentaPorPagarController::imprimirTicket80
- * @see app/Http/Controllers/CuentaPorPagarController.php:374
+ * @see app/Http/Controllers/CuentaPorPagarController.php:387
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/imprimir-ticket-80'
  */
 imprimirTicket80.head = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -649,7 +649,7 @@ imprimirTicket80.head = (args: { cuentaPorPagar: number | { id: number } } | [cu
 
     /**
 * @see \App\Http\Controllers\CuentaPorPagarController::imprimirTicket80
- * @see app/Http/Controllers/CuentaPorPagarController.php:374
+ * @see app/Http/Controllers/CuentaPorPagarController.php:387
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/imprimir-ticket-80'
  */
     const imprimirTicket80Form = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -659,7 +659,7 @@ imprimirTicket80.head = (args: { cuentaPorPagar: number | { id: number } } | [cu
 
             /**
 * @see \App\Http\Controllers\CuentaPorPagarController::imprimirTicket80
- * @see app/Http/Controllers/CuentaPorPagarController.php:374
+ * @see app/Http/Controllers/CuentaPorPagarController.php:387
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/imprimir-ticket-80'
  */
         imprimirTicket80Form.get = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -668,7 +668,7 @@ imprimirTicket80.head = (args: { cuentaPorPagar: number | { id: number } } | [cu
         })
             /**
 * @see \App\Http\Controllers\CuentaPorPagarController::imprimirTicket80
- * @see app/Http/Controllers/CuentaPorPagarController.php:374
+ * @see app/Http/Controllers/CuentaPorPagarController.php:387
  * @route '/compras/cuentas-por-pagar/{cuentaPorPagar}/imprimir-ticket-80'
  */
         imprimirTicket80Form.head = (args: { cuentaPorPagar: number | { id: number } } | [cuentaPorPagar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
