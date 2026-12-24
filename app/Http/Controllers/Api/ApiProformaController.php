@@ -12,6 +12,7 @@ use App\Models\Cliente;
 use App\Models\Producto;
 use App\Models\Proforma;
 use App\Services\ComboStockService;
+use App\Services\Logistica\DiasBloqueadosEntregaService;
 use App\Services\NumeroSecuencialService;             // ✅ NUEVO: Genera números sin saltos
 use App\Services\PagoVentaService;
 use App\Services\Reservas\ReservaDistribucionService; // ✅ NUEVO: Servicio centralizado
@@ -120,6 +121,16 @@ class ApiProformaController extends Controller
                 'success' => false,
                 'message' => 'Datos de validación incorrectos',
                 'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $bloqueo = app(DiasBloqueadosEntregaService::class)
+            ->mensajeSiBloqueado($requestData['fecha_entrega_solicitada'], $requestData['tipo_entrega']);
+        if ($bloqueo) {
+            return response()->json([
+                'success' => false,
+                'message' => $bloqueo,
+                'code'    => 'DIA_BLOQUEADO',
             ], 422);
         }
 
@@ -892,6 +903,20 @@ class ApiProformaController extends Controller
                 'success' => false,
                 'message' => 'Datos de validación incorrectos',
                 'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $bloqueo = app(DiasBloqueadosEntregaService::class)->mensajeSiCambiaADiaBloqueado(
+            $requestData['fecha_entrega_solicitada'] ?? $proforma->fecha_entrega_solicitada,
+            $requestData['tipo_entrega'],
+            $proforma->fecha_entrega_solicitada,
+            $proforma->tipo_entrega,
+        );
+        if ($bloqueo) {
+            return response()->json([
+                'success' => false,
+                'message' => $bloqueo,
+                'code'    => 'DIA_BLOQUEADO',
             ], 422);
         }
 
@@ -1916,6 +1941,18 @@ class ApiProformaController extends Controller
                 ], 400);
             }
 
+            $bloqueo = app(DiasBloqueadosEntregaService::class)->mensajeSiBloqueado(
+                $request->fecha_entrega_confirmada ?? $proforma->fecha_entrega_solicitada,
+                $proforma->tipo_entrega,
+            );
+            if ($bloqueo) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $bloqueo,
+                    'code'    => 'DIA_BLOQUEADO',
+                ], 422);
+            }
+
             // 1️⃣ ✅ MEJORADO: Valida que la dirección confirmada pertenece al cliente (si se proporciona)
             // Se acepta NULL si no hay dirección confirmada
             $direccionConfirmadaId = $request->direccion_entrega_confirmada_id;
@@ -2117,6 +2154,20 @@ class ApiProformaController extends Controller
             'entregado_a'                     => 'nullable|string|max:255',
             'observaciones_entrega'           => 'nullable|string|max:1000',
         ]);
+
+        $bloqueo = app(DiasBloqueadosEntregaService::class)->mensajeSiCambiaADiaBloqueado(
+            $request->fecha_entrega_confirmada,
+            $proforma->tipo_entrega,
+            $proforma->fecha_entrega_confirmada,
+            $proforma->tipo_entrega,
+        );
+        if ($bloqueo) {
+            return response()->json([
+                'success' => false,
+                'message' => $bloqueo,
+                'code'    => 'DIA_BLOQUEADO',
+            ], 422);
+        }
 
         try {
             // Validar que si se proporciona dirección confirmada, pertenece al cliente
@@ -3152,6 +3203,19 @@ class ApiProformaController extends Controller
                 'politica_pago' => 'required|in:CONTRA_ENTREGA,ANTICIPADO_100,MEDIO_MEDIO,CREDITO',
                 'monto_pagado'  => 'nullable|numeric|min:0',
             ]);
+        }
+
+        // La fecha confirmada es la que queda comprometida en la venta
+        $bloqueo = app(DiasBloqueadosEntregaService::class)->mensajeSiBloqueado(
+            $request->input('fecha_entrega_confirmada') ?? $proforma->fecha_entrega_confirmada,
+            $proforma->tipo_entrega,
+        );
+        if ($bloqueo) {
+            return response()->json([
+                'success' => false,
+                'message' => $bloqueo,
+                'code'    => 'DIA_BLOQUEADO',
+            ], 422);
         }
 
         return DB::transaction(function () use ($proforma, $request) {
@@ -4635,6 +4699,20 @@ class ApiProformaController extends Controller
                     'success' => false,
                     'message' => 'Solo se pueden actualizar proformas en estado PENDIENTE o BORRADOR',
                 ], 400);
+            }
+
+            $bloqueo = app(DiasBloqueadosEntregaService::class)->mensajeSiCambiaADiaBloqueado(
+                $request->input('fecha_entrega_solicitada') ?? $proforma->fecha_entrega_solicitada,
+                $request->input('tipo_entrega') ?? $proforma->tipo_entrega,
+                $proforma->fecha_entrega_solicitada,
+                $proforma->tipo_entrega,
+            );
+            if ($bloqueo) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $bloqueo,
+                    'code'    => 'DIA_BLOQUEADO',
+                ], 422);
             }
 
             // Política CREDITO: validar que el cliente pueda tener crédito (igual que en crear/actualizar)

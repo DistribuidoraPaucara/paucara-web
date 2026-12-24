@@ -541,7 +541,7 @@ imprimirTicket80.head = (args: { cuentaPorCobrar: number | { id: number } } | [c
     imprimirTicket80.form = imprimirTicket80Form
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::actualizarFechaVencimiento
- * @see app/Http/Controllers/CuentaPorCobrarController.php:959
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:992
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/actualizar-fecha-vencimiento'
  */
 export const actualizarFechaVencimiento = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -556,7 +556,7 @@ actualizarFechaVencimiento.definition = {
 
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::actualizarFechaVencimiento
- * @see app/Http/Controllers/CuentaPorCobrarController.php:959
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:992
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/actualizar-fecha-vencimiento'
  */
 actualizarFechaVencimiento.url = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -589,7 +589,7 @@ actualizarFechaVencimiento.url = (args: { cuentaPorCobrar: number | { id: number
 
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::actualizarFechaVencimiento
- * @see app/Http/Controllers/CuentaPorCobrarController.php:959
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:992
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/actualizar-fecha-vencimiento'
  */
 actualizarFechaVencimiento.put = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -599,7 +599,7 @@ actualizarFechaVencimiento.put = (args: { cuentaPorCobrar: number | { id: number
 
     /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::actualizarFechaVencimiento
- * @see app/Http/Controllers/CuentaPorCobrarController.php:959
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:992
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/actualizar-fecha-vencimiento'
  */
     const actualizarFechaVencimientoForm = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -614,7 +614,7 @@ actualizarFechaVencimiento.put = (args: { cuentaPorCobrar: number | { id: number
 
             /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::actualizarFechaVencimiento
- * @see app/Http/Controllers/CuentaPorCobrarController.php:959
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:992
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/actualizar-fecha-vencimiento'
  */
         actualizarFechaVencimientoForm.put = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -630,7 +630,7 @@ actualizarFechaVencimiento.put = (args: { cuentaPorCobrar: number | { id: number
     actualizarFechaVencimiento.form = actualizarFechaVencimientoForm
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anular
- * @see app/Http/Controllers/CuentaPorCobrarController.php:810
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:843
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular'
  */
 export const anular = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -645,7 +645,7 @@ anular.definition = {
 
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anular
- * @see app/Http/Controllers/CuentaPorCobrarController.php:810
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:843
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular'
  */
 anular.url = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -678,7 +678,7 @@ anular.url = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCob
 
 /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anular
- * @see app/Http/Controllers/CuentaPorCobrarController.php:810
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:843
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular'
  */
 anular.post = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -688,7 +688,7 @@ anular.post = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCo
 
     /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anular
- * @see app/Http/Controllers/CuentaPorCobrarController.php:810
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:843
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular'
  */
     const anularForm = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -698,7 +698,7 @@ anular.post = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCo
 
             /**
 * @see \App\Http\Controllers\CuentaPorCobrarController::anular
- * @see app/Http/Controllers/CuentaPorCobrarController.php:810
+ * @see app/Http/Controllers/CuentaPorCobrarController.php:843
  * @route '/ventas/cuentas-por-cobrar/{cuentaPorCobrar}/anular'
  */
         anularForm.post = (args: { cuentaPorCobrar: number | { id: number } } | [cuentaPorCobrar: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

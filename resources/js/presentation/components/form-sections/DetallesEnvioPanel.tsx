@@ -1,4 +1,5 @@
 import type { Cliente } from '@/domain/entities/clientes';
+import AvisoDiaBloqueado from '@/presentation/components/entregas/AvisoDiaBloqueado';
 import EntregaSearchSelector from '@/presentation/components/entregas/EntregaSearchSelector';
 import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
@@ -159,6 +160,7 @@ export default function DetallesEnvioPanel({
                                     onChange={(e) => fechaEntrega.onFechaChange(e.target.value)}
                                     required
                                 />
+                                <AvisoDiaBloqueado fecha={fechaEntrega.fecha} onCambiar={fechaEntrega.onFechaChange} />
                             </div>
 
                             <div>

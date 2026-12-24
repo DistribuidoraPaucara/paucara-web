@@ -1307,6 +1307,16 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
         ->name('consumo-datos.index');
 
     // ==========================================
+    // 📅 DÍAS SIN ENTREGA (proformas y ventas)
+    // ==========================================
+    Route::prefix('logistica/dias-bloqueados')->name('dias-bloqueados.')->middleware('permission:dias-bloqueados.gestionar')->group(function () {
+        Route::get('/', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'store'])->name('store');
+        Route::put('/semana', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'semana'])->name('semana');
+        Route::delete('/{bloqueo}', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'destroy'])->name('destroy');
+    });
+
+    // ==========================================
     // 💰 EGRESOS
     // ==========================================
     Route::prefix('egresos')->name('egresos.')->middleware('permission:egresos.index')->group(function () {

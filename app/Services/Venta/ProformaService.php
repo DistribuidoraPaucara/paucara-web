@@ -556,6 +556,12 @@ class ProformaService
                 throw new \Exception('Proforma vencida, no puede ser convertida');
             }
 
+            $bloqueo = app(\App\Services\Logistica\DiasBloqueadosEntregaService::class)
+                ->mensajeSiBloqueado($proforma->fecha_entrega_confirmada, $proforma->tipo_entrega);
+            if ($bloqueo) {
+                throw new \App\Exceptions\DomainException($bloqueo);
+            }
+
             // Preparar datos para crear venta
             // ✅ IMPORTANTE: Incluir combo_items_seleccionados para que expandirCombos()
             //    solo reduzca stock de los items seleccionados por el cliente

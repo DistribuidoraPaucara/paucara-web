@@ -995,8 +995,8 @@ class ProformaController extends Controller
                 ],
             ], 422);
 
-        } catch (EstadoInvalidoException $e) {
-            Log::warning('⚠️ [ProformaController::convertirAVenta] Estado inválido', [
+        } catch (DomainException $e) {
+            Log::warning('⚠️ [ProformaController::convertirAVenta] No se puede convertir', [
                 'proforma_id' => $id,
                 'error'       => $e->getMessage(),
             ]);

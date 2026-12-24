@@ -128,6 +128,14 @@ class CuentaPorPagarController extends Controller
         try {
             $pagos = DB::transaction(function () use ($validated, $cuentaPorPagar, $montoTotal) {
                 $cuenta = CuentaPorPagar::whereKey($cuentaPorPagar->id)->lockForUpdate()->firstOrFail();
+
+                // Revalidar con la fila bloqueada: dos envíos seguidos pasan el chequeo previo con el mismo saldo
+                if ($montoTotal > round((float) $cuenta->saldo_pendiente, 2) + 0.001) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'monto' => 'El monto total (' . number_format($montoTotal, 2) . ') excede el saldo pendiente (' . number_format((float) $cuenta->saldo_pendiente, 2) . '). Actualiza la pantalla.',
+                    ]);
+                }
+
                 $creados = [];
 
                 foreach ($validated['pagos'] as $dato) {
@@ -171,6 +179,11 @@ class CuentaPorPagarController extends Controller
                     'cuenta' => $cuentaPorPagar->fresh(),
                 ],
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'message' => collect($e->errors())->flatten()->first() ?? 'Error de validación',
+                'errors'  => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             Log::error('❌ [PAGOS CUENTAS POR PAGAR] Error', ['cuenta_id' => $cuentaPorPagar->id, 'error' => $e->getMessage()]);
 

@@ -438,6 +438,32 @@ class CuentaPorCobrarController extends Controller
         }
     }
 
+    /**
+     * Bloquea la cuenta (dentro de la transacción) y verifica que el cobro no exceda
+     * el saldo real. Evita cobros sobre cuentas ya saldadas cuando la pantalla
+     * muestra un saldo desactualizado o llegan dos cobros a la vez.
+     */
+    private function bloquearYValidarSaldo(int $cuentaId, float $montoCobro): CuentaPorCobrar
+    {
+        $cuenta = CuentaPorCobrar::whereKey($cuentaId)->lockForUpdate()->firstOrFail();
+        $saldo  = round((float) $cuenta->saldo_pendiente, 2);
+        $monto  = round($montoCobro, 2);
+
+        if ($cuenta->estado === 'PAGADO' || $saldo <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'monto' => 'Esta cuenta ya está saldada. Actualiza la pantalla para ver su estado actual.',
+            ]);
+        }
+
+        if ($monto > $saldo + 0.001) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'monto' => 'El monto (' . number_format($monto, 2) . ') excede el saldo pendiente (' . number_format($saldo, 2) . '). Actualiza la pantalla e inténtalo de nuevo.',
+            ]);
+        }
+
+        return $cuenta;
+    }
+
     public function registrarPago(Request $request, CuentaPorCobrar $cuentaPorCobrar): JsonResponse
     {
         abort_unless(auth()->user()->can('ventas.pagos.registrar'), 403, 'No tienes permiso para registrar pagos');
@@ -482,6 +508,9 @@ class CuentaPorCobrarController extends Controller
 
             // Ejecutar en transacción
             $pago = DB::transaction(function () use ($validated, $cuentaPorCobrar, $apertura) {
+                // Releer la cuenta bloqueada: el saldo del modelo enlazado puede estar desactualizado
+                $cuentaPorCobrar = $this->bloquearYValidarSaldo($cuentaPorCobrar->id, (float) $validated['monto']);
+
                 // ✅ NUEVO (2026-06-27): Calcular nuevo saldo para incluir en observaciones
                 $nuevoSaldoPendiente = $cuentaPorCobrar->saldo_pendiente - $validated['monto'];
 
@@ -531,8 +560,8 @@ class CuentaPorCobrarController extends Controller
                 ]);
 
                 // Actualizar saldo pendiente y monto pagado
-                $nuevoSaldo = $cuentaPorCobrar->saldo_pendiente - $validated['monto'];
-                $nuevoMontoPagado = ($cuentaPorCobrar->monto_pagado ?? 0) + $validated['monto'];
+                $nuevoSaldo = round((float) $cuentaPorCobrar->saldo_pendiente - (float) $validated['monto'], 2);
+                $nuevoMontoPagado = round((float) ($cuentaPorCobrar->monto_pagado ?? 0) + (float) $validated['monto'], 2);
                 $cuentaPorCobrar->update([
                     'monto_pagado'    => $nuevoMontoPagado,
                     'saldo_pendiente' => max(0, $nuevoSaldo),
@@ -560,7 +589,7 @@ class CuentaPorCobrarController extends Controller
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
-                'message' => 'Error de validación',
+                'message' => collect($e->errors())->flatten()->first() ?? 'Error de validación',
                 'errors'  => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
@@ -613,17 +642,21 @@ class CuentaPorCobrarController extends Controller
             }
 
             // Calcular monto total
-            $montoTotal = array_reduce($validated['pagos'], function ($carry, $pago) {
-                return $carry + $pago['monto'];
-            }, 0);
+            $montoTotal = round(array_sum(array_map(fn ($p) => (float) $p['monto'], $validated['pagos'])), 2);
 
             // Ejecutar en transacción
             $pagosRegistrados = DB::transaction(function () use ($validated, $cuentaPorCobrar, $apertura, $montoTotal) {
+                // Releer la cuenta bloqueada: el saldo del modelo enlazado puede estar desactualizado
+                $cuentaPorCobrar = $this->bloquearYValidarSaldo($cuentaPorCobrar->id, $montoTotal);
+
                 $pagosCreados = [];
+                $saldoCorriente = round((float) $cuentaPorCobrar->saldo_pendiente, 2);
 
                 foreach ($validated['pagos'] as $datoPago) {
-                    // Calcular nuevo saldo
-                    $nuevoSaldoPendiente = $cuentaPorCobrar->saldo_pendiente - $datoPago['monto'];
+                    // Saldo antes/después de este pago (los pagos del mismo envío se descuentan en cadena)
+                    $saldoAnterior = $saldoCorriente;
+                    $nuevoSaldoPendiente = round($saldoAnterior - (float) $datoPago['monto'], 2);
+                    $saldoCorriente = $nuevoSaldoPendiente;
 
                     // Mejorar observaciones
                     $numeroVenta = $cuentaPorCobrar->venta?->numero ?? 'N/A';
@@ -631,7 +664,7 @@ class CuentaPorCobrarController extends Controller
                     if (!empty($observacionesFormateadas)) {
                         $observacionesFormateadas .= " | ";
                     }
-                    $observacionesFormateadas .= "Monto: {$datoPago['monto']} | Venta: {$numeroVenta} | Saldo anterior: {$cuentaPorCobrar->saldo_pendiente} | Saldo nuevo: " . max(0, $nuevoSaldoPendiente);
+                    $observacionesFormateadas .= "Monto: {$datoPago['monto']} | Venta: {$numeroVenta} | Saldo anterior: " . number_format($saldoAnterior, 2, '.', '') . " | Saldo nuevo: " . max(0, $nuevoSaldoPendiente);
 
                     // Crear registro de pago
                     $pago = Pago::create([
@@ -672,8 +705,8 @@ class CuentaPorCobrarController extends Controller
                 }
 
                 // Actualizar saldo pendiente y monto pagado de la cuenta (una sola vez)
-                $nuevoSaldo = $cuentaPorCobrar->saldo_pendiente - $montoTotal;
-                $nuevoMontoPagado = ($cuentaPorCobrar->monto_pagado ?? 0) + $montoTotal;
+                $nuevoSaldo = round((float) $cuentaPorCobrar->saldo_pendiente - $montoTotal, 2);
+                $nuevoMontoPagado = round((float) ($cuentaPorCobrar->monto_pagado ?? 0) + $montoTotal, 2);
                 $cuentaPorCobrar->update([
                     'monto_pagado'    => $nuevoMontoPagado,
                     'saldo_pendiente' => max(0, $nuevoSaldo),
@@ -701,7 +734,7 @@ class CuentaPorCobrarController extends Controller
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
-                'message' => 'Error de validación',
+                'message' => collect($e->errors())->flatten()->first() ?? 'Error de validación',
                 'errors'  => $e->errors(),
             ], 422);
         } catch (\Exception $e) {

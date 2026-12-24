@@ -1,3 +1,4 @@
+import AvisoDiaBloqueado from '@/presentation/components/entregas/AvisoDiaBloqueado';
 import { usePoliticasPago } from '@/application/hooks/use-politicas-pago';
 import type { CoordinacionData } from '@/application/hooks/use-proforma-actions';
 import type { PaymentData, Proforma } from '@/domain/entities/proformas';
@@ -527,6 +528,12 @@ export function ApprovalPaymentForm({
                                         disabled={isSubmitting}
                                         className={INPUT}
                                     />
+                                    {proforma.tipo_entrega !== 'PICKUP' && (
+                                        <AvisoDiaBloqueado
+                                            fecha={coordinacion.fecha_entrega_confirmada}
+                                            onCambiar={(fecha) => actualizarEntrega({ fecha_entrega_confirmada: fecha })}
+                                        />
+                                    )}
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>

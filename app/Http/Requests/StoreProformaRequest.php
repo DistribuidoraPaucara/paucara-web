@@ -101,6 +101,12 @@ class StoreProformaRequest extends FormRequest
         $validator->after(function ($validator) {
             $data = $validator->getData();
 
+            $bloqueo = app(\App\Services\Logistica\DiasBloqueadosEntregaService::class)
+                ->mensajeSiBloqueado($data['fecha_entrega_solicitada'] ?? null, $data['tipo_entrega'] ?? null);
+            if ($bloqueo) {
+                $validator->errors()->add('fecha_entrega_solicitada', $bloqueo);
+            }
+
             // Validar conversiones de unidad para productos fraccionados
             if (isset($data['detalles']) && is_array($data['detalles'])) {
                 foreach ($data['detalles'] as $index => $detalle) {
