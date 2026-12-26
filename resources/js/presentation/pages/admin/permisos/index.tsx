@@ -1,260 +1,287 @@
-// Presentation: Página de administración de Permisos
-import { Head, Link, router } from '@inertiajs/react';
-import { Plus, Pencil, Trash2, Search } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useAuth } from '@/application/hooks/use-auth';
+import { NotificationService } from '@/infrastructure/services/notification.service';
 import AppLayout from '@/layouts/app-layout';
+import { cn } from '@/lib/utils';
+import { Button } from '@/presentation/components/ui/button';
+import { Input } from '@/presentation/components/ui/input';
+import { moduloDe, nombreModulo } from '@/presentation/components/usuarios/permisos.utils';
+import type { BreadcrumbItem } from '@/types';
+import { Head, Link, router } from '@inertiajs/react';
+import { KeyRound, Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import Paginacion, { type Paginado } from './components/Paginacion';
+import { tonoDe } from './components/tonos';
 
 interface Permission {
-  id: number;
-  name: string;
-  description?: string;
-  guard_name: string;
+    id: number;
+    name: string;
+    description?: string | null;
+    guard_name: string;
 }
 
 interface Props {
-  permissions?: {
-    data?: Permission[];
-    links?: Array<{
-      url: string | null;
-      label: string;
-      active: boolean;
-    }>;
-    total?: number;
-    current_page?: number;
-  };
-  modulos?: string[];
-  filters?: {
-    search?: string;
-    modulo?: string;
-  };
+    permissions: Paginado<Permission>;
+    modulos: string[];
+    filters: { search: string; modulo: string };
 }
 
-export default function PermisosIndexPage({
-  permissions = { data: [], links: [] },
-  modulos = [],
-  filters = { search: '', modulo: '' }
-}: Props) {
-  const [searchQuery, setSearchQuery] = useState(filters?.search || '');
-  const [selectedModulo, setSelectedModulo] = useState(filters?.modulo || '');
-  const [isLoading, setIsLoading] = useState(false);
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Permisos', href: '/permisos' }];
 
-  // Debounce para la búsqueda - solo si cambió realmente
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const searchChanged = searchQuery !== (filters?.search || '');
-      const moduloChanged = selectedModulo !== (filters?.modulo || '');
+const TH = 'px-3 py-2 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400';
+const ACCION = 'flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition dark:text-slate-400';
+export default function PermisosIndexPage({ permissions, modulos, filters }: Props) {
+    const { can } = useAuth();
+    const puedeEditar = can('permissions.edit');
+    const puedeEliminar = can('permissions.delete');
+    const conAcciones = puedeEditar || puedeEliminar;
 
-      if (searchChanged || moduloChanged) {
-        handleSearch();
-      }
-    }, 1500); // Debounce de 1.5 segundos
+    const [busqueda, setBusqueda] = useState(filters.search);
+    const [modulo, setModulo] = useState(filters.modulo);
+    const [cargando, setCargando] = useState(false);
+    const [eliminando, setEliminando] = useState<number | null>(null);
 
-    return () => clearTimeout(timer);
-  }, [searchQuery, selectedModulo]);
+    const { data: permisos, current_page: pagina } = permissions;
+    const hayFiltros = !!(busqueda || modulo);
 
-  const handleSearch = () => {
-    setIsLoading(true);
-    router.get(
-      '/permisos',
-      { search: searchQuery, modulo: selectedModulo },
-      { preserveState: true, onFinish: () => setIsLoading(false) }
-    );
-  };
+    // Los filtros viajan siempre con la página para no perderse al paginar
+    const cargar = (cambios: { search?: string; modulo?: string; page?: number } = {}) => {
+        const params = { search: busqueda.trim(), modulo, page: 1, ...cambios };
+        router.get(
+            '/permisos',
+            {
+                ...(params.search && { search: params.search }),
+                ...(params.modulo && { modulo: params.modulo }),
+                ...(params.page > 1 && { page: params.page }),
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setCargando(true),
+                onFinish: () => setCargando(false),
+            },
+        );
+    };
 
-  const handleDelete = (id: number) => {
-    if (window.confirm('¿Está seguro de que desea eliminar este permiso?')) {
-      setIsLoading(true);
-      router.delete(`/permisos/${id}`, {
-        onFinish: () => setIsLoading(false),
-      });
-    }
-  };
+    // Busca sola al dejar de escribir
+    useEffect(() => {
+        if (busqueda.trim() === filters.search) return;
+        const timer = setTimeout(() => cargar(), 500);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [busqueda, filters.search]);
 
-  const handlePageChange = (url: string) => {
-    setIsLoading(true);
-    router.visit(url, {
-      preserveState: true,
-      onFinish: () => setIsLoading(false),
-    });
-  };
+    const limpiar = () => {
+        setBusqueda('');
+        setModulo('');
+        cargar({ search: '', modulo: '' });
+    };
 
-  return (
-    <AppLayout>
-      <Head title="Gestión de Permisos" />
-      <div className="space-y-2 p-2">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Permisos</h1>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Gestione los permisos del sistema</p>
-          </div>
-          <Link
-            href="/permisos/create"
-            className="inline-flex items-center space-x-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:bg-indigo-700 dark:hover:bg-indigo-600"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Nuevo</span>
-          </Link>
-        </div>
+    const grupos = useMemo(() => {
+        const porModulo = new Map<string, Permission[]>();
+        permisos.forEach((p) => {
+            const clave = moduloDe(p.name);
+            porModulo.set(clave, [...(porModulo.get(clave) ?? []), p]);
+        });
+        return [...porModulo];
+    }, [permisos]);
 
-        {/* Filtros */}
-        <div className="rounded-lg bg-white dark:bg-gray-800 p-4 shadow dark:shadow-lg">
-          <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_220px_auto_auto]">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Buscar
-              </label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter') {
-                      handleSearch();
-                    }
-                  }}
-                  placeholder="Nombre o descripción..."
-                  className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 pl-10 pr-4 py-2 text-sm text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-indigo-500 dark:focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-                  disabled={isLoading}
-                />
-              </div>
-            </div>
+    const eliminar = async (permiso: Permission) => {
+        const confirmado = await NotificationService.confirm(`Se eliminará el permiso "${permiso.name}". Esta acción no se puede deshacer.`, {
+            title: 'Eliminar permiso',
+            confirmText: 'Sí, eliminar',
+        });
+        if (!confirmado) return;
 
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Módulo
-              </label>
-              <select
-                value={selectedModulo}
-                onChange={(e) => setSelectedModulo(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-indigo-500 dark:focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-                disabled={isLoading}
-              >
-                <option value="">Todos los módulos</option>
-                {modulos.map((modulo) => (
-                  <option key={modulo} value={modulo}>
-                    {modulo}
-                  </option>
-                ))}
-              </select>
-            </div>
+        router.delete(`/permisos/${permiso.id}`, {
+            preserveScroll: true,
+            onStart: () => setEliminando(permiso.id),
+            onFinish: () => setEliminando(null),
+            onSuccess: (page) => {
+                // El servidor no elimina un permiso en uso: vuelve al listado con el permiso todavía en él
+                const sigue = (page.props as unknown as Props).permissions.data.some((p) => p.id === permiso.id);
+                if (sigue) {
+                    NotificationService.error('No se puede eliminar: el permiso está asignado a uno o más roles.');
+                    return;
+                }
+                NotificationService.success(`Permiso ${permiso.name} eliminado.`);
+                cargar({ page: permisos.length === 1 ? pagina - 1 : pagina });
+            },
+            onError: () => NotificationService.error('No se pudo eliminar el permiso.'),
+        });
+    };
 
-            <button
-              onClick={handleSearch}
-              disabled={isLoading}
-              className="h-[38px] rounded-lg bg-indigo-600 dark:bg-indigo-700 px-6 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isLoading ? 'Buscando...' : 'Buscar'}
-            </button>
+    return (
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title="Permisos" />
 
-            <div className="flex h-[38px] items-center justify-end whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
-              Total: <strong className="ml-1">{permissions?.total || 0}</strong>
-            </div>
-          </div>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Presiona Enter o espera 1.5s</p>
-        </div>
+            <div className="space-y-3 p-3 sm:p-4">
+                <header className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-sm">
+                            <KeyRound className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0">
+                            <h1 className="truncate text-lg font-semibold text-slate-900 dark:text-white">Permisos</h1>
+                            <p className="truncate text-xs text-slate-500 dark:text-slate-400">Acciones que se pueden asignar a roles y usuarios</p>
+                        </div>
+                    </div>
+                    {can('permissions.create') && (
+                        <Button asChild className="h-9 shrink-0 bg-blue-600 text-white hover:bg-blue-700">
+                            <Link href="/permisos/create">
+                                <Plus className="mr-1.5 h-4 w-4" />
+                                Nuevo permiso
+                            </Link>
+                        </Button>
+                    )}
+                </header>
 
-        {/* Tabla */}
-        <div className="rounded-lg bg-white dark:bg-gray-800 shadow dark:shadow-lg overflow-x-auto">
-          <table className="w-full p-2">
-            <thead className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600">
-              <tr>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">Nombre</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">Descripción</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">Guard</th>
-                <th className="px-6 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!permissions?.data || permissions.data.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-gray-500 dark:text-gray-400">
-                    {isLoading ? 'Cargando...' : 'No hay permisos registrados'}
-                  </td>
-                </tr>
-              ) : (
-                permissions.data.map((permission) => (
-                  <tr key={permission.id} className="border-t border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">{permission.name}</td>
-                    <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{permission.description || '-'}</td>
-                    <td className="px-6 py-4 text-sm">
-                      <span className="inline-flex rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-1 text-xs font-medium text-gray-800 dark:text-gray-300">
-                        {permission.guard_name}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <div className="flex items-center justify-center space-x-2">
-                        <Link href={`/permisos/${permission.id}/edit`} className="text-indigo-600 hover:text-indigo-900">
-                          <Pencil className="h-4 w-4" />
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(permission.id)}
-                          className="text-red-600 hover:text-red-900"
-                          disabled={isLoading}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                {/* Filtros */}
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-0">
+                        {cargando ? (
+                            <Loader2 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 animate-spin text-blue-500" />
+                        ) : (
+                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        )}
+                        <Input
+                            type="search"
+                            aria-label="Buscar permisos"
+                            placeholder="Nombre o descripción"
+                            value={busqueda}
+                            onChange={(e) => setBusqueda(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && cargar()}
+                            className="h-9 pl-9"
+                        />
+                    </div>
+                    <select
+                        aria-label="Filtrar por módulo"
+                        value={modulo}
+                        onChange={(e) => {
+                            setModulo(e.target.value);
+                            cargar({ modulo: e.target.value });
+                        }}
+                        className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:w-56 sm:flex-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                        <option value="">Todos los módulos ({modulos.length})</option>
+                        {modulos.map((m) => (
+                            <option key={m} value={m}>
+                                {nombreModulo(m)}
+                            </option>
+                        ))}
+                    </select>
+                    {hayFiltros && (
+                        <Button type="button" variant="ghost" className="h-9" onClick={limpiar}>
+                            Limpiar
+                        </Button>
+                    )}
+                </div>
 
-        {/* Paginación */}
-        {permissions?.links && permissions.links.length > 1 && (
-          <div className="flex items-center justify-center space-x-2 p-4">
-            {permissions.links.map((link, index) => {
-              const isDisabled = !link.url;
-              const isActive = link.active;
-
-              // Reemplazar las etiquetas HTML
-              const label = link.label
-                .replace('&laquo;', '«')
-                .replace('&raquo;', '»')
-                .replace('&lt;', '<')
-                .replace('&gt;', '>');
-
-              if (isDisabled) {
-                return (
-                  <button
-                    key={index}
-                    disabled
-                    className="rounded-lg px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500 cursor-not-allowed"
-                  >
-                    {label}
-                  </button>
-                );
-              }
-
-              return (
-                <button
-                  key={index}
-                  onClick={() => link.url && handlePageChange(link.url)}
-                  disabled={isLoading}
-                  className={`rounded-lg px-3 py-1 text-sm transition-colors ${
-                    isActive
-                      ? 'border border-indigo-500 bg-indigo-50 dark:bg-indigo-900 text-indigo-600 dark:text-indigo-400 font-medium'
-                      : 'border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-                  } ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                {/* Listado */}
+                <div
+                    aria-busy={cargando}
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
                 >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
+                    {permisos.length === 0 ? (
+                        <div className="py-12 text-center">
+                            <KeyRound className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
+                            <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                                {hayFiltros ? 'No se encontraron permisos' : 'No hay permisos registrados'}
+                            </p>
+                            {hayFiltros && <p className="text-xs text-slate-500 dark:text-slate-400">Prueba con otro texto o quita los filtros.</p>}
+                        </div>
+                    ) : (
+                        <table className={cn('w-full text-sm transition-opacity', cargando && 'opacity-60')}>
+                            <thead className="border-b border-slate-200 dark:border-slate-800">
+                                <tr>
+                                    <th className={TH}>Permiso</th>
+                                    <th className={`${TH} hidden md:table-cell`}>Descripción</th>
+                                    <th className={`${TH} hidden w-24 lg:table-cell`}>Guard</th>
+                                    {conAcciones && (
+                                        <th className={`${TH} w-20`}>
+                                            <span className="sr-only">Acciones</span>
+                                        </th>
+                                    )}
+                                </tr>
+                            </thead>
+                            {grupos.map(([clave, lista]) => (
+                                <tbody key={clave} className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    <tr className="bg-violet-50/70 dark:bg-violet-500/10">
+                                        <th scope="rowgroup" colSpan={4} className="px-3 py-1.5 text-left">
+                                            <span className="flex items-center gap-2">
+                                                <span className="h-3.5 w-1 rounded-full bg-violet-500" />
+                                                <span className="text-xs font-semibold text-violet-800 dark:text-violet-200">
+                                                    {nombreModulo(clave)}
+                                                </span>
+                                            </span>
+                                        </th>
+                                    </tr>
+                                    {lista.map((p) => {
+                                        const accion = p.name.slice(clave.length + 1) || p.name;
+                                        return (
+                                            <tr
+                                                key={p.id}
+                                                aria-busy={eliminando === p.id}
+                                                className={cn('hover:bg-slate-50 dark:hover:bg-slate-800/40', eliminando === p.id && 'opacity-50')}
+                                            >
+                                                <td className="px-3 py-1.5">
+                                                    <p className="font-mono text-xs break-all">
+                                                        <span className="text-slate-500 dark:text-slate-400">{p.name.slice(0, -accion.length)}</span>
+                                                        <span className={cn('ml-0.5 rounded px-1.5 py-0.5 font-semibold', tonoDe(accion))}>
+                                                            {accion}
+                                                        </span>
+                                                    </p>
+                                                    {p.description && (
+                                                        <p className="mt-0.5 text-xs text-slate-500 md:hidden dark:text-slate-400">{p.description}</p>
+                                                    )}
+                                                </td>
+                                                <td className="hidden px-3 py-1.5 text-[13px] text-slate-700 md:table-cell dark:text-slate-200">
+                                                    {p.description || (
+                                                        <span className="text-xs text-slate-500 dark:text-slate-400">Sin descripción</span>
+                                                    )}
+                                                </td>
+                                                <td className="hidden px-3 py-1.5 font-mono text-xs text-slate-500 lg:table-cell dark:text-slate-400">
+                                                    {p.guard_name}
+                                                </td>
+                                                {conAcciones && (
+                                                    <td className="py-1 pr-2">
+                                                        <div className="flex justify-end">
+                                                            {puedeEditar && (
+                                                                <Link
+                                                                    href={`/permisos/${p.id}/edit`}
+                                                                    title="Editar"
+                                                                    aria-label={`Editar ${p.name}`}
+                                                                    className={`${ACCION} hover:bg-amber-50 hover:text-amber-700 dark:hover:bg-amber-500/10 dark:hover:text-amber-300`}
+                                                                >
+                                                                    <Pencil className="h-4 w-4" />
+                                                                </Link>
+                                                            )}
+                                                            {puedeEliminar && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => eliminar(p)}
+                                                                    disabled={eliminando !== null}
+                                                                    title="Eliminar"
+                                                                    aria-label={`Eliminar ${p.name}`}
+                                                                    className={`${ACCION} hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-500/10 dark:hover:text-red-300`}
+                                                                >
+                                                                    <Trash2 className="h-4 w-4" />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            ))}
+                        </table>
+                    )}
 
-        {/* Info de página actual */}
-        {permissions?.current_page && (
-          <div className="text-center text-sm text-gray-600 dark:text-gray-400">
-            Página <strong>{permissions.current_page}</strong> de <strong>{Math.ceil((permissions.total || 1) / 25)}</strong>
-          </div>
-        )}
-      </div>
-    </AppLayout>
-  );
+                    <Paginacion pagina={permissions} nombre="permisos" cargando={cargando} onIr={(page) => cargar({ page })} />
+                </div>
+            </div>
+        </AppLayout>
+    );
 }

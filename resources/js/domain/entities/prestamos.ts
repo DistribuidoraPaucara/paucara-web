@@ -453,6 +453,8 @@ export interface DatosDevolucionCliente extends BaseFormData {
     prestamo_cliente_id: Id;
     fecha_devolucion: string;
     monto_cobrado_daño_total?: number;
+    /** Efectivo de la garantía que se entrega al cliente en esta devolución */
+    monto_garantia_devuelta_total?: number;
     observaciones?: string;
     chofer_id?: Id;
     detalles: DetalleDevolucionCliente[];
@@ -464,6 +466,8 @@ export interface DatosDevolucionProveedor extends BaseFormData {
     observaciones?: string;
     fecha_devolucion: string;
     monto_cobrado_daño_total?: number;
+    /** Efectivo de la garantía que devuelve el proveedor */
+    monto_garantia_devuelta_total?: number;
     devolucion_automatica?: boolean;
     detalles?: Array<{
         prestamo_proveedor_detalle_id: Id;

@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 use App\Models\PrestableStock;
+use App\Models\Venta;
 
 class PrestamoEventoController extends Controller
 {
@@ -24,6 +25,21 @@ class PrestamoEventoController extends Controller
         private ImpresionService $impresionService,
         private ValidacionPrestamosService $validacionService,
     ) {
+    }
+
+    /**
+     * Las ventas de CLIENTE GENERAL no se pueden usar en un préstamo: no hay a quién reclamarle la devolución
+     */
+    private function rechazarVentasClienteGeneral(array $ventasIds): void
+    {
+        $rechazadas = Venta::whereIn('id', array_filter($ventasIds))
+            ->whereHas('cliente', fn($q) => $q->where('codigo_cliente', 'GENERAL'))
+            ->pluck('id');
+
+        if ($rechazadas->isNotEmpty()) {
+            // DomainException y no ValidationException: así el texto llega al usuario en `message`
+            throw new \DomainException('No se pueden usar ventas de CLIENTE GENERAL en un préstamo de evento: #' . $rechazadas->implode(', #'));
+        }
     }
 
     /**
@@ -190,6 +206,8 @@ class PrestamoEventoController extends Controller
                 'detalles.*.almacenes.*.almacenes_prestables_id' => 'integer|exists:almacenes_prestables,id',
                 'detalles.*.almacenes.*.cantidad' => 'integer|min:1',
             ]);
+
+            $this->rechazarVentasClienteGeneral([...($validated['ventas_ids'] ?? []), $validated['venta_id'] ?? null]);
 
             // Validar ubicación si viene
             if ($request->has('ubicacion')) {
@@ -389,6 +407,11 @@ class PrestamoEventoController extends Controller
                 'ubicacion.latitud' => 'nullable|numeric|between:-90,90',
                 'ubicacion.longitud' => 'nullable|numeric|between:-180,180',
             ]);
+
+            // Solo las que se agregan: un préstamo antiguo con una venta de GENERAL se puede seguir editando
+            if (!empty($validated['ventas_ids'])) {
+                $this->rechazarVentasClienteGeneral(array_diff($validated['ventas_ids'], $prestamo->ventas()->pluck('ventas.id')->all()));
+            }
 
             // Validar ubicación si viene
             if ($request->has('ubicacion')) {

@@ -300,6 +300,7 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
     Route::post('modulos-sidebar/bulk-update', [\App\Http\Controllers\ModuloSidebarController::class, 'bulkUpdate'])->middleware('permission:admin.config')->name('modulos-sidebar.bulk-update');
 
     // Rutas para gestión de usuarios, roles y permisos
+    Route::get('usuarios/historial', [\App\Http\Controllers\UserController::class, 'historial'])->name('usuarios.historial'); // antes del resource
     Route::resource('usuarios', \App\Http\Controllers\UserController::class);
     Route::post('usuarios/{usuario}/assign-role', [\App\Http\Controllers\UserController::class, 'assignRole'])->name('usuarios.assign-role');
     Route::delete('usuarios/{usuario}/remove-role', [\App\Http\Controllers\UserController::class, 'removeRole'])->name('usuarios.remove-role');

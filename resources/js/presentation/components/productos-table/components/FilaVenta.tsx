@@ -164,7 +164,7 @@ export default function FilaVenta({
                     disabled={readOnly}
                     placeholder="0.00"
                     onValor={(n) => onUpdateDetail(index, 'cantidad', n)}
-                    className={`w-16 ${faltante > 0 && !proformaConvertida ? 'border-rose-300 dark:border-rose-700' : ''}`}
+                    className={`w-20 ${faltante > 0 && !proformaConvertida ? 'border-rose-300 dark:border-rose-700' : ''}`}
                 />
             </td>
 
@@ -179,7 +179,7 @@ export default function FilaVenta({
                     onValor={cambiarPrecio}
                     // Salir del campo sin cambiar el precio no cuenta como selección manual
                     onSalir={(n) => Math.abs(n - precio) >= 0.005 && cambiarPrecio(n)}
-                    className={`w-20 ${bajoCosto || sinPrecio ? 'border-rose-300 dark:border-rose-700' : ''}`}
+                    className={`w-24 ${bajoCosto || sinPrecio ? 'border-rose-300 dark:border-rose-700' : ''}`}
                 />
                 {(bajoCosto || sinPrecio) && (
                     <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] font-medium whitespace-nowrap text-rose-600 dark:text-rose-400">
@@ -209,7 +209,7 @@ export default function FilaVenta({
                                     ? `${tipoSeleccionado.nombre || 'Tipo'} - ${formatCurrencyWith2Decimals(tipoSeleccionado.precio || 0)}`
                                     : 'Tipo de precio'
                             }
-                            className={`${INPUT_XS} w-40 cursor-pointer appearance-none pr-7 ${
+                            className={`${INPUT_XS} w-44 cursor-pointer appearance-none pr-7 ${
                                 precioEspecial
                                     ? 'border-violet-300 bg-violet-50/60 pl-5 text-violet-800 dark:border-violet-500/40 dark:bg-violet-500/10 dark:text-violet-200'
                                     : ''

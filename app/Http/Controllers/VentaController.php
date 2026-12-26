@@ -123,6 +123,11 @@ class VentaController extends Controller
                 $query->where('cliente_id', $request->input('cliente_id'));
             }
 
+            // Préstamos a clientes: omitir las ventas de CLIENTE GENERAL
+            if ($request->boolean('sin_cliente_general')) {
+                $query->whereDoesntHave('cliente', fn($q) => $q->where('codigo_cliente', 'GENERAL'));
+            }
+
             // Filtrar por rango de fechas
             if ($request->filled('fecha_desde')) {
                 $query->whereDate('fecha', '>=', $request->input('fecha_desde'));
@@ -258,6 +263,7 @@ class VentaController extends Controller
                 'usuario_id'          => $request->input('usuario_id'),
                 'tipo_pago_id'        => $request->input('tipo_pago_id'),   // ✅ NUEVO: Filtro por tipo de pago
                 'excluir_tipo_pago_id' => $request->input('excluir_tipo_pago_id'), // Todos menos este tipo (p. ej. sin CRÉDITO)
+                'por_cobrar'          => in_array($request->input('por_cobrar'), ['pendiente', 'todas'], true) ? $request->input('por_cobrar') : null, // Ventas con cuenta por cobrar
                 // El usuario pidió explícitamente ver todas las fechas: no aplicar el filtro de HOY por defecto
                 'todas_fechas'        => $request->boolean('todas_fechas') ? 1 : null,
                 'preventista_id'      => $request->input('preventista_id'), // ✅ NUEVO (2026-03-01): Filtro por preventista
@@ -289,6 +295,7 @@ class VentaController extends Controller
                 || !empty($filtros['usuario_id'])
                 || !empty($filtros['tipo_pago_id'])
                 || !empty($filtros['excluir_tipo_pago_id'])
+                || !empty($filtros['por_cobrar'])
                 || !empty($filtros['preventista_id'])
                 || !empty($filtros['monto_min'])
                 || !empty($filtros['monto_max'])
@@ -381,6 +388,7 @@ class VentaController extends Controller
             $ventasPaginadas->getCollection()->load([
                 "prestamoCliente:{$columnasPrestamo}",
                 "prestamoEvento:{$columnasPrestamo}",
+                'cuentaPorCobrar:id,venta_id,estado,saldo_pendiente,fecha_vencimiento',
             ]);
 
             $conPrestables = array_flip(Venta::idsConPrestables($ventasPaginadas->getCollection()->pluck('id')->all()));
@@ -406,6 +414,11 @@ class VentaController extends Controller
                     'politica_pago'              => $venta->politica_pago, // ✅ NUEVO
                     'tipo_pago_id'               => $venta->tipo_pago_id,  // ✅ NUEVO
                     'estado_pago'                => $venta->estado_pago,   // ✅ NUEVO: Estado de pago
+                    // Situación real del crédito: estado_pago de la venta no se actualiza al cobrar la cuenta
+                    'credito'                    => $venta->cuentaPorCobrar ? [
+                        'situacion' => $venta->cuentaPorCobrar->situacion(),
+                        'saldo'     => (float) $venta->cuentaPorCobrar->saldo_pendiente,
+                    ] : null,
                     'estado'                     => $venta->estado,
                     'estado_logistico'           => $venta->estado_logistico,    // ✅ Estado logístico de la VENTA
                     'estado_logistico_id'        => $venta->estado_logistico_id, // ✅ FK a la venta (no de la entrega)
@@ -681,6 +694,7 @@ class VentaController extends Controller
             'estados_documento'    => EstadoDocumento::where('activo', true)->select('id', 'codigo', 'nombre', 'color', 'icono')->get(), // ✅ NUEVO: Estados de documento
             'almacen_id_empresa'   => $almacenIdEmpresa,                                                               // ✅ NUEVO: Almacén de la empresa
             'es_farmacia'          => (bool) $empresaPrincipal?->es_farmacia,                                          // ✅ NUEVO: Indicador para mostrar/ocultar campos de medicamentos
+            'imprimir_al_crear_venta' => (bool) ($empresaPrincipal?->imprimir_al_crear_venta ?? true),                 // Ticket automático al crear la venta
             'logistica_envios'     => (bool) $empresaPrincipal?->logistica_envios,                                     // ✅ NUEVO: Indicador para mostrar/ocultar logística de envíos
             // ✅ REMOVIDO (2026-08-26): direcciones_clientes innecesarias - Se cargan bajo demanda desde /api/clientes/buscar
         ];
@@ -1315,8 +1329,9 @@ class VentaController extends Controller
                         'prestamos_evento' => $venta->prestamoEvento ? $venta->prestamoEvento->map(fn($p) => [
                             'id'                        => $p->id,
                             'numero'                    => $p->numero,
-                            'venta_id'                  => $p->venta_id,
+                            'venta_id'                  => $venta->id,
                             'evento_id'                 => $p->evento_id,
+                            'nombre_evento'             => $p->nombre_evento,
                             'fecha_prestamo'            => $p->fecha_prestamo,
                             'fecha_esperada_devolucion' => $p->fecha_esperada_devolucion,
                             'estado'                    => $p->estado,
@@ -1490,8 +1505,9 @@ class VentaController extends Controller
                 'prestamos_evento'              => $venta->prestamoEvento ? $venta->prestamoEvento->map(fn($p) => [
                     'id'                        => $p->id,
                     'numero'                    => $p->numero,
-                    'venta_id'                  => $p->venta_id,
+                    'venta_id'                  => $venta->id,
                     'evento_id'                 => $p->evento_id,
+                    'nombre_evento'             => $p->nombre_evento,
                     'fecha_prestamo'            => $p->fecha_prestamo,
                     'fecha_esperada_devolucion' => $p->fecha_esperada_devolucion,
                     'estado'                    => $p->estado,
@@ -2409,6 +2425,11 @@ class VentaController extends Controller
                 ? $this->impresionService->imprimirVentaFarmacia($venta, $formato, $tipoReporte)
                 : $this->impresionService->imprimirVenta($venta, $formato, $tipoReporte);
 
+            // El ticket como página HTML, para imprimirlo desde el navegador sin abrir el PDF
+            if ($accion === 'html') {
+                return \App\Support\Impresion\TicketHtml::responder($pdf, 'venta');
+            }
+
             $nombreArchivo = "venta_{$venta->numero}_{$formato}.pdf";
 
             return $accion === 'stream'
@@ -2810,6 +2831,10 @@ class VentaController extends Controller
                 // Excluir un tipo de pago (p. ej. todos menos CRÉDITO); las ventas sin tipo de pago se conservan
                 $excluir = (int) $filtros['excluir_tipo_pago_id'];
                 $query->where(fn($q) => $q->whereNull('tipo_pago_id')->orWhere('tipo_pago_id', '!=', $excluir));
+            }
+
+            if (! empty($filtros['por_cobrar'])) {
+                $query->porCobrar((string) $filtros['por_cobrar']);
             }
 
             // Filtro por estado de pago

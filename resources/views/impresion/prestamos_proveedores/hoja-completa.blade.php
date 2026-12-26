@@ -167,7 +167,7 @@
         </div>
 
         <p class="text-xs mt-6">
-            El proveedor se compromete a devolver las canastillas/embases en buen estado dentro del plazo acordado.
+            La distribuidora se compromete a devolver las canastillas/embases en buen estado dentro del plazo acordado.
         </p>
     </div>
 @endsection

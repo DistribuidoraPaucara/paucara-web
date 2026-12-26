@@ -104,6 +104,9 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        // Antes de cerrar la sesión, para que quede el autor
+        \App\Services\AuditService::registrarAccesosUsuario($user, \App\Services\AuditService::accesosDe($user), 'eliminar');
+
         Auth::logout();
 
         $user->delete();

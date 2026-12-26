@@ -49,6 +49,10 @@
                 <td><strong>Vehículo:</strong></td>
                 <td>{{ $prestamo->vehiculo_asignado ?? 'N/D' }}</td>
             </tr>
+            <tr>
+                <td><strong>Registrada:</strong></td>
+                <td colspan="3">{{ $devolucion->created_at?->format('d/m/Y H:i') ?? 'N/D' }}</td>
+            </tr>
         </table>
     </div>
 

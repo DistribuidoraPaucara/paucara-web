@@ -52,7 +52,7 @@ if($documento->devoluciones && count($documento->devoluciones) > 0) {
         <tr>
             <td style="width: 33%; padding: 2px 4px 2px 0; vertical-align: top;">
                 <strong>Fecha:</strong><br>
-                {{ optional($documento->created_at)->format('d/m/Y') }}
+                {{ optional($documento->created_at)->format('d/m/Y H:i') }}
             </td>
             <td style="width: 33%; padding: 2px 4px 2px 4px; vertical-align: top; text-align: center;">
                 <strong>Creado por:</strong><br>
@@ -69,9 +69,13 @@ if($documento->devoluciones && count($documento->devoluciones) > 0) {
     <!-- GARANTÍA DESTACADA -->
     <div class="text-center text-xs font-bold mb-1">
         <p style="padding: 3px; text-align: center;"><strong>Garantía: Bs {{ number_format($documento->monto_garantia ?? 0, 2) }}</strong></p>
-        @if($documento->devoluciones && count($documento->devoluciones) > 0)
+        {{-- Totales solo si hay varias: con una sola ya salen en su bloque --}}
+        @if($documento->devoluciones && count($documento->devoluciones) > 1)
         <p style="margin: 1px 0; font-size: 12px;">
             <strong>Monto Daño Cobrado:</strong> Bs {{ number_format($totalDanoCobrado, 2) }}
+        </p>
+        <p style="margin: 1px 0; font-size: 12px;">
+            <strong>Garantía Devuelta:</strong> Bs {{ number_format($totalGarantiaDevuelta, 2) }}
         </p>
         @if($totalExcedido > 0)
         <p style="margin: 1px 0; font-size: 12px; font-weight: bold; color: rgb(11, 11, 11);">
@@ -80,6 +84,7 @@ if($documento->devoluciones && count($documento->devoluciones) > 0) {
         @endif
         @endif
     </div>
+    @include('impresion.partials.devoluciones-prestamo', ['prestamo' => $documento])
 
     <!-- SEPARADOR -->
     <div style="border-top: 2px solid #000; margin: 4px 0;"></div>
@@ -211,8 +216,10 @@ if($documento->devoluciones && count($documento->devoluciones) > 0) {
     <!-- INFORMACIÓN IMPORTANTE -->
     <p style="font-size: 12px; text-align: center; line-height: 1.2; margin: 2px 0;">
         <strong>RECUERDE DEVOLVER EN LA FECHA INDICADA</strong>
+        @if($documento->estado !== 'COMPLETAMENTE_DEVUELTO')
         <br>
         Garantía retenida hasta devolución completa
+        @endif
     </p>
     <p style="font-size: 11px; text-align: center; color: #666; margin: 2px 0;">
         {{ now()->format('d/m/Y H:i') }} | Sistema de Préstamos

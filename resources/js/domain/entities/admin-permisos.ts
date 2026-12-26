@@ -29,7 +29,8 @@ export interface Role extends BaseEntity {
 export interface RoleUser {
     id: Id;
     name: string;
-    email: string;
+    email: string | null;
+    avatar?: string | null;
 }
 
 // Formulario de Role

@@ -31,6 +31,9 @@
                 <p style="font-weight: bold; margin: 0 0 4px 0;">
                     {{ \Carbon\Carbon::parse($devolucion->fecha_devolucion)->format('d/m/Y') }}
                 </p>
+                <p style="margin: 0 0 4px 0;">
+                    Registrada: <strong>{{ optional($devolucion->created_at)->format('d/m/Y H:i') ?? 'N/D' }}</strong>
+                </p>
 
                 <table style="width: 100%; border-collapse: collapse; border: 1px solid #000;">
                     <thead>
@@ -60,8 +63,13 @@
                 </table>
 
                 <p style="margin: 2px 0 0 0;">
-                    Monto: <strong>Bs {{ number_format($devolucion->monto_cobrado_daño_total, 2) }}</strong>
+                    Cobrado por daños: <strong>Bs {{ number_format($devolucion->monto_cobrado_daño_total, 2) }}</strong>
                 </p>
+                @if($prestamo->monto_garantia > 0)
+                    <p style="margin: 2px 0 0 0;">
+                        Garantía entregada al cliente: <strong>Bs {{ number_format($devolucion->monto_garantia_devuelta_total, 2) }}</strong>
+                    </p>
+                @endif
 
                 @if($devolucion->observaciones)
                     <p style="margin: 1px 0; padding: 1px;">
@@ -73,10 +81,20 @@
             </div>
         @endforeach
 
-        <!-- TOTAL GENERAL A COBRAR -->
+        <!-- TOTALES -->
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px;">
+            @if($prestamo->monto_garantia > 0)
+                <tr>
+                    <td style="padding: 3px;">Garantía que dejó</td>
+                    <td style="padding: 3px; text-align: right;">Bs {{ number_format($prestamo->monto_garantia, 2) }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 3px;">Garantía entregada</td>
+                    <td style="padding: 3px; text-align: right;">Bs {{ number_format($prestamo->devoluciones->sum('monto_garantia_devuelta_total'), 2) }}</td>
+                </tr>
+            @endif
             <tr style="font-weight: bold;">
-                <td style="padding: 3px;"><strong>TOTAL A COBRAR</strong></td>
+                <td style="padding: 3px;"><strong>TOTAL DAÑOS</strong></td>
                 <td style="padding: 3px; text-align: right;"><strong>Bs {{ number_format($totalMontoDaño, 2) }}</strong></td>
             </tr>
         </table>

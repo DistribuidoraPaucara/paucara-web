@@ -24,6 +24,7 @@ export interface Empresa extends BaseEntity {
   es_principal: boolean;
   permite_productos_fraccionados?: boolean;
   es_farmacia?: boolean;
+  imprimir_al_crear_venta?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -49,4 +50,5 @@ export interface EmpresaFormData extends BaseFormData {
   es_principal?: boolean;
   permite_productos_fraccionados?: boolean;
   es_farmacia?: boolean;
+  imprimir_al_crear_venta?: boolean;
 }

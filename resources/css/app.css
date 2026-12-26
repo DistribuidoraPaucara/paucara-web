@@ -202,3 +202,22 @@
         }
     }
 }
+
+/* Letra 2px más grande para lo que esté dentro: formularios de ventas, proformas y compras, y tabla de productos.
+   Se anida sin sumar dos veces, porque los tamaños son fijos. */
+.letra-grande {
+    --text-xs: 14px;
+    --text-sm: 16px;
+    --text-base: 18px;
+    --text-lg: 20px;
+    --text-xl: 22px;
+}
+.letra-grande .text-\[10px\] {
+    font-size: 12px;
+}
+.letra-grande .text-\[11px\] {
+    font-size: 13px;
+}
+.letra-grande .text-\[13px\] {
+    font-size: 15px;
+}

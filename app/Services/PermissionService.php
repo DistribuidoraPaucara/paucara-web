@@ -54,19 +54,13 @@ class PermissionService
      */
     public function assignPermissionsToUser(User $user, array $permissionIds)
     {
-        // Obtener permisos anteriores para auditoría
-        $permisosAnteriores = $user->getAllPermissions()->pluck('id')->toArray();
+        $antes = AuditService::accesosDe($user);
 
         $permissions = Permission::whereIn('id', $permissionIds)->pluck('name')->toArray();
         $user->syncPermissions($permissions);
 
         // ✅ Registrar en auditoría
-        AuditService::registrarCambioUsuario(
-            $user,
-            $permisosAnteriores,
-            $permissionIds,
-            request()
-        );
+        AuditService::registrarAccesosUsuario($user, $antes);
 
         return true;
     }
@@ -442,7 +436,9 @@ class PermissionService
             ->pluck('name')
             ->toArray();
 
+        $antes = AuditService::accesosDe($user);
         $user->revokePermissionTo($permissions);
+        AuditService::registrarAccesosUsuario($user, $antes);
         return true;
     }
 
@@ -461,7 +457,9 @@ class PermissionService
             ->pluck('name')
             ->toArray();
 
+        $antes = $role->permissions()->pluck('id')->toArray();
         $role->revokePermissionTo($permissions);
+        AuditService::registrarCambioRol($role, $antes, $role->permissions()->pluck('id')->toArray());
         return true;
     }
 }

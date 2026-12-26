@@ -13,12 +13,15 @@ class PermissionAudit extends Model
 {
     protected $fillable = [
         'admin_id',
+        'admin_name',
         'target_type',
         'target_id',
         'target_name',
         'action',
         'permisos_anteriores',
         'permisos_nuevos',
+        'roles_anteriores',
+        'roles_nuevos',
         'descripcion',
         'ip_address',
         'user_agent',
@@ -29,6 +32,8 @@ class PermissionAudit extends Model
         return [
             'permisos_anteriores' => 'array',
             'permisos_nuevos' => 'array',
+            'roles_anteriores' => 'array',
+            'roles_nuevos' => 'array',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];

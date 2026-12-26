@@ -214,6 +214,9 @@ class ImpresionVentasController extends Controller
         if ($valor('excluir_tipo_pago_id')) {
             $etiquetas[] = 'Pago: todos menos ' . (\App\Models\TipoPago::find($valor('excluir_tipo_pago_id'))?->nombre ?? $valor('excluir_tipo_pago_id'));
         }
+        if ($valor('por_cobrar')) {
+            $etiquetas[] = $valor('por_cobrar') === 'todas' ? 'Con cuenta por cobrar (incluye pagadas y anuladas)' : 'Por cobrar: con saldo pendiente';
+        }
         if ($valor('usuario_id')) {
             $etiquetas[] = 'Creada por: ' . (\App\Models\User::find($valor('usuario_id'))?->name ?? '#' . $valor('usuario_id'));
         }

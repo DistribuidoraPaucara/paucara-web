@@ -217,6 +217,13 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
       type: 'boolean',
       description: 'Habilita campos de medicamentos (principio activo, uso de medicación)'
     },
+    {
+      key: 'imprimir_al_crear_venta',
+      section: 'opciones',
+      label: 'Imprimir al vender',
+      type: 'boolean',
+      description: 'Imprime el ticket automáticamente al crear una venta'
+    },
 
     // Estado
     {

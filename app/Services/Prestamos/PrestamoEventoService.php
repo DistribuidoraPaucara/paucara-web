@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Log;
  */
 class PrestamoEventoService
 {
+    use ManejaGarantia;
+
     use RepartoDevolucionAlmacenes;
 
     /** Motivo del último fallo de registrarDevolucion (para mostrarlo al usuario). */
@@ -430,7 +432,9 @@ class PrestamoEventoService
                     'todas_las_keys' => array_keys($datos),
                 ]);
 
-                $prestamo = PrestamoEvento::findOrFail($datos['prestamo_evento_id']);
+                // Bloqueado: la garantía no se puede devolver dos veces
+                $prestamo = PrestamoEvento::whereKey($datos['prestamo_evento_id'])->lockForUpdate()->firstOrFail();
+                $garantiaDevuelta = $this->garantiaADevolver($prestamo, $datos) ?? 0;
 
                 Log::info('📦 Procesando devolución evento', [
                     'prestamo_evento_id' => $prestamo->id,
@@ -444,7 +448,7 @@ class PrestamoEventoService
                     'fecha_devolucion' => $datos['fecha_devolucion'],
                     'cantidad_total_devuelta' => 0, // Se calcula
                     'monto_cobrado_daño_total' => (float) ($datos['monto_cobrado_daño_total'] ?? 0),
-                    'monto_garantia_devuelta_total' => (float) ($datos['monto_garantia_devuelta_total'] ?? 0),
+                    'monto_garantia_devuelta_total' => $garantiaDevuelta,
                     'observaciones' => $datos['observaciones'] ?? null,
                     'chofer_id' => $datos['chofer_id'] ?? null,
                     'created_by' => $datos['created_by'] ?? null, // ✅ Usuario que creó la devolución

@@ -589,13 +589,15 @@ export default function CompraForm() {
       const transicionesPermitidas: Record<string, string[]> = {
         'Borrador': ['Borrador', 'Aprobado', 'Pendiente', 'Anulado'],
         'Pendiente': ['Pendiente', 'Aprobado', 'Anulado'],
-        'Aprobado': ['Facturado', 'Anulado'], // ✅ NO permitir seleccionar 'Aprobado' de nuevo
+        'Aprobado': ['Facturado', 'Anulado'],
         'Facturado': ['Cancelado', 'Anulado'],
         'Cancelado': [], // Solo lectura
         'Anulado': [], // Solo lectura
       };
 
-      const estadosValidos = transicionesPermitidas[estadoActual] ?? [estadoActual];
+      // El estado actual siempre va en la lista: sin él, el campo aparece vacío.
+      // Dejarlo igual no es una transición; el servidor lo acepta como una edición normal
+      const estadosValidos = [estadoActual, ...(transicionesPermitidas[estadoActual] ?? [])];
       return props.estados?.filter(estado => estadosValidos.includes(estado.nombre)) ?? [];
     };
 
@@ -779,7 +781,7 @@ export default function CompraForm() {
   const [intentoGuardar, setIntentoGuardar] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  // Atajos: F2 productos, F4 proveedor, F8 tipo de pago, Ctrl+Enter guardar
+  // Atajos: F2 productos, F4 proveedor, F8 tipo de pago, F9 guardar
   useAtajosDocumento({
     campoPersona: 'proveedor_search',
     campoPago: 'tipo_pago_id',
@@ -1091,6 +1093,22 @@ export default function CompraForm() {
               setFaltantesVacios(null);
             }
 
+            // Con canastillas/envases se abre el préstamo de proveedor, igual que en ventas:
+            // con los vacíos que faltaron o, si no faltó ninguno, con las cantidades de la compra
+            const tienePrestables = (page.props?.compra?.detalles ?? []).some(
+              (d: { producto?: { prestables?: unknown[] } }) => (d.producto?.prestables?.length ?? 0) > 0,
+            );
+            if (tienePrestables) {
+              const abierta = abrirPantallaPrestamoProveedorEnNuevaVentana(
+                Number(page.props?.compra?.proveedor_id),
+                compraId,
+                faltantes.map((f) => ({ prestable_id: f.prestable_id, cantidad: f.cantidad, tipo: f.tipo, nombre: f.nombre })),
+              );
+              if (!abierta) {
+                NotificationService.warning('El navegador bloqueó la pestaña del préstamo de proveedor. Permite las ventanas emergentes de este sitio.');
+              }
+            }
+
             // Mostrar modal de impresión
             setShowOutputModal(true);
           }
@@ -1158,7 +1176,7 @@ export default function CompraForm() {
         ref={formRef}
         onSubmit={submit}
         onKeyDown={evitarEnvioConEnter}
-        className="flex min-h-full flex-col gap-4 p-4 md:p-6"
+        className="letra-grande flex min-h-full flex-col gap-4 p-4 md:p-6"
       >
         {/* Campo hidden para moneda_id */}
         <input type="hidden" name="moneda_id" value={data.moneda_id} />
@@ -1551,7 +1569,7 @@ export default function CompraForm() {
               </Link>
               <button
                 type="submit"
-                title="Guardar (Ctrl+Enter)"
+                title="Guardar (F9)"
                 disabled={sinPermiso || processing}
                 className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
               >
@@ -1563,7 +1581,7 @@ export default function CompraForm() {
                   <>
                     <Check className="h-4 w-4" />
                     {isEditing ? 'Actualizar compra' : 'Crear compra'}
-                    <KbdBoton>Ctrl + Enter</KbdBoton>
+                    <KbdBoton>F9</KbdBoton>
                   </>
                 )}
               </button>

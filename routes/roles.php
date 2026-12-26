@@ -10,11 +10,11 @@ use Inertia\Inertia;
 
 // Rutas para vistas avanzadas de gestión de roles (Sistema C)
 // TODO: Crear páginas de templates y compare
-// Route::get('admin/permisos/roles/templates', fn() => Inertia::render('admin/permisos/roles/templates'))->name('roles.templates.page');
-// Route::get('admin/permisos/roles/compare', fn() => Inertia::render('admin/permisos/roles/compare'))->name('roles.compare.page');
+// Route::get('roles/templates', fn() => Inertia::render('admin/permisos/roles/templates'))->name('roles.templates.page');
+// Route::get('roles/compare', fn() => Inertia::render('admin/permisos/roles/compare'))->name('roles.compare.page');
 
 // Ruta adicional para crear funcionalidad (trait) para un rol existente
-Route::post('admin/permisos/roles/{role}/crear-funcionalidad', [RoleController::class, 'crearFuncionalidad'])
+Route::post('roles/{role}/crear-funcionalidad', [RoleController::class, 'crearFuncionalidad'])
     ->name('roles.crear-funcionalidad')
     ->middleware('permission:roles.edit');
 
@@ -23,5 +23,12 @@ Route::get('roles-data/permissions-grouped', [RoleController::class, 'getPermiss
     ->name('roles.permissions-grouped')
     ->middleware('permission:roles.index|roles.create|roles.edit');
 
+// Historial de cambios de permisos de los roles
+Route::get('roles/historial', [RoleController::class, 'historial'])->name('roles.historial');
+
 // Rutas de gestión de roles (esto va AL FINAL para no interferir con rutas estáticas)
-Route::resource('admin/permisos/roles', RoleController::class);
+Route::resource('roles', RoleController::class);
+
+// La gestión de roles estaba en /admin/permisos/roles: los enlaces guardados siguen funcionando
+Route::get('admin/permisos/roles/{resto?}', fn(?string $resto = null) => redirect('/roles' . ($resto ? "/{$resto}" : '')))
+    ->where('resto', '.*');

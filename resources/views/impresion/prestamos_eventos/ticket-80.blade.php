@@ -77,12 +77,18 @@
             </tr>
         </table>
         
+        <p style="margin: 1px 0; font-size: 12px;"><strong>Registrado:</strong> {{ $documento->created_at?->format('d/m/Y H:i') ?? 'N/D' }}</p>
+
         <!-- GARANTÍA DESTACADA -->
         <div class="text-center text-xs font-bold mb-1">
             <p style="padding: 3px; text-align: center;"><strong>Garantía: Bs {{ number_format($documento->monto_garantia ?? 0, 2) }}</strong></p>
-            @if($documento->devoluciones && count($documento->devoluciones) > 0)
+            {{-- Totales solo si hay varias: con una sola ya salen en su bloque --}}
+            @if($documento->devoluciones && count($documento->devoluciones) > 1)
                 <p style="margin: 1px 0; font-size: 12px;">
                     <strong>Monto Daño Cobrado:</strong> Bs {{ number_format($totalDanoCobrado, 2) }}
+                </p>
+                <p style="margin: 1px 0; font-size: 12px;">
+                    <strong>Garantía Devuelta:</strong> Bs {{ number_format($totalGarantiaDevuelta, 2) }}
                 </p>
                 @if($totalExcedido > 0)
                     <p style="margin: 1px 0; font-size: 12px; font-weight: bold; color: rgb(11, 11, 11);">
@@ -91,6 +97,8 @@
                 @endif
             @endif
         </div>
+
+        @include('impresion.partials.devoluciones-prestamo', ['prestamo' => $documento])
 
         <div style="border-top: 2px solid #000; margin: 3px 0;"></div>
 
@@ -195,8 +203,10 @@
                     @foreach($documento->detalles as $detalle)
                         @php
                             $cantidadPrestada = $detalle->cantidad_prestada ?? 0;
-                            $cantidadDevuelta = $detalle->devolucionDetalles->sum('cantidad_devuelta') ?? 0;
-                            $cantidadDanada = $detalle->devolucionDetalles->sum('cantidad_dañada_total') ?? 0;
+                            $devolucionesVigentes = $detalle->devoluciones
+                                ->filter(fn($d) => $d->devolucion && !in_array($d->devolucion->estado, ['ANULADA', 'CANCELADA']));
+                            $cantidadDevuelta = $devolucionesVigentes->sum('cantidad_devuelta') ?? 0;
+                            $cantidadDanada = $devolucionesVigentes->sum('cantidad_dañada_total') ?? 0;
                             $cantidadPendiente = $cantidadPrestada - $cantidadDevuelta - $cantidadDanada;
                         @endphp
                         <tr style="border-bottom: 1px solid #ddd;">
@@ -238,8 +248,10 @@
         <!-- INFORMACIÓN IMPORTANTE -->
         <p style="font-size: 12px; text-align: center; line-height: 1.2; margin: 2px 0;">
             <strong>RECUERDE DEVOLVER EN LA FECHA INDICADA</strong>
+            @if($documento->estado !== 'COMPLETAMENTE_DEVUELTO')
             <br>
             Garantía retenida hasta devolución completa
+            @endif
         </p>
         <p style="font-size: 11px; text-align: center; color: #666; margin: 2px 0;">
             {{ now()->format('d/m/Y H:i') }} | Sistema de Préstamos

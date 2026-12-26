@@ -1,155 +1,186 @@
-import { Link, Head } from '@inertiajs/react'
-import React from 'react'
-import AppLayout from '@/layouts/app-layout'
-import { Badge } from '@/presentation/components/ui/badge'
-import { Button } from '@/presentation/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/presentation/components/ui/card'
-import { Label } from '@/presentation/components/ui/label'
-import { Edit, Users, Shield } from 'lucide-react'
-import Can from '@/presentation/components/auth/Can'
-import { type BreadcrumbItem } from '@/types'
-import type { Role } from '@/domain/entities/admin-permisos'
-import { rolesService } from '@/infrastructure/services/roles.service'
+import { useAuth } from '@/application/hooks/use-auth';
+import type { Permission, Role } from '@/domain/entities/admin-permisos';
+import { rolesService } from '@/infrastructure/services/roles.service';
+import AppLayout from '@/layouts/app-layout';
+import { cn } from '@/lib/utils';
+import { Button } from '@/presentation/components/ui/button';
+import { Input } from '@/presentation/components/ui/input';
+import { coincidePermiso, moduloDe, nombreModulo, normalizar } from '@/presentation/components/usuarios/permisos.utils';
+import RolBadge from '@/presentation/components/usuarios/RolBadge';
+import UsuarioAvatar from '@/presentation/components/usuarios/UsuarioAvatar';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowLeft, History, KeyRound, Pencil, Search, ShieldCheck, Users } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { tonoDe } from '../components/tonos';
 
-interface PageProps {
-    role: Role
-    [key: string]: unknown
+const TARJETA = 'min-w-0 rounded-xl border border-t-2 border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900';
+const VACIO = 'py-8 text-center text-sm text-slate-500 dark:text-slate-400';
+
+function Buscador({ valor, onChange, etiqueta }: { valor: string; onChange: (valor: string) => void; etiqueta: string }) {
+    return (
+        <div className="relative mb-2.5">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+                type="search"
+                aria-label={etiqueta}
+                placeholder={etiqueta}
+                value={valor}
+                onChange={(e) => onChange(e.target.value)}
+                className="h-9 pl-8"
+            />
+        </div>
+    );
 }
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Centro de Permisos',
-        href: '/admin/permisos',
-    },
-    {
-        title: 'Detalles del Rol',
-        href: '/admin/permisos/roles/show',
-    },
-]
+export default function RolesShowPage({ role }: { role: Role }) {
+    const { can } = useAuth();
+    const [buscarPermiso, setBuscarPermiso] = useState('');
+    const [buscarUsuario, setBuscarUsuario] = useState('');
 
-export default function Show({ role }: PageProps) {
+    const permisos = useMemo(() => role.permissions ?? [], [role.permissions]);
+    const usuarios = role.users ?? [];
+
+    const grupos = useMemo(() => {
+        const termino = normalizar(buscarPermiso.trim());
+        const porModulo = new Map<string, Permission[]>();
+        permisos
+            .filter((p) => coincidePermiso(p, termino))
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .forEach((p) => {
+                const clave = moduloDe(p.name);
+                porModulo.set(clave, [...(porModulo.get(clave) ?? []), p]);
+            });
+        return [...porModulo];
+    }, [permisos, buscarPermiso]);
+
+    const terminoUsuario = normalizar(buscarUsuario.trim());
+    const usuariosVisibles = usuarios.filter((u) => normalizar(`${u.name} ${u.email ?? ''}`).includes(terminoUsuario));
+
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppLayout
+            breadcrumbs={[
+                { title: 'Roles', href: rolesService.indexUrl() },
+                { title: role.name, href: rolesService.showUrl(role.id) },
+            ]}
+        >
             <Head title={`Rol: ${role.name}`} />
 
-            <div className="flex h-full flex-1 flex-col gap-4 rounded-xl p-4">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-xl font-semibold">Detalles del Rol</h1>
-                        <p className="text-muted-foreground">
-                            Información completa del rol y sus asignaciones.
-                        </p>
+            <div className="space-y-3 p-3 sm:p-4">
+                <header className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <Link
+                            href={rolesService.indexUrl()}
+                            title="Volver a roles"
+                            aria-label="Volver a roles"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
+                        >
+                            <ArrowLeft className="h-4 w-4" />
+                        </Link>
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+                            <ShieldCheck className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                            <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+                                Rol <RolBadge nombre={role.name} />
+                            </h1>
+                            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                                Creado el {new Date(role.created_at).toLocaleDateString('es-BO')} · guard {role.guard_name}
+                            </p>
+                        </div>
                     </div>
-                    <div className="flex space-x-2">
-                        <Can permission="roles.edit">
-                            <Button variant="outline" asChild>
+                    <div className="flex shrink-0 gap-2">
+                        <Button asChild variant="outline" className="h-9">
+                            <Link href={rolesService.historialUrl(role.id)}>
+                                <History className="h-4 w-4 sm:mr-1.5" />
+                                <span className="sr-only sm:not-sr-only">Historial</span>
+                            </Link>
+                        </Button>
+                        {can('roles.edit') && (
+                            <Button asChild className="h-9 shrink-0 bg-blue-600 text-white hover:bg-blue-700">
                                 <Link href={rolesService.editUrl(role.id)}>
-                                    <Edit className="mr-2 h-4 w-4" />
+                                    <Pencil className="mr-1.5 h-4 w-4" />
                                     Editar
                                 </Link>
                             </Button>
-                        </Can>
-                        {/* <Button variant="outline" asChild>
-                            <Link href={rolesService.indexUrl()}>
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                Volver
-                            </Link>
-                        </Button> */}
+                        )}
                     </div>
-                </div>
+                </header>
 
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    {/* Información del Rol */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center">
-                                <Shield className="mr-2 h-5 w-5" />
-                                Información del Rol
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div>
-                                <Label className="text-sm font-medium text-muted-foreground">Nombre</Label>
-                                <p className="text-lg font-semibold">{role.name}</p>
-                            </div>
-                            <div>
-                                <Label className="text-sm font-medium text-muted-foreground">Guard Name</Label>
-                                <p>{role.guard_name}</p>
-                            </div>
-                            <div>
-                                <Label className="text-sm font-medium text-muted-foreground">Fecha de Creación</Label>
-                                <p>{new Date(role.created_at).toLocaleDateString('es-ES', {
-                                    year: 'numeric',
-                                    month: 'long',
-                                    day: 'numeric',
-                                    hour: '2-digit',
-                                    minute: '2-digit'
-                                })}</p>
-                            </div>
-                            <div>
-                                <Label className="text-sm font-medium text-muted-foreground">Usuarios Asignados</Label>
-                                <p className="text-2xl font-bold text-primary">{role.users?.length ?? 0}</p>
-                            </div>
-                            <div>
-                                <Label className="text-sm font-medium text-muted-foreground">Permisos Asignados</Label>
-                                <p className="text-2xl font-bold text-primary">{role.permissions?.length ?? 0}</p>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Permisos */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Permisos Asignados</CardTitle>
-                            <CardDescription>
-                                Lista de permisos que tiene este rol.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            {(role.permissions?.length ?? 0) > 0 ? (
-                                <div className="flex flex-wrap gap-2">
-                                    {role.permissions?.map((permission) => (
-                                        <Badge key={permission.id} variant="secondary">
-                                            {permission.name}
-                                        </Badge>
-                                    ))}
-                                </div>
-                            ) : (
-                                <p className="text-muted-foreground">No hay permisos asignados a este rol.</p>
-                            )}
-                        </CardContent>
-                    </Card>
-
-                    {/* Usuarios Asignados */}
-                    <Card className="lg:col-span-2">
-                        <CardHeader>
-                            <CardTitle className="flex items-center">
-                                <Users className="mr-2 h-5 w-5" />
-                                Usuarios Asignados
-                            </CardTitle>
-                            <CardDescription>
-                                Usuarios que tienen este rol asignado.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            {(role.users?.length ?? 0) > 0 ? (
-                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                                    {role.users?.map((user) => (
-                                        <div key={user.id} className="flex items-center space-x-3 p-3 border rounded-lg">
-                                            <div className="flex-1">
-                                                <p className="font-medium">{user.name}</p>
-                                                <p className="text-sm text-muted-foreground">{user.email}</p>
-                                            </div>
+                <div className="grid items-start gap-3 lg:grid-cols-3">
+                    <section className={cn(TARJETA, 'border-t-violet-500 lg:col-span-2 dark:border-t-violet-500')}>
+                        <h2 className="mb-3 flex items-center gap-2.5 text-sm font-semibold text-slate-900 dark:text-white">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300">
+                                <KeyRound className="h-4 w-4" />
+                            </span>
+                            Permisos
+                            <span className="text-violet-700 tabular-nums dark:text-violet-300">{permisos.length}</span>
+                        </h2>
+                        {permisos.length === 0 ? (
+                            <p className={VACIO}>Este rol no tiene permisos.</p>
+                        ) : (
+                            <>
+                                <Buscador valor={buscarPermiso} onChange={setBuscarPermiso} etiqueta="Buscar módulo o permiso" />
+                                {grupos.length === 0 && <p className={VACIO}>No hay permisos con ese texto.</p>}
+                                <dl className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    {grupos.map(([clave, lista]) => (
+                                        <div key={clave} className="grid gap-x-3 gap-y-1 py-1.5 sm:grid-cols-[11rem_1fr]">
+                                            <dt className="text-[13px] font-medium text-slate-800 dark:text-slate-100">
+                                                {nombreModulo(clave)}{' '}
+                                                <span className="text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400">
+                                                    {lista.length}
+                                                </span>
+                                            </dt>
+                                            <dd className="flex flex-wrap gap-1">
+                                                {lista.map((p) => {
+                                                    const accion = p.name.slice(clave.length + 1) || p.name;
+                                                    return (
+                                                        <span
+                                                            key={p.id}
+                                                            title={p.description || p.name}
+                                                            className={cn('rounded px-1.5 py-0.5 font-mono text-[11px] font-medium', tonoDe(accion))}
+                                                        >
+                                                            {accion}
+                                                        </span>
+                                                    );
+                                                })}
+                                            </dd>
                                         </div>
                                     ))}
-                                </div>
-                            ) : (
-                                <p className="text-muted-foreground">No hay usuarios asignados a este rol.</p>
-                            )}
-                        </CardContent>
-                    </Card>
+                                </dl>
+                            </>
+                        )}
+                    </section>
+
+                    <section className={cn(TARJETA, 'border-t-blue-500 dark:border-t-blue-500')}>
+                        <h2 className="mb-3 flex items-center gap-2.5 text-sm font-semibold text-slate-900 dark:text-white">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
+                                <Users className="h-4 w-4" />
+                            </span>
+                            Usuarios
+                            <span className="text-blue-700 tabular-nums dark:text-blue-300">{usuarios.length}</span>
+                        </h2>
+                        {usuarios.length === 0 ? (
+                            <p className={VACIO}>Nadie tiene este rol.</p>
+                        ) : (
+                            <>
+                                {usuarios.length > 8 && <Buscador valor={buscarUsuario} onChange={setBuscarUsuario} etiqueta="Buscar usuario" />}
+                                {usuariosVisibles.length === 0 && <p className={VACIO}>No hay usuarios con ese texto.</p>}
+                                <ul className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+                                    {usuariosVisibles.map((u) => (
+                                        <li key={u.id} className="flex items-center gap-2.5 py-1.5">
+                                            <UsuarioAvatar nombre={u.name} avatar={u.avatar} className="h-7 w-7" />
+                                            <div className="min-w-0">
+                                                <p className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-100">{u.name}</p>
+                                                {u.email && <p className="truncate text-xs text-slate-500 dark:text-slate-400">{u.email}</p>}
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
+                        )}
+                    </section>
                 </div>
             </div>
         </AppLayout>
-    )
+    );
 }

@@ -59,12 +59,18 @@ $totalExcedido += $devolucion->monto_excedido_garantia ?? 0;
         </tr>
     </table>
 
+    <p style="margin: 1px 0; font-size: 12px;"><strong>Registrado:</strong> {{ $documento->created_at?->format('d/m/Y H:i') ?? 'N/D' }}</p>
+
     <!-- GARANTÍA DESTACADA -->
     <div class="text-center text-xs font-bold mb-1">
         <p style="padding: 3px; text-align: center;"><strong>Garantía: Bs {{ number_format($documento->monto_garantia ?? 0, 2) }}</strong></p>
-        @if($documento->devoluciones && count($documento->devoluciones) > 0)
+        {{-- Totales solo si hay varias: con una sola ya salen en su bloque --}}
+        @if($documento->devoluciones && count($documento->devoluciones) > 1)
         <p style="margin: 1px 0; font-size: 12px;">
             <strong>Monto Daño Cobrado:</strong> Bs {{ number_format($totalDanoCobrado, 2) }}
+        </p>
+        <p style="margin: 1px 0; font-size: 12px;">
+            <strong>Garantía Devuelta:</strong> Bs {{ number_format($totalGarantiaDevuelta, 2) }}
         </p>
         @if($totalExcedido > 0)
         <p style="margin: 1px 0; font-size: 12px; font-weight: bold; color: rgb(11, 11, 11);">
@@ -73,7 +79,7 @@ $totalExcedido += $devolucion->monto_excedido_garantia ?? 0;
         @endif
         @endif
     </div>
-
+    @include('impresion.partials.devoluciones-prestamo', ['prestamo' => $documento, 'textoGarantia' => 'Garantía devuelta por el proveedor', 'textoDanos' => 'Cargo del proveedor por daños'])
 
     <!-- SEPARADOR -->
     <div style="border-top: 2px solid #000; margin: 4px 0;"></div>
@@ -129,7 +135,7 @@ $totalExcedido += $devolucion->monto_excedido_garantia ?? 0;
             $cantidadPrestada = $detalle->cantidad_prestada ?? 0;
             $cantidadDevuelta = $detalle->devolucionDetalles->sum('cantidad_devuelta') ?? 0;
             $cantidadDaniada = ($detalle->devolucionDetalles->sum('cantidad_dañada_parcial') ?? 0) + ($detalle->devolucionDetalles->sum('cantidad_dañada_total') ?? 0);
-            $cantidadPendiente = $cantidadPrestada - $cantidadDevuelta;
+            $cantidadPendiente = $cantidadPrestada - $cantidadDevuelta - $cantidadDaniada;
             @endphp
             <tr style="border-bottom: 1px solid #ccc;">
                 <td style="text-align: left; padding: 2px;">{{ substr($detalle->prestable->nombre ?? 'Prestable', 0, 12) }}</td>

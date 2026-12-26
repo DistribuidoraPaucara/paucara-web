@@ -311,7 +311,7 @@ export default function ProductosTable({
     const TH = 'px-2 py-2 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-600 uppercase dark:text-slate-400';
 
     return (
-        <div className="mt-1">
+        <div className="letra-grande mt-1">
             <ProductSearchBar
                 tipo={tipo}
                 almacen_id={almacen_id}

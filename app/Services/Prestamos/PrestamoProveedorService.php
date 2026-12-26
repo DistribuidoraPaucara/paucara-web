@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Log;
  */
 class PrestamoProveedorService
 {
+    use ManejaGarantia;
     use RepartoDevolucionAlmacenes;
 
     /** Motivo del último fallo de registrarDevolucion (para mostrarlo al usuario). */
@@ -477,10 +478,12 @@ class PrestamoProveedorService
         try {
             return DB::transaction(function () use ($datos) {
                 // Validar que prestamo existe
-                $prestamo = PrestamoProveedor::find($datos['prestamo_proveedor_id']);
+                // (bloqueado: la garantía no se puede devolver dos veces)
+                $prestamo = PrestamoProveedor::whereKey($datos['prestamo_proveedor_id'])->lockForUpdate()->first();
                 if (!$prestamo) {
                     throw new \Exception('Préstamo de proveedor no encontrado');
                 }
+                $garantiaDevuelta = $this->garantiaADevolver($prestamo, $datos) ?? 0;
 
                 // Almacén de respaldo para préstamos sin registro por almacén
                 $almacenCabeceraId = $prestamo->almacenes_prestables_id ?? $this->obtenerAlmacenProveedorId();
@@ -490,13 +493,12 @@ class PrestamoProveedorService
                     'prestamo_proveedor_id' => $datos['prestamo_proveedor_id'],
                     'fecha_devolucion' => $datos['fecha_devolucion'],
                     'monto_cobrado_daño_total' => (float) ($datos['monto_cobrado_daño_total'] ?? 0),
-                    'monto_garantia_devuelta_total' => 0, // Se calculará de los detalles
+                    'monto_garantia_devuelta_total' => $garantiaDevuelta, // efectivo que nos devuelve el proveedor
                     'observaciones' => $datos['observaciones'] ?? null,
                     'created_by' => $datos['created_by'] ?? null, // ✅ Usuario que creó la devolución
                 ]);
 
                 $detalles = $datos['detalles'] ?? [];
-                $montoGarantiaTotal = 0;
 
                 // Procesar cada detalle de devolución
                 foreach ($detalles as &$detalleData) {
@@ -575,9 +577,6 @@ class PrestamoProveedorService
                         $this->moverStockDevolucion($detalle->prestable_id, $almId, $b, $d, $prestamo, $devolucion->id, false, $obs);
                     }
                 }
-
-                // Actualizar monto_garantia_devuelta_total en la cabecera
-                $devolucion->update(['monto_garantia_devuelta_total' => $montoGarantiaTotal]);
 
                 if ($devolucion->detalles()->count() === 0) {
                     throw new \Exception('No hay unidades para devolver.');

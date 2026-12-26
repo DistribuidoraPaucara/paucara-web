@@ -240,6 +240,21 @@ class Venta extends Model
         return $this->hasOne(CuentaPorCobrar::class);
     }
 
+    /**
+     * Ventas con cuenta por cobrar.
+     * 'pendiente': todavía se deben (con saldo, ni pagadas ni anuladas) · 'todas': también las pagadas y anuladas
+     */
+    public function scopePorCobrar($query, string $alcance = 'pendiente')
+    {
+        if ($alcance === 'todas') {
+            return $query->whereHas('cuentaPorCobrar');
+        }
+
+        return $query->whereHas('cuentaPorCobrar', fn($q) => $q
+            ->where('saldo_pendiente', '>', 0)
+            ->whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')"));
+    }
+
     public function movimientoCaja()
     {
         return $this->hasOne(MovimientoCaja::class, 'numero_documento', 'numero');
@@ -390,7 +405,7 @@ class Venta extends Model
      */
     /**
      * De estas ventas, cuáles tienen productos con prestables (canastillas/envases).
-     * Sirve para ofrecer "Registrar préstamo".
+     * Sirve para ofrecer "Registrar préstamo", por eso omite las ventas de CLIENTE GENERAL: a él no se le presta.
      *
      * @param int[] $ventaIds
      * @return int[]
@@ -403,7 +418,10 @@ class Venta extends Model
 
         return \Illuminate\Support\Facades\DB::table('detalle_ventas as dv')
             ->join('productos_relacionado_prestables as pp', 'pp.producto_id', '=', 'dv.producto_id')
+            ->join('ventas as v', 'v.id', '=', 'dv.venta_id')
+            ->leftJoin('clientes as c', 'c.id', '=', 'v.cliente_id')
             ->whereIn('dv.venta_id', $ventaIds)
+            ->where(fn($q) => $q->whereNull('c.codigo_cliente')->orWhere('c.codigo_cliente', '!=', 'GENERAL'))
             ->distinct()
             ->pluck('dv.venta_id')
             ->map(fn($id) => (int) $id)
@@ -435,11 +453,12 @@ class Venta extends Model
     }
 
     /**
-     * ✅ NUEVO (2026-09-23): Préstamos a eventos relacionados a esta venta
+     * Préstamos a eventos relacionados a esta venta.
+     * Van por la tabla intermedia: un evento puede juntar varias ventas y no llena prestamo_evento.venta_id
      */
     public function prestamoEvento()
     {
-        return $this->hasMany(PrestamoEvento::class, 'venta_id');
+        return $this->belongsToMany(PrestamoEvento::class, 'prestamo_evento_venta');
     }
 
     /**

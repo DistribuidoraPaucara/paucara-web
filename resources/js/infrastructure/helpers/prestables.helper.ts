@@ -139,13 +139,15 @@ export function abrirPantallaPrestamoEnNuevaVentana(
 
 /**
  * Abre la pantalla de crear préstamo a proveedor en una nueva pestaña del navegador
- * Usado cuando se crea una compra con productos que tienen prestables relacionados
+ * Usado cuando se crea una compra con productos que tienen prestables relacionados.
+ * Sin `prestables`, la pantalla carga las cantidades de la compra.
+ * Devuelve false si el navegador bloqueó la pestaña.
  */
 export function abrirPantallaPrestamoProveedorEnNuevaVentana(
     proveedorId: number,
     compraId: number,
-    prestables: Array<{ prestable_id: number; cantidad: number; tipo: string; nombre: string }>
-): void {
+    prestables: Array<{ prestable_id: number; cantidad: number; tipo: string; nombre: string }> = []
+): boolean {
     // ✅ DEBUG: Mostrar información de apertura
     console.group('%c🎯 ABRIENDO PRÉSTAMO A PROVEEDOR', 'color: #ff6b6b; font-weight: bold; font-size: 13px');
     console.log('Proveedor ID:', proveedorId);
@@ -158,10 +160,11 @@ export function abrirPantallaPrestamoProveedorEnNuevaVentana(
     const params = new URLSearchParams({
         compra_id: String(compraId),
         proveedor_id: String(proveedorId),
-        prestables: JSON.stringify(prestables),
     });
+    // Una lista vacía dejaría la pantalla sin prestables: solo se envía si hay
+    if (prestables.length > 0) params.append('prestables', JSON.stringify(prestables));
 
     // ✅ CORREGIDO: Usar ruta correcta /prestamos/proveedores/prestamos/crear
     const url = `/prestamos/proveedores/prestamos/crear?${params.toString()}`;
-    window.open(url, '_blank');
+    return window.open(url, '_blank') !== null;
 }

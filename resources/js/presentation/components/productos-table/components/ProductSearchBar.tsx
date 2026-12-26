@@ -81,7 +81,7 @@ export default function ProductSearchBar({
     }, [activo]);
 
     const alPulsarTecla = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.ctrlKey || e.metaKey) return; // Ctrl+Enter es "guardar"
+        if (e.ctrlKey || e.metaKey) return; // Ctrl+Enter no elige
         const total = productosDisponibles.length;
         if (e.key === 'Enter') {
             e.preventDefault();

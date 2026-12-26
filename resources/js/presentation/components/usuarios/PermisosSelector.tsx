@@ -24,15 +24,19 @@ const VISTAS: [Vista, string][] = [
 const PARCIAL =
     'relative border-slate-300 dark:border-slate-500 data-[state=indeterminate]:border-emerald-600 data-[state=indeterminate]:bg-emerald-600 data-[state=indeterminate]:before:absolute data-[state=indeterminate]:before:inset-x-[3px] data-[state=indeterminate]:before:top-1/2 data-[state=indeterminate]:before:h-0.5 data-[state=indeterminate]:before:-translate-y-1/2 data-[state=indeterminate]:before:rounded data-[state=indeterminate]:before:bg-white data-[state=indeterminate]:[&_svg]:hidden';
 
+const SIN_HEREDADOS = new Set<number>();
+
 interface PermisosSelectorProps {
     permisos: Record<string, PermisoOpcion[]>;
     directos: number[];
-    heredados: Set<number>;
+    /** Permisos que ya dan los roles. Se omite al editar un rol, donde todos son propios */
+    heredados?: Set<number>;
     onChange: (ids: number[]) => void;
     disabled?: boolean;
 }
 
-export default function PermisosSelector({ permisos, directos, heredados, onChange, disabled = false }: PermisosSelectorProps) {
+export default function PermisosSelector({ permisos, directos, heredados: porRoles, onChange, disabled = false }: PermisosSelectorProps) {
+    const heredados = porRoles ?? SIN_HEREDADOS;
     const [busqueda, setBusqueda] = useState('');
     const [vista, setVista] = useState<Vista>('all');
     const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
@@ -84,12 +88,16 @@ export default function PermisosSelector({ permisos, directos, heredados, onChan
                 <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
                     {totalEfectivos} de {todos.length} activos
                 </span>
-                <span className="rounded-full bg-violet-50 px-2 py-0.5 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">
-                    {heredados.size} por sus roles
-                </span>
-                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
-                    {directos.length} directos
-                </span>
+                {porRoles && (
+                    <>
+                        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">
+                            {heredados.size} por sus roles
+                        </span>
+                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+                            {directos.length} directos
+                        </span>
+                    </>
+                )}
             </div>
 
             {/* Búsqueda, vista y acciones masivas */}

@@ -35,8 +35,11 @@ class PermissionController extends Controller
         // Búsqueda
         if ($request->has('search') && $request->search) {
             $search = $request->search;
-            $query->where('name', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
+            // Agrupado: sin esto el OR anula el filtro por módulo
+            $query->where(function ($q) use ($search) {
+                $q->whereLike('name', "%{$search}%")
+                  ->orWhereLike('description', "%{$search}%");
+            });
         }
 
         // Filtrar por módulo
@@ -129,6 +132,8 @@ class PermissionController extends Controller
             'roles.*' => 'string|exists:roles,name',
         ]);
 
+        $antes = AuditService::accesosDe($user);
+
         // ✅ PASO 1: Sincronizar roles primero
         if (isset($validated['roles'])) {
             $user->syncRoles($validated['roles']);
@@ -148,6 +153,8 @@ class PermissionController extends Controller
 
         // Sincronizar permisos (esto limpia los anteriores y añade los nuevos)
         $user->syncPermissions($permisosDirectos);
+
+        AuditService::registrarAccesosUsuario($user, $antes);
 
         // ✅ Retornar respuesta Inertia (para que el frontend pueda manejar onSuccess)
         return redirect()->back();
@@ -324,9 +331,9 @@ class PermissionController extends Controller
             return [
                 'id' => $audit->id,
                 'admin' => [
-                    'id' => $audit->admin->id,
-                    'name' => $audit->admin->name,
-                    'email' => $audit->admin->email,
+                    'id' => $audit->admin_id,
+                    'name' => $audit->admin?->name ?? $audit->admin_name,
+                    'email' => $audit->admin?->email,
                 ],
                 'target_type' => $audit->target_type,
                 'target_id' => $audit->target_id,
@@ -639,7 +646,7 @@ class PermissionController extends Controller
 
         if ($validated['mode'] === 'replace') {
             // Remover todos los permisos
-            $user->syncPermissions([]);
+            $this->permissionService->assignPermissionsToUser($user, []);
         }
 
         // Asignar capacidades de la plantilla
@@ -676,7 +683,7 @@ class PermissionController extends Controller
 
         if ($validated['mode'] === 'replace') {
             // Remover todos los permisos
-            $role->syncPermissions([]);
+            $this->permissionService->assignPermissionsToRole($role, []);
         }
 
         // Asignar capacidades de la plantilla

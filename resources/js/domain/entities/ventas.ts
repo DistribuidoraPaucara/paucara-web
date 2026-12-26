@@ -187,6 +187,8 @@ export interface Venta extends BaseEntity {
     detalles?: DetalleVenta[];
     pagos?: Pago[];
     cuenta_por_cobrar?: CuentaPorCobrar;
+    /** Situación de su cuenta por cobrar (solo en el listado) */
+    credito?: { situacion: 'pagado' | 'pendiente' | 'parcial' | 'vencido' | 'anulado'; saldo: number } | null;
     direccionCliente?: DireccionCliente;  // ✅ NUEVO: Relación con DireccionCliente
     /** Dinero registrado por el chofer en la última confirmación de entrega */
     montosEntregados?: {
@@ -310,6 +312,8 @@ export interface FiltrosVentas {
     usuario_id?: Id | null;
     tipo_pago_id?: Id | null;  // ✅ NUEVO: Filtro por tipo de pago
     excluir_tipo_pago_id?: Id | null;
+    /** Con cuenta por cobrar: 'pendiente' = con saldo · 'todas' = también pagadas y anuladas */
+    por_cobrar?: 'pendiente' | 'todas' | null;
     todas_fechas?: number | boolean | null;  // Ver todas las fechas (sin el filtro de HOY por defecto)  // Todos los tipos de pago menos este (p. ej. sin CRÉDITO)
     estado_pago?: string | null;  // ✅ NUEVO: Filtro por estado de pago
     estado_logistico?: string | null;  // ✅ NUEVO: Filtro por estado logístico
@@ -466,6 +470,7 @@ export interface PrestamoClienteResumido extends BaseEntity {
 }
 
 export interface PrestamoEventoResumido extends BaseEntity {
+    nombre_evento?: string | null;
     id: Id;
     numero: string;
     venta_id: Id;

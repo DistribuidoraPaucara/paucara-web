@@ -14,6 +14,7 @@ interface Props {
 interface PayloadGenerico {
     fecha_devolucion: string;
     monto_cobrado_daño_total: number;
+    monto_garantia_devuelta_total?: number;
     observaciones: string;
     detalles: {
         prestamo_proveedor_detalle_id: number;
@@ -50,6 +51,7 @@ export default function RegistrarDevolucionProveedor({ prestamoId }: Props) {
         prestamoProveedorService.registrarDevolucion(id, {
             fecha_devolucion: payload.fecha_devolucion,
             monto_cobrado_daño_total: payload.monto_cobrado_daño_total,
+            monto_garantia_devuelta_total: payload.monto_garantia_devuelta_total,
             observaciones: payload.observaciones,
             detalles: payload.detalles
                 .filter((d) => Number(d.cantidad_devuelta || 0) + Number(d.cantidad_dañada_total || 0) > 0)

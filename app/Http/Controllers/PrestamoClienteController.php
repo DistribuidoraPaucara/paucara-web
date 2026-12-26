@@ -357,6 +357,8 @@ class PrestamoClienteController extends Controller
                 'ubicacion.localidad_id' => 'nullable|integer|exists:localidades,id',
                 'ubicacion.direccion' => 'nullable|string|max:255',
                 'ubicacion.es_ubicacion_manual' => 'nullable|boolean',
+                'ubicacion.latitud' => 'nullable|numeric|between:-90,90',
+                'ubicacion.longitud' => 'nullable|numeric|between:-180,180',
             ]);
 
             // Actualizar el préstamo
@@ -697,7 +699,11 @@ class PrestamoClienteController extends Controller
                 'detalles.prestable',
                 // ✅ CORREGIDO: Cargar almacenes con sus datos completos
                 'detalles.almacenes.almacen',
-                'devoluciones.detalles.detallePrestamoCliente.prestable',
+                // Las anuladas no se imprimen ni suman en los totales
+                'devoluciones' => fn($q) => $q
+                    ->where(fn($w) => $w->whereNull('estado')->orWhereNotIn('estado', ['ANULADA', 'CANCELADA']))
+                    ->with('detalles.detallePrestamoCliente.prestable')
+                    ->orderBy('id'),
                 'cliente'
             ]);
 

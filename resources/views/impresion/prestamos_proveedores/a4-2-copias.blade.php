@@ -11,7 +11,6 @@
             box-sizing: border-box;
         }
         body {
-                            <th class="text-right">Dañ</th>
             font-family: Arial, sans-serif;
             background: white;
             padding: 0;
@@ -20,14 +19,12 @@
             width: 29.7cm;
             height: 21cm;
             background: white;
-                                $cantidadDaniada = ($detalle->devolucionDetalles->sum('cantidad_dañada_parcial') ?? 0) + ($detalle->devolucionDetalles->sum('cantidad_dañada_total') ?? 0);
             page-break-after: always;
             padding: 0;
         }
         .copia {
             width: 47%;
             padding: 10px;
-                                <td class="text-right">{{ number_format($cantidadDaniada, 0) }}</td>
             box-sizing: border-box;
             border-right: 2px dashed #999;
             font-size: 11px;
@@ -36,10 +33,6 @@
             float: left;
             margin-right: 1%;
         }
-
-            <div class="observaciones">
-                <strong>Nota:</strong> La cantidad dañada es solo informativa y proviene de <code>devolucion_proveedor_detalle</code>.
-            </div>
         .copia:last-child {
             border-right: none;
             float: right;
@@ -138,11 +131,11 @@
         // Determinar estado global del préstamo
         $estado = $documento->estado;
         if ($estado === 'COMPLETAMENTE_DEVUELTO') {
-            $estadoClass = 'Estado: DEVUELTO ✓';
+            $estadoClass = 'Estado: DEVUELTO';
         } elseif ($estado === 'PARCIALMENTE_DEVUELTO') {
-            $estadoClass = 'Estado: PARCIAL ⚠';
+            $estadoClass = 'Estado: PARCIAL';
         } else {
-            $estadoClass = 'Estado: ACTIVO 📦';
+            $estadoClass = 'Estado: ACTIVO';
         }
     @endphp
 
@@ -180,6 +173,9 @@
                     <strong>Almacén:</strong> {{ $documento->almacen_impresion->nombre ?? 'N/D' }}
                 </div>
             @endif
+
+            <!-- Devoluciones registradas -->
+            @include('impresion.partials.devoluciones-prestamo', ['prestamo' => $documento, 'letra' => '9px', 'textoGarantia' => 'Garantía devuelta por el proveedor', 'textoDanos' => 'Cargo del proveedor por daños'])
 
             <!-- Estado -->
             <div class="estado-box">{{ $estadoClass }}</div>
@@ -221,6 +217,7 @@
                             <th>Prestable</th>
                             <th class="text-right">Recib</th>
                             <th class="text-right">Dev</th>
+                            <th class="text-right">Dañ</th>
                             <th class="text-right">Pend</th>
                         </tr>
                     </thead>
@@ -229,12 +226,14 @@
                             @php
                                 $cantidadPrestada = $detalle->cantidad_prestada ?? 0;
                                 $cantidadDevuelta = $detalle->devolucionDetalles->sum('cantidad_devuelta') ?? 0;
-                                $cantidadPendiente = $cantidadPrestada - $cantidadDevuelta;
+                                $cantidadDaniada = ($detalle->devolucionDetalles->sum('cantidad_dañada_parcial') ?? 0) + ($detalle->devolucionDetalles->sum('cantidad_dañada_total') ?? 0);
+                                $cantidadPendiente = $cantidadPrestada - $cantidadDevuelta - $cantidadDaniada;
                             @endphp
                             <tr>
                                 <td>{{ substr($detalle->prestable->nombre ?? 'Prestable', 0, 15) }}</td>
                                 <td class="text-right">{{ number_format($cantidadPrestada, 0) }}</td>
                                 <td class="text-right">{{ number_format($cantidadDevuelta, 0) }}</td>
+                                <td class="text-right">{{ number_format($cantidadDaniada, 0) }}</td>
                                 <td class="text-right"><strong>{{ number_format($cantidadPendiente, 0) }}</strong></td>
                             </tr>
                         @endforeach
@@ -253,7 +252,7 @@
             <!-- Avisos -->
             <div class="section-title" style="margin-top: 4px; font-size: 10px;">IMPORTANTE</div>
             <div class="info-row" style="font-size: 9px; text-align: center;">
-                El proveedor se compromete a devolver las canastillas/embases en buen estado dentro del plazo acordado. Producto dañado o faltante será cobrado.
+                La distribuidora se compromete a devolver las canastillas/embases en buen estado dentro del plazo acordado. Producto dañado o faltante será cobrado.
             </div>
 
             <!-- Firmas -->
@@ -299,6 +298,9 @@
                 </div>
             @endif
 
+            <!-- Devoluciones registradas -->
+            @include('impresion.partials.devoluciones-prestamo', ['prestamo' => $documento, 'letra' => '9px', 'textoGarantia' => 'Garantía devuelta por el proveedor', 'textoDanos' => 'Cargo del proveedor por daños'])
+
             <!-- Estado -->
             <div class="estado-box">{{ $estadoClass }}</div>
 
@@ -339,6 +341,7 @@
                             <th>Prestable</th>
                             <th class="text-right">Recib</th>
                             <th class="text-right">Dev</th>
+                            <th class="text-right">Dañ</th>
                             <th class="text-right">Pend</th>
                         </tr>
                     </thead>
@@ -347,12 +350,14 @@
                             @php
                                 $cantidadPrestada = $detalle->cantidad_prestada ?? 0;
                                 $cantidadDevuelta = $detalle->devolucionDetalles->sum('cantidad_devuelta') ?? 0;
-                                $cantidadPendiente = $cantidadPrestada - $cantidadDevuelta;
+                                $cantidadDaniada = ($detalle->devolucionDetalles->sum('cantidad_dañada_parcial') ?? 0) + ($detalle->devolucionDetalles->sum('cantidad_dañada_total') ?? 0);
+                                $cantidadPendiente = $cantidadPrestada - $cantidadDevuelta - $cantidadDaniada;
                             @endphp
                             <tr>
                                 <td>{{ substr($detalle->prestable->nombre ?? 'Prestable', 0, 15) }}</td>
                                 <td class="text-right">{{ number_format($cantidadPrestada, 0) }}</td>
                                 <td class="text-right">{{ number_format($cantidadDevuelta, 0) }}</td>
+                                <td class="text-right">{{ number_format($cantidadDaniada, 0) }}</td>
                                 <td class="text-right"><strong>{{ number_format($cantidadPendiente, 0) }}</strong></td>
                             </tr>
                         @endforeach
@@ -371,7 +376,7 @@
             <!-- Avisos -->
             <div class="section-title" style="margin-top: 4px; font-size: 10px;">IMPORTANTE</div>
             <div class="info-row" style="font-size: 9px; text-align: center;">
-                El proveedor se compromete a devolver las canastillas/embases en buen estado dentro del plazo acordado. Producto dañado o faltante será cobrado.
+                La distribuidora se compromete a devolver las canastillas/embases en buen estado dentro del plazo acordado. Producto dañado o faltante será cobrado.
             </div>
 
             <!-- Firmas -->

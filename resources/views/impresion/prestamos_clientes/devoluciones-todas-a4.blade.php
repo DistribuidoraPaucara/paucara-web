@@ -163,7 +163,7 @@
             <table class="tabla-datos" style="font-size: 10px;">
                 <tr style="background-color: #f3f4f6; font-weight: bold;">
                     <td style="width: 12%;"><strong>Dev #</strong></td>
-                    <td style="width: 15%;"><strong>Fecha</strong></td>
+                    <td style="width: 15%;"><strong>Registrada</strong></td>
                     <td style="width: 18%; text-align: right;"><strong>Daño Cobrado</strong></td>
                     <td style="width: 18%; text-align: right;"><strong>Garantía Dev.</strong></td>
                     <td style="width: 18%; text-align: right;"><strong>Exceso</strong></td>
@@ -172,7 +172,7 @@
                 @foreach ($prestamo->devoluciones as $devolucion)
                     <tr>
                         <td style="text-align: center; font-weight: bold;">{{ $devolucion->id }}</td>
-                        <td>{{ \Carbon\Carbon::parse($devolucion->fecha_devolucion)->format('d/m/Y') }}</td>
+                        <td>{{ optional($devolucion->created_at)->format('d/m/Y H:i') ?? 'N/D' }}</td>
                         <td style="text-align: right; color: #0066cc; font-weight: bold;">
                             Bs {{ number_format($devolucion->monto_cobrado_daño_total ?? 0, 2, ',', '.') }}
                         </td>

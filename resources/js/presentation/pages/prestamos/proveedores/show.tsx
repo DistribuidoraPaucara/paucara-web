@@ -20,8 +20,8 @@ import {
     Trash2,
     Truck,
     Warehouse,
-    type LucideIcon,
     XCircle,
+    type LucideIcon,
 } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
@@ -34,6 +34,7 @@ interface PrestamoProveedorShow {
     vehiculo_asignado?: string;
     monto_garantia: string;
     fecha_prestamo: string;
+    created_at?: string | null;
     fecha_esperada_devolucion: string;
     estado: string;
     observaciones?: string;
@@ -246,7 +247,8 @@ export default function PrestamosProveedoresShow() {
             (s: number, d: any) => s + Number(d.prestable?.condiciones?.[0]?.monto_garantia || 0) * Number(d.cantidad_prestada || 0),
             0,
         );
-        return { total, devuelto, faltante, tasa, danado, cobrado, garantiaArticulos };
+        const garantiaDevuelta = devolucionesActivas.reduce((s: number, dev: any) => s + Number(dev.monto_garantia_devuelta_total || 0), 0);
+        return { total, devuelto, faltante, tasa, danado, cobrado, garantiaArticulos, garantiaDevuelta };
     }, [prestamo, devueltoPorDetalle, devolucionesActivas]);
 
     const toggle = (set: typeof setExpandedDetalles, id: number) => set((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -332,7 +334,7 @@ export default function PrestamosProveedoresShow() {
                             {plazo}
                         </div>
                         <p className="truncate text-[13px] text-slate-500 dark:text-slate-400">
-                            {proveedor} · recibido el {fmtFecha(prestamo.fecha_prestamo)}
+                            {proveedor} · registrado el {fmtFechaHora(prestamo.created_at)}
                             {prestamo.creador?.name && <> · por {prestamo.creador.name}</>}
                         </p>
                     </div>
@@ -608,7 +610,7 @@ export default function PrestamosProveedoresShow() {
                                             <thead className={THEAD}>
                                                 <tr>
                                                     <th className={TH}>Devolución</th>
-                                                    <th className={TH}>Fecha</th>
+                                                    <th className={TH}>Fecha y hora</th>
                                                     <th className={`${TH} text-right`}>Devuelto</th>
                                                     <th className={`${TH} text-right`}>Dañado</th>
                                                     <th className={`${TH} text-right`}>Cobro daño</th>
@@ -649,7 +651,13 @@ export default function PrestamosProveedoresShow() {
                                                                     </div>
                                                                 </td>
                                                                 <td className={`${TD} whitespace-nowrap text-slate-700 dark:text-slate-300`}>
-                                                                    {fmtFecha(dev.fecha_devolucion)}
+                                                                    {fmtFechaHora(dev.created_at)}
+                                                                    {/* El día elegido puede ser distinto al del registro */}
+                                                                    {!fmtFechaHora(dev.created_at).startsWith(fmtFecha(dev.fecha_devolucion)) && (
+                                                                        <div className="text-[12px] text-slate-500 dark:text-slate-400">
+                                                                            Devuelto el {fmtFecha(dev.fecha_devolucion)}
+                                                                        </div>
+                                                                    )}
                                                                 </td>
                                                                 <td className={`${TD} text-right font-medium tabular-nums ${apagado}`}>{devuelto}</td>
                                                                 <td
@@ -794,6 +802,13 @@ export default function PrestamosProveedoresShow() {
                                                                             {Number(dev.monto_cobrado_daño_total || 0) > 0 && (
                                                                                 <> · cobro por daño {bs(Number(dev.monto_cobrado_daño_total))}</>
                                                                             )}
+                                                                            {Number(dev.monto_garantia_devuelta_total || 0) > 0 && (
+                                                                                <>
+                                                                                    {' '}
+                                                                                    · garantía recuperada{' '}
+                                                                                    {bs(Number(dev.monto_garantia_devuelta_total))}
+                                                                                </>
+                                                                            )}
                                                                         </p>
                                                                     </td>
                                                                 </tr>
@@ -843,8 +858,10 @@ export default function PrestamosProveedoresShow() {
                         <Bloque titulo="Plazo y garantía" icono={CalendarClock} tono="violet">
                             <dl className="divide-y divide-slate-100 dark:divide-slate-800">
                                 <Fila label="Recibido">{fmtFecha(prestamo.fecha_prestamo)}</Fila>
+                                <Fila label="Registrado">{fmtFechaHora(prestamo.created_at)}</Fila>
                                 <Fila label="Devolución esperada">{fmtFecha(prestamo.fecha_esperada_devolucion)}</Fila>
                                 <Fila label="Garantía">{bs(Number(prestamo.monto_garantia || 0))}</Fila>
+                                {resumenData.garantiaDevuelta > 0 && <Fila label="Garantía recuperada">{bs(resumenData.garantiaDevuelta)}</Fila>}
                                 {resumenData.danado > 0 && <Fila label="Unidades dañadas">{resumenData.danado}</Fila>}
                                 {resumenData.cobrado > 0 && <Fila label="Cobrado por daño">{bs(resumenData.cobrado)}</Fila>}
                             </dl>

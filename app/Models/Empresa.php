@@ -35,6 +35,7 @@ class Empresa extends Model
         'permite_productos_fraccionados',
         'logistica_envios',      // ✨ NUEVO
         'es_farmacia',           // ✨ NUEVO - Para habilitar campos de medicamentos
+        'imprimir_al_crear_venta', // Imprime el ticket automáticamente al crear una venta
     ];
 
     protected function casts(): array
@@ -46,6 +47,7 @@ class Empresa extends Model
             'permite_productos_fraccionados' => 'boolean',
             'logistica_envios' => 'boolean',        // ✨ NUEVO
             'es_farmacia' => 'boolean',             // ✨ NUEVO
+            'imprimir_al_crear_venta' => 'boolean',
         ];
     }
 

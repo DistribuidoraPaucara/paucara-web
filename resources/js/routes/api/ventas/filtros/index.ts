@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\VentaController::personas
- * @see app/Http/Controllers/VentaController.php:206
+ * @see app/Http/Controllers/VentaController.php:211
  * @route '/api/ventas/filtros/personas'
  */
 export const personas = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ personas.definition = {
 
 /**
 * @see \App\Http\Controllers\VentaController::personas
- * @see app/Http/Controllers/VentaController.php:206
+ * @see app/Http/Controllers/VentaController.php:211
  * @route '/api/ventas/filtros/personas'
  */
 personas.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ personas.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\VentaController::personas
- * @see app/Http/Controllers/VentaController.php:206
+ * @see app/Http/Controllers/VentaController.php:211
  * @route '/api/ventas/filtros/personas'
  */
 personas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ personas.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\VentaController::personas
- * @see app/Http/Controllers/VentaController.php:206
+ * @see app/Http/Controllers/VentaController.php:211
  * @route '/api/ventas/filtros/personas'
  */
 personas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ personas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\VentaController::personas
- * @see app/Http/Controllers/VentaController.php:206
+ * @see app/Http/Controllers/VentaController.php:211
  * @route '/api/ventas/filtros/personas'
  */
     const personasForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ personas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\VentaController::personas
- * @see app/Http/Controllers/VentaController.php:206
+ * @see app/Http/Controllers/VentaController.php:211
  * @route '/api/ventas/filtros/personas'
  */
         personasForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ personas.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\VentaController::personas
- * @see app/Http/Controllers/VentaController.php:206
+ * @see app/Http/Controllers/VentaController.php:211
  * @route '/api/ventas/filtros/personas'
  */
         personasForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

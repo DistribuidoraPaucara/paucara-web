@@ -72,6 +72,7 @@ const Pill = ({ tone, children }: { tone: keyof typeof PILL; children: React.Rea
 
 const n = (v: number) => Number(v || 0).toLocaleString('es-BO');
 const bs = (v: number) => `Bs ${Number(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const redondear = (v: number) => Math.round(v * 100) / 100;
 const entero = (v: string) => {
     const x = parseInt(v, 10);
     return Number.isFinite(x) && x > 0 ? x : 0;
@@ -243,6 +244,7 @@ export function RegistrarDevolucionGenerico({
     const [lineas, setLineas] = useState<Record<number, Linea>>({});
     const [reparto, setReparto] = useState<Record<number, DevolucionAlmacen[]>>({});
     const [montoManual, setMontoManual] = useState<number | null>(null);
+    const [garantiaManual, setGarantiaManual] = useState<number | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [devolucionCreada, setDevolucionCreada] = useState<any>(null);
     const [modalImpresionOpen, setModalImpresionOpen] = useState(false);
@@ -313,6 +315,7 @@ export function RegistrarDevolucionGenerico({
         setLineas({});
         setReparto({});
         setMontoManual(null);
+        setGarantiaManual(null);
     };
 
     /* ─── Reparto por almacén ─── */
@@ -372,7 +375,6 @@ export function RegistrarDevolucionGenerico({
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [lineas, detalles],
     );
-    const monto = montoManual ?? montoAuto;
     const garantia = Number(p?.monto_garantia || 0);
     const totales = useMemo(() => {
         let unidades = 0;
@@ -390,18 +392,41 @@ export function RegistrarDevolucionGenerico({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lineas, detalles, yaDevuelto]);
 
+    /* ─── Garantía en efectivo ─── */
+    // Cliente/evento: se la devolvemos nosotros. Proveedor: nos la devuelve él.
+    const manejaGarantia = garantia > 0;
+    // Lo que falta devolver: garantía menos lo ya devuelto y lo ya descontado por daños
+    const garantiaUsada: number = manejaGarantia
+        ? (p?.devoluciones || [])
+              .filter((d: any) => !esAnulada(d?.estado))
+              .reduce((s: number, d: any) => s + Number(d.monto_garantia_devuelta_total || 0) + Number(d.monto_cobrado_daño_total || 0), 0)
+        : 0;
+    const garantiaDisponible = Math.max(0, redondear(garantia - garantiaUsada));
+    const completaPrestamo = totales.unidades > 0 && totales.pendienteDespues === 0;
+    // Mientras queden artículos pendientes la garantía se conserva; al completar se devuelve menos los daños
+    const garantiaSugerida = completaPrestamo ? Math.max(0, redondear(garantiaDisponible - montoAuto)) : 0;
+    const garantiaDevuelta = garantiaManual ?? garantiaSugerida;
+    // Con garantía el usuario solo escribe lo que se devuelve. Al cerrar el préstamo, el resto se cobra por daños
+    // (si no se devuelve nada y los daños superan la garantía, se mantiene el cobro completo)
+    const retenido = Math.max(0, redondear(garantiaDisponible - garantiaDevuelta));
+    const cobroConGarantia = !completaPrestamo ? montoAuto : garantiaDevuelta > 0 ? retenido : Math.max(montoAuto, retenido);
+    const monto = manejaGarantia ? cobroConGarantia : (montoManual ?? montoAuto);
+    const garantiaInvalida = manejaGarantia && garantiaDevuelta > garantiaDisponible;
+
     /* ─── Envío ─── */
     const handleRegistrarDevolucion = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!prestamo || totales.unidades === 0 || submitting) return;
         if (!puedeRegistrar) return toastError('No tienes permiso para registrar devoluciones de este préstamo.');
         if (fechaInvalida) return toastError('La fecha de devolución debe estar entre la fecha del préstamo y hoy.');
+        if (garantiaInvalida) return toastError(`La garantía a devolver no puede superar ${bs(garantiaDisponible)}.`);
 
         setSubmitting(true);
         try {
             const payload = {
                 fecha_devolucion: fecha,
                 monto_cobrado_daño_total: monto,
+                ...(manejaGarantia ? { monto_garantia_devuelta_total: garantiaDevuelta } : {}),
                 observaciones,
                 almacenes_prestables_id: p.almacenes_prestables_id,
                 detalles: detalles.map((det) => {
@@ -468,7 +493,9 @@ export function RegistrarDevolucionGenerico({
               ? [['NIT', p.proveedor?.nit]]
               : [['Venta', p.venta_id ? `#${p.venta_id}` : null]]
     ).filter((x): x is [string, string] => Boolean(x[1]));
-    const exceso = Math.max(0, monto - garantia);
+    // Lo que no cubre la garantía retenida se paga aparte
+    const exceso = Math.max(0, redondear(monto - (manejaGarantia ? retenido : 0)));
+    const garantiaEnCustodia = Math.max(0, redondear(retenido - monto));
     // Misma regla que el servidor: admin/manager, o el chofer asignado a este préstamo
     const roles = (auth?.roles ?? []).map((r) => String(r).toLowerCase());
     const puedeRegistrar =
@@ -513,7 +540,12 @@ export function RegistrarDevolucionGenerico({
                             <ArrowLeft className="h-4 w-4" />
                             Volver
                         </Link>
-                        <button type="button" onClick={limpiar} className={BTN_SEC} disabled={totales.unidades === 0 && montoManual === null}>
+                        <button
+                            type="button"
+                            onClick={limpiar}
+                            className={BTN_SEC}
+                            disabled={totales.unidades === 0 && montoManual === null && garantiaManual === null}
+                        >
                             <RotateCcw className="h-4 w-4" />
                             Limpiar
                         </button>
@@ -800,52 +832,140 @@ export function RegistrarDevolucionGenerico({
                                 </div>
                             </dl>
 
-                            <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
-                                <div className="flex items-center justify-between">
-                                    <label className={`${LABEL} mb-0`} htmlFor="dev-monto">
-                                        {esProveedor ? 'Cargo del proveedor por daños' : 'Cobro por daños'}
-                                    </label>
-                                    {montoManual !== null ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => setMontoManual(null)}
-                                            className="text-[12px] font-medium text-blue-700 hover:underline dark:text-blue-300"
-                                        >
-                                            Recalcular ({bs(montoAuto)})
-                                        </button>
-                                    ) : (
-                                        <span className="text-[12px] text-slate-400">Automático</span>
-                                    )}
-                                </div>
-                                <div className="relative mt-1">
-                                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">Bs</span>
-                                    <input
-                                        id="dev-monto"
-                                        type="number"
-                                        min={0}
-                                        step="0.01"
-                                        value={monto}
-                                        onChange={(e) => setMontoManual(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-                                        className={`${INPUT} pl-9 text-right font-semibold tabular-nums`}
-                                    />
-                                </div>
-                                <div className="mt-3 space-y-1.5 text-sm">
-                                    <div className="flex justify-between">
-                                        <span className="text-slate-500 dark:text-slate-400">
-                                            {esProveedor ? 'Garantía entregada' : 'Garantía del préstamo'}
-                                        </span>
-                                        <span className="text-slate-700 tabular-nums dark:text-slate-300">{bs(garantia)}</span>
+                            {!manejaGarantia && (
+                                <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+                                    <div className="flex items-center justify-between">
+                                        <label className={`${LABEL} mb-0`} htmlFor="dev-monto">
+                                            {esProveedor ? 'Cargo del proveedor por daños' : 'Cobro al cliente por daños'}
+                                        </label>
+                                        {montoManual !== null ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => setMontoManual(null)}
+                                                className="text-[12px] font-medium text-blue-700 hover:underline dark:text-blue-300"
+                                            >
+                                                Recalcular ({bs(montoAuto)})
+                                            </button>
+                                        ) : (
+                                            <span className="text-[12px] text-slate-400">Automático</span>
+                                        )}
                                     </div>
-                                    {monto > 0 && (
-                                        <div className="flex items-center justify-between">
+                                    <div className="relative mt-1">
+                                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">
+                                            Bs
+                                        </span>
+                                        <input
+                                            id="dev-monto"
+                                            type="number"
+                                            min={0}
+                                            step="0.01"
+                                            value={monto}
+                                            onChange={(e) => setMontoManual(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                                            className={`${INPUT} pl-9 text-right font-semibold tabular-nums`}
+                                        />
+                                    </div>
+                                    <div className="mt-3 space-y-1.5 text-sm">
+                                        <div className="flex justify-between">
                                             <span className="text-slate-500 dark:text-slate-400">
-                                                {exceso > 0 ? 'Excede la garantía' : 'Cubierto por garantía'}
+                                                {esProveedor ? 'Garantía entregada' : 'Garantía del préstamo'}
                                             </span>
-                                            <Pill tone={exceso > 0 ? 'rose' : 'emerald'}>{exceso > 0 ? bs(exceso) : 'Sí'}</Pill>
+                                            <span className="text-slate-700 tabular-nums dark:text-slate-300">{bs(garantia)}</span>
                                         </div>
-                                    )}
+                                        {monto > 0 && (
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-slate-500 dark:text-slate-400">
+                                                    {exceso > 0 ? 'Excede la garantía' : 'Cubierto por garantía'}
+                                                </span>
+                                                <Pill tone={exceso > 0 ? 'rose' : 'emerald'}>{exceso > 0 ? bs(exceso) : 'Sí'}</Pill>
+                                            </div>
+                                        )}
+                                        <p className="text-[12px] text-amber-700 dark:text-amber-300">
+                                            Este préstamo se registró sin garantía:{' '}
+                                            {esProveedor ? 'el proveedor no tiene dinero que devolverte.' : 'no hay dinero que entregar al cliente.'}
+                                        </p>
+                                    </div>
                                 </div>
-                            </div>
+                            )}
+
+                            {manejaGarantia && (
+                                <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+                                    <div className="flex items-center justify-between">
+                                        <label className={`${LABEL} mb-0`} htmlFor="dev-garantia">
+                                            {esProveedor ? 'El proveedor te devuelve' : 'Le entregas al cliente'}
+                                        </label>
+                                        {garantiaManual !== null ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => setGarantiaManual(null)}
+                                                className="text-[12px] font-medium text-blue-700 hover:underline dark:text-blue-300"
+                                            >
+                                                Recalcular ({bs(garantiaSugerida)})
+                                            </button>
+                                        ) : (
+                                            <span className="text-[12px] text-slate-400">Automático</span>
+                                        )}
+                                    </div>
+                                    <div className="relative mt-1">
+                                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">
+                                            Bs
+                                        </span>
+                                        <input
+                                            id="dev-garantia"
+                                            type="number"
+                                            min={0}
+                                            max={garantiaDisponible}
+                                            step="0.01"
+                                            disabled={garantiaDisponible === 0}
+                                            value={garantiaDevuelta}
+                                            onChange={(e) => setGarantiaManual(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                                            className={`${INPUT} pl-9 text-right font-semibold tabular-nums ${garantiaInvalida ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : ''}`}
+                                        />
+                                    </div>
+                                    {garantiaInvalida && (
+                                        <p className="mt-1 text-[12px] text-rose-600 dark:text-rose-400">
+                                            No puede superar la garantía disponible ({bs(garantiaDisponible)}).
+                                        </p>
+                                    )}
+                                    <dl className="mt-3 space-y-1.5 text-sm">
+                                        <div className="flex justify-between">
+                                            <dt className="text-slate-500 dark:text-slate-400">
+                                                {esProveedor ? 'Garantía que entregaste' : 'Garantía que dejó'}
+                                            </dt>
+                                            <dd className="text-slate-700 tabular-nums dark:text-slate-300">{bs(garantia)}</dd>
+                                        </div>
+                                        {garantiaUsada > 0 && (
+                                            <div className="flex justify-between">
+                                                <dt className="text-slate-500 dark:text-slate-400">Garantía disponible</dt>
+                                                <dd className="text-slate-700 tabular-nums dark:text-slate-300">{bs(garantiaDisponible)}</dd>
+                                            </div>
+                                        )}
+                                        {monto - exceso > 0 && (
+                                            <div className="flex justify-between">
+                                                <dt className="text-slate-500 dark:text-slate-400">
+                                                    {esProveedor ? 'Te descuenta por daños' : 'Se descuenta por daños'}
+                                                </dt>
+                                                <dd className="font-medium text-rose-700 tabular-nums dark:text-rose-300">{bs(monto - exceso)}</dd>
+                                            </div>
+                                        )}
+                                        {exceso > 0 && (
+                                            <div className="flex justify-between">
+                                                <dt className="text-slate-500 dark:text-slate-400">
+                                                    {esProveedor ? 'Además debes pagarle' : 'Además debe pagar'}
+                                                </dt>
+                                                <dd className="font-medium text-rose-700 tabular-nums dark:text-rose-300">{bs(exceso)}</dd>
+                                            </div>
+                                        )}
+                                        {garantiaEnCustodia > 0 && (
+                                            <div className="flex justify-between">
+                                                <dt className="text-slate-500 dark:text-slate-400">
+                                                    {esProveedor ? 'Queda por recuperar' : 'Queda sin devolver'}
+                                                </dt>
+                                                <dd className="text-amber-700 tabular-nums dark:text-amber-300">{bs(garantiaEnCustodia)}</dd>
+                                            </div>
+                                        )}
+                                    </dl>
+                                </div>
+                            )}
 
                             <dl className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-[13px] dark:border-slate-800">
                                 <div className="flex justify-between gap-2">
@@ -869,7 +989,7 @@ export function RegistrarDevolucionGenerico({
                             <button
                                 type="submit"
                                 className={`${BTN_PRI} w-full`}
-                                disabled={submitting || totales.unidades === 0 || !puedeRegistrar || fechaInvalida}
+                                disabled={submitting || totales.unidades === 0 || !puedeRegistrar || fechaInvalida || garantiaInvalida}
                             >
                                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                                 {submitting ? 'Registrando…' : 'Registrar devolución'}
