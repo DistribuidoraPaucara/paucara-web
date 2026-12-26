@@ -3,6 +3,7 @@ import { OutputSelectionModal } from '@/presentation/components/impresion/Output
 import AnularDevolucionModal from '@/presentation/components/modals/AnularDevolucionModal';
 import AnularPrestamoModal from '@/presentation/components/modals/AnularPrestamoModal';
 import { UbicacionMapModal } from '@/presentation/pages/prestamos/clientes/components/UbicacionMapModal';
+import { AgregarUbicacionPrestamo } from '@/presentation/pages/prestamos/components/AgregarUbicacionPrestamo';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 import axios from 'axios';
@@ -22,8 +23,8 @@ import {
     StickyNote,
     Trash2,
     Truck,
-    type LucideIcon,
     XCircle,
+    type LucideIcon,
 } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
@@ -39,6 +40,7 @@ interface PrestamoEventoShow {
     cantidad: number;
     monto_garantia: string;
     fecha_prestamo: string;
+    created_at?: string | null;
     fecha_entrega?: string;
     fecha_esperada_devolucion: string;
     estado: string;
@@ -255,7 +257,8 @@ export default function PrestamosEventosShow() {
             (s: number, d: any) => s + Number(d.prestable?.condiciones?.[0]?.monto_garantia || 0) * Number(d.cantidad_prestada || 0),
             0,
         );
-        return { total, devuelto, faltante, tasa, danado, cobrado, garantiaArticulos };
+        const garantiaDevuelta = devolucionesActivas.reduce((s: number, dev: any) => s + Number(dev.monto_garantia_devuelta_total || 0), 0);
+        return { total, devuelto, faltante, tasa, danado, cobrado, garantiaArticulos, garantiaDevuelta };
     }, [prestamo, devueltoPorDetalle, devolucionesActivas]);
 
     const toggle = (set: typeof setExpandedDetalles, id: number) => set((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -353,7 +356,7 @@ export default function PrestamosEventosShow() {
                             {plazo}
                         </div>
                         <p className="truncate text-[13px] text-slate-500 dark:text-slate-400">
-                            {evento} · prestado el {fmtFecha(prestamo.fecha_prestamo)}
+                            {evento} · registrado el {fmtFechaHora(prestamo.created_at)}
                             {prestamo.creador?.name && <> · por {prestamo.creador.name}</>}
                         </p>
                     </div>
@@ -636,7 +639,7 @@ export default function PrestamosEventosShow() {
                                             <thead className={THEAD}>
                                                 <tr>
                                                     <th className={TH}>Devolución</th>
-                                                    <th className={TH}>Fecha</th>
+                                                    <th className={TH}>Fecha y hora</th>
                                                     <th className={`${TH} text-right`}>Devuelto</th>
                                                     <th className={`${TH} text-right`}>Dañado</th>
                                                     <th className={`${TH} text-right`}>Cobro daño</th>
@@ -677,7 +680,13 @@ export default function PrestamosEventosShow() {
                                                                     </div>
                                                                 </td>
                                                                 <td className={`${TD} whitespace-nowrap text-slate-700 dark:text-slate-300`}>
-                                                                    {fmtFecha(dev.fecha_devolucion)}
+                                                                    {fmtFechaHora(dev.created_at)}
+                                                                    {/* El día elegido puede ser distinto al del registro */}
+                                                                    {!fmtFechaHora(dev.created_at).startsWith(fmtFecha(dev.fecha_devolucion)) && (
+                                                                        <div className="text-[12px] text-slate-500 dark:text-slate-400">
+                                                                            Devuelto el {fmtFecha(dev.fecha_devolucion)}
+                                                                        </div>
+                                                                    )}
                                                                 </td>
                                                                 <td className={`${TD} text-right font-medium tabular-nums ${apagado}`}>{devuelto}</td>
                                                                 <td
@@ -822,6 +831,13 @@ export default function PrestamosEventosShow() {
                                                                             {Number(dev.monto_cobrado_daño_total || 0) > 0 && (
                                                                                 <> · cobro por daño {bs(Number(dev.monto_cobrado_daño_total))}</>
                                                                             )}
+                                                                            {Number(dev.monto_garantia_devuelta_total || 0) > 0 && (
+                                                                                <>
+                                                                                    {' '}
+                                                                                    · garantía devuelta{' '}
+                                                                                    {bs(Number(dev.monto_garantia_devuelta_total))}
+                                                                                </>
+                                                                            )}
                                                                         </p>
                                                                     </td>
                                                                 </tr>
@@ -877,10 +893,12 @@ export default function PrestamosEventosShow() {
                         <Bloque titulo="Plazo y garantía" icono={CalendarClock} tono="rose">
                             <dl className="divide-y divide-slate-100 dark:divide-slate-800">
                                 <Fila label="Prestado">{fmtFecha(prestamo.fecha_prestamo)}</Fila>
+                                <Fila label="Registrado">{fmtFechaHora(prestamo.created_at)}</Fila>
                                 {prestamo.fecha_entrega && <Fila label="Entrega">{fmtFecha(prestamo.fecha_entrega)}</Fila>}
                                 <Fila label="Devolución esperada">{fmtFecha(prestamo.fecha_esperada_devolucion)}</Fila>
                                 <Fila label="Garantía">{bs(Number(prestamo.monto_garantia || 0))}</Fila>
                                 {resumenData.danado > 0 && <Fila label="Unidades dañadas">{resumenData.danado}</Fila>}
+                                {resumenData.garantiaDevuelta > 0 && <Fila label="Garantía devuelta">{bs(resumenData.garantiaDevuelta)}</Fila>}
                                 {resumenData.cobrado > 0 && <Fila label="Cobrado por daño">{bs(resumenData.cobrado)}</Fila>}
                             </dl>
                         </Bloque>
@@ -913,31 +931,38 @@ export default function PrestamosEventosShow() {
                             </dl>
                         </Bloque>
 
-                        {(ubic || direccion) && (
-                            <Bloque
-                                icono={MapPin}
-                                tono="emerald"
-                                titulo="Ubicación"
-                                accion={
-                                    tieneCoords ? (
-                                        <button type="button" onClick={() => setModalUbicacionOpen(true)} className={BTN_SEC}>
-                                            <MapPin className="h-3.5 w-3.5" /> Ver en mapa
-                                        </button>
-                                    ) : undefined
-                                }
-                            >
-                                <div className="py-1">
-                                    <p className="text-[13px] font-medium text-slate-900 dark:text-slate-100">{direccion || 'Sin dirección'}</p>
-                                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                        {localidadUbicacion && (
-                                            <span className="text-[12px] text-slate-500 dark:text-slate-400">{localidadUbicacion}</span>
-                                        )}
-                                        {ubic?.es_ubicacion_manual && <Pill tono="slate">Ubicación manual</Pill>}
-                                        {!tieneCoords && <Pill tono="amber">Sin coordenadas</Pill>}
-                                    </div>
+                        <Bloque
+                            icono={MapPin}
+                            tono="emerald"
+                            titulo="Ubicación"
+                            accion={
+                                tieneCoords ? (
+                                    <button type="button" onClick={() => setModalUbicacionOpen(true)} className={BTN_SEC}>
+                                        <MapPin className="h-3.5 w-3.5" /> Ver en mapa
+                                    </button>
+                                ) : pendiente ? (
+                                    <AgregarUbicacionPrestamo
+                                        tipo="evento"
+                                        prestamoId={prestamo.id}
+                                        direccion={direccion || undefined}
+                                        localidadId={ubic?.localidad_id ?? undefined}
+                                        className={BTN_SEC}
+                                        onGuardada={() => cargarPrestamo(prestamo.id)}
+                                    />
+                                ) : undefined
+                            }
+                        >
+                            <div className="py-1">
+                                <p className="text-[13px] font-medium text-slate-900 dark:text-slate-100">{direccion || 'Sin dirección'}</p>
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                    {localidadUbicacion && (
+                                        <span className="text-[12px] text-slate-500 dark:text-slate-400">{localidadUbicacion}</span>
+                                    )}
+                                    {ubic?.es_ubicacion_manual && <Pill tono="slate">Ubicación manual</Pill>}
+                                    {!tieneCoords && <Pill tono="amber">Sin punto en el mapa</Pill>}
                                 </div>
-                            </Bloque>
-                        )}
+                            </div>
+                        </Bloque>
 
                         {prestamo.observaciones && (
                             <Bloque titulo="Observaciones" icono={StickyNote} tono="amber">

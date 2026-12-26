@@ -1,5 +1,6 @@
 import { useAuth } from '@/application/hooks/use-auth';
 import { useCajaWarning } from '@/application/hooks/use-caja-warning';
+import { nombreEstadoPrestamo } from '@/domain/entities/prestamos';
 import { urlRegistrarPrestamo, type VentaShow } from '@/domain/entities/ventas';
 import AppLayout from '@/layouts/app-layout';
 import { formatCurrencyWith2Decimals } from '@/lib/utils';
@@ -18,7 +19,6 @@ import ConfirmacionEntregaModal from '@/presentation/components/ventas/confirmac
 import { ConfirmacionesModal } from '@/presentation/components/ventas/ConfirmacionesModal';
 import RegistrarConfirmacionModal from '@/presentation/components/ventas/RegistrarConfirmacionModal';
 import { UbicacionesMultiplesModal } from '@/presentation/pages/logistica/entregas/components/UbicacionesMultiplesModal';
-import { nombreEstadoPrestamo } from '@/domain/entities/prestamos';
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
@@ -793,17 +793,20 @@ export default function VentaShow() {
                                 <Link2 className="h-4 w-4" />
                             </span>
                             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Préstamos relacionados</h2>
-                            {venta.tiene_prestables && !esAnulada && (
-                                <a
-                                    href={urlRegistrarPrestamo(venta.id, venta.cliente_id ?? venta.cliente?.id)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="ml-auto inline-flex items-center gap-1 rounded-lg border border-violet-300 px-2.5 py-1 text-xs font-medium text-violet-700 transition hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 dark:hover:bg-violet-950/40"
-                                >
-                                    <Plus className="h-3.5 w-3.5" />
-                                    Registrar préstamo
-                                </a>
-                            )}
+                            {/* Con un préstamo vigente o ya devuelto no se ofrece otro; si se canceló, sí */}
+                            {venta.tiene_prestables &&
+                                !esAnulada &&
+                                ![...(venta.prestamos_cliente ?? []), ...(venta.prestamos_evento ?? [])].some((p) => p.estado !== 'CANCELADO') && (
+                                    <a
+                                        href={urlRegistrarPrestamo(venta.id, venta.cliente_id ?? venta.cliente?.id)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="ml-auto inline-flex items-center gap-1 rounded-lg border border-violet-300 px-2.5 py-1 text-xs font-medium text-violet-700 transition hover:bg-violet-50 dark:border-violet-700 dark:text-violet-300 dark:hover:bg-violet-950/40"
+                                    >
+                                        <Plus className="h-3.5 w-3.5" />
+                                        Registrar préstamo
+                                    </a>
+                                )}
                         </div>
                         {(venta.prestamos_cliente?.length ?? 0) === 0 && (venta.prestamos_evento?.length ?? 0) === 0 && (
                             <p className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
@@ -824,7 +827,7 @@ export default function VentaShow() {
                                     clave: `pe-${p.id}`,
                                     href: `/prestamos/eventos/${p.id}`,
                                     titulo: `Préstamo #${p.id}`,
-                                    detalle: `Evento #${p.evento_id}`,
+                                    detalle: p.nombre_evento || 'Evento',
                                     tipo: 'Evento',
                                     ...p,
                                 })),

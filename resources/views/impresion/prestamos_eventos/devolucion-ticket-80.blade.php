@@ -39,6 +39,8 @@
             <strong>Préstamo:</strong> {{ $prestamo->fecha_prestamo?->format('d/m/Y') ?? 'N/D' }}
             <br>
             <strong>Devolución:</strong> {{ $devolucion->fecha_devolucion?->format('d/m/Y') ?? 'N/D' }}
+            <br>
+            <strong>Registrada:</strong> {{ $devolucion->created_at?->format('d/m/Y H:i') ?? 'N/D' }}
         </p>
 
         <!-- SEPARADOR -->
@@ -97,14 +99,14 @@
 
         <!-- RESUMEN FINANCIERO -->
         <p style="font-size: 10px; text-align: center; margin: 2px 0;">
-            <strong>💰 Monto a Cobrar:</strong>
+            <strong>Cobrado por daños:</strong>
             <br>
             Bs {{ number_format($devolucion->monto_cobrado_daño_total ?? 0, 2) }}
         </p>
 
-        @if($devolucion->monto_garantia_devuelta_total > 0)
-            <p style="font-size: 9px; text-align: center; margin: 2px 0;">
-                <strong>Garantía Devuelta:</strong> Bs {{ number_format($devolucion->monto_garantia_devuelta_total ?? 0, 2) }}
+        @if($prestamo->monto_garantia > 0)
+            <p style="font-size: 10px; text-align: center; margin: 2px 0;">
+                <strong>Garantía entregada al cliente:</strong> Bs {{ number_format($devolucion->monto_garantia_devuelta_total ?? 0, 2) }}
             </p>
         @endif
 

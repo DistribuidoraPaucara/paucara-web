@@ -8,7 +8,7 @@ import RolBadge from '@/presentation/components/usuarios/RolBadge';
 import UsuarioAvatar from '@/presentation/components/usuarios/UsuarioAvatar';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, ListChecks, Pencil, Search, User } from 'lucide-react';
+import { ArrowLeft, History, ListChecks, Pencil, Search, User } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -94,14 +94,24 @@ export default function Show({ user }: UsersShowPageProps) {
                             </p>
                         </div>
                     </div>
-                    <Can permission="usuarios.edit">
-                        <Button asChild className="h-9 shrink-0 bg-blue-600 text-white hover:bg-blue-700">
-                            <Link href={`/usuarios/${user.id}/edit`}>
-                                <Pencil className="mr-1.5 h-4 w-4" />
-                                Editar
-                            </Link>
-                        </Button>
-                    </Can>
+                    <div className="flex shrink-0 gap-2">
+                        <Can permission="usuarios.show">
+                            <Button asChild variant="outline" className="h-9">
+                                <Link href={`/usuarios/historial?usuario=${user.id}`}>
+                                    <History className="h-4 w-4 sm:mr-1.5" />
+                                    <span className="sr-only sm:not-sr-only">Historial</span>
+                                </Link>
+                            </Button>
+                        </Can>
+                        <Can permission="usuarios.edit">
+                            <Button asChild className="h-9 shrink-0 bg-blue-600 text-white hover:bg-blue-700">
+                                <Link href={`/usuarios/${user.id}/edit`}>
+                                    <Pencil className="mr-1.5 h-4 w-4" />
+                                    Editar
+                                </Link>
+                            </Button>
+                        </Can>
+                    </div>
                 </header>
 
                 <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">

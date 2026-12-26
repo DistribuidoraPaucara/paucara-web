@@ -249,6 +249,9 @@ class StockApiController extends Controller
                 $excluir = (int) $filtros['excluir_tipo_pago_id'];
                 $query->where(fn($q) => $q->whereNull('tipo_pago_id')->orWhere('tipo_pago_id', '!=', $excluir));
             }
+            if (!empty($filtros['por_cobrar'])) {
+                $query->porCobrar((string) $filtros['por_cobrar']);
+            }
             if (!empty($filtros['preventista_id'])) {
                 $query->where('preventista_id', $filtros['preventista_id']);
             }

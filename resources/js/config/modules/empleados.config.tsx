@@ -3,10 +3,10 @@ import type { ModuleConfig } from '@/domain/entities/generic';
 import type { Id } from '@/domain/entities/shared';
 import type { Empleado, EmpleadoFormData } from '@/domain/entities/empleados';
 import EmpleadoAccesoSistema from '@/presentation/components/empleados/EmpleadoAccesoSistema';
+import FotoPerfilCampo from '@/presentation/components/empleados/FotoPerfilCampo';
 import UsuarioEnlace from '@/presentation/components/usuarios/UsuarioEnlace';
 import { Mail, Phone } from 'lucide-react';
 import { createElement } from 'react';
-import { Badge } from '@/presentation/components/ui/badge';
 
 export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
     // Module identification
@@ -52,52 +52,8 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
         },
     ],
 
-    // Table configuration
-    tableColumns: [
-        { key: 'id', label: 'ID', type: 'number' },
-        { key: 'codigo_empleado', label: 'Código', type: 'text' },
-        { key: 'nombre', label: 'Nombre Completo', type: 'text' },
-        { key: 'ci', label: 'CI', type: 'text' },
-        { key: 'telefono', label: 'Teléfono', type: 'text' },
-        { key: 'email', label: 'Email', type: 'text' },
-        {
-            key: 'user.roles',
-            label: 'Roles',
-            type: 'text',
-            render: (_value: unknown, entity: Empleado) => {
-                const roles = entity?.user?.roles || [];
-
-                if (!roles.length) {
-                    return createElement('span', { className: 'text-xs text-muted-foreground italic' }, 'Sin roles');
-                }
-
-                return createElement('div', { className: 'flex flex-wrap gap-1' },
-                    roles.map((role: unknown, idx: number) => {
-                        const roleName = typeof role === 'string' ? role : (role as Record<string, string>).name;
-
-                        // Color de badge según el rol - ✅ Solo 5 roles principales (minúsculas)
-                        const roleColors: Record<string, string> = {
-                            'admin': 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200 border-red-300 dark:border-red-700',
-                            'manager': 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200 border-purple-300 dark:border-purple-700',
-                            'preventista': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200 border-indigo-300 dark:border-indigo-700',
-                            'cajero': 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200 border-green-300 dark:border-green-700',
-                            'chofer': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-200 border-cyan-300 dark:border-cyan-700',
-                        };
-
-                        const colorClass = roleColors[roleName.toLowerCase()] || 'bg-gray-100 text-gray-800 dark:bg-gray-900/40 dark:text-gray-200 border-gray-300 dark:border-gray-700';
-
-                        return createElement(Badge, {
-                            key: idx,
-                            className: `${colorClass} border text-xs font-semibold`,
-                            variant: 'outline'
-                        }, roleName);
-                    })
-                );
-            }
-        },
-        { key: 'estado', label: 'Estado', type: 'text' },
-        { key: 'puede_acceder_sistema', label: 'Acceso Sistema', type: 'boolean' },
-    ],
+    // El listado tiene su propia tabla en pages/empleados/index.tsx
+    tableColumns: [],
 
     // Form configuration
     formFields: [
@@ -176,53 +132,8 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
             colSpan: 3,
             fullWidth: true,
             section: 'Foto',
-            render: ({ value, onChange, disabled, ...props }: any) => {
-                const formData = (props as any).formData || {};
-
-                const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                        onChange(file);
-                    }
-                };
-
-                // Obtener la URL de la foto
-                let fotoUrl = '';
-                if (value instanceof File) {
-                    fotoUrl = URL.createObjectURL(value);
-                } else if (value && typeof value === 'string') {
-                    fotoUrl = value.startsWith('/storage/') ? value : `/storage/${value}`;
-                } else if (formData?.foto_perfil_preview) {
-                    fotoUrl = formData.foto_perfil_preview;
-                }
-
-                return createElement('div', { className: 'flex gap-4 items-center w-full' },
-                    createElement('div', { className: 'flex flex-col items-center gap-2 flex-shrink-0' },
-                        createElement('div', { className: 'flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border-2 border-gray-200 bg-gray-100 dark:border-gray-700 dark:bg-gray-800' },
-                            fotoUrl
-                                ? createElement('img', { src: fotoUrl, alt: 'Foto perfil', className: 'h-full w-full object-cover' })
-                                : createElement('svg', { className: 'h-12 w-12 text-gray-400', fill: 'currentColor', viewBox: '0 0 24 24' },
-                                    createElement('path', { d: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z' })
-                                )
-                        ),
-                        createElement('span', { className: 'text-xs text-gray-600 dark:text-gray-400 text-center max-w-xs' }, formData?.nombre || 'Vista previa')
-                    ),
-                    createElement('div', { className: 'flex min-w-0 flex-1 flex-col gap-2' },
-                        createElement('div', null,
-                            createElement('label', { className: 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2' }, 'Seleccionar Foto'),
-                            createElement('div', { className: 'flex gap-2' },
-                                createElement('input', {
-                                    type: 'file',
-                                    accept: 'image/*',
-                                    onChange: handleFileChange,
-                                    disabled: disabled,
-                                    className: 'block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-900/30 dark:file:text-blue-400',
-                                })
-                            )
-                        )
-                    ),                    
-                );
-            }
+            render: ({ value, onChange, disabled, error }) =>
+                createElement(FotoPerfilCampo, { value, onChange, disabled: Boolean(disabled), error }),
         },
         // Campo personalizado para ubicación en mapa (DESHABILITADO - Las columnas latitud y longitud no existen en la tabla empleados)
         // {
@@ -282,7 +193,7 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
         // Campos de acceso al sistema (booleano para habilitar)
         {
             key: 'puede_acceder_sistema',
-            label: 'Puede Acceder al Sistema',
+            label: 'Puede acceder al sistema',
             type: 'boolean',
             colSpan: 3,
             section: 'Acceso al Sistema',
@@ -291,16 +202,16 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
         // ✅ NUEVO: Control de acceso
         {
             key: 'activo',
-            label: '🔒 Bloquear/Desbloquear Usuario',
+            label: 'Cuenta activa',
             type: 'boolean',
             colSpan: 1,
             section: 'Acceso al Sistema',
-            description: 'Desactiva completamente el acceso a la plataforma',
+            description: 'Desmárcala para bloquear todo el acceso',
             visible: (data) => !!data.puede_acceder_sistema,
         },
         {
             key: 'can_access_web',
-            label: '🌐 Acceso Web',
+            label: 'Acceso web',
             type: 'boolean',
             colSpan: 1,
             section: 'Acceso al Sistema',
@@ -309,7 +220,7 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
         },
         {
             key: 'can_access_mobile',
-            label: '📱 Acceso Mobile',
+            label: 'Acceso desde la app móvil',
             type: 'boolean',
             colSpan: 1,
             section: 'Acceso al Sistema',
@@ -325,86 +236,26 @@ export const empleadosConfig: ModuleConfig<Empleado, EmpleadoFormData> = {
             fullWidth: true,
             section: 'Acceso al Sistema',
             visible: (data) => !!data.puede_acceder_sistema,
-            render: ({ value: _value, onChange, updateField: updateFieldProp, disabled, field: _field, ...props }: any) => {
-                const formData = (props as any).formData || {};
-                const extraData = (props as any).extraData || {};
-
-                // Usar updateField si está disponible, de lo contrario usar onChange con spread
-                const updateField = updateFieldProp || ((fieldName: string, fieldValue: any) => {
-                    onChange({ ...formData, [fieldName]: fieldValue });
-                });
-
-                return createElement(EmpleadoAccesoSistema, {
-                    empleado: formData,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            render: ({ updateField, disabled, error, formData, extraData }: any) =>
+                createElement(EmpleadoAccesoSistema, {
                     usernick: formData.usernick || '',
-                    onUsernickChange: (v: string) => updateField('usernick', v),
                     password: formData.password || '',
-                    onPasswordChange: (v: string) => updateField('password', v),
                     passwordConfirmation: formData.password_confirmation || '',
-                    onPasswordConfirmationChange: (v: string) => updateField('password_confirmation', v),
-                    selectedRoles: (formData.roles as string[]) || [],
-                    onRolesChange: (v: string[]) => {
-                        console.log('🎯 onRolesChange llamado con:', v, 'updateField disponible:', !!updateFieldProp);
-                        updateField('roles', v);
-                    },
-                    selectedPermissions: (formData.permissions as string[]) || [],
-                    onPermissionsChange: (v: string[]) => updateField('permissions', v),
-                    fotoPerfil: formData.foto_perfil || formData.foto_perfil_preview || null,
-                    onFotoPerfilChange: (file: File | null) => updateField('foto_perfil', file),
-                    disabled: Boolean(disabled),
-                    puedeAccederSistema: formData.puede_acceder_sistema ?? false,
+                    selectedRoles: formData.roles || [],
+                    selectedPermissions: formData.permissions || [],
+                    rolesDisponibles: extraData?.rolesDisponibles || [],
+                    permisos: extraData?.permissions || {},
+                    onCampo: updateField,
+                    onRolesChange: (roles) => updateField('roles', roles),
+                    onPermissionsChange: (permisos) => updateField('permissions', permisos),
                     isEditing: !!formData.id,
-                    rolesDisponibles: extraData.rolesDisponibles || [],
-                    rolesAsignados: extraData.rolesAsignados || [],
-                    permisosAsignados: extraData.permisosAsignados || [],
-                    permisosHeredados: extraData.permisosHeredados || [],
-                    permisosDisponibles: extraData.permisosDisponibles || {},
-                    rolesDisponiblesDetallados: extraData.rolesDisponibles || [],
-                    permisosAsignadosMap: extraData.permisosAsignadosMap || {},
-                    permisosHeredadosMap: extraData.permisosHeredadosMap || {},
-                } as any);
-            }
+                    disabled: Boolean(disabled),
+                    error,
+                }),
         },
     ],
 
-    // Search configuration
-    searchableFields: ['nombre', 'ci', 'codigo_empleado', 'cargo', 'email'],
-    searchPlaceholder: 'Buscar empleados por nombre, CI, código...',
-
-    // 🆕 Modern index filters configuration (like productos)
-    indexFilters: {
-        filters: [
-            {
-                key: 'puede_acceder_sistema',
-                label: 'Acceso al Sistema',
-                type: 'boolean' as const,
-                placeholder: 'Todos',
-                width: 'md' as const,
-            },
-            {
-                key: 'estado',
-                label: 'Estado',
-                type: 'select' as const,
-                placeholder: 'Todos los estados',
-                options: [
-                    { value: 'activo', label: 'Activo' },
-                    { value: 'inactivo', label: 'Inactivo' },
-                    { value: 'vacaciones', label: 'Vacaciones' },
-                    { value: 'licencia', label: 'Licencia' },
-                    { value: 'suspendido', label: 'Suspendido' },
-                ],
-                width: 'md' as const,
-            },
-        ],
-        sortOptions: [
-            { value: 'id', label: 'ID' },
-            { value: 'nombre', label: 'Nombre' },
-            { value: 'codigo_empleado', label: 'Código de Empleado' },
-            { value: 'ci', label: 'Cédula de Identidad' },
-            { value: 'fecha_ingreso', label: 'Fecha de Ingreso' },
-            { value: 'created_at', label: 'Fecha de Registro' },
-        ],
-        defaultSort: { field: 'nombre', direction: 'asc' as const },
-        layout: 'grid' as const,
-    },
+    searchableFields: [],
+    searchPlaceholder: '',
 };

@@ -131,11 +131,11 @@
         // Determinar estado global del préstamo
         $estado = $documento->estado;
         if ($estado === 'COMPLETAMENTE_DEVUELTO') {
-            $estadoClass = 'Estado: DEVUELTO ✓';
+            $estadoClass = 'Estado: DEVUELTO';
         } elseif ($estado === 'PARCIALMENTE_DEVUELTO') {
-            $estadoClass = 'Estado: PARCIAL ⚠';
+            $estadoClass = 'Estado: PARCIAL';
         } else {
-            $estadoClass = 'Estado: ACTIVO 📦';
+            $estadoClass = 'Estado: ACTIVO';
         }
     @endphp
 
@@ -158,8 +158,14 @@
                 <strong>Fecha Préstamo:</strong> {{ optional($documento->fecha_prestamo)->format('d/m/Y') ?? 'No registrada' }}
             </div>
             <div class="info-row">
+                <strong>Fecha Creación:</strong> {{ $documento->created_at?->format('d/m/Y H:i') ?? 'N/D' }}
+            </div>
+            <div class="info-row">
                 <strong>Fecha Devolución Esperada:</strong> {{ optional($documento->fecha_esperada_devolucion)->format('d/m/Y') ?? 'No registrada' }}
             </div>
+
+            <!-- Devoluciones registradas -->
+            @include('impresion.partials.devoluciones-prestamo', ['prestamo' => $documento, 'letra' => '9px'])
 
             <!-- Estado -->
             <div class="estado-box">{{ $estadoClass }}</div>
@@ -214,7 +220,10 @@
                         @foreach($documento->detalles as $detalle)
                             @php
                                 $cantidadPrestada = $detalle->cantidad_prestada ?? 0;
-                                $cantidadDevuelta = $detalle->devoluciones->sum('cantidad_devuelta') ?? 0;
+                                // Sin devoluciones anuladas; lo dañado también deja de estar pendiente
+                                $cantidadDevuelta = $detalle->devoluciones
+                                    ->filter(fn($d) => $d->devolucion && !in_array($d->devolucion->estado, ['ANULADA', 'CANCELADA']))
+                                    ->sum(fn($d) => $d->cantidad_devuelta + $d->cantidad_dañada_total);
                                 $cantidadPendiente = $cantidadPrestada - $cantidadDevuelta;
                             @endphp
                             <tr>
@@ -263,8 +272,14 @@
                 <strong>Fecha Préstamo:</strong> {{ optional($documento->fecha_prestamo)->format('d/m/Y') ?? 'No registrada' }}
             </div>
             <div class="info-row">
+                <strong>Fecha Creación:</strong> {{ $documento->created_at?->format('d/m/Y H:i') ?? 'N/D' }}
+            </div>
+            <div class="info-row">
                 <strong>Fecha Devolución Esperada:</strong> {{ optional($documento->fecha_esperada_devolucion)->format('d/m/Y') ?? 'No registrada' }}
             </div>
+
+            <!-- Devoluciones registradas -->
+            @include('impresion.partials.devoluciones-prestamo', ['prestamo' => $documento, 'letra' => '9px'])
 
             <!-- Estado -->
             <div class="estado-box">{{ $estadoClass }}</div>
@@ -319,7 +334,10 @@
                         @foreach($documento->detalles as $detalle)
                             @php
                                 $cantidadPrestada = $detalle->cantidad_prestada ?? 0;
-                                $cantidadDevuelta = $detalle->devoluciones->sum('cantidad_devuelta') ?? 0;
+                                // Sin devoluciones anuladas; lo dañado también deja de estar pendiente
+                                $cantidadDevuelta = $detalle->devoluciones
+                                    ->filter(fn($d) => $d->devolucion && !in_array($d->devolucion->estado, ['ANULADA', 'CANCELADA']))
+                                    ->sum(fn($d) => $d->cantidad_devuelta + $d->cantidad_dañada_total);
                                 $cantidadPendiente = $cantidadPrestada - $cantidadDevuelta;
                             @endphp
                             <tr>

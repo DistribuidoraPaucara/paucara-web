@@ -3,8 +3,8 @@ import { evitarEnvioConEnter, irABuscadorProductos, irACampo, useAtajosDocumento
 import { useAuth } from '@/application/hooks/use-auth';
 import { useCajaWarning } from '@/application/hooks/use-caja-warning';
 import AppLayout from '@/layouts/app-layout';
-import VentaPreviewModal from '@/presentation/components/VentaPreviewModal';
 import { AlertSinCaja } from '@/presentation/components/cajas/alert-sin-caja';
+import { imprimirTicketVenta } from '@/presentation/components/impresion/imprimirTicket';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import { UbicacionesMultiplesModal } from '@/presentation/pages/logistica/entregas/components/UbicacionesMultiplesModal'; // ✅ NUEVO (2026-08-26): Modal de mapa
 import { PageProps as InertiaPageProps } from '@inertiajs/core';
@@ -54,6 +54,7 @@ interface PageProps extends InertiaPageProps {
     tipos_pago: TipoPago[];
     tipos_documento: TipoDocumento[];
     tipos_precio: TipoPrecio[]; // ✅ NUEVO: Tipos de precio para asignar por defecto
+    imprimir_al_crear_venta?: boolean; // Config. de empresa: imprimir el ticket al crear la venta
     almacen_id_empresa: number; // ✅ NUEVO: Almacén de la empresa principal
     es_farmacia: boolean; // ✅ NUEVO: Indicador para mostrar/ocultar campos de medicamentos
     auth: {
@@ -80,6 +81,7 @@ export default function VentaForm() {
         almacen_id_empresa,
         es_farmacia,
         logistica_envios,
+        imprimir_al_crear_venta = true,
         auth,
         venta,
         venta_duplicar,
@@ -99,7 +101,6 @@ export default function VentaForm() {
     // Validaciones defensivas para evitar errores usando useMemo
     const clientesSeguro = useMemo(() => clientes || [], [clientes]);
     const productosSeguro = useMemo(() => productos || [], [productos]);
-    const monedasSeguro = useMemo(() => monedas || [], [monedas]);
     const estadosSeguro = useMemo(() => estados_documento || [], [estados_documento]);
     const tiposPagoSeguro = useMemo(() => tipos_pago || [], [tipos_pago]);
     const tiposDocumentoSeguro = useMemo(() => tipos_documento || [], [tipos_documento]);
@@ -140,7 +141,6 @@ export default function VentaForm() {
     );
 
     const [detallesWithProducts, setDetallesWithProducts] = useState<DetalleProducto[]>([]);
-    const [showPreviewModal, setShowPreviewModal] = useState(false);
     const [stockValido, setStockValido] = useState(true);
 
     // ✅ NUEVO: Estados para direcciones del cliente
@@ -275,6 +275,7 @@ export default function VentaForm() {
 
     // ✅ NUEVO: Estado para manejar el cargando al guardar venta
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const enviandoRef = useRef(false);
 
     const { data, setData, processing, errors, reset } = useForm({
         numero: ventaBase?.numero || '', // Solo para edición, se genera automáticamente para nuevas ventas
@@ -1194,6 +1195,17 @@ export default function VentaForm() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
+        // Doble F9 o doble clic: sin este candado se crearían dos ventas
+        if (enviandoRef.current) return;
+        enviandoRef.current = true;
+        try {
+            await validarYGuardar();
+        } finally {
+            enviandoRef.current = false;
+        }
+    };
+
+    const validarYGuardar = async () => {
         // ✅ NUEVO: Permitir stock insuficiente para créditos O farmacias con productos sin stock
         const tipoPagoSeleccionado = tipos_pago?.find((t: any) => t.id === data.tipo_pago_id);
         const isCreditoPayment = tipoPagoSeleccionado?.codigo === 'CREDITO';
@@ -1223,14 +1235,13 @@ export default function VentaForm() {
             return;
         }
 
-        // Mostrar modal de vista previa
-        setShowPreviewModal(true);
+        // Se guarda directo, sin ventana de confirmación
+        await handleConfirmSubmit();
     };
 
     const handleConfirmSubmit = async () => {
         // ✅ NUEVO: Prevenir múltiples clicks estableciendo loading state
         setIsSubmitting(true);
-        setShowPreviewModal(false);
 
         // ✅ NUEVO: Verificar si el tipo de pago seleccionado es CREDITO y ajustar política de pago
         const tipoPagoSeleccionado = tipos_pago?.find((t: any) => t.id === data.tipo_pago_id);
@@ -1421,7 +1432,7 @@ export default function VentaForm() {
                 });
 
                 // ✅ NUEVO (2026-07-16): Detectar si hay prestables y abrir pantalla de préstamo
-                (async () => {
+                const revisionPrestamo = (async () => {
                     try {
                         // Obtener detalles completos de la venta (incluyendo prestables)
                         const ventaCompleta = await fetch(`/api/ventas/${ventaId}`, {
@@ -1432,8 +1443,10 @@ export default function VentaForm() {
                         }).then((res) => res.json());
 
                         if (ventaCompleta.success && ventaCompleta.data?.detalles) {
-                            // Verificar si hay productos con prestables
-                            if (tieneProductosPrestables(ventaCompleta.data.detalles)) {
+                            // Verificar si hay productos con prestables. CLIENTE GENERAL se omite: no se le presta,
+                            // porque no hay a quién reclamarle la devolución
+                            const esClienteGeneral = ventaCompleta.data.cliente?.codigo === 'GENERAL';
+                            if (!esClienteGeneral && tieneProductosPrestables(ventaCompleta.data.detalles)) {
                                 console.log('✅ Detectados productos con prestables, abriendo pantalla de préstamo...');
 
                                 // Calcular prestables para la venta
@@ -1466,7 +1479,21 @@ export default function VentaForm() {
                     }
                 })();
 
-                setShowOutputModal(true);
+                if (!isEditing && imprimir_al_crear_venta) {
+                    // Ticket de 80 mm a la impresora predeterminada. Va después de abrir el préstamo: el diálogo de
+                    // impresión detiene la página y el navegador bloquearía esa pestaña
+                    irACampo('cliente_search', 300); // Listo para la siguiente venta
+                    revisionPrestamo
+                        .then(() => imprimirTicketVenta(ventaId))
+                        .catch((error) => {
+                            console.error('[Venta] No se pudo imprimir el ticket:', error);
+                            NotificationService.error('La venta se guardó, pero el ticket no se imprimió. Imprímelo desde esta ventana.');
+                            setVentaCreada({ id: ventaId, numero: result.data.numero, fecha: result.data.fecha });
+                            setShowOutputModal(true);
+                        });
+                } else {
+                    setShowOutputModal(true);
+                }
             } else {
                 // ❌ ERROR: Mostrar mensaje y mantener formulario
                 const errorMessage = result.message || 'Error al procesar la venta';
@@ -1532,28 +1559,6 @@ export default function VentaForm() {
         }
     };
 
-    // ✅ MODIFICADO: Obtener entidades relacionadas - usar clienteSeleccionado si está cargado
-    const selectedCliente = clienteSeleccionado || clientesSeguro.find((c) => c.id === data.cliente_id);
-    const selectedClienteForModal = selectedCliente
-        ? {
-              id: selectedCliente.id,
-              // Las opciones de búsqueda traen `label` (no `nombre`)
-              nombre: selectedCliente.nombre || (selectedCliente as any).label || clienteRaw?.label || clienteDisplay || '-',
-              nit: selectedCliente.nit || undefined,
-              telefono: selectedCliente.telefono || undefined,
-              email: selectedCliente.email || undefined,
-              direccion: selectedCliente.direccion || undefined,
-          }
-        : data.cliente_id
-          ? {
-                // Respaldo: si el cliente no está cargado completo, usar el nombre mostrado en la búsqueda
-                id: data.cliente_id,
-                nombre: clienteRaw?.label || clienteDisplay || '-',
-            }
-          : undefined;
-    const selectedMoneda = monedasSeguro.find((m) => m.id === data.moneda_id);
-    const selectedEstado = estadosSeguro.find((e) => e.id === data.estado_documento_id);
-
     // ── Helpers de presentación ─────────────────────────────
     const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
     const LABEL = 'mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300';
@@ -1597,7 +1602,7 @@ export default function VentaForm() {
             : null;
     const tituloPagina = isEditing ? 'Editar venta' : 'Nueva venta';
 
-    // Atajos: F2 productos, F4 cliente, F8 tipo de pago, F9 efectivo, Ctrl+Enter guardar
+    // Atajos: F2 productos, F4 cliente, F8 tipo de pago, F9 guardar, F10 efectivo
     const formRef = useRef<HTMLFormElement>(null);
     useAtajosDocumento({
         campoPersona: 'cliente_search',
@@ -1663,7 +1668,7 @@ export default function VentaForm() {
         >
             <Head title={tituloPagina} />
 
-            <form ref={formRef} onSubmit={handleSubmit} onKeyDown={evitarEnvioConEnter} className="flex min-h-full flex-col gap-4 p-4 md:p-6">
+            <form ref={formRef} onSubmit={handleSubmit} onKeyDown={evitarEnvioConEnter} className="letra-grande flex min-h-full flex-col gap-4 p-4 md:p-6">
                 {/* Campos ocultos: se completan automáticamente */}
                 <input type="hidden" value={data.numero} onChange={(e) => setData('numero', e.target.value)} />
                 <input type="hidden" value={data.moneda_id} onChange={(e) => setData('moneda_id', Number(e.target.value))} />
@@ -1978,7 +1983,7 @@ export default function VentaForm() {
                                         <>
                                             <div>
                                                 <label className={`${EYEBROW} block`} htmlFor="monto_efectivo">
-                                                    Efectivo <Kbd className="ml-0.5">F9</Kbd>
+                                                    Efectivo <Kbd className="ml-0.5">F10</Kbd>
                                                 </label>
                                                 <div className="flex items-center gap-1">
                                                     <input
@@ -2095,7 +2100,7 @@ export default function VentaForm() {
                                     <>
                                         <Check className="h-4 w-4" />
                                         {isEditing ? 'Actualizar venta' : 'Crear venta'}
-                                        <KbdBoton>Ctrl + Enter</KbdBoton>
+                                        <KbdBoton>F9</KbdBoton>
                                     </>
                                 )}
                             </button>
@@ -2138,21 +2143,6 @@ export default function VentaForm() {
                         : []
                 }
                 titulo={`Ubicación de Entrega - Venta Nueva`}
-            />
-
-            {/* Modal de Vista Previa */}
-            <VentaPreviewModal
-                isOpen={showPreviewModal}
-                onClose={() => setShowPreviewModal(false)}
-                onConfirm={handleConfirmSubmit}
-                data={data}
-                detallesWithProducts={detallesWithProducts}
-                cliente={selectedClienteForModal}
-                moneda={selectedMoneda}
-                estadoDocumento={selectedEstado}
-                processing={isSubmitting}
-                isEditing={isEditing}
-                comboItemsMap={comboItemsMap}
             />
 
             {/* Modal para crear cliente */}

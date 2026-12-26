@@ -24,6 +24,11 @@ class CuentaPorCobrarController extends Controller
 
     public function index(Request $request)
     {
+        // Al abrir la pantalla sin ningún filtro se muestran las cuentas creadas hoy
+        if (empty($request->query())) {
+            $request->merge(['creadas' => 'hoy']);
+        }
+
         $base  = $this->consultaFiltrada($request);
         $query = $this->aplicarOrden(clone $base, $request);
 
@@ -94,7 +99,7 @@ class CuentaPorCobrarController extends Controller
                     'total'        => $cuentas->total(),
                     'links'        => $cuentas->linkCollection()->toArray(),
                 ],
-                'filtros'            => $request->only(['estado', 'cliente_id', 'q', 'fecha_vencimiento_desde', 'fecha_vencimiento_hasta', 'solo_vencidas', 'sort', 'order']),
+                'filtros'            => $request->only(['estado', 'cliente_id', 'q', 'fecha_vencimiento_desde', 'fecha_vencimiento_hasta', 'solo_vencidas', 'creadas', 'sort', 'order', 'per_page']),
                 'estadisticas'       => $estadisticas,
                 'resumen_filtrado'   => $resumenFiltrado,
                 'datosParaFiltros'   => [
@@ -235,6 +240,7 @@ class CuentaPorCobrarController extends Controller
             ->when($request->fecha_vencimiento_desde && $request->fecha_vencimiento_hasta, function ($q) use ($request) {
                 $q->whereBetween('fecha_vencimiento', [$request->fecha_vencimiento_desde, $request->fecha_vencimiento_hasta]);
             })
+            ->when($request->creadas === 'hoy', fn ($q) => $q->whereDate('created_at', today()))
             ->when($request->solo_vencidas, function ($q) {
                 $q->whereDate('fecha_vencimiento', '<', today())
                     ->whereRaw("UPPER(estado) NOT IN ('PAGADO', 'ANULADO')")
@@ -247,7 +253,11 @@ class CuentaPorCobrarController extends Controller
      */
     public function reporte(Request $request)
     {
-        $cuentas = $this->aplicarOrden($this->consultaFiltrada($request)->with('venta.detalles.producto'), $request)
+        // Con todas las cuentas, sus productos y pagos, el PDF puede pasar los 30 s que PHP da por defecto
+        set_time_limit(180);
+        ini_set('memory_limit', '1024M');
+
+        $cuentas = $this->aplicarOrden($this->consultaFiltrada($request)->with(['venta.detalles.producto', 'pagos.usuario']), $request)
             ->get()
             ->map(function ($cuenta) {
                 $cuenta->dias_vencido = $cuenta->calcularDiasVencido();
@@ -262,6 +272,7 @@ class CuentaPorCobrarController extends Controller
                 ? \Carbon\Carbon::parse($request->fecha_vencimiento_desde)->format('d/m/Y') . ' al ' . \Carbon\Carbon::parse($request->fecha_vencimiento_hasta)->format('d/m/Y')
                 : 'Todas',
             'Solo vencidas' => $request->boolean('solo_vencidas') ? 'Sí' : 'No',
+            'Creación'      => $request->creadas === 'hoy' ? 'Hoy (' . today()->format('d/m/Y') . ')' : 'Todas',
         ];
 
         // Antigüedad del saldo pendiente (mismos tramos que la pantalla)
@@ -293,6 +304,7 @@ class CuentaPorCobrarController extends Controller
             'filtrosAplicados'  => $filtrosAplicados,
             'totalMonto'        => $cuentas->sum('monto_original'),
             'totalSaldo'        => $cuentas->sum('saldo_pendiente'),
+            'totalPagado'       => $cuentas->sum(fn ($c) => $c->pagos->filter(fn ($p) => strtoupper((string) $p->estado) !== 'ANULADO')->sum('monto')),
             'antiguedad'        => $antiguedad,
             'fecha_generacion'  => now()->format('d/m/Y H:i'),
         ])->setPaper('a4', 'landscape');

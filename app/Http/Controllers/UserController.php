@@ -2,9 +2,12 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\SearchHelper;
+use App\Models\PermissionAudit;
 use App\Models\User;
+use App\Services\AuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -16,7 +19,7 @@ class UserController extends Controller
     public function __construct()
     {
         $this->middleware('permission:usuarios.index')->only('index');
-        $this->middleware('permission:usuarios.show')->only('show');
+        $this->middleware('permission:usuarios.show')->only(['show', 'historial']);
         $this->middleware('permission:usuarios.create')->only(['create', 'store']);
         $this->middleware('permission:usuarios.edit')->only(['edit', 'update']);
         $this->middleware('permission:usuarios.delete')->only('destroy');
@@ -81,24 +84,28 @@ class UserController extends Controller
             'permissions.*' => ['exists:permissions,id'],
         ]);
 
-        $user = User::create([
-            'name'     => $validated['name'],
-            'usernick' => $validated['usernick'],
-            'email'    => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            // ✅ NUEVO: Asignar la empresa_id del usuario autenticado
-            'empresa_id' => Auth::user()?->empresa_id,
-        ]);
+        DB::transaction(function () use ($validated) {
+            $user = User::create([
+                'name'     => $validated['name'],
+                'usernick' => $validated['usernick'],
+                'email'    => $validated['email'],
+                'password' => Hash::make($validated['password']),
+                // ✅ NUEVO: Asignar la empresa_id del usuario autenticado
+                'empresa_id' => Auth::user()?->empresa_id,
+            ]);
 
-        // Asignar roles
-        if (isset($validated['roles'])) {
-            $user->syncRoles(Role::whereIn('id', $validated['roles'])->pluck('name'));
-        }
+            // Asignar roles
+            if (isset($validated['roles'])) {
+                $user->syncRoles(Role::whereIn('id', $validated['roles'])->pluck('name'));
+            }
 
-        // Asignar permisos directos
-        if (isset($validated['permissions'])) {
-            $user->syncPermissions(Permission::whereIn('id', $validated['permissions'])->pluck('name'));
-        }
+            // Asignar permisos directos
+            if (isset($validated['permissions'])) {
+                $user->syncPermissions(Permission::whereIn('id', $validated['permissions'])->pluck('name'));
+            }
+
+            AuditService::registrarAccesosUsuario($user, ['roles' => [], 'permisos' => []], 'crear');
+        });
 
         return redirect()->route('usuarios.index')
             ->with('success', 'Usuario creado exitosamente.');
@@ -114,6 +121,23 @@ class UserController extends Controller
             'userRoles'       => $usuario->roles->pluck('id')->toArray(),
             'userPermissions' => $usuario->permissions->pluck('id')->toArray(),
             'allPermissions'  => $usuario->getAllPermissions(),
+        ]);
+    }
+
+    /**
+     * Historial de cambios de roles y permisos directos de los usuarios, incluidos los eliminados
+     */
+    public function historial(Request $request)
+    {
+        $usuario = $request->integer('usuario') ?: null;
+
+        // Solo quienes tienen cambios: listar a todos los clientes haría inútil el filtro
+        $conCambios = PermissionAudit::where('target_type', 'usuario')->distinct()->pluck('target_id')->push($usuario)->filter();
+
+        return Inertia::render('usuarios/historial', [
+            'cambios'      => AuditService::historialParaPantalla('usuario', $usuario),
+            'opciones'     => AuditService::opcionesHistorial('usuario', User::whereIn('id', $conCambios)->orderBy('name')->pluck('name', 'id')),
+            'seleccionado' => $usuario,
         ]);
     }
 
@@ -149,31 +173,37 @@ class UserController extends Controller
             'permissions.*' => ['exists:permissions,id'],
         ]);
 
-        $usuario->update([
-            'name'     => $validated['name'],
-            'usernick' => $validated['usernick'],
-            // Guardar null si se deja vacío para no chocar con el índice único
-            'email'    => $validated['email'] ?: null,
-        ]);
+        DB::transaction(function () use ($validated, $usuario) {
+            $antes = AuditService::accesosDe($usuario);
 
-        // Actualizar contraseña solo si se proporciona
-        if (! empty($validated['password'])) {
-            $usuario->update(['password' => Hash::make($validated['password'])]);
-        }
+            $usuario->update([
+                'name'     => $validated['name'],
+                'usernick' => $validated['usernick'],
+                // Guardar null si se deja vacío para no chocar con el índice único
+                'email'    => $validated['email'] ?: null,
+            ]);
 
-        // Sincronizar roles
-        if (isset($validated['roles'])) {
-            $usuario->syncRoles(Role::whereIn('id', $validated['roles'])->pluck('name'));
-        } else {
-            $usuario->syncRoles([]);
-        }
+            // Actualizar contraseña solo si se proporciona
+            if (! empty($validated['password'])) {
+                $usuario->update(['password' => Hash::make($validated['password'])]);
+            }
 
-        // Sincronizar permisos directos
-        if (isset($validated['permissions'])) {
-            $usuario->syncPermissions(Permission::whereIn('id', $validated['permissions'])->pluck('name'));
-        } else {
-            $usuario->syncPermissions([]);
-        }
+            // Sincronizar roles
+            if (isset($validated['roles'])) {
+                $usuario->syncRoles(Role::whereIn('id', $validated['roles'])->pluck('name'));
+            } else {
+                $usuario->syncRoles([]);
+            }
+
+            // Sincronizar permisos directos
+            if (isset($validated['permissions'])) {
+                $usuario->syncPermissions(Permission::whereIn('id', $validated['permissions'])->pluck('name'));
+            } else {
+                $usuario->syncPermissions([]);
+            }
+
+            AuditService::registrarAccesosUsuario($usuario, $antes);
+        });
 
         return redirect()->route('usuarios.index')
             ->with('success', 'Usuario actualizado exitosamente.');
@@ -186,7 +216,10 @@ class UserController extends Controller
             return back()->with('error', 'No puedes eliminar tu propia cuenta.');
         }
 
-        $usuario->delete();
+        DB::transaction(function () use ($usuario) {
+            AuditService::registrarAccesosUsuario($usuario, AuditService::accesosDe($usuario), 'eliminar');
+            $usuario->delete();
+        });
 
         return redirect()->route('usuarios.index')
             ->with('success', 'Usuario eliminado exitosamente.');
@@ -212,7 +245,9 @@ class UserController extends Controller
             'role' => ['required', 'exists:roles,name'],
         ]);
 
+        $antes = AuditService::accesosDe($usuario);
         $usuario->assignRole($request->role);
+        AuditService::registrarAccesosUsuario($usuario, $antes);
 
         return back()->with('success', 'Rol asignado exitosamente.');
     }
@@ -223,7 +258,9 @@ class UserController extends Controller
             'role' => ['required', 'exists:roles,name'],
         ]);
 
+        $antes = AuditService::accesosDe($usuario);
         $usuario->removeRole($request->role);
+        AuditService::registrarAccesosUsuario($usuario, $antes);
 
         return back()->with('success', 'Rol removido exitosamente.');
     }
@@ -234,7 +271,9 @@ class UserController extends Controller
             'permission' => ['required', 'exists:permissions,name'],
         ]);
 
+        $antes = AuditService::accesosDe($usuario);
         $usuario->givePermissionTo($request->permission);
+        AuditService::registrarAccesosUsuario($usuario, $antes);
 
         return back()->with('success', 'Permiso asignado exitosamente.');
     }
@@ -245,7 +284,9 @@ class UserController extends Controller
             'permission' => ['required', 'exists:permissions,name'],
         ]);
 
+        $antes = AuditService::accesosDe($usuario);
         $usuario->revokePermissionTo($request->permission);
+        AuditService::registrarAccesosUsuario($usuario, $antes);
 
         return back()->with('success', 'Permiso removido exitosamente.');
     }

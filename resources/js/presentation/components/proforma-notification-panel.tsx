@@ -116,7 +116,7 @@ export default function ProformaNotificationPanel() {
         {/* Tarjeta resumen de cuentas vencidas */}
         {vencidas && vencidas.total > 0 && (
           <Link
-            href="/ventas/cuentas-por-cobrar"
+            href="/ventas/cuentas-por-cobrar?solo_vencidas=1&creadas=todas"
             onClick={() => setAbierto(false)}
             className="mx-3 mb-2 flex items-center gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-800 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/60"
           >

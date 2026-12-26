@@ -37,6 +37,7 @@ class StoreEmpresaRequest extends FormRequest
             'mensaje_legal' => ['nullable', 'string'],
             'activo' => ['nullable', 'boolean'],
             'es_principal' => ['nullable', 'boolean'],
+            'imprimir_al_crear_venta' => ['nullable', 'boolean'],
         ];
     }
 
@@ -51,6 +52,10 @@ class StoreEmpresaRequest extends FormRequest
             $this->merge([
                 'activo' => $this->activo === true || $this->activo === 'true' || $this->activo === '1' || $this->activo === 1,
             ]);
+        }
+
+        if ($this->has('imprimir_al_crear_venta')) {
+            $this->merge(['imprimir_al_crear_venta' => $this->boolean('imprimir_al_crear_venta')]);
         }
 
         if ($this->has('es_principal')) {

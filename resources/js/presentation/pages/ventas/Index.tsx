@@ -60,6 +60,7 @@ export default function VentasIndex() {
         if (nuevosFiltros.tipo_pago_id) params.append('tipo_pago_id', nuevosFiltros.tipo_pago_id.toString());
         if (nuevosFiltros.todas_fechas) params.append('todas_fechas', '1');
         if (nuevosFiltros.excluir_tipo_pago_id) params.append('excluir_tipo_pago_id', nuevosFiltros.excluir_tipo_pago_id.toString());
+        if (nuevosFiltros.por_cobrar) params.append('por_cobrar', nuevosFiltros.por_cobrar);
         if (nuevosFiltros.preventista_id) params.append('preventista_id', nuevosFiltros.preventista_id.toString());
         if (nuevosFiltros.mis_ventas) params.append('mis_ventas', nuevosFiltros.mis_ventas);
 

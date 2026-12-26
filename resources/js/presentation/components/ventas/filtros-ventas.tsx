@@ -1,9 +1,10 @@
 import type { DatosParaFiltrosVentas, FiltrosVentas } from '@/domain/entities/ventas';
 import ventasService from '@/infrastructure/services/ventas.service';
 import { format, startOfMonth, subDays } from 'date-fns';
-import { CreditCard, Search, SlidersHorizontal, UserRound, Wallet, X } from 'lucide-react';
+import { Check, CreditCard, HandCoins, Search, SlidersHorizontal, UserRound, Wallet, X } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import DynamicSearchSelect from '../form-sections/DynamicSearchSelect';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 
 interface FiltrosVentasProps {
@@ -214,6 +215,13 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
             quitar: { excluir_tipo_pago_id: null },
         });
     }
+    if (filtrosIniciales.por_cobrar) {
+        chips.push({
+            clave: 'por-cobrar',
+            etiqueta: filtrosIniciales.por_cobrar === 'todas' ? 'Con cuenta por cobrar' : 'Por cobrar',
+            quitar: { por_cobrar: null },
+        });
+    }
     if (filtrosIniciales.usuario_id) {
         chips.push({
             clave: 'usuario',
@@ -337,7 +345,7 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                                     aplicar(
                                         sinCredito
                                             ? { excluir_tipo_pago_id: null }
-                                            : { tipo_pago_id: null, excluir_tipo_pago_id: Number(tipoCredito.id) },
+                                            : { tipo_pago_id: null, excluir_tipo_pago_id: Number(tipoCredito.id), por_cobrar: null },
                                     )
                                 }
                                 className={`${ICONO_BTN} ${sinCredito ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500' : `${SEGMENTO_OFF} [&>svg]:text-blue-500`}`}
@@ -346,6 +354,55 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                             </button>
                         </Ayuda>
                     )}
+                    <DropdownMenu>
+                        <Ayuda texto="Cuentas por cobrar: con saldo pendiente o todas, de cualquier fecha">
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    aria-label="Cuentas por cobrar"
+                                    className={`${ICONO_BTN} ${
+                                        filtros.por_cobrar
+                                            ? 'bg-amber-500 text-white shadow-sm dark:text-slate-950'
+                                            : `${SEGMENTO_OFF} [&>svg]:text-amber-500`
+                                    }`}
+                                >
+                                    <HandCoins className="h-4 w-4" />
+                                </button>
+                            </DropdownMenuTrigger>
+                        </Ayuda>
+                        <DropdownMenuContent align="end" className="w-64">
+                            {(
+                                [
+                                    { valor: 'pendiente', etiqueta: 'Con saldo pendiente', nota: 'Lo que todavía falta cobrar' },
+                                    { valor: 'todas', etiqueta: 'Todas las que tienen cuenta', nota: 'Incluye pagadas y anuladas' },
+                                ] as const
+                            ).map((op) => (
+                                <DropdownMenuItem
+                                    key={op.valor}
+                                    onSelect={() =>
+                                        aplicar({
+                                            por_cobrar: op.valor,
+                                            excluir_tipo_pago_id: null,
+                                            // Al activarlo se ven todas las fechas: la deuda puede ser de cualquier día
+                                            ...(filtros.por_cobrar ? {} : { fecha_desde: undefined, fecha_hasta: undefined }),
+                                        })
+                                    }
+                                    className="flex items-start gap-2 text-xs"
+                                >
+                                    <Check className={`mt-0.5 h-3.5 w-3.5 text-amber-500 ${filtros.por_cobrar === op.valor ? '' : 'invisible'}`} />
+                                    <span>
+                                        <span className="block font-medium">{op.etiqueta}</span>
+                                        <span className="block text-[11px] text-slate-500 dark:text-slate-400">{op.nota}</span>
+                                    </span>
+                                </DropdownMenuItem>
+                            ))}
+                            {filtros.por_cobrar && (
+                                <DropdownMenuItem onSelect={() => aplicar({ por_cobrar: null })} className="gap-2 text-xs">
+                                    <X className="h-3.5 w-3.5" /> Quitar este filtro
+                                </DropdownMenuItem>
+                            )}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                     <Ayuda
                         texto={
                             miCaja

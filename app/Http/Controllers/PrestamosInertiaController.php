@@ -50,7 +50,9 @@ class PrestamosInertiaController extends Controller
      */
     public function clientesCrear(): Response
     {
+        // CLIENTE GENERAL no puede recibir préstamos (el código puede ser null en otros clientes)
         $clientes = Cliente::where('activo', true)
+            ->where(fn($q) => $q->whereNull('codigo_cliente')->orWhere('codigo_cliente', '!=', 'GENERAL'))
             ->select('id', 'razon_social', 'nombre', 'telefono')
             ->orderBy('razon_social')
             ->get();

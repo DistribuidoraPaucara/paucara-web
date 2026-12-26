@@ -251,7 +251,7 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
         ref.timer = setTimeout(async () => {
             const seq = ++ref.seq;
             try {
-                const response = await fetch(`/api/ventas/con-prestables/search?q=${encodeURIComponent(query)}`, {
+                const response = await fetch(`/api/ventas/con-prestables/search?sin_cliente_general=1&q=${encodeURIComponent(query)}`, {
                     headers: { Accept: 'application/json' },
                 });
                 const data = await response.json();
@@ -272,6 +272,11 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
             const ventaData = data.data || data;
+            // También cubre los enlaces con ?venta_id=…
+            if (ventaData.cliente?.codigo === 'GENERAL') {
+                toastError('Esta venta es de CLIENTE GENERAL y no se le puede prestar. Elige un cliente registrado.');
+                return false;
+            }
             const clienteId = ventaData.cliente_id;
             const telefonoCliente = (ventaData?.cliente?.telefono || '').trim() || obtenerTelefonoCliente(clienteId);
 

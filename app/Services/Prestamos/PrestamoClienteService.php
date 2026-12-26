@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Log;
  */
 class PrestamoClienteService
 {
+    use ManejaGarantia;
+
     use RepartoDevolucionAlmacenes;
 
     /** Motivo del último fallo de registrarDevolucion (para mostrarlo al usuario). */
@@ -415,11 +417,14 @@ class PrestamoClienteService
         $this->ultimoError = null;
         try {
             return DB::transaction(function () use ($datos) {
-                // Validar que prestamo_cliente_id existe
-                $prestamo = PrestamoCliente::find($datos['prestamo_cliente_id']);
+                // Validar que prestamo_cliente_id existe (bloqueado: la garantía no se puede devolver dos veces)
+                $prestamo = PrestamoCliente::whereKey($datos['prestamo_cliente_id'])->lockForUpdate()->first();
                 if (!$prestamo) {
                     throw new \Exception('Préstamo no encontrado');
                 }
+
+                // Garantía en efectivo que se entrega al cliente. Si no se envía, se calcula de las condiciones
+                $garantiaManual = $this->garantiaADevolver($prestamo, $datos);
 
                 // Crear encabezado de devolución
                 $devolucion = DevolucionCliente::create([
@@ -473,8 +478,11 @@ class PrestamoClienteService
                     }
 
                     // Obtener condiciones para calcular garantía devuelta
-                    $condicion = PrestableCondicion::where('prestable_id', $detalle->prestable_id)->first();
-                    $montoGarantiaTotal += ($cantidadDevuelta * ($condicion->monto_garantia ?? 0));
+                    // (con monto manual la garantía es del préstamo completo, no se reparte por artículo)
+                    $garantiaUnitaria = $garantiaManual !== null
+                        ? 0
+                        : (float) (PrestableCondicion::where('prestable_id', $detalle->prestable_id)->first()->monto_garantia ?? 0);
+                    $montoGarantiaTotal += $cantidadDevuelta * $garantiaUnitaria;
 
                     // Calcular TOTAL DEVUELTO HISTÓRICO ANTES de crear el nuevo registro
                     $totalDevueltoHistorico = $detalle->devolucionDetalles()
@@ -489,7 +497,7 @@ class PrestamoClienteService
                         'cantidad_devuelta' => $cantidadDevuelta,
                         'cantidad_dañada_total' => $cantidadDañadaTotal,
                         'monto_cobrado_daño' => 0,
-                        'monto_garantia_devuelta' => $cantidadDevuelta * ($condicion->monto_garantia ?? 0),
+                        'monto_garantia_devuelta' => $cantidadDevuelta * $garantiaUnitaria,
                     ]);
 
                     // ✅ CENTRALIZADO: Calcular devolucionesAlmacenes (automático o manual)
@@ -539,7 +547,7 @@ class PrestamoClienteService
                                     'almacenes_prestables_id' => $almacenId,
                                     'cantidad_devuelta' => $cantDevAlmacen,
                                     'cantidad_dañada_total' => $cantDanAlmacen,
-                                    'monto_garantia_devuelta' => $cantDevAlmacen * ($condicion->monto_garantia ?? 0),
+                                    'monto_garantia_devuelta' => $cantDevAlmacen * $garantiaUnitaria,
                                     'es_proveedor' => $esProveedor,
                                 ]);
                             }
@@ -794,6 +802,7 @@ class PrestamoClienteService
                 }
 
                 // Actualizar monto_garantia_devuelta_total en la cabecera
+                $montoGarantiaTotal = $garantiaManual ?? $montoGarantiaTotal;
                 $devolucion->update(['monto_garantia_devuelta_total' => $montoGarantiaTotal]);
 
                 // Actualizar estado del encabezado si todos los detalles están devueltos

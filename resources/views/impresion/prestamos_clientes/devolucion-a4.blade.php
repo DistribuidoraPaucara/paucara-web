@@ -42,6 +42,10 @@
                     @endif
                 </td>
             </tr>
+            <tr>
+                <td><strong>Registrada:</strong></td>
+                <td colspan="3">{{ optional($devolucion->created_at)->format('d/m/Y H:i') ?? 'N/D' }}</td>
+            </tr>
         </table>
     </div>
 
@@ -60,11 +64,9 @@
                 </tr>
             </thead>
             <tbody>
-                @php $totalGarantia = 0; @endphp
                 @foreach($devolucion->detalles as $detalle)
                     @php
                         $totalDevuelto = $detalle->cantidad_devuelta + $detalle->cantidad_dañada_parcial + $detalle->cantidad_dañada_total;
-                        $totalGarantia += $detalle->monto_garantia_devuelta;
                     @endphp
                     <tr>
                         <td style="text-align: left;">
@@ -106,7 +108,7 @@
                         {{ $devolucion->detalles->sum(function($d) { return $d->cantidad_devuelta + $d->cantidad_dañada_parcial + $d->cantidad_dañada_total; }) }}
                     </td>
                     <td style="text-align: center; font-weight: bold; color: #059669;">
-                        Bs {{ number_format($totalGarantia, 2, ',', '.') }}
+                        Bs {{ number_format($devolucion->monto_garantia_devuelta_total, 2, ',', '.') }}
                     </td>
                 </tr>
             </tbody>

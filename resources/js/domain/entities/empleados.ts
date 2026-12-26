@@ -10,6 +10,11 @@ export interface Empleado extends BaseEntity {
     telefono?: string | null;
     direccion?: string | null;
     fecha_ingreso: string;
+    fecha_salida?: string | null;
+    licencia?: string | null;
+    fecha_vencimiento_licencia?: string | null;
+    foto_perfil?: string | null;
+    observaciones?: string | null;
     estado: string;
     puede_acceder_sistema: boolean;
     activo?: boolean; // ✅ NUEVO: Bloquear/desbloquear acceso
@@ -30,6 +35,7 @@ export interface Empleado extends BaseEntity {
         name: string;
         email: string;
         usernick?: string | null;
+        avatar?: string | null;
         activo?: boolean;
         can_access_web?: boolean;
         can_access_mobile?: boolean;

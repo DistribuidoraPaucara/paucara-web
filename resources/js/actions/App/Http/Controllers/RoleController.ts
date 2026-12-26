@@ -2,7 +2,7 @@ import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFo
 /**
 * @see \App\Http\Controllers\RoleController::crearFuncionalidad
  * @see app/Http/Controllers/RoleController.php:0
- * @route '/admin/permisos/roles/{role}/crear-funcionalidad'
+ * @route '/roles/{role}/crear-funcionalidad'
  */
 export const crearFuncionalidad = (args: { role: string | number } | [role: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     url: crearFuncionalidad.url(args, options),
@@ -11,13 +11,13 @@ export const crearFuncionalidad = (args: { role: string | number } | [role: stri
 
 crearFuncionalidad.definition = {
     methods: ["post"],
-    url: '/admin/permisos/roles/{role}/crear-funcionalidad',
+    url: '/roles/{role}/crear-funcionalidad',
 } satisfies RouteDefinition<["post"]>
 
 /**
 * @see \App\Http\Controllers\RoleController::crearFuncionalidad
  * @see app/Http/Controllers/RoleController.php:0
- * @route '/admin/permisos/roles/{role}/crear-funcionalidad'
+ * @route '/roles/{role}/crear-funcionalidad'
  */
 crearFuncionalidad.url = (args: { role: string | number } | [role: string | number ] | string | number, options?: RouteQueryOptions) => {
     if (typeof args === 'string' || typeof args === 'number') {
@@ -45,7 +45,7 @@ crearFuncionalidad.url = (args: { role: string | number } | [role: string | numb
 /**
 * @see \App\Http\Controllers\RoleController::crearFuncionalidad
  * @see app/Http/Controllers/RoleController.php:0
- * @route '/admin/permisos/roles/{role}/crear-funcionalidad'
+ * @route '/roles/{role}/crear-funcionalidad'
  */
 crearFuncionalidad.post = (args: { role: string | number } | [role: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     url: crearFuncionalidad.url(args, options),
@@ -55,7 +55,7 @@ crearFuncionalidad.post = (args: { role: string | number } | [role: string | num
     /**
 * @see \App\Http\Controllers\RoleController::crearFuncionalidad
  * @see app/Http/Controllers/RoleController.php:0
- * @route '/admin/permisos/roles/{role}/crear-funcionalidad'
+ * @route '/roles/{role}/crear-funcionalidad'
  */
     const crearFuncionalidadForm = (args: { role: string | number } | [role: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
         action: crearFuncionalidad.url(args, options),
@@ -65,7 +65,7 @@ crearFuncionalidad.post = (args: { role: string | number } | [role: string | num
             /**
 * @see \App\Http\Controllers\RoleController::crearFuncionalidad
  * @see app/Http/Controllers/RoleController.php:0
- * @route '/admin/permisos/roles/{role}/crear-funcionalidad'
+ * @route '/roles/{role}/crear-funcionalidad'
  */
         crearFuncionalidadForm.post = (args: { role: string | number } | [role: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
             action: crearFuncionalidad.url(args, options),
@@ -75,7 +75,7 @@ crearFuncionalidad.post = (args: { role: string | number } | [role: string | num
     crearFuncionalidad.form = crearFuncionalidadForm
 /**
 * @see \App\Http\Controllers\RoleController::getPermissionsGrouped
- * @see app/Http/Controllers/RoleController.php:323
+ * @see app/Http/Controllers/RoleController.php:396
  * @route '/roles-data/permissions-grouped'
  */
 export const getPermissionsGrouped = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -90,7 +90,7 @@ getPermissionsGrouped.definition = {
 
 /**
 * @see \App\Http\Controllers\RoleController::getPermissionsGrouped
- * @see app/Http/Controllers/RoleController.php:323
+ * @see app/Http/Controllers/RoleController.php:396
  * @route '/roles-data/permissions-grouped'
  */
 getPermissionsGrouped.url = (options?: RouteQueryOptions) => {
@@ -99,7 +99,7 @@ getPermissionsGrouped.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\RoleController::getPermissionsGrouped
- * @see app/Http/Controllers/RoleController.php:323
+ * @see app/Http/Controllers/RoleController.php:396
  * @route '/roles-data/permissions-grouped'
  */
 getPermissionsGrouped.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -108,7 +108,7 @@ getPermissionsGrouped.get = (options?: RouteQueryOptions): RouteDefinition<'get'
 })
 /**
 * @see \App\Http\Controllers\RoleController::getPermissionsGrouped
- * @see app/Http/Controllers/RoleController.php:323
+ * @see app/Http/Controllers/RoleController.php:396
  * @route '/roles-data/permissions-grouped'
  */
 getPermissionsGrouped.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -118,7 +118,7 @@ getPermissionsGrouped.head = (options?: RouteQueryOptions): RouteDefinition<'hea
 
     /**
 * @see \App\Http\Controllers\RoleController::getPermissionsGrouped
- * @see app/Http/Controllers/RoleController.php:323
+ * @see app/Http/Controllers/RoleController.php:396
  * @route '/roles-data/permissions-grouped'
  */
     const getPermissionsGroupedForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -128,7 +128,7 @@ getPermissionsGrouped.head = (options?: RouteQueryOptions): RouteDefinition<'hea
 
             /**
 * @see \App\Http\Controllers\RoleController::getPermissionsGrouped
- * @see app/Http/Controllers/RoleController.php:323
+ * @see app/Http/Controllers/RoleController.php:396
  * @route '/roles-data/permissions-grouped'
  */
         getPermissionsGroupedForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -137,7 +137,7 @@ getPermissionsGrouped.head = (options?: RouteQueryOptions): RouteDefinition<'hea
         })
             /**
 * @see \App\Http\Controllers\RoleController::getPermissionsGrouped
- * @see app/Http/Controllers/RoleController.php:323
+ * @see app/Http/Controllers/RoleController.php:396
  * @route '/roles-data/permissions-grouped'
  */
         getPermissionsGroupedForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -152,9 +152,87 @@ getPermissionsGrouped.head = (options?: RouteQueryOptions): RouteDefinition<'hea
     
     getPermissionsGrouped.form = getPermissionsGroupedForm
 /**
+* @see \App\Http\Controllers\RoleController::historial
+ * @see app/Http/Controllers/RoleController.php:194
+ * @route '/roles/historial'
+ */
+export const historial = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: historial.url(options),
+    method: 'get',
+})
+
+historial.definition = {
+    methods: ["get","head"],
+    url: '/roles/historial',
+} satisfies RouteDefinition<["get","head"]>
+
+/**
+* @see \App\Http\Controllers\RoleController::historial
+ * @see app/Http/Controllers/RoleController.php:194
+ * @route '/roles/historial'
+ */
+historial.url = (options?: RouteQueryOptions) => {
+    return historial.definition.url + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\RoleController::historial
+ * @see app/Http/Controllers/RoleController.php:194
+ * @route '/roles/historial'
+ */
+historial.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: historial.url(options),
+    method: 'get',
+})
+/**
+* @see \App\Http\Controllers\RoleController::historial
+ * @see app/Http/Controllers/RoleController.php:194
+ * @route '/roles/historial'
+ */
+historial.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
+    url: historial.url(options),
+    method: 'head',
+})
+
+    /**
+* @see \App\Http\Controllers\RoleController::historial
+ * @see app/Http/Controllers/RoleController.php:194
+ * @route '/roles/historial'
+ */
+    const historialForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+        action: historial.url(options),
+        method: 'get',
+    })
+
+            /**
+* @see \App\Http\Controllers\RoleController::historial
+ * @see app/Http/Controllers/RoleController.php:194
+ * @route '/roles/historial'
+ */
+        historialForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: historial.url(options),
+            method: 'get',
+        })
+            /**
+* @see \App\Http\Controllers\RoleController::historial
+ * @see app/Http/Controllers/RoleController.php:194
+ * @route '/roles/historial'
+ */
+        historialForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: historial.url({
+                        [options?.mergeQuery ? 'mergeQuery' : 'query']: {
+                            _method: 'HEAD',
+                            ...(options?.query ?? options?.mergeQuery ?? {}),
+                        }
+                    }),
+            method: 'get',
+        })
+    
+    historial.form = historialForm
+/**
 * @see \App\Http\Controllers\RoleController::index
- * @see app/Http/Controllers/RoleController.php:21
- * @route '/admin/permisos/roles'
+ * @see app/Http/Controllers/RoleController.php:23
+ * @route '/roles'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
     url: index.url(options),
@@ -163,13 +241,13 @@ export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 
 index.definition = {
     methods: ["get","head"],
-    url: '/admin/permisos/roles',
+    url: '/roles',
 } satisfies RouteDefinition<["get","head"]>
 
 /**
 * @see \App\Http\Controllers\RoleController::index
- * @see app/Http/Controllers/RoleController.php:21
- * @route '/admin/permisos/roles'
+ * @see app/Http/Controllers/RoleController.php:23
+ * @route '/roles'
  */
 index.url = (options?: RouteQueryOptions) => {
     return index.definition.url + queryParams(options)
@@ -177,8 +255,8 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\RoleController::index
- * @see app/Http/Controllers/RoleController.php:21
- * @route '/admin/permisos/roles'
+ * @see app/Http/Controllers/RoleController.php:23
+ * @route '/roles'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
     url: index.url(options),
@@ -186,8 +264,8 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\RoleController::index
- * @see app/Http/Controllers/RoleController.php:21
- * @route '/admin/permisos/roles'
+ * @see app/Http/Controllers/RoleController.php:23
+ * @route '/roles'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     url: index.url(options),
@@ -196,8 +274,8 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\RoleController::index
- * @see app/Http/Controllers/RoleController.php:21
- * @route '/admin/permisos/roles'
+ * @see app/Http/Controllers/RoleController.php:23
+ * @route '/roles'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
         action: index.url(options),
@@ -206,8 +284,8 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\RoleController::index
- * @see app/Http/Controllers/RoleController.php:21
- * @route '/admin/permisos/roles'
+ * @see app/Http/Controllers/RoleController.php:23
+ * @route '/roles'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
             action: index.url(options),
@@ -215,8 +293,8 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\RoleController::index
- * @see app/Http/Controllers/RoleController.php:21
- * @route '/admin/permisos/roles'
+ * @see app/Http/Controllers/RoleController.php:23
+ * @route '/roles'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
             action: index.url({
@@ -231,8 +309,8 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\RoleController::create
- * @see app/Http/Controllers/RoleController.php:41
- * @route '/admin/permisos/roles/create'
+ * @see app/Http/Controllers/RoleController.php:44
+ * @route '/roles/create'
  */
 export const create = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
     url: create.url(options),
@@ -241,13 +319,13 @@ export const create = (options?: RouteQueryOptions): RouteDefinition<'get'> => (
 
 create.definition = {
     methods: ["get","head"],
-    url: '/admin/permisos/roles/create',
+    url: '/roles/create',
 } satisfies RouteDefinition<["get","head"]>
 
 /**
 * @see \App\Http\Controllers\RoleController::create
- * @see app/Http/Controllers/RoleController.php:41
- * @route '/admin/permisos/roles/create'
+ * @see app/Http/Controllers/RoleController.php:44
+ * @route '/roles/create'
  */
 create.url = (options?: RouteQueryOptions) => {
     return create.definition.url + queryParams(options)
@@ -255,8 +333,8 @@ create.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\RoleController::create
- * @see app/Http/Controllers/RoleController.php:41
- * @route '/admin/permisos/roles/create'
+ * @see app/Http/Controllers/RoleController.php:44
+ * @route '/roles/create'
  */
 create.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
     url: create.url(options),
@@ -264,8 +342,8 @@ create.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\RoleController::create
- * @see app/Http/Controllers/RoleController.php:41
- * @route '/admin/permisos/roles/create'
+ * @see app/Http/Controllers/RoleController.php:44
+ * @route '/roles/create'
  */
 create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     url: create.url(options),
@@ -274,8 +352,8 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\RoleController::create
- * @see app/Http/Controllers/RoleController.php:41
- * @route '/admin/permisos/roles/create'
+ * @see app/Http/Controllers/RoleController.php:44
+ * @route '/roles/create'
  */
     const createForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
         action: create.url(options),
@@ -284,8 +362,8 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\RoleController::create
- * @see app/Http/Controllers/RoleController.php:41
- * @route '/admin/permisos/roles/create'
+ * @see app/Http/Controllers/RoleController.php:44
+ * @route '/roles/create'
  */
         createForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
             action: create.url(options),
@@ -293,8 +371,8 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\RoleController::create
- * @see app/Http/Controllers/RoleController.php:41
- * @route '/admin/permisos/roles/create'
+ * @see app/Http/Controllers/RoleController.php:44
+ * @route '/roles/create'
  */
         createForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
             action: create.url({
@@ -310,7 +388,7 @@ create.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 /**
 * @see \App\Http\Controllers\RoleController::store
  * @see app/Http/Controllers/RoleController.php:52
- * @route '/admin/permisos/roles'
+ * @route '/roles'
  */
 export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     url: store.url(options),
@@ -319,13 +397,13 @@ export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => (
 
 store.definition = {
     methods: ["post"],
-    url: '/admin/permisos/roles',
+    url: '/roles',
 } satisfies RouteDefinition<["post"]>
 
 /**
 * @see \App\Http\Controllers\RoleController::store
  * @see app/Http/Controllers/RoleController.php:52
- * @route '/admin/permisos/roles'
+ * @route '/roles'
  */
 store.url = (options?: RouteQueryOptions) => {
     return store.definition.url + queryParams(options)
@@ -334,7 +412,7 @@ store.url = (options?: RouteQueryOptions) => {
 /**
 * @see \App\Http\Controllers\RoleController::store
  * @see app/Http/Controllers/RoleController.php:52
- * @route '/admin/permisos/roles'
+ * @route '/roles'
  */
 store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     url: store.url(options),
@@ -344,7 +422,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     /**
 * @see \App\Http\Controllers\RoleController::store
  * @see app/Http/Controllers/RoleController.php:52
- * @route '/admin/permisos/roles'
+ * @route '/roles'
  */
     const storeForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
         action: store.url(options),
@@ -354,7 +432,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
             /**
 * @see \App\Http\Controllers\RoleController::store
  * @see app/Http/Controllers/RoleController.php:52
- * @route '/admin/permisos/roles'
+ * @route '/roles'
  */
         storeForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
             action: store.url(options),
@@ -364,8 +442,8 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     store.form = storeForm
 /**
 * @see \App\Http\Controllers\RoleController::show
- * @see app/Http/Controllers/RoleController.php:76
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:80
+ * @route '/roles/{role}'
  */
 export const show = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
     url: show.url(args, options),
@@ -374,13 +452,13 @@ export const show = (args: { role: number | { id: number } } | [role: number | {
 
 show.definition = {
     methods: ["get","head"],
-    url: '/admin/permisos/roles/{role}',
+    url: '/roles/{role}',
 } satisfies RouteDefinition<["get","head"]>
 
 /**
 * @see \App\Http\Controllers\RoleController::show
- * @see app/Http/Controllers/RoleController.php:76
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:80
+ * @route '/roles/{role}'
  */
 show.url = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
     if (typeof args === 'string' || typeof args === 'number') {
@@ -412,8 +490,8 @@ show.url = (args: { role: number | { id: number } } | [role: number | { id: numb
 
 /**
 * @see \App\Http\Controllers\RoleController::show
- * @see app/Http/Controllers/RoleController.php:76
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:80
+ * @route '/roles/{role}'
  */
 show.get = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
     url: show.url(args, options),
@@ -421,8 +499,8 @@ show.get = (args: { role: number | { id: number } } | [role: number | { id: numb
 })
 /**
 * @see \App\Http\Controllers\RoleController::show
- * @see app/Http/Controllers/RoleController.php:76
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:80
+ * @route '/roles/{role}'
  */
 show.head = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     url: show.url(args, options),
@@ -431,8 +509,8 @@ show.head = (args: { role: number | { id: number } } | [role: number | { id: num
 
     /**
 * @see \App\Http\Controllers\RoleController::show
- * @see app/Http/Controllers/RoleController.php:76
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:80
+ * @route '/roles/{role}'
  */
     const showForm = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
         action: show.url(args, options),
@@ -441,8 +519,8 @@ show.head = (args: { role: number | { id: number } } | [role: number | { id: num
 
             /**
 * @see \App\Http\Controllers\RoleController::show
- * @see app/Http/Controllers/RoleController.php:76
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:80
+ * @route '/roles/{role}'
  */
         showForm.get = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
             action: show.url(args, options),
@@ -450,8 +528,8 @@ show.head = (args: { role: number | { id: number } } | [role: number | { id: num
         })
             /**
 * @see \App\Http\Controllers\RoleController::show
- * @see app/Http/Controllers/RoleController.php:76
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:80
+ * @route '/roles/{role}'
  */
         showForm.head = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
             action: show.url(args, {
@@ -466,8 +544,8 @@ show.head = (args: { role: number | { id: number } } | [role: number | { id: num
     show.form = showForm
 /**
 * @see \App\Http\Controllers\RoleController::edit
- * @see app/Http/Controllers/RoleController.php:87
- * @route '/admin/permisos/roles/{role}/edit'
+ * @see app/Http/Controllers/RoleController.php:91
+ * @route '/roles/{role}/edit'
  */
 export const edit = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
     url: edit.url(args, options),
@@ -476,13 +554,13 @@ export const edit = (args: { role: number | { id: number } } | [role: number | {
 
 edit.definition = {
     methods: ["get","head"],
-    url: '/admin/permisos/roles/{role}/edit',
+    url: '/roles/{role}/edit',
 } satisfies RouteDefinition<["get","head"]>
 
 /**
 * @see \App\Http\Controllers\RoleController::edit
- * @see app/Http/Controllers/RoleController.php:87
- * @route '/admin/permisos/roles/{role}/edit'
+ * @see app/Http/Controllers/RoleController.php:91
+ * @route '/roles/{role}/edit'
  */
 edit.url = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
     if (typeof args === 'string' || typeof args === 'number') {
@@ -514,8 +592,8 @@ edit.url = (args: { role: number | { id: number } } | [role: number | { id: numb
 
 /**
 * @see \App\Http\Controllers\RoleController::edit
- * @see app/Http/Controllers/RoleController.php:87
- * @route '/admin/permisos/roles/{role}/edit'
+ * @see app/Http/Controllers/RoleController.php:91
+ * @route '/roles/{role}/edit'
  */
 edit.get = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
     url: edit.url(args, options),
@@ -523,8 +601,8 @@ edit.get = (args: { role: number | { id: number } } | [role: number | { id: numb
 })
 /**
 * @see \App\Http\Controllers\RoleController::edit
- * @see app/Http/Controllers/RoleController.php:87
- * @route '/admin/permisos/roles/{role}/edit'
+ * @see app/Http/Controllers/RoleController.php:91
+ * @route '/roles/{role}/edit'
  */
 edit.head = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     url: edit.url(args, options),
@@ -533,8 +611,8 @@ edit.head = (args: { role: number | { id: number } } | [role: number | { id: num
 
     /**
 * @see \App\Http\Controllers\RoleController::edit
- * @see app/Http/Controllers/RoleController.php:87
- * @route '/admin/permisos/roles/{role}/edit'
+ * @see app/Http/Controllers/RoleController.php:91
+ * @route '/roles/{role}/edit'
  */
     const editForm = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
         action: edit.url(args, options),
@@ -543,8 +621,8 @@ edit.head = (args: { role: number | { id: number } } | [role: number | { id: num
 
             /**
 * @see \App\Http\Controllers\RoleController::edit
- * @see app/Http/Controllers/RoleController.php:87
- * @route '/admin/permisos/roles/{role}/edit'
+ * @see app/Http/Controllers/RoleController.php:91
+ * @route '/roles/{role}/edit'
  */
         editForm.get = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
             action: edit.url(args, options),
@@ -552,8 +630,8 @@ edit.head = (args: { role: number | { id: number } } | [role: number | { id: num
         })
             /**
 * @see \App\Http\Controllers\RoleController::edit
- * @see app/Http/Controllers/RoleController.php:87
- * @route '/admin/permisos/roles/{role}/edit'
+ * @see app/Http/Controllers/RoleController.php:91
+ * @route '/roles/{role}/edit'
  */
         editForm.head = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
             action: edit.url(args, {
@@ -568,8 +646,8 @@ edit.head = (args: { role: number | { id: number } } | [role: number | { id: num
     edit.form = editForm
 /**
 * @see \App\Http\Controllers\RoleController::update
- * @see app/Http/Controllers/RoleController.php:101
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:132
+ * @route '/roles/{role}'
  */
 export const update = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
     url: update.url(args, options),
@@ -578,13 +656,13 @@ export const update = (args: { role: number | { id: number } } | [role: number |
 
 update.definition = {
     methods: ["put","patch"],
-    url: '/admin/permisos/roles/{role}',
+    url: '/roles/{role}',
 } satisfies RouteDefinition<["put","patch"]>
 
 /**
 * @see \App\Http\Controllers\RoleController::update
- * @see app/Http/Controllers/RoleController.php:101
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:132
+ * @route '/roles/{role}'
  */
 update.url = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
     if (typeof args === 'string' || typeof args === 'number') {
@@ -616,8 +694,8 @@ update.url = (args: { role: number | { id: number } } | [role: number | { id: nu
 
 /**
 * @see \App\Http\Controllers\RoleController::update
- * @see app/Http/Controllers/RoleController.php:101
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:132
+ * @route '/roles/{role}'
  */
 update.put = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
     url: update.url(args, options),
@@ -625,8 +703,8 @@ update.put = (args: { role: number | { id: number } } | [role: number | { id: nu
 })
 /**
 * @see \App\Http\Controllers\RoleController::update
- * @see app/Http/Controllers/RoleController.php:101
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:132
+ * @route '/roles/{role}'
  */
 update.patch = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
     url: update.url(args, options),
@@ -635,8 +713,8 @@ update.patch = (args: { role: number | { id: number } } | [role: number | { id: 
 
     /**
 * @see \App\Http\Controllers\RoleController::update
- * @see app/Http/Controllers/RoleController.php:101
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:132
+ * @route '/roles/{role}'
  */
     const updateForm = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
         action: update.url(args, {
@@ -650,8 +728,8 @@ update.patch = (args: { role: number | { id: number } } | [role: number | { id: 
 
             /**
 * @see \App\Http\Controllers\RoleController::update
- * @see app/Http/Controllers/RoleController.php:101
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:132
+ * @route '/roles/{role}'
  */
         updateForm.put = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
             action: update.url(args, {
@@ -664,8 +742,8 @@ update.patch = (args: { role: number | { id: number } } | [role: number | { id: 
         })
             /**
 * @see \App\Http\Controllers\RoleController::update
- * @see app/Http/Controllers/RoleController.php:101
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:132
+ * @route '/roles/{role}'
  */
         updateForm.patch = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
             action: update.url(args, {
@@ -680,8 +758,8 @@ update.patch = (args: { role: number | { id: number } } | [role: number | { id: 
     update.form = updateForm
 /**
 * @see \App\Http\Controllers\RoleController::destroy
- * @see app/Http/Controllers/RoleController.php:127
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:175
+ * @route '/roles/{role}'
  */
 export const destroy = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
     url: destroy.url(args, options),
@@ -690,13 +768,13 @@ export const destroy = (args: { role: number | { id: number } } | [role: number 
 
 destroy.definition = {
     methods: ["delete"],
-    url: '/admin/permisos/roles/{role}',
+    url: '/roles/{role}',
 } satisfies RouteDefinition<["delete"]>
 
 /**
 * @see \App\Http\Controllers\RoleController::destroy
- * @see app/Http/Controllers/RoleController.php:127
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:175
+ * @route '/roles/{role}'
  */
 destroy.url = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
     if (typeof args === 'string' || typeof args === 'number') {
@@ -728,8 +806,8 @@ destroy.url = (args: { role: number | { id: number } } | [role: number | { id: n
 
 /**
 * @see \App\Http\Controllers\RoleController::destroy
- * @see app/Http/Controllers/RoleController.php:127
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:175
+ * @route '/roles/{role}'
  */
 destroy.delete = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
     url: destroy.url(args, options),
@@ -738,8 +816,8 @@ destroy.delete = (args: { role: number | { id: number } } | [role: number | { id
 
     /**
 * @see \App\Http\Controllers\RoleController::destroy
- * @see app/Http/Controllers/RoleController.php:127
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:175
+ * @route '/roles/{role}'
  */
     const destroyForm = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
         action: destroy.url(args, {
@@ -753,8 +831,8 @@ destroy.delete = (args: { role: number | { id: number } } | [role: number | { id
 
             /**
 * @see \App\Http\Controllers\RoleController::destroy
- * @see app/Http/Controllers/RoleController.php:127
- * @route '/admin/permisos/roles/{role}'
+ * @see app/Http/Controllers/RoleController.php:175
+ * @route '/roles/{role}'
  */
         destroyForm.delete = (args: { role: number | { id: number } } | [role: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
             action: destroy.url(args, {
@@ -767,6 +845,6 @@ destroy.delete = (args: { role: number | { id: number } } | [role: number | { id
         })
     
     destroy.form = destroyForm
-const RoleController = { crearFuncionalidad, getPermissionsGrouped, index, create, store, show, edit, update, destroy }
+const RoleController = { crearFuncionalidad, getPermissionsGrouped, historial, index, create, store, show, edit, update, destroy }
 
 export default RoleController

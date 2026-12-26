@@ -2,6 +2,7 @@
 
 namespace App\Services\Prestamos;
 
+use App\Models\Cliente;
 use App\Models\Prestable;
 use App\Models\PrestableStock;
 use App\Models\PrestamoCliente;
@@ -187,6 +188,9 @@ class ValidacionPrestamosService
             $clienteId = is_string($datos['cliente_id']) ? intval($datos['cliente_id']) : $datos['cliente_id'];
             if (!is_int($clienteId) || $clienteId <= 0) {
                 $errores[] = 'cliente_id debe ser un número entero válido';
+            } elseif (Cliente::whereKey($clienteId)->where('codigo_cliente', 'GENERAL')->exists()) {
+                // No hay a quién reclamarle la devolución
+                $errores[] = 'No se puede prestar a CLIENTE GENERAL, elige un cliente registrado';
             }
         }
 
@@ -305,6 +309,12 @@ class ValidacionPrestamosService
         // Validar fecha
         if (empty($datos['fecha_devolucion'])) {
             $errores[] = 'fecha_devolucion requerida';
+        }
+
+        // Validar garantía devuelta (opcional)
+        $garantiaDevuelta = $datos['monto_garantia_devuelta_total'] ?? null;
+        if ($garantiaDevuelta !== null && (!is_numeric($garantiaDevuelta) || $garantiaDevuelta < 0)) {
+            $errores[] = 'La garantía a devolver debe ser un monto mayor o igual a 0';
         }
 
         // Validar detalles (array de devoluciones)

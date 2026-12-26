@@ -1,273 +1,184 @@
-// Presentation Layer: Empleados Show Page
-// Refactored to use 3-layer architecture
-import React from 'react';
-import AppLayout from '@/layouts/app-layout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/presentation/components/ui/card';
-import { Badge } from '@/presentation/components/ui/badge';
-import { Button } from '@/presentation/components/ui/button';
-import { Edit2, ArrowLeft, User, Mail, Phone, MapPin, Briefcase, DollarSign, Calendar, Shield } from 'lucide-react';
-import { empleadosService } from '@/infrastructure/services/empleados.service';
-import { empleadosUseCase } from '@/application/use-cases/empleados.use-case';
-import { router } from '@inertiajs/react';
 import type { Empleado } from '@/domain/entities/empleados';
+import AppLayout from '@/layouts/app-layout';
+import Can from '@/presentation/components/auth/Can';
+import { antiguedad, fechaLocal, formatoFecha, fotoDe } from '@/presentation/components/empleados/empleado.utils';
+import { AccesoSistema, EstadoBadge } from '@/presentation/components/empleados/EstadoEmpleado';
+import { Button } from '@/presentation/components/ui/button';
+import RolBadge from '@/presentation/components/usuarios/RolBadge';
+import UsuarioAvatar from '@/presentation/components/usuarios/UsuarioAvatar';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowLeft, Briefcase, History, Lock, Pencil, User, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
-interface EmpleadosShowProps {
-  empleado: Empleado;
+const COLORES = {
+    blue: { borde: 'border-t-blue-500 dark:border-t-blue-500', icono: 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300' },
+    emerald: {
+        borde: 'border-t-emerald-500 dark:border-t-emerald-500',
+        icono: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300',
+    },
+    violet: {
+        borde: 'border-t-violet-500 dark:border-t-violet-500',
+        icono: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300',
+    },
+};
+
+function Tarjeta({ titulo, icono: Icono, color, children }: { titulo: string; icono: LucideIcon; color: keyof typeof COLORES; children: ReactNode }) {
+    return (
+        <section
+            className={`rounded-xl border border-t-2 border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 ${COLORES[color].borde}`}
+        >
+            <h2 className="mb-1.5 flex items-center gap-2.5 text-sm font-semibold text-slate-900 dark:text-white">
+                <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${COLORES[color].icono}`}>
+                    <Icono className="h-4 w-4" />
+                </span>
+                {titulo}
+            </h2>
+            <dl className="grid grid-cols-2 gap-x-4">{children}</dl>
+        </section>
+    );
 }
 
-export default function EmpleadosShow({ empleado }: EmpleadosShowProps) {
-  // Calcular datos usando use cases
-  const antiguedad = empleadosUseCase.calcularAntiguedad(empleado.fecha_ingreso);
-  const salarioTotal = empleadosUseCase.calcularSalarioTotal(empleado);
-  
-  const breadcrumbs = [
-    { title: 'Dashboard', href: '/' },
-    { title: 'Empleados', href: empleadosService.indexUrl() },
-    { title: String(empleado.nombre || empleado.codigo_empleado), href: '#' }
-  ];
-
-  const getEstadoBadgeVariant = (estado: string) => {
-    switch (estado) {
-      case 'activo': return 'default';
-      case 'inactivo': return 'secondary';
-      case 'vacaciones': return 'outline';
-      case 'licencia': return 'outline';
-      case 'suspendido': return 'destructive';
-      default: return 'secondary';
-    }
-  };
-
-  const getTipoContratoBadgeVariant = (tipo: string) => {
-    switch (tipo) {
-      case 'indefinido': return 'default';
-      case 'temporal': return 'secondary';
-      case 'practicante': return 'outline';
-      case 'consultor': return 'outline';
-      default: return 'secondary';
-    }
-  };
-
-  return (
-    <AppLayout breadcrumbs={breadcrumbs}>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold">Detalles del Empleado</h1>
-            <p className="text-muted-foreground">
-              {empleado.codigo_empleado} - {empleado.cargo}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => router.get(empleadosService.indexUrl())}
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Volver
-            </Button>
-            <Button onClick={() => router.get(empleadosService.editUrl(empleado.id))}>
-              <Edit2 className="h-4 w-4 mr-2" />
-              Editar
-            </Button>
-          </div>
+function Dato({ etiqueta, ancho = false, children }: { etiqueta: string; ancho?: boolean; children: ReactNode }) {
+    return (
+        <div className={`min-w-0 py-2 ${ancho ? 'col-span-2' : ''}`}>
+            <dt className="text-xs text-slate-500 dark:text-slate-400">{etiqueta}</dt>
+            <dd className="mt-0.5 text-sm font-medium break-words text-slate-900 dark:text-slate-100">{children}</dd>
         </div>
+    );
+}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Información Personal */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="h-5 w-5" />
-                Información Personal
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <strong>Nombre Completo:</strong>
-                <p>{empleado.nombre}</p>
-              </div>
-              
-              <div>
-                <strong>Cédula de Identidad:</strong>
-                <p>{empleado.ci}</p>
-              </div>
-              
-              {empleado.fecha_nacimiento && (
-                <div>
-                  <strong>Fecha de Nacimiento:</strong>
-                  <p>{new Date(empleado.fecha_nacimiento).toLocaleDateString()}</p>
-                </div>
-              )}
-              
-              {empleado.telefono && (
-                <div className="flex items-center gap-2">
-                  <Phone className="h-4 w-4" />
-                  <span>{empleado.telefono}</span>
-                </div>
-              )}
-              
-              {empleado.email && (
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4" />
-                  <span>{empleado.email}</span>
-                </div>
-              )}
-              
-              {empleado.direccion && (
-                <div className="flex items-start gap-2">
-                  <MapPin className="h-4 w-4 mt-1" />
-                  <span>{empleado.direccion}</span>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+const siNo = (valor?: boolean) => (
+    <span className={valor ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}>
+        {valor ? 'Permitido' : 'No permitido'}
+    </span>
+);
 
-          {/* Información Laboral */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Briefcase className="h-5 w-5" />
-                Información Laboral
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <strong>Código de Empleado:</strong>
-                <p className="font-mono">{empleado.codigo_empleado}</p>
-              </div>
-              
-              <div>
-                <strong>Cargo:</strong>
-                <p>{empleado.cargo}</p>
-              </div>
-              
-              <div>
-                <strong>Departamento:</strong>
-                <p>{empleado.departamento}</p>
-              </div>
-              
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
-                <div>
-                  <strong>Fecha de Ingreso:</strong>
-                  <p>{new Date(empleado.fecha_ingreso).toLocaleDateString()}</p>
-                  <p className="text-sm text-muted-foreground">
-                    Antigüedad: {antiguedad.texto}
-                  </p>
-                </div>
-              </div>
-              
-              <div>
-                <strong>Tipo de Contrato:</strong>
-                <div className="mt-1">
-                  <Badge variant={getTipoContratoBadgeVariant(empleado.tipo_contrato)}>
-                    {empleado.tipo_contrato.charAt(0).toUpperCase() + empleado.tipo_contrato.slice(1)}
-                  </Badge>
-                </div>
-              </div>
-              
-              <div>
-                <strong>Estado:</strong>
-                <div className="mt-1">
-                  <Badge variant={getEstadoBadgeVariant(empleado.estado)}>
-                    {empleado.estado.charAt(0).toUpperCase() + empleado.estado.slice(1)}
-                  </Badge>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+export default function EmpleadoShow({ empleado }: { empleado: Empleado }) {
+    const usuario = empleado.user?.id ? empleado.user : null;
+    const roles = empleado.roles ?? [];
+    const vence = empleado.fecha_vencimiento_licencia;
+    const licenciaVencida = !!vence && fechaLocal(vence) < new Date(new Date().setHours(0, 0, 0, 0));
 
-          {/* Información Salarial */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
-                Información Salarial
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <strong>Salario Base:</strong>
-                <p className="text-lg font-semibold">
-                  {new Intl.NumberFormat('es-BO', {
-                    style: 'currency',
-                    currency: 'BOB'
-                  }).format(empleado.salario_base)}
-                </p>
-              </div>
-              
-              {empleado.bonos > 0 && (
-                <div>
-                  <strong>Bonos:</strong>
-                  <p className="text-lg font-semibold">
-                    {new Intl.NumberFormat('es-BO', {
-                      style: 'currency',
-                      currency: 'BOB'
-                    }).format(empleado.bonos)}
-                  </p>
-                </div>
-              )}
-              
-              <div className="border-t pt-2">
-                <strong>Salario Total:</strong>
-                <p className="text-xl font-bold text-green-600">
-                  {new Intl.NumberFormat('es-BO', {
-                    style: 'currency',
-                    currency: 'BOB'
-                  }).format(salarioTotal)}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+    return (
+        <AppLayout
+            breadcrumbs={[
+                { title: 'Empleados', href: '/empleados' },
+                { title: empleado.nombre, href: '' },
+            ]}
+        >
+            <Head title={`Empleado: ${empleado.nombre}`} />
 
-          {/* Información de Sistema */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Shield className="h-5 w-5" />
-                Acceso al Sistema
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <strong>Puede acceder al sistema:</strong>
-                <div className="mt-1">
-                  <Badge variant={empleado.puede_acceder_sistema ? 'default' : 'secondary'}>
-                    {empleado.puede_acceder_sistema ? 'Sí' : 'No'}
-                  </Badge>
-                </div>
-              </div>
-              
-              {empleado.puede_acceder_sistema && empleado.usernick && (
-                <div>
-                  <strong>Usuario:</strong>
-                  <p className="font-mono">{empleado.usernick}</p>
-                </div>
-              )}
-              
-              {empleado.supervisor_id && empleado.supervisor && (
-                <div>
-                  <strong>Supervisor:</strong>
-                  <p>{empleado.supervisor.nombre}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+            <div className="space-y-3 p-3 sm:p-4">
+                <header className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <Link
+                            href="/empleados"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
+                            title="Volver a empleados"
+                            aria-label="Volver a empleados"
+                        >
+                            <ArrowLeft className="h-4 w-4" />
+                        </Link>
+                        <UsuarioAvatar nombre={empleado.nombre} avatar={fotoDe(empleado)} className="h-10 w-10" />
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                                <h1 className="truncate text-lg leading-tight font-semibold text-slate-900 dark:text-white">{empleado.nombre}</h1>
+                                <EstadoBadge estado={empleado.estado} />
+                            </div>
+                            <p className="truncate font-mono text-xs text-slate-500 dark:text-slate-400">{empleado.codigo_empleado}</p>
+                        </div>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                        {usuario && (
+                            <Can permission="usuarios.show">
+                                <Button asChild variant="outline" className="h-9">
+                                    <Link href={`/usuarios/historial?usuario=${usuario.id}`} title="Cambios de roles y permisos">
+                                        <History className="h-4 w-4 sm:mr-1.5" />
+                                        <span className="sr-only sm:not-sr-only">Historial</span>
+                                    </Link>
+                                </Button>
+                            </Can>
+                        )}
+                        <Can permission="empleados.edit">
+                            <Button asChild className="h-9 bg-blue-600 text-white hover:bg-blue-700">
+                                <Link href={`/empleados/${empleado.id}/edit`}>
+                                    <Pencil className="mr-1.5 h-4 w-4" />
+                                    Editar
+                                </Link>
+                            </Button>
+                        </Can>
+                    </div>
+                </header>
 
-        {/* Observaciones */}
-        {empleado.observaciones && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Observaciones</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p>{empleado.observaciones}</p>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </AppLayout>
-  );
+                <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    <Tarjeta titulo="Datos personales" icono={User} color="blue">
+                        <Dato etiqueta="Cédula de identidad">{empleado.ci || '—'}</Dato>
+                        <Dato etiqueta="Teléfono">
+                            {empleado.telefono ? (
+                                <a href={`tel:${empleado.telefono}`} className="text-blue-700 hover:underline dark:text-blue-300">
+                                    {empleado.telefono}
+                                </a>
+                            ) : (
+                                '—'
+                            )}
+                        </Dato>
+                        <Dato etiqueta="Correo electrónico" ancho>
+                            {empleado.email || '—'}
+                        </Dato>
+                        <Dato etiqueta="Dirección" ancho>
+                            {empleado.direccion || '—'}
+                        </Dato>
+                    </Tarjeta>
+
+                    <Tarjeta titulo="Datos laborales" icono={Briefcase} color="emerald">
+                        <Dato etiqueta="Fecha de ingreso">{formatoFecha(empleado.fecha_ingreso)}</Dato>
+                        <Dato etiqueta="Antigüedad">{antiguedad(empleado.fecha_ingreso, empleado.fecha_salida)}</Dato>
+                        {empleado.fecha_salida && <Dato etiqueta="Fecha de salida">{formatoFecha(empleado.fecha_salida)}</Dato>}
+                        {empleado.licencia && <Dato etiqueta="Licencia de conducir">{empleado.licencia}</Dato>}
+                        {vence && (
+                            <Dato etiqueta="Vencimiento de licencia">
+                                <span className={licenciaVencida ? 'text-red-700 dark:text-red-300' : ''}>
+                                    {formatoFecha(vence)}
+                                    {licenciaVencida && ' (vencida)'}
+                                </span>
+                            </Dato>
+                        )}
+                        {empleado.observaciones && (
+                            <Dato etiqueta="Observaciones" ancho>
+                                {empleado.observaciones}
+                            </Dato>
+                        )}
+                    </Tarjeta>
+
+                    <Tarjeta titulo="Acceso al sistema" icono={Lock} color="violet">
+                        <Dato etiqueta="Situación">
+                            <AccesoSistema empleado={empleado} />
+                        </Dato>
+                        <Dato etiqueta="Usuario">
+                            {usuario ? (
+                                <Can permission="usuarios.show" fallback={<>@{usuario.usernick}</>}>
+                                    <Link href={`/usuarios/${usuario.id}`} className="text-violet-700 hover:underline dark:text-violet-300">
+                                        @{usuario.usernick}
+                                    </Link>
+                                </Can>
+                            ) : (
+                                'Sin usuario'
+                            )}
+                        </Dato>
+                        {usuario && (
+                            <>
+                                <Dato etiqueta="Desde la web">{siNo(usuario.can_access_web)}</Dato>
+                                <Dato etiqueta="Desde la app móvil">{siNo(usuario.can_access_mobile)}</Dato>
+                                <Dato etiqueta="Roles" ancho>
+                                    <span className="flex flex-wrap gap-1">
+                                        {roles.length ? roles.map((r) => <RolBadge key={r} nombre={r} />) : 'Sin roles'}
+                                    </span>
+                                </Dato>
+                            </>
+                        )}
+                    </Tarjeta>
+                </div>
+            </div>
+        </AppLayout>
+    );
 }

@@ -85,7 +85,7 @@ export default function FilaCompra({
                     disabled={readOnly}
                     placeholder="0"
                     onValor={(n) => onUpdateDetail(index, 'cantidad', n)}
-                    className="w-20"
+                    className="w-24"
                 />
                 {unidad && <div className="mt-0.5 text-right text-[11px] text-slate-500 dark:text-slate-400">{unidad}</div>}
             </td>
@@ -98,11 +98,11 @@ export default function FilaCompra({
                     disabled={readOnly}
                     placeholder="0.0000"
                     onValor={(n) => onUpdateDetail(index, 'precio_unitario', n)}
-                    className={`w-28 font-mono ${
+                    className={`w-32 font-mono ${
                         tieneDiferencia ? (esAumento ? 'border-amber-400 dark:border-amber-600' : 'border-emerald-400 dark:border-emerald-600') : ''
                     }`}
                 />
-                <div className="mt-0.5 ml-auto flex h-5 w-28 items-center justify-end text-[11px] whitespace-nowrap">
+                <div className="mt-0.5 ml-auto flex h-5 w-32 items-center justify-end text-[11px] whitespace-nowrap">
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <span
@@ -156,7 +156,7 @@ export default function FilaCompra({
                     aria-label="Lote"
                     placeholder="Sin lote"
                     onChange={(e) => onUpdateDetail(index, 'lote', e.target.value)}
-                    className={`${INPUT} w-28`}
+                    className={`${INPUT} w-32`}
                 />
             </td>
 
@@ -171,7 +171,7 @@ export default function FilaCompra({
                     aria-invalid={vencimientoInvalido}
                     value={fechaVencimiento}
                     onChange={(e) => onUpdateDetail(index, 'fecha_vencimiento', e.target.value)}
-                    className={`${INPUT} w-36 ${
+                    className={`${INPUT} w-40 ${
                         vencimientoInvalido ? 'border-rose-500 dark:border-rose-500' : faltaVencimiento ? 'border-amber-400 dark:border-amber-600' : ''
                     }`}
                 />
@@ -188,7 +188,7 @@ export default function FilaCompra({
                     placeholder={detalle.cantidad > 0 ? '0.00' : 'Cantidad primero'}
                     title="Al cambiar el subtotal se calcula el precio: subtotal ÷ cantidad"
                     onValor={(n) => onUpdateDetail(index, 'subtotal', n)}
-                    className="w-28 font-mono font-semibold"
+                    className="w-32 font-mono font-semibold"
                 />
             </td>
 

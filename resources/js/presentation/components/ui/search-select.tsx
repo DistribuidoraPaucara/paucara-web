@@ -186,7 +186,7 @@ export default function SearchSelect({
 
   // Con la lista abierta
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey) return; // Ctrl+Enter es "guardar", no elegir
+    if (e.ctrlKey || e.metaKey) return; // Ctrl+Enter no elige
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();

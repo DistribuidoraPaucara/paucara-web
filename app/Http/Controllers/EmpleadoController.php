@@ -6,6 +6,7 @@ use App\Http\Requests\EmpleadoRequest;
 use App\Models\Caja;
 use App\Models\Empleado;
 use App\Models\User;
+use App\Services\AuditService;
 use App\Services\RoleCompatibilityValidator;
 use Exception;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -220,6 +221,7 @@ class EmpleadoController extends Controller
                         $rolesAsignadosLower = array_map('strtolower', $rolesAsignados);
                         $user->syncRoles($rolesAsignadosLower);
                     }
+                    AuditService::registrarAccesosUsuario($user, ['roles' => [], 'permisos' => []], 'crear');
                 }
 
                 // Preparar datos para el empleado con valores por defecto
@@ -289,7 +291,7 @@ class EmpleadoController extends Controller
      */
     public function show(Empleado $empleado)
     {
-        $empleado->load(['user.roles', 'supervisor.user', 'supervisados.user']);
+        $empleado->load('user.roles');
 
         return Inertia::render('empleados/show', [
             'empleado' => $empleado,
@@ -297,40 +299,16 @@ class EmpleadoController extends Controller
     }
 
     /**
-     * Show the form for editing the specified resource.
+     * Ruta anterior: el acceso al sistema se configura en la edición del empleado
      */
     public function editAccesoSistema(Empleado $empleado)
     {
-        // Cargar roles y permisos del usuario asociado
-        $empleado->load(['user.roles', 'user.permissions']);
-
-        // Si no tiene usuario, no puede ver permisos
-        if (!$empleado->user_id) {
-            return redirect()->route('empleados.edit', $empleado->id)
-                ->with('error', 'Este empleado no tiene un usuario del sistema.');
-        }
-
-        // Obtener todos los roles disponibles
-        $roles = Role::orderBy('name')->get();
-
-        // Obtener todos los permisos agrupados por categoría
-        $permissions = Permission::all()->groupBy(function ($permission) {
-            return explode('.', $permission->name)[0];
-        });
-
-        // Obtener roles y permisos del usuario del empleado
-        $userRoles = $empleado->user ? $empleado->user->roles->pluck('id')->toArray() : [];
-        $userPermissions = $empleado->user ? $empleado->user->permissions->pluck('id')->toArray() : [];
-
-        return Inertia::render('empleados/acceso-sistema', [
-            'empleado'        => $empleado,
-            'roles'           => $roles,
-            'permissions'     => $permissions,
-            'userRoles'       => $userRoles,
-            'userPermissions' => $userPermissions,
-        ]);
+        return redirect()->route('empleados.edit', $empleado);
     }
 
+    /**
+     * Show the form for editing the specified resource.
+     */
     public function edit(Empleado $empleado)
     {
         // Cargar roles y permisos del usuario asociado (+ campos de acceso)
@@ -645,6 +623,8 @@ class EmpleadoController extends Controller
                 }
             }
 
+            $accesosAntes = $empleado->user ? AuditService::accesosDe($empleado->user) : null;
+
             // Sincronizar roles FUERA del bloque condicional - siempre sincronizar si hay roles en el request
             if ($empleado->user && $request->has('roles')) {
                 $user = $empleado->user;
@@ -683,6 +663,10 @@ class EmpleadoController extends Controller
                 Log::info('Sincronizando permisos', ['permissions' => $exactPermissionNames, 'user_id' => $user->id]);
                 $user->syncPermissions($exactPermissionNames);
                 Log::info('Permisos sincronizados', ['permissions_after' => $user->permissions->pluck('name')->toArray()]);
+            }
+
+            if ($accesosAntes) {
+                AuditService::registrarAccesosUsuario($empleado->user, $accesosAntes);
             }
 
             // Preparar datos de actualización del empleado - SOLO campos presentes en request
@@ -744,6 +728,7 @@ class EmpleadoController extends Controller
 
             // Luego eliminar el usuario asociado si existe
             if ($usuario) {
+                AuditService::registrarAccesosUsuario($usuario, AuditService::accesosDe($usuario), 'eliminar');
                 $usuario->delete();
             }
         });

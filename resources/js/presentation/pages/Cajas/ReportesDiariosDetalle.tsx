@@ -49,6 +49,7 @@ interface Movimiento {
     observaciones?: string | null;
     venta_id?: number | null;
     pago_id?: number | null;
+    pago_estado?: string | null; // Estado del cobro de CxC; si es ANULADO el tipo llega como PAGO-ANULADO
     tipo_pago_id?: number | null;
     tipo_pago?: TipoPago | null;
     venta?: Venta | null;
@@ -230,7 +231,7 @@ const tieneDiscrepancia = (mov: Movimiento) => {
 };
 
 /** Movimientos que se imprimen desde la venta, no desde aquí. */
-const SIN_IMPRESION = new Set(['VENTA', 'CREDITO', 'ANULADO-VENTA', 'ANULACION']);
+const SIN_IMPRESION = new Set(['VENTA', 'CREDITO', 'ANULADO-VENTA', 'ANULACION', 'PAGO-ANULADO']);
 
 const TIPO_DOCUMENTO: Record<string, TipoDocumento> = { PAGO: 'pago', COMPRA: 'compra' };
 
@@ -815,6 +816,11 @@ export default function ReportesDiariosDetalle({ cierre, movimientos, totales_po
                                                     {estadoVenta(mov.venta) === 'anulada' && (
                                                         <span className="ml-1.5">
                                                             <EstadoVentaPill venta={mov.venta} />
+                                                        </span>
+                                                    )}
+                                                    {mov.pago_estado === 'ANULADO' && (
+                                                        <span className="ml-1.5">
+                                                            <Pill tono="red">Anulado</Pill>
                                                         </span>
                                                     )}
                                                     {mov.venta?.cliente && (

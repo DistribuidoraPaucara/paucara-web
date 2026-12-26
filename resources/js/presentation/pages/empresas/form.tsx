@@ -39,6 +39,7 @@ const initialEmpresaData: EmpresaFormData = {
   es_principal: false,
   permite_productos_fraccionados: false,
   es_farmacia: false,
+  imprimir_al_crear_venta: true,
 };
 
 export default function EmpresaForm({ empresa }: EmpresaFormPageProps) {

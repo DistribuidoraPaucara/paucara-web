@@ -191,10 +191,10 @@ class CierreDiarioGeneralController extends Controller
             // ✅ Calcular totales por tipo de operación (filtrando los que tienen tipoOperacion)
             $totalesPorTipo = $movimientos
                 ->filter(fn($mov) => $mov->tipoOperacion !== null)
-                ->groupBy('tipoOperacion.codigo')
+                ->groupBy(fn($mov) => self::tipoEfectivo($mov)['codigo'])
                 ->map(fn($group) => [
-                    'codigo' => $group->first()->tipoOperacion->codigo ?? 'OTRO',
-                    'nombre' => $group->first()->tipoOperacion->nombre ?? 'Otro',
+                    'codigo' => self::tipoEfectivo($group->first())['codigo'],
+                    'nombre' => self::tipoEfectivo($group->first())['nombre'],
                     'cantidad' => $group->count(),
                     'total' => (float) $group->sum('monto'),
                 ])
@@ -208,10 +208,8 @@ class CierreDiarioGeneralController extends Controller
                     'id' => $mov->usuario->id,
                     'name' => $mov->usuario->name,
                 ] : ['id' => null, 'name' => 'N/A'],
-                'tipo_operacion' => $mov->tipoOperacion ? [
-                    'codigo' => $mov->tipoOperacion->codigo,
-                    'nombre' => $mov->tipoOperacion->nombre,
-                ] : ['codigo' => 'OTRO', 'nombre' => 'Otro'],
+                'tipo_operacion' => self::tipoEfectivo($mov),
+                'pago_estado' => $mov->pago?->estado,
                 'numero_documento' => $mov->numero_documento ?? 'N/A',
                 'monto' => (float) $mov->monto,
                 'observaciones' => $mov->observaciones,
@@ -397,7 +395,7 @@ class CierreDiarioGeneralController extends Controller
             // ✅ Ordenamiento: por ID ascendente (menor a mayor)
             // Solo los movimientos de ESTA apertura (igual que show()); el rango de fechas mezclaba otras cajas
             $movimientos = \App\Models\MovimientoCaja::where('apertura_caja_id', $cierre->apertura_caja_id)
-                ->with(['tipoOperacion', 'tipoPago', 'usuario', 'venta.cliente', 'venta.estadoDocumento', 'venta.detallesPagoVenta'])
+                ->with(['tipoOperacion', 'tipoPago', 'usuario', 'venta.cliente', 'venta.estadoDocumento', 'venta.detallesPagoVenta', 'pago'])
                 ->orderBy('id', 'asc')
                 ->get();
 
@@ -412,7 +410,7 @@ class CierreDiarioGeneralController extends Controller
             if ($tipos) {
                 $tiposArray = is_array($tipos) ? $tipos : explode(',', $tipos);
                 $movimientos = $movimientos->filter(function ($mov) use ($tiposArray) {
-                    return in_array($mov->tipoOperacion?->codigo, $tiposArray);
+                    return in_array(self::tipoEfectivo($mov)['codigo'], $tiposArray);
                 });
             }
 
@@ -512,4 +510,21 @@ class CierreDiarioGeneralController extends Controller
         }
     }
 
+
+    /**
+     * Tipo de operación a mostrar en el reporte. Un cobro de CxC cuyo pago fue anulado se
+     * muestra como "Pago Anulado" (igual que "Venta Anulada"), para que no se sume a los
+     * cobros vigentes; su reversión aparece como "Anulación". Los totales del cierre ya
+     * excluyen pagos anulados (CierreCajaService).
+     */
+    private static function tipoEfectivo($mov): array
+    {
+        if ($mov->tipoOperacion?->codigo === 'PAGO' && $mov->pago?->estado === 'ANULADO') {
+            return ['codigo' => 'PAGO-ANULADO', 'nombre' => 'Pago Anulado'];
+        }
+
+        return $mov->tipoOperacion
+            ? ['codigo' => $mov->tipoOperacion->codigo, 'nombre' => $mov->tipoOperacion->nombre]
+            : ['codigo' => 'OTRO', 'nombre' => 'Otro'];
+    }
 }

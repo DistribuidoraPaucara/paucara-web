@@ -670,6 +670,7 @@ class VentaService
                 $filtros['usuario_id'] ?? null,
                 $filtros['tipo_pago_id'] ?? null,
                 $filtros['excluir_tipo_pago_id'] ?? null,
+                $filtros['por_cobrar'] ?? null,
                 $filtros['todas_fechas'] ?? null, // Pedido explícito de todas las fechas: paginar con total, sin tope de 200
                 $filtros['preventista_id'] ?? null,
                 $filtros['apertura_caja_id'] ?? null,
@@ -738,6 +739,7 @@ class VentaService
                     // Todos los tipos de pago menos uno (p. ej. sin CRÉDITO); conserva ventas sin tipo de pago
                     $q->where(fn($qq) => $qq->whereNull('tipo_pago_id')->orWhere('tipo_pago_id', '!=', (int) $excluir))
                 )
+                ->when($filtros['por_cobrar'] ?? null, fn($q, $alcance) => $q->porCobrar((string) $alcance))
                 ->when($filtros['preventista_id'] ?? null, fn($q, $preventistaId) =>
                     $q->where('preventista_id', $preventistaId)  // ✅ NUEVO (2026-03-01): Filtro por preventista
                 )

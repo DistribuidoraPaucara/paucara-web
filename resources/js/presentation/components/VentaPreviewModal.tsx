@@ -148,7 +148,7 @@ export default function VentaPreviewModal({
                                     ref={confirmarRef}
                                     type="button"
                                     onClick={onConfirm}
-                                    // Mantener apretado Ctrl+Enter no debe confirmar sin querer: hace falta otro Enter
+                                    // Mantener apretado Enter no debe confirmar sin querer: hace falta otro Enter
                                     onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
                                     disabled={processing}
                                     className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-50 dark:focus-visible:ring-offset-slate-900 dark:bg-blue-500 dark:hover:bg-blue-400"

@@ -1,7 +1,9 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Services\AuditService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -11,7 +13,7 @@ class RoleController extends Controller
     public function __construct()
     {
         $this->middleware('permission:roles.index')->only('index');
-        $this->middleware('permission:roles.show')->only('show');
+        $this->middleware('permission:roles.show')->only(['show', 'historial']);
         $this->middleware('permission:roles.create')->only(['create', 'store']);
         $this->middleware('permission:roles.edit')->only(['edit', 'update']);
         $this->middleware('permission:roles.delete')->only('destroy');
@@ -25,27 +27,25 @@ class RoleController extends Controller
         // Filtros de búsqueda
         if ($request->has('search') && $request->search) {
             $search = $request->search;
-            $query->where('name', 'like', "%{$search}%");
+            $query->whereLike('name', "%{$search}%");
         }
 
         $roles = $query->orderBy('created_at', 'desc')->paginate(15);
 
         return Inertia::render('admin/permisos/roles/index', [
-            'roles'   => $roles,
-            'filters' => [
-                'search' => $request->search,
+            'roles'         => $roles,
+            'totalPermisos' => Permission::count(),
+            'filters'       => [
+                'search' => $request->search ?? '',
             ],
         ]);
     }
 
     public function create()
     {
-        $permissions = Permission::all()->groupBy(function ($permission) {
-            return explode('.', $permission->name)[0];
-        });
-
         return Inertia::render('admin/permisos/roles/create', [
-            'permissions' => $permissions,
+            'permissions' => $this->permisosAgrupados(),
+            'otrosRoles'  => $this->rolesParaCopiar(),
         ]);
     }
 
@@ -58,16 +58,20 @@ class RoleController extends Controller
             'permissions.*' => ['exists:permissions,id'],
         ]);
 
-        $role = Role::create([
-            'name'       => $validated['name'],
-            'guard_name' => $validated['guard_name'] ?? 'web',
-        ]);
+        DB::transaction(function () use ($validated) {
+            $role = Role::create([
+                'name'       => $validated['name'],
+                'guard_name' => $validated['guard_name'] ?? 'web',
+            ]);
 
-        // Asignar permisos
-        if (isset($validated['permissions'])) {
-            $permissions = Permission::whereIn('id', $validated['permissions'])->pluck('name');
-            $role->syncPermissions($permissions);
-        }
+            // Asignar permisos
+            if (isset($validated['permissions'])) {
+                $permissions = Permission::whereIn('id', $validated['permissions'])->pluck('name');
+                $role->syncPermissions($permissions);
+            }
+
+            AuditService::registrarCambioRol($role, [], $this->idsPermisos($role), accion: 'crear', nota: 'Rol creado');
+        });
 
         return redirect()->route('roles.index')
             ->with('success', 'Rol creado exitosamente.');
@@ -87,15 +91,42 @@ class RoleController extends Controller
     public function edit(Role $role)
     {
         $role->load('permissions');
-        $permissions = Permission::all()->groupBy(function ($permission) {
-            return explode('.', $permission->name)[0];
-        });
 
         return Inertia::render('admin/permisos/roles/edit', [
-            'role'            => $role,
-            'permissions'     => $permissions,
-            'rolePermissions' => $role->permissions->pluck('id'),
+            'role'        => $role,
+            'permissions' => $this->permisosAgrupados(),
+            'otrosRoles'  => $this->rolesParaCopiar($role),
         ]);
+    }
+
+    /**
+     * Permisos por módulo ("ventas.create" pertenece a "ventas"), con su descripción si la tienen
+     */
+    private function permisosAgrupados()
+    {
+        return Permission::orderBy('name')->get()
+            ->map(fn($permiso) => [
+                'id'          => $permiso->id,
+                'name'        => $permiso->name,
+                'description' => $permiso->description ?: $this->getPermissionDescription($permiso->name),
+            ])
+            ->groupBy(fn($permiso) => explode('.', $permiso['name'])[0]);
+    }
+
+    /**
+     * Roles con los ids de sus permisos, para copiar la selección en el formulario
+     */
+    private function rolesParaCopiar(?Role $excepto = null)
+    {
+        return Role::with('permissions:id')
+            ->when($excepto, fn($q) => $q->whereKeyNot($excepto->id))
+            ->orderBy('name')
+            ->get()
+            ->map(fn($rol) => [
+                'id'       => $rol->id,
+                'name'     => $rol->name,
+                'permisos' => $rol->permissions->pluck('id'),
+            ]);
     }
 
     public function update(Request $request, Role $role)
@@ -107,18 +138,35 @@ class RoleController extends Controller
             'permissions.*' => ['exists:permissions,id'],
         ]);
 
-        $role->update([
-            'name'       => $validated['name'],
-            'guard_name' => $validated['guard_name'] ?? 'web',
-        ]);
+        DB::transaction(function () use ($validated, $role) {
+            $nombreAnterior = $role->name;
+            $antes          = $this->idsPermisos($role);
 
-        // Sincronizar permisos
-        if (isset($validated['permissions'])) {
-            $permissions = Permission::whereIn('id', $validated['permissions'])->pluck('name');
-            $role->syncPermissions($permissions);
-        } else {
-            $role->syncPermissions([]);
-        }
+            $role->update([
+                'name'       => $validated['name'],
+                'guard_name' => $validated['guard_name'] ?? 'web',
+            ]);
+
+            // Sincronizar permisos
+            if (isset($validated['permissions'])) {
+                $permissions = Permission::whereIn('id', $validated['permissions'])->pluck('name');
+                $role->syncPermissions($permissions);
+            } else {
+                $role->syncPermissions([]);
+            }
+
+            // Guardar sin cambios no deja registro
+            $despues   = $this->idsPermisos($role);
+            $renombrado = $nombreAnterior !== $role->name;
+            if ($antes !== $despues || $renombrado) {
+                AuditService::registrarCambioRol(
+                    $role,
+                    $antes,
+                    $despues,
+                    nota: $renombrado ? "Nombre cambiado de \"{$nombreAnterior}\" a \"{$role->name}\"" : null
+                );
+            }
+        });
 
         return redirect()->route('roles.index')
             ->with('success', 'Rol actualizado exitosamente.');
@@ -131,10 +179,35 @@ class RoleController extends Controller
             return back()->with('error', 'No puedes eliminar un rol que tiene usuarios asignados.');
         }
 
-        $role->delete();
+        DB::transaction(function () use ($role) {
+            AuditService::registrarCambioRol($role, $this->idsPermisos($role), [], accion: 'eliminar', nota: 'Rol eliminado');
+            $role->delete();
+        });
 
         return redirect()->route('roles.index')
             ->with('success', 'Rol eliminado exitosamente.');
+    }
+
+    /**
+     * Historial de cambios de los roles, incluidos los ya eliminados
+     */
+    public function historial(Request $request)
+    {
+        $rol = $request->integer('rol') ?: null;
+
+        return Inertia::render('admin/permisos/roles/historial', [
+            'cambios'      => AuditService::historialParaPantalla('rol', $rol),
+            'opciones'     => AuditService::opcionesHistorial('rol', Role::orderBy('name')->pluck('name', 'id')),
+            'seleccionado' => $rol,
+        ]);
+    }
+
+    /**
+     * Ids de los permisos del rol según la base de datos, ordenados para poder compararlos
+     */
+    private function idsPermisos(Role $role): array
+    {
+        return $role->permissions()->pluck('id')->sort()->values()->all();
     }
 
     public function assignPermission(Request $request, Role $role)
@@ -347,7 +420,7 @@ class RoleController extends Controller
     /**
      * Obtener descripción de un permiso
      */
-    private function getPermissionDescription(string $permissionName): string
+    private function getPermissionDescription(string $permissionName): ?string
     {
         $descriptions = [
             // Usuarios
@@ -413,6 +486,6 @@ class RoleController extends Controller
             'compras.destroy'               => 'Eliminar compras',
         ];
 
-        return $descriptions[$permissionName] ?? "Permiso: $permissionName";
+        return $descriptions[$permissionName] ?? null;
     }
 }

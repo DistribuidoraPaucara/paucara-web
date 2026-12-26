@@ -46,6 +46,20 @@ class CuentaPorCobrar extends Model
         ];
     }
 
+    /** Situación para mostrar: anulado, pagado, vencido (con saldo y fecha pasada), parcial o pendiente */
+    public function situacion(): string
+    {
+        $estado = strtoupper((string) $this->estado);
+
+        return match (true) {
+            $estado === 'ANULADO' => 'anulado',
+            $estado === 'PAGADO' || (float) $this->saldo_pendiente <= 0 => 'pagado',
+            $this->fecha_vencimiento && $this->fecha_vencimiento->lt(today()) => 'vencido',
+            $estado === 'PARCIAL' => 'parcial',
+            default => 'pendiente',
+        };
+    }
+
     // Relaciones
     public function venta()
     {

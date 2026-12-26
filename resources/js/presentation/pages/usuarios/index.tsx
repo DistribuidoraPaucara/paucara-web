@@ -10,7 +10,7 @@ import RolBadge from '@/presentation/components/usuarios/RolBadge';
 import UsuarioAvatar from '@/presentation/components/usuarios/UsuarioAvatar';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Eye, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import { Eye, History, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Gestión de Usuarios', href: '/usuarios' }];
@@ -75,14 +75,24 @@ export default function Index() {
                             <p className="truncate text-xs text-slate-500 dark:text-slate-400">Cuentas, roles y acceso al sistema</p>
                         </div>
                     </div>
-                    <Can permission="usuarios.create">
-                        <Button asChild className="h-9 shrink-0 bg-blue-600 text-white hover:bg-blue-700">
-                            <Link href="/usuarios/create">
-                                <Plus className="mr-1.5 h-4 w-4" />
-                                Nuevo usuario
-                            </Link>
-                        </Button>
-                    </Can>
+                    <div className="flex shrink-0 gap-2">
+                        <Can permission="usuarios.show">
+                            <Button asChild variant="outline" className="h-9">
+                                <Link href="/usuarios/historial">
+                                    <History className="h-4 w-4 sm:mr-1.5" />
+                                    <span className="sr-only sm:not-sr-only">Historial</span>
+                                </Link>
+                            </Button>
+                        </Can>
+                        <Can permission="usuarios.create">
+                            <Button asChild className="h-9 shrink-0 bg-blue-600 text-white hover:bg-blue-700">
+                                <Link href="/usuarios/create">
+                                    <Plus className="mr-1.5 h-4 w-4" />
+                                    Nuevo usuario
+                                </Link>
+                            </Button>
+                        </Can>
+                    </div>
                 </header>
 
                 {/* Filtros */}

@@ -244,7 +244,8 @@
             @if(!empty($logo_principal_base64))
             <img src="{{ $logo_principal_base64 }}" class="logo" alt="{{ $empresa->nombre_comercial }}" style="max-width: 280px; max-height: 100px; object-fit: contain;">
             @endif
-            <div class="empresa-nombre">{{ $empresa->nombre_comercial }}</div>
+            {{-- Oculto por ahora: el logo ya lleva el nombre
+            <div class="empresa-nombre">{{ $empresa->nombre_comercial }}</div> --}}
             <div class="empresa-info">{{ $empresa->direccion }}</div>
             @if($empresa->telefono)
             <div class="empresa-info">Celular: {{ $empresa->telefono }}</div>

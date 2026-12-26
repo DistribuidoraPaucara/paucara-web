@@ -844,7 +844,7 @@ export default function ProformasCreate({
         modo === 'editar' ? `Editar ${proforma?.numero || `proforma #${proforma?.id}`}` : proforma_duplicar ? 'Nueva proforma (duplicada)' : 'Nueva proforma';
     const faltante = !clienteValue ? 'Selecciona un cliente' : detalles.length === 0 ? 'Agrega al menos un producto' : null;
 
-    // Atajos: F2 productos, F4 cliente, F8 venta a crédito, Ctrl+Enter guardar
+    // Atajos: F2 productos, F4 cliente, F8 venta a crédito, F9 guardar
     const formRef = useRef<HTMLFormElement>(null);
     useAtajosDocumento({
         campoPersona: 'cliente_search',
@@ -874,7 +874,7 @@ export default function ProformasCreate({
             >
                 <Head title={tituloPagina} />
 
-                <form ref={formRef} onSubmit={handleCrearProforma} onKeyDown={evitarEnvioConEnter} className="flex min-h-full flex-col gap-4 p-4 md:p-6">
+                <form ref={formRef} onSubmit={handleCrearProforma} onKeyDown={evitarEnvioConEnter} className="letra-grande flex min-h-full flex-col gap-4 p-4 md:p-6">
                     {/* ===== Cliente y condiciones ===== */}
                     <section className={CARD}>
                         <div className="space-y-4 p-4">
@@ -1198,7 +1198,7 @@ export default function ProformasCreate({
                                         <>
                                             <Check className="h-4 w-4" />
                                             {modo === 'editar' ? 'Guardar cambios' : 'Crear proforma'}
-                                            <KbdBoton>Ctrl + Enter</KbdBoton>
+                                            <KbdBoton>F9</KbdBoton>
                                         </>
                                     )}
                                 </button>

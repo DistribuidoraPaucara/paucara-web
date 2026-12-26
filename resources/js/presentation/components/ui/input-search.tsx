@@ -357,7 +357,7 @@ export default function InputSearch({
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.ctrlKey || e.metaKey) return; // Ctrl+Enter es "guardar", no elegir
+        if (e.ctrlKey || e.metaKey) return; // Ctrl+Enter no elige
 
         if (onConfirmar && e.key === 'Enter') {
             e.preventDefault();

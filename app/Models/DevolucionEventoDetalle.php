@@ -31,6 +31,12 @@ class DevolucionEventoDetalle extends Model
         return $this->belongsTo(DevolucionEvento::class, 'devolucion_evento_id');
     }
 
+    /** Alias usado por la impresión (igual que en devoluciones de clientes). */
+    public function devolucion(): BelongsTo
+    {
+        return $this->devolucionEvento();
+    }
+
     public function prestamoEventoDetalle(): BelongsTo
     {
         return $this->belongsTo(PrestamoEventoDetalle::class, 'prestamo_evento_detalle_id');

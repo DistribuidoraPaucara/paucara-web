@@ -1,5 +1,5 @@
-import AppLayout from '@/layouts/app-layout';
 import { useAuth } from '@/application/hooks/use-auth';
+import AppLayout from '@/layouts/app-layout';
 import RegistrarPagoModal from '@/presentation/components/clientes/RegistrarPagoModal';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import { Alert, AlertDescription } from '@/presentation/components/ui/alert';
@@ -22,6 +22,7 @@ import {
     ChevronsRight,
     ChevronUp,
     Clock,
+    Eraser,
     Eye,
     FileSpreadsheet,
     MessageCircle,
@@ -30,7 +31,6 @@ import {
     Plus,
     Printer,
     Receipt,
-    RotateCcw,
     Search,
     Trash2,
     Wallet,
@@ -98,6 +98,7 @@ interface FiltrosCuentasPorCobrar {
     fecha_vencimiento_desde?: string;
     fecha_vencimiento_hasta?: string;
     solo_vencidas?: boolean;
+    creadas?: 'hoy' | 'todas'; // Sin ningún filtro en la URL, el servidor usa 'hoy'
     sort?: string;
     order?: 'asc' | 'desc';
     per_page?: string | number;
@@ -242,7 +243,9 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
     }
 
     const handleFiltroChange = (field: keyof FiltrosCuentasPorCobrar, value: string | boolean) => {
-        const nuevosFiltros = { ...filtros, [field]: value };
+        const nuevosFiltros: FiltrosCuentasPorCobrar = { ...filtros, [field]: value };
+        // Buscar o filtrar por vencimiento es sobre todas las cuentas, no solo las creadas hoy
+        if (value && ['q', 'fecha_vencimiento_desde', 'fecha_vencimiento_hasta'].includes(field)) nuevosFiltros.creadas = 'todas';
         setFiltros(nuevosFiltros);
 
         // Aplicar filtros inmediatamente
@@ -263,9 +266,17 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
     };
 
     const limpiarFiltros = () => {
-        const filtrosVacios: FiltrosCuentasPorCobrar = {};
+        const filtrosVacios: FiltrosCuentasPorCobrar = { creadas: 'todas' };
         setFiltros(filtrosVacios);
-        router.get('/ventas/cuentas-por-cobrar');
+        router.get('/ventas/cuentas-por-cobrar', { creadas: 'todas' });
+    };
+
+    // Tras un pago o anulación: vuelve a consultar sin perder los filtros ni la página
+    const recargarLista = () => {
+        router.get('/ventas/cuentas-por-cobrar', {
+            ...filtros,
+            page: cuentasPorCobrar.cuentas_por_cobrar.current_page,
+        } as Record<string, string | number | boolean | undefined>);
     };
 
     // Filtros rápidos: fusionan cambios en los filtros actuales y vuelven a consultar
@@ -290,16 +301,32 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
     const en7DiasISO = fechaISO(new Date(Date.now() + 7 * 86400000));
     const chipsRapidos = [
         {
+            id: 'hoy',
+            etiqueta: 'Creadas hoy',
+            activo: filtros.creadas === 'hoy',
+            accion: () =>
+                filtros.creadas === 'hoy'
+                    ? aplicarFiltrosRapidos({ creadas: 'todas' })
+                    : aplicarFiltrosRapidos({ creadas: 'hoy' }, ['solo_vencidas', 'fecha_vencimiento_desde', 'fecha_vencimiento_hasta']),
+        },
+        {
             id: 'todas',
             etiqueta: 'Todas',
-            activo: !filtros.solo_vencidas && !filtros.estado && !filtros.fecha_vencimiento_desde && !filtros.fecha_vencimiento_hasta,
-            accion: () => aplicarFiltrosRapidos({}, ['solo_vencidas', 'estado', 'fecha_vencimiento_desde', 'fecha_vencimiento_hasta']),
+            activo:
+                filtros.creadas !== 'hoy' &&
+                !filtros.solo_vencidas &&
+                !filtros.estado &&
+                !filtros.fecha_vencimiento_desde &&
+                !filtros.fecha_vencimiento_hasta,
+            accion: () =>
+                aplicarFiltrosRapidos({ creadas: 'todas' }, ['solo_vencidas', 'estado', 'fecha_vencimiento_desde', 'fecha_vencimiento_hasta']),
         },
         {
             id: 'vencidas',
             etiqueta: 'Vencidas',
             activo: Boolean(filtros.solo_vencidas),
-            accion: () => aplicarFiltrosRapidos({ solo_vencidas: !filtros.solo_vencidas }, filtros.solo_vencidas ? ['solo_vencidas'] : []),
+            accion: () =>
+                aplicarFiltrosRapidos({ solo_vencidas: !filtros.solo_vencidas, creadas: 'todas' }, filtros.solo_vencidas ? ['solo_vencidas'] : []),
         },
         {
             id: 'semana',
@@ -308,7 +335,7 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
             accion: () =>
                 filtros.fecha_vencimiento_desde === hoyISO && filtros.fecha_vencimiento_hasta === en7DiasISO
                     ? aplicarFiltrosRapidos({}, ['fecha_vencimiento_desde', 'fecha_vencimiento_hasta'])
-                    : aplicarFiltrosRapidos({ fecha_vencimiento_desde: hoyISO, fecha_vencimiento_hasta: en7DiasISO }),
+                    : aplicarFiltrosRapidos({ fecha_vencimiento_desde: hoyISO, fecha_vencimiento_hasta: en7DiasISO, creadas: 'todas' }),
         },
         {
             id: 'pendientes',
@@ -404,7 +431,7 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
 
     const handlePagoRegistrado = () => {
         // Recargar la página para actualizar los datos
-        router.get('/ventas/cuentas-por-cobrar');
+        recargarLista();
     };
 
     const handleAnularPago = async () => {
@@ -429,7 +456,7 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                 toast.success(`✅ Pago de ${formatCurrency(pagoAAnular.monto)} anulado exitosamente`);
                 setPagoAAnular(null);
                 setMotivoAnulacion('');
-                router.get('/ventas/cuentas-por-cobrar');
+                recargarLista();
             } else {
                 toast.error(data.message || 'Error al anular el pago');
             }
@@ -466,7 +493,7 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                 );
                 setCuentaAAnular(null);
                 setMotivoCuentaAnulacion('');
-                router.get('/ventas/cuentas-por-cobrar');
+                recargarLista();
             } else {
                 toast.error(data.message || 'Error al anular la cuenta');
             }
@@ -502,7 +529,7 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                 setModalEditarFechaOpen(false);
                 setCuentaEditarFecha(null);
                 setNuevaFechaVencimiento('');
-                router.get('/ventas/cuentas-por-cobrar');
+                recargarLista();
             } else {
                 toast.error(data.message || 'Error al actualizar la fecha');
             }
@@ -607,6 +634,7 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
     };
 
     const TONO_CHIP: Record<string, string> = {
+        hoy: 'border-emerald-600 bg-emerald-600 text-white',
         todas: 'border-blue-600 bg-blue-600 text-white',
         vencidas: 'border-rose-600 bg-rose-600 text-white',
         semana: 'border-sky-600 bg-sky-600 text-white',
@@ -614,6 +642,7 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
         parciales: 'border-amber-400 bg-amber-400 text-amber-950',
     };
     const PUNTO_CHIP: Record<string, string> = {
+        hoy: 'bg-emerald-500',
         todas: 'bg-slate-400',
         vencidas: 'bg-rose-500',
         semana: 'bg-sky-500',
@@ -634,7 +663,13 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
         return pag.current_page - 2 + i;
     });
     const hayFiltros = Boolean(
-        filtros.q || filtros.estado || filtros.solo_vencidas || filtros.fecha_vencimiento_desde || filtros.fecha_vencimiento_hasta,
+        filtros.creadas === 'hoy' ||
+            searchInput ||
+            filtros.q ||
+            filtros.estado ||
+            filtros.solo_vencidas ||
+            filtros.fecha_vencimiento_desde ||
+            filtros.fecha_vencimiento_hasta,
     );
 
     const KPIS = [
@@ -764,8 +799,8 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                             </button>
                         ))}
                     </div>
-                    <div className="grid grid-cols-2 items-end gap-2 md:grid-cols-6">
-                        <div className="relative col-span-2">
+                    <div className="grid grid-cols-2 items-end gap-2 md:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+                        <div className="relative col-span-2 md:col-span-1">
                             <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Buscar</label>
                             <Search className="pointer-events-none absolute bottom-2.5 left-2.5 h-4 w-4 text-slate-400" />
                             <input
@@ -817,18 +852,24 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                                 className={INPUT}
                             />
                         </div>
-                        <div className="col-span-2 flex gap-2 md:col-span-1">
-                            <Button onClick={handleBusqueda} className="h-9 flex-1 gap-1.5 bg-blue-600 text-white hover:bg-blue-700">
-                                <Search className="h-4 w-4" /> Buscar
+                        <div className="col-span-2 flex justify-end gap-2 md:col-span-1">
+                            <Button
+                                onClick={handleBusqueda}
+                                title="Buscar"
+                                aria-label="Buscar"
+                                className="h-9 w-9 shrink-0 bg-blue-600 p-0 text-white hover:bg-blue-700"
+                            >
+                                <Search className="h-4 w-4" />
                             </Button>
                             <Button
                                 variant="outline"
                                 onClick={limpiarFiltros}
                                 disabled={!hayFiltros}
                                 title="Limpiar filtros"
-                                className="h-9 w-9 shrink-0 p-0 text-slate-500 hover:text-blue-700"
+                                aria-label="Limpiar filtros"
+                                className="h-9 w-9 shrink-0 border-rose-300 p-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-500/10"
                             >
-                                <RotateCcw className="h-4 w-4" />
+                                <Eraser className="h-4 w-4" />
                             </Button>
                         </div>
                     </div>
@@ -1250,8 +1291,15 @@ const CuentasPorCobrarIndex: React.FC<Props> = ({ cuentasPorCobrar }) => {
                     {pag.data.length === 0 && (
                         <div className="py-12 text-center">
                             <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
-                            <h3 className="mt-2 text-sm font-medium text-slate-900 dark:text-white">No hay cuentas por cobrar</h3>
+                            <h3 className="mt-2 text-sm font-medium text-slate-900 dark:text-white">
+                                {filtros.creadas === 'hoy' ? 'No hay cuentas creadas hoy' : 'No hay cuentas por cobrar'}
+                            </h3>
                             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">No se encontraron cuentas con los filtros aplicados.</p>
+                            {filtros.creadas === 'hoy' && (
+                                <Button variant="outline" size="sm" className="mt-3" onClick={limpiarFiltros}>
+                                    Ver todas las cuentas
+                                </Button>
+                            )}
                         </div>
                     )}
 

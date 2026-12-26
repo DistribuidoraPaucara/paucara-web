@@ -230,6 +230,7 @@ class PrestamoProveedorController extends Controller
             $validated = $request->validate([
                 'fecha_devolucion' => 'required|date',
                 'monto_cobrado_daño_total' => 'nullable|numeric|min:0',
+                'monto_garantia_devuelta_total' => 'nullable|numeric|min:0',
                 'observaciones' => 'nullable|string',
                 'detalles' => 'required|array|min:1',
                 'detalles.*.prestamo_proveedor_detalle_id' => 'required|exists:prestamo_proveedor_detalle,id',
