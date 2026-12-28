@@ -30,6 +30,9 @@ class StoreClienteRequest extends FormRequest
             if ($this->has('crear_usuario')) {
                 $data['crear_usuario'] = $this->convertToBoolean($this->input('crear_usuario'));
             }
+            if ($this->has('acepta_whatsapp')) {
+                $data['acepta_whatsapp'] = $this->convertToBoolean($this->input('acepta_whatsapp'));
+            }
             if ($this->has('puede_tener_credito')) {
                 $data['puede_tener_credito'] = $this->convertToBoolean($this->input('puede_tener_credito'));
             }
@@ -116,6 +119,7 @@ class StoreClienteRequest extends FormRequest
             'puede_tener_credito'            => 'nullable|boolean',
             'localidad_id'                   => 'nullable|exists:localidades,id',
             'activo'                         => 'nullable|boolean',
+            'acepta_whatsapp'                => 'sometimes|boolean',
             'observaciones'                  => 'nullable|string',
             'crear_usuario'                  => 'nullable|boolean',
             'password'                       => 'nullable|string|min:8',
@@ -222,6 +226,7 @@ class StoreClienteRequest extends FormRequest
             'puede_tener_credito'              => 'habilitación de crédito',
             'localidad_id'                     => 'localidad',
             'activo'                           => 'estado activo',
+            'acepta_whatsapp'                  => 'avisos por WhatsApp',
             'observaciones'                    => 'observaciones',
             'crear_usuario'                    => 'crear usuario',
             'password'                         => 'contraseña',

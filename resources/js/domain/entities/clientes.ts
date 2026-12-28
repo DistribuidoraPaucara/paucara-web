@@ -28,6 +28,7 @@ export interface Cliente extends BaseEntity {
     activo: boolean;
     limite_credito?: number | null;
     puede_tener_credito?: boolean;
+    acepta_whatsapp?: boolean;
     credito_utilizado?: number | null;  // ✅ NUEVO: Crédito ya consumido
     saldo_credito?: number | null;      // ✅ NUEVO: Crédito disponible (límite - utilizado)
     credito_total_comprometido?: number; // Por cobrar + proformas a crédito por aprobar
@@ -82,6 +83,7 @@ export interface ClienteFormData extends BaseFormData {
     ci_reverso?: File | string | null;
     localidad_id?: Id | null;
     activo?: boolean;
+    acepta_whatsapp?: boolean;
     limite_credito?: number | null;
     puede_tener_credito?: boolean;
     categorias_ids?: Id[];  // ✅ Categorías del cliente (array de IDs)

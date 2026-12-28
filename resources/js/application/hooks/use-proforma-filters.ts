@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect } from 'react';
 import FilterService from '@/infrastructure/services/filter.service';
 
+export type OrdenProformas = '' | 'cercania' | 'grupos';
+
 interface ProformaFilterState {
     searchProforma: string;
     filtroEstadoProforma: 'TODOS' | 'BORRADOR' | 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'CONVERTIDA' | 'VENCIDA';
@@ -55,6 +57,12 @@ export function useProformaFilters(initialPaginationInfo: any) {
     // Sin filtro de fecha, el backend muestra solo las entregas de hoy; esta bandera
     // pide explícitamente todas las fechas (se activa al limpiar filtros o "Mostrar todas").
     const [todasLasFechas, setTodasLasFechas] = useState(urlParams.get('todas_fechas') === '1');
+    // '' = por fecha de entrega · cercania = más cercanas al almacén · grupos = juntas las cercanas entre sí.
+    // Lo ordena el servidor, en todas las páginas.
+    const [orden, setOrden] = useState<OrdenProformas>(() => {
+        const valor = urlParams.get('orden');
+        return valor === 'cercania' || valor === 'grupos' ? valor : '';
+    });
     const [debounceTimeout, setDebounceTimeout] = useState<NodeJS.Timeout | null>(null);
     const [paginationInfo, setPaginationInfo] = useState(initialPaginationInfo);
 
@@ -144,6 +152,10 @@ export function useProformaFilters(initialPaginationInfo: any) {
             params.todas_fechas = '1';
         }
 
+        if (orden) {
+            params.orden = orden;
+        }
+
         // Actualizar paginación inmediatamente (CRITICAL FIX: evitar race condition)
         setPaginationInfo((prev: any) => ({
             ...prev,
@@ -154,7 +166,7 @@ export function useProformaFilters(initialPaginationInfo: any) {
 
         // Use FilterService for navigation (proper service layer abstraction)
         FilterService.navigateProformaFilters(params);
-    }, [filtroEstadoProforma, searchProforma, soloVencidas, filtroLocalidad, filtroTipoEntrega, filtroPoliticaPago, filtroEstadoLogistica, filtroCoordinacionCompletada, filtroUsuarioAprobador, filtroFechaVencimientoDesde, filtroFechaVencimientoHasta, filtroFechaCreacionDesde, filtroFechaCreacionHasta, filtroFechaEntregaSolicitadaDesde, filtroFechaEntregaSolicitadaHasta, filtroHoraEntregaSolicitadaDesde, filtroHoraEntregaSolicitadaHasta, todasLasFechas]);
+    }, [filtroEstadoProforma, searchProforma, soloVencidas, filtroLocalidad, filtroTipoEntrega, filtroPoliticaPago, filtroEstadoLogistica, filtroCoordinacionCompletada, filtroUsuarioAprobador, filtroFechaVencimientoDesde, filtroFechaVencimientoHasta, filtroFechaCreacionDesde, filtroFechaCreacionHasta, filtroFechaEntregaSolicitadaDesde, filtroFechaEntregaSolicitadaHasta, filtroHoraEntregaSolicitadaDesde, filtroHoraEntregaSolicitadaHasta, todasLasFechas, orden]);
 
     // Aplicar filtros con debounce
     useEffect(() => {
@@ -171,7 +183,7 @@ export function useProformaFilters(initialPaginationInfo: any) {
         return () => {
             if (timeout) clearTimeout(timeout);
         };
-    }, [filtroEstadoProforma, soloVencidas, searchProforma, filtroLocalidad, filtroTipoEntrega, filtroPoliticaPago, filtroEstadoLogistica, filtroCoordinacionCompletada, filtroUsuarioAprobador, filtroFechaVencimientoDesde, filtroFechaVencimientoHasta, filtroFechaCreacionDesde, filtroFechaCreacionHasta, filtroFechaEntregaSolicitadaDesde, filtroFechaEntregaSolicitadaHasta, filtroHoraEntregaSolicitadaDesde, filtroHoraEntregaSolicitadaHasta, todasLasFechas, aplicarFiltros]);
+    }, [filtroEstadoProforma, soloVencidas, searchProforma, filtroLocalidad, filtroTipoEntrega, filtroPoliticaPago, filtroEstadoLogistica, filtroCoordinacionCompletada, filtroUsuarioAprobador, filtroFechaVencimientoDesde, filtroFechaVencimientoHasta, filtroFechaCreacionDesde, filtroFechaCreacionHasta, filtroFechaEntregaSolicitadaDesde, filtroFechaEntregaSolicitadaHasta, filtroHoraEntregaSolicitadaDesde, filtroHoraEntregaSolicitadaHasta, todasLasFechas, orden, aplicarFiltros]);
 
     // Cambiar página
     const cambiarPagina = (page: number) => {
@@ -215,6 +227,8 @@ export function useProformaFilters(initialPaginationInfo: any) {
         setFiltroHoraEntregaSolicitadaHasta,
         todasLasFechas,
         setTodasLasFechas,
+        orden,
+        setOrden,
         paginationInfo,
         setPaginationInfo,
         cambiarPagina,

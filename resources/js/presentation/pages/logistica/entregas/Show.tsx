@@ -32,9 +32,11 @@ import {
     XCircle,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import AvanceEntrega from './components/AvanceEntrega';
 import { CancelarEntregaModal } from './components/CancelarEntregaModal';
 import ConfirmacionesEntregaSection from './components/ConfirmacionesEntregaSection';
 import { CorregirPagoModal } from './components/CorregirPagoModal';
+import FinalizarEntregaDialog from './components/FinalizarEntregaDialog';
 import ProductosAgrupados from './components/ProductosAgrupados';
 import ResumenPagosEntrega from './components/ResumenPagosEntrega';
 import { UbicacionesMultiplesModal } from './components/UbicacionesMultiplesModal';
@@ -191,6 +193,7 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
     const [confirmacionExistente, setConfirmacionExistente] = useState<any>(null);
     const [mostrarUbicaciones, setMostrarUbicaciones] = useState(false);
     const [mostrarCancelarModal, setMostrarCancelarModal] = useState(false);
+    const [confirmarFinalizar, setConfirmarFinalizar] = useState(false);
     const [tab, setTab] = useState<'ventas' | 'pagos' | 'reportes' | 'productos'>('ventas');
 
     useEffect(() => {
@@ -219,7 +222,8 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
     useEffect(() => {
         if (!isConnected) return;
         const evento = `entrega.${entrega.id}:estado-cambio`;
-        const handleEstadoCambio = (newEntrega: Entrega) => setEntrega(newEntrega);
+        // El aviso no trae la entrega completa: se piden los datos al servidor
+        const handleEstadoCambio = () => router.reload({ only: ['entrega'] });
         on(evento, handleEstadoCambio);
         return () => off(evento, handleEstadoCambio);
     }, [on, off, isConnected, entrega.id]);
@@ -245,7 +249,7 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
             const data = await response.json().catch(() => ({}));
             if (response.ok && data.success) {
                 showNotification({ title: 'Listo', description: data.message || 'Operación completada', type: 'success' });
-                setTimeout(() => window.location.reload(), 1200);
+                router.reload({ only: ['entrega'], onFinish: () => setAccionEnCurso(false) });
             } else {
                 showNotification({
                     title: 'No se pudo completar',
@@ -264,7 +268,7 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
     // En el mapa solo las ventas vigentes: las anuladas/canceladas no se entregan (mismo criterio que la tabla)
     const ventasMapa = ventas.filter((v: any) => v.es_vigente !== false);
     const totales = entrega.totales;
-    const pesoEntrega = Number(entrega.peso_kg ?? 0) || ventas.reduce((s, v) => s + (Number(v.peso_estimado) || 0), 0);
+    const pesoEntrega = Number(entrega.peso_kg ?? 0) || ventasMapa.reduce((s, v) => s + (Number(v.peso_total_estimado) || 0), 0);
     const fechaProg = fechaDia(entrega.fecha_programada);
     // Semáforo de la fecha programada (solo mientras la entrega sigue abierta)
     const cerradaEntrega = ['emerald', 'rose'].includes(tonoEstado(entrega.estado_entrega_codigo ?? (entrega.estado as string)));
@@ -323,7 +327,7 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                             <Printer className="h-4 w-4 text-blue-600 dark:text-blue-400" /> Imprimir
                         </button>
                         {accion && AccionIcon && (
-                            <button type="button" className={`${BTN_PRI} ${accion.clase}`} onClick={ejecutarAccion} disabled={accionEnCurso}>
+                            <button type="button" className={`${BTN_PRI} ${accion.clase}`} onClick={estadoCodigo === 'EN_TRANSITO' ? () => setConfirmarFinalizar(true) : ejecutarAccion} disabled={accionEnCurso}>
                                 {accionEnCurso ? <Loader2 className="h-4 w-4 animate-spin" /> : <AccionIcon className="h-4 w-4" />}
                                 {accionEnCurso ? accion.cargando : accion.label}
                             </button>
@@ -410,10 +414,11 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                             sub={totales ? `Total ventas ${bs(totales.subtotal ?? 0)}` : undefined}
                         >
                             <span className="font-mono tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
-                                {bs(totales?.total_sin_credito ?? 0)}
+                                {bs(totales?.a_cobrar ?? totales?.total_sin_credito ?? 0)}
                             </span>
                         </Dato>
                     </div>
+                    <AvanceEntrega ventas={ventasMapa} />
                 </div>
 
                 {/* ── Pestañas ── */}
@@ -572,6 +577,7 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                         longitud: venta.direccion_cliente?.longitud,
                         estado: entrega.estado_entrega?.nombre,
                         tipo_entrega: venta.confirmacion_entrega?.tipo_entrega || 'COMPLETA',
+                        visitada: venta.visitada,
                         confirmacion_entrega: venta.confirmacion_entrega
                             ? {
                                   tipo_confirmacion: venta.confirmacion_entrega.tipo_confirmacion,
@@ -584,6 +590,16 @@ export default function EntregaShow({ entrega: initialEntrega, tiposPago }: Show
                     titulo={`Ubicaciones de la entrega ${entrega.numero_entrega || ''}`}
                 />
             )}
+
+            <FinalizarEntregaDialog
+                abierto={confirmarFinalizar}
+                onCerrar={() => setConfirmarFinalizar(false)}
+                onFinalizar={() => {
+                    setConfirmarFinalizar(false);
+                    ejecutarAccion();
+                }}
+                sinReporte={ventas.filter((v) => v.estado_logistica?.codigo === 'EN_TRANSITO')}
+            />
 
             <CancelarEntregaModal
                 isOpen={mostrarCancelarModal}

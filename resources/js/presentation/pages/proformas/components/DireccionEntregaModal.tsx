@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, MapPin, MessageCircle, Navigation, User } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/presentation/components/ui/dialog';
-import MapViewWithFallback from '@/presentation/components/maps/MapViewWithFallback';
+import MapaPunto, { centrarEnPunto } from '@/presentation/components/maps/MapaPunto';
+import Recorrido from '@/presentation/components/maps/Recorrido';
 import type { Proforma } from '@/domain/entities/proformas';
 
 interface DireccionEntregaModalProps {
@@ -27,6 +28,8 @@ export function DireccionEntregaModal({ open, onClose, proforma }: DireccionEntr
     const tieneConfirmada = !!proforma.direccion_confirmada;
     const [cual, setCual] = useState<Cual>(tieneConfirmada ? 'confirmada' : 'solicitada');
     const [copiado, setCopiado] = useState(false);
+    const [tipoMapa, setTipoMapa] = useState<'mapa' | 'satelite'>('mapa');
+    const [mapa, setMapa] = useState<google.maps.Map | null>(null);
 
     useEffect(() => {
         if (open) setCual(tieneConfirmada ? 'confirmada' : 'solicitada');
@@ -35,8 +38,13 @@ export function DireccionEntregaModal({ open, onClose, proforma }: DireccionEntr
     const dir = cual === 'confirmada' ? (proforma.direccion_confirmada ?? proforma.direccion_solicitada) : proforma.direccion_solicitada;
     const lat = dir?.latitud != null ? Number(dir.latitud) : null;
     const lng = dir?.longitud != null ? Number(dir.longitud) : null;
-    const hayCoords = lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng);
+    const hayCoords = lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
     const coords = hayCoords ? `${lat!.toFixed(6)}, ${lng!.toFixed(6)}` : null;
+
+    // Al cambiar entre solicitada y confirmada, ir a ese punto
+    useEffect(() => {
+        if (hayCoords) centrarEnPunto(mapa, { lat: lat!, lng: lng! });
+    }, [mapa, hayCoords, lat, lng]);
 
     const fecha = cual === 'confirmada' ? fmtFecha(proforma.fecha_entrega_confirmada) : fmtFecha(proforma.fecha_entrega_solicitada);
     const horario =
@@ -103,16 +111,29 @@ export function DireccionEntregaModal({ open, onClose, proforma }: DireccionEntr
                     {/* Mapa */}
                     <div className="relative min-h-[280px] bg-slate-100 dark:bg-slate-900">
                         {hayCoords ? (
-                            <div className="absolute inset-0 [&>div]:!h-full [&>div]:!rounded-none [&>div]:!border-0">
-                                <MapViewWithFallback
-                                    key={`${cual}-${lat}-${lng}`}
-                                    latitude={lat!}
-                                    longitude={lng!}
-                                    height="100%"
-                                    zoom={17}
-                                    markerTitle={dir?.direccion || 'Ubicación de entrega'}
-                                />
-                            </div>
+                            <>
+                                <div className="absolute inset-0">
+                                    <MapaPunto punto={{ lat: lat!, lng: lng! }} tipo={tipoMapa} editable={false} onMapa={setMapa} />
+                                </div>
+                                <div className="absolute top-3 left-3 inline-flex rounded-md bg-white p-0.5 shadow-md dark:bg-slate-800">
+                                    {(['mapa', 'satelite'] as const).map((t) => (
+                                        <button
+                                            key={t}
+                                            type="button"
+                                            aria-pressed={tipoMapa === t}
+                                            onClick={() => setTipoMapa(t)}
+                                            className={`h-7 rounded px-2.5 text-[13px] font-medium transition ${
+                                                tipoMapa === t
+                                                    ? 'bg-blue-600 text-white dark:bg-blue-500'
+                                                    : 'text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-300'
+                                            }`}
+                                        >
+                                            {t === 'mapa' ? 'Mapa' : 'Satélite'}
+                                        </button>
+                                    ))}
+                                </div>
+                                <Recorrido mapa={mapa} destinos={[{ lat: lat!, lng: lng! }]} />
+                            </>
                         ) : (
                             <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
                                 <MapPin className="h-8 w-8 text-slate-300 dark:text-slate-600" />

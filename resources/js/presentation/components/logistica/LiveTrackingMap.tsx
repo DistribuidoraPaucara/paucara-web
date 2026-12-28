@@ -1,3 +1,4 @@
+import { CENTRO_MAPA } from '@/config/mapa';
 import React, { useState, useEffect, useCallback } from 'react';
 import { APIProvider, Map, AdvancedMarker } from '@vis.gl/react-google-maps';
 import { useTrackingMap } from '@/application/hooks/use-tracking-map';
@@ -17,7 +18,7 @@ interface LiveTrackingMapProps {
     userLocation?: { latitude: number; longitude: number } | null;
 }
 
-const DEFAULT_CENTER = { lat: -17.78629, lng: -63.18117 }; // Bolivia
+const DEFAULT_CENTER = CENTRO_MAPA;
 const DEFAULT_ZOOM = 12;
 
 /**

@@ -22,6 +22,8 @@ class Empresa extends Model
         'direccion',
         'ciudad',
         'pais',
+        'latitud',  // Punto de donde salen los pedidos
+        'longitud',
         'logo_principal',
         'logo_compacto',
         'logo_footer',
@@ -43,6 +45,8 @@ class Empresa extends Model
         return [
             'configuracion_impresion' => 'array',
             'activo' => 'boolean',
+            'latitud' => 'float',
+            'longitud' => 'float',
             'es_principal' => 'boolean',
             'permite_productos_fraccionados' => 'boolean',
             'logistica_envios' => 'boolean',        // ✨ NUEVO

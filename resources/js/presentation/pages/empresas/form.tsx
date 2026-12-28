@@ -29,6 +29,8 @@ const initialEmpresaData: EmpresaFormData = {
   direccion: '',
   ciudad: '',
   pais: '',
+  latitud: null,
+  longitud: null,
   logo_principal: null,
   logo_compacto: null,
   logo_footer: null,

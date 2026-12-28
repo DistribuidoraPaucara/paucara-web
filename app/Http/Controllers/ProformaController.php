@@ -298,6 +298,8 @@ class ProformaController extends Controller
                 ->values(),
             'almacen_id_empresa'    => $almacen_id_empresa, // ✅ NUEVO: Almacén principal de la empresa
             'default_tipo_precio_id' => $default_tipo_precio_id, // ✅ NUEVO: Tipo precio por defecto para ProductosTable
+            'tipo_precio_licoreria_id' => TipoPrecio::porCodigo('LICORERIA')?->id,
+            'clientes_licoreria_ids' => Cliente::whereIn('codigo_cliente', Cliente::CODIGOS_PRECIO_LICORERIA)->pluck('id'), // GENERAL y EVENTO
             'logistica_envios'      => (bool) $empresaPrincipal?->logistica_envios,  // ✅ CORREGIDO (2026-04-05): Mostrar panel envío si está habilitado
             'estadosProforma'       => $estadosProforma, // ✅ NUEVO (2026-07-18): Estados para select inicial
         ];
@@ -658,6 +660,8 @@ class ProformaController extends Controller
                 ->values(),
             'almacen_id_empresa'    => $almacen_id_empresa,
             'default_tipo_precio_id' => $default_tipo_precio_id, // ✅ NUEVO: Tipo precio por defecto para ProductosTable
+            'tipo_precio_licoreria_id' => TipoPrecio::porCodigo('LICORERIA')?->id,
+            'clientes_licoreria_ids' => Cliente::whereIn('codigo_cliente', Cliente::CODIGOS_PRECIO_LICORERIA)->pluck('id'), // GENERAL y EVENTO
             'logistica_envios'      => (bool) auth()->user()?->empresa?->logistica_envios,  // ✅ CORREGIDO (2026-04-05): Mostrar panel envío si está habilitado
             'estadosProforma'       => DB::table('estados_logistica') // ✅ NUEVO (2026-07-18): Estados para select inicial
                 ->where('categoria', 'proforma')
@@ -751,10 +755,14 @@ class ProformaController extends Controller
             // Cantidad reservada por esta proforma y rangos de precio de cada producto
             $this->enriquecerDetallesProforma($proformaDTO, (int) $id);
 
+            $cliente = \App\Models\Cliente::find($proformaDTO->cliente_id);
+
             return $this->respondShow(
                 data: $proformaDTO,
                 inertiaComponent: 'proformas/Show',
                 inertiaProps: [
+                    'puede_editar_cliente' => $cliente && (bool) auth()->user()?->can('update', $cliente),
+                    'paga_licoreria' => Cliente::pagaPrecioLicoreria($proformaDTO->cliente_id), // GENERAL y EVENTO: sin rangos
                     'tiposPrecio' => $tiposPrecio,
                     'default_tipo_precio_id' => $default_tipo_precio_id, // ✅ NUEVO: Tipo precio por defecto
                 ]

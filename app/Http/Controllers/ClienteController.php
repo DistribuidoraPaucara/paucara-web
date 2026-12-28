@@ -1073,6 +1073,7 @@ class ClienteController extends Controller
             'puede_tener_credito' => $data['puede_tener_credito'] ?? false,
             'localidad_id'        => $data['localidad_id'] ?? null,
             'activo'              => $data['activo'] ?? true,
+            'acepta_whatsapp'     => $data['acepta_whatsapp'] ?? false,
             'fecha_registro'      => now(),
             'usuario_creacion_id' => $usuarioCreacionId,
             'preventista_id'      => $preventistaId, // ✅ NUEVO
@@ -1101,8 +1102,8 @@ class ClienteController extends Controller
 
                 // Asegurar que tenga el campo activa con valor por defecto
                 $direccionData['activa'] = $direccionData['activa'] ?? true;
-                // Asignar localidad_id del cliente a la dirección
-                $direccionData['localidad_id'] = $cliente->localidad_id;
+                // Cada dirección conserva su localidad; si no tiene, usa la del cliente
+                $direccionData['localidad_id'] = ($direccionData['localidad_id'] ?? null) ?: $cliente->localidad_id;
 
                 $createdDireccion = $cliente->direcciones()->create($direccionData);
                 Log::info("✅ Dirección creada en store:", [

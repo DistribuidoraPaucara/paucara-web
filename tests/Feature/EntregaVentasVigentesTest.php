@@ -169,6 +169,24 @@ it('envía por venta cuánto dinero falta cobrar', function () {
     expect($ventaJson()[$this->ventaCredito->id]['faltante_cobro'])->toEqual(0);
 });
 
+it('resta del monto a cobrar lo devuelto y lo rechazado', function () {
+    $confirmacion = EntregaVentaConfirmacion::where('venta_id', $this->ventaAprobada->id);
+    $ver = fn () => $this->getJson("/logistica/entregas/{$this->entrega->id}")->assertOk();
+
+    // El crédito y las anuladas nunca suman.
+    expect($ver()->json('data.totales.a_cobrar'))->toEqual(3544);
+
+    $confirmacion->update(['monto_devuelto' => 354.40]);
+    expect($ver()->json('data.totales.a_cobrar'))->toEqual(3189.60);
+
+    $confirmacion->update(['tipo_confirmacion' => 'RECHAZADO', 'monto_devuelto' => null]);
+    expect($ver()->json('data.totales.a_cobrar'))->toEqual(0);
+
+    // Sin confirmar todavía: se espera cobrar todo.
+    $confirmacion->delete();
+    expect($ver()->json('data.totales.a_cobrar'))->toEqual(3544);
+});
+
 it('envía a la página web los totales y mantiene las anuladas en la lista', function () {
     $this->get("/logistica/entregas/{$this->entrega->id}")
         ->assertOk()

@@ -1,7 +1,7 @@
 import type { DatosParaFiltrosVentas, FiltrosVentas } from '@/domain/entities/ventas';
 import ventasService from '@/infrastructure/services/ventas.service';
 import { format, startOfMonth, subDays } from 'date-fns';
-import { Check, CreditCard, HandCoins, Search, SlidersHorizontal, UserRound, Wallet, X } from 'lucide-react';
+import { Check, CreditCard, HandCoins, Search, SlidersHorizontal, Store, Truck, UserRound, Wallet, X } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import DynamicSearchSelect from '../form-sections/DynamicSearchSelect';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -237,6 +237,13 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
             quitar: { preventista_id: null },
         });
     }
+    if (filtrosIniciales.tipo_venta) {
+        chips.push({
+            clave: 'tipo-venta',
+            etiqueta: `Entrega: ${filtrosIniciales.tipo_venta === 'delivery' ? 'Delivery' : 'Presencial'}`,
+            quitar: { tipo_venta: null },
+        });
+    }
     if (filtrosIniciales.mis_ventas === 'caja') {
         chips.push({
             clave: 'mis-ventas',
@@ -326,6 +333,30 @@ export default function FiltrosVentasComponent({ filtros: filtrosIniciales, dato
                             {r.etiqueta}
                         </button>
                     ))}
+                </div>
+
+                <div className="flex items-center gap-0.5 rounded-md bg-slate-100 p-0.5 dark:bg-slate-950" role="group" aria-label="Tipo de entrega">
+                    {(
+                        [
+                            { valor: 'presencial', etiqueta: 'Presencial', nota: 'el cliente se lleva el pedido en tienda', Icono: Store },
+                            { valor: 'delivery', etiqueta: 'Delivery', nota: 'se envía al cliente', Icono: Truck },
+                        ] as const
+                    ).map(({ valor, etiqueta, nota, Icono }) => {
+                        const activo = filtros.tipo_venta === valor;
+                        return (
+                            <Ayuda key={valor} texto={activo ? 'Clic para quitar este filtro' : `Solo ${etiqueta.toLowerCase()}: ${nota}`}>
+                                <button
+                                    type="button"
+                                    aria-pressed={activo}
+                                    onClick={() => aplicar({ tipo_venta: activo ? null : valor })}
+                                    className={`${SEGMENTO} inline-flex items-center gap-1.5 ${activo ? SEGMENTO_ON : SEGMENTO_OFF}`}
+                                >
+                                    <Icono className="h-3.5 w-3.5" />
+                                    {etiqueta}
+                                </button>
+                            </Ayuda>
+                        );
+                    })}
                 </div>
 
                 <div className="flex items-center gap-0.5 rounded-md bg-slate-100 p-0.5 dark:bg-slate-950" role="group" aria-label="Atajos">

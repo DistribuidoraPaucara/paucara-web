@@ -47,6 +47,7 @@ interface TipoPrecio {
 interface PageProps extends InertiaPageProps {
     clientes: Cliente[];
     cliente_general?: Cliente; // ✅ NUEVO (2026-08-24): Cliente GENERAL para auto-seleccionar
+    clientes_licoreria_ids?: number[]; // Clientes que pagan LICORERIA sin rangos (GENERAL y EVENTO)
     productos: Producto[]; // ✅ Ahora array vacío (búsqueda via API)
     almacenes: Array<{ id: number; nombre: string }>; // ✅ NUEVO: Lista de almacenes
     monedas: Moneda[];
@@ -72,6 +73,7 @@ export default function VentaForm() {
     const {
         clientes,
         cliente_general,
+        clientes_licoreria_ids,
         productos,
         monedas,
         estados_documento,
@@ -209,6 +211,9 @@ export default function VentaForm() {
         return venta?.id || null;
     }, [tipos_precio]);
 
+    // GENERAL y EVENTO pagan LICORERIA sin rangos. Por ID: la opción del buscador de clientes no trae codigo_cliente
+    const esClienteLicoreria = (clienteId: unknown) => (clientes_licoreria_ids ?? []).includes(Number(clienteId));
+
     // Verificar si hay caja abierta (de cualquier día)
     useEffect(() => {
         const verificarCaja = async () => {
@@ -314,6 +319,7 @@ export default function VentaForm() {
         // ✅ NUEVO: Entrega (para asignar venta a una entrega existente)
         entrega_id: (ventaBase?.entrega_id ? Number(ventaBase.entrega_id) : null) as number | null,
     });
+    const pagaLicoreria = esClienteLicoreria(data.cliente_id);
 
     // ✅ NUEVO (2026-04-21): Estado para múltiples pagos por venta
     interface Pago {
@@ -535,14 +541,13 @@ export default function VentaForm() {
         if (!isDuplicando || duplicadoRefrescadoRef.current || detallesWithProducts.length === 0) return;
         duplicadoRefrescadoRef.current = true;
 
-        const esClienteGeneral = Boolean(cliente_general?.id) && data.cliente_id === cliente_general?.id;
         const productoIds = [...new Set(detallesWithProducts.map((d) => d.producto_id))];
 
         Promise.all(
             productoIds.map(async (productoId) => {
                 const params = new URLSearchParams({ q: String(productoId), tipo_busqueda: 'exacta', limite: '1', tipo: 'venta' });
                 if (data.cliente_id) params.append('cliente_id', String(data.cliente_id));
-                if (esClienteGeneral) params.append('cliente_general', 'true');
+                if (pagaLicoreria) params.append('cliente_general', 'true');
                 try {
                     const res = await fetch(`/api/productos/buscar?${params.toString()}`);
                     if (!res.ok) return null;
@@ -601,7 +606,7 @@ export default function VentaForm() {
                 }),
             );
         });
-    }, [isDuplicando, detallesWithProducts, data.cliente_id, cliente_general]);
+    }, [isDuplicando, detallesWithProducts, data.cliente_id, pagaLicoreria]);
 
     // Sincronizar el estado del InputSearch con los datos del formulario
     useEffect(() => {
@@ -798,9 +803,9 @@ export default function VentaForm() {
 
             // Recalcular precios según rangos con la nueva cantidad
             // ✅ COMENTADO: Deshabilitado temporalmente para evitar cambios automáticos de precio
-            // ✅ NO calcular si el cliente es GENERAL (no se deben aplicar rangos)
+            // ✅ NO calcular si el cliente es GENERAL o EVENTO (no se deben aplicar rangos)
             // ✅ NUEVO (2026-07-03): EXCLUIR productos con tipo_precio_id === null (OTROS)
-            if (clienteSeleccionado?.codigo_cliente !== 'GENERAL') {
+            if (!pagaLicoreria) {
                 precioRango.calcularCarritoDebounced(
                     updatedDetalles
                         .filter((d) => d.tipo_precio_id !== null) // ✅ EXCLUIR productos con OTROS
@@ -827,11 +832,10 @@ export default function VentaForm() {
         const unidadVentaInicial = esProductoFraccionado ? conversiones[0].unidad_destino_id : (producto as any).unidad_medida_id;
 
         // ✅ MODIFICADO (2026-08-28): Seleccionar tipo de precio según cliente
-        // Si cliente.codigo = GENERAL → usar LICORERIA
+        // Si es GENERAL o EVENTO → usar LICORERIA
         // Si otro cliente → usar VENTA o lo recomendado por backend
-        const isClienteGeneral = clienteSeleccionado?.codigo_cliente === 'GENERAL';
-        const tipoPrecioIdRecomendado = isClienteGeneral ? tipoPrecioLicoreriId : (producto as any).tipo_precio_id_recomendado || tipoPrecioVentaId;
-        const tipoPrecioNombreRecomendado = isClienteGeneral ? 'LICORERIA' : (producto as any).tipo_precio_nombre_recomendado || 'VENTA';
+        const tipoPrecioIdRecomendado = pagaLicoreria ? tipoPrecioLicoreriId : (producto as any).tipo_precio_id_recomendado || tipoPrecioVentaId;
+        const tipoPrecioNombreRecomendado = pagaLicoreria ? 'LICORERIA' : (producto as any).tipo_precio_nombre_recomendado || 'VENTA';
 
         // ✅ NUEVO (2026-02-17): Obtener el precio específico del tipo_precio_recomendado ANTES de usarlo
         // En lugar de usar precio_venta genérico, buscar el precio específico del tipo_precio_id
@@ -880,7 +884,7 @@ export default function VentaForm() {
         setDetallesWithProducts(newDetalles);
 
         // ✅ NUEVO (2026-07-03): Limpiar manuallySelectedTipoPrecio del nuevo producto para que use el tipo de precio por defecto
-        // Esto asegura que respete la regla: GENERAL → LICORERIA, OTRO CLIENTE → VENTA
+        // Esto asegura que respete la regla: GENERAL/EVENTO → LICORERIA, OTRO CLIENTE → VENTA
         // ✅ REFACTORIZADO (2026-07-03): Usar producto_id en lugar de índice
         setManuallySelectedTipoPrecio((prev) => {
             const updated = { ...prev };
@@ -890,9 +894,9 @@ export default function VentaForm() {
 
         // 🔑 NUEVO: Calcular precios según rangos
         // ✅ COMENTADO: Deshabilitado temporalmente para evitar cambios automáticos de precio
-        // ✅ NO calcular si el cliente es GENERAL (no se deben aplicar rangos)
+        // ✅ NO calcular si el cliente es GENERAL o EVENTO (no se deben aplicar rangos)
         // ✅ NUEVO (2026-07-03): EXCLUIR productos con tipo_precio_id === null (OTROS/Precio Personalizado)
-        if (clienteSeleccionado?.codigo_cliente !== 'GENERAL') {
+        if (!pagaLicoreria) {
             precioRango.calcularCarritoDebounced(
                 newDetalles
                     .filter((d) => d.tipo_precio_id !== null) // ✅ EXCLUIR productos con OTROS
@@ -981,11 +985,8 @@ export default function VentaForm() {
     // Al elegir otro cliente, tipo y precio cambian juntos. No se tocan las filas elegidas a mano ni "OTROS".
     // Solo al elegirlo el usuario: al cargar una venta o un borrador los precios no deben cambiar.
     const aplicarTipoPrecioDeCliente = (cliente: Cliente) => {
-        // Por ID: la opción del buscador de clientes no trae codigo_cliente
-        const esGeneral =
-            cliente.codigo_cliente === 'GENERAL' ||
-            (cliente_general != null && Number((cliente as any).value ?? cliente.id) === Number(cliente_general.id));
-        const tipoPrecioId = esGeneral ? tipoPrecioLicoreriId : tipoPrecioVentaId;
+        const usaLicoreria = esClienteLicoreria((cliente as any).value ?? cliente.id);
+        const tipoPrecioId = usaLicoreria ? tipoPrecioLicoreriId : tipoPrecioVentaId;
         if (!tipoPrecioId || detallesWithProducts.length === 0) return;
 
         const actualizados = detallesWithProducts.map((item) => {
@@ -1011,7 +1012,7 @@ export default function VentaForm() {
         calculatePeso(actualizados);
 
         // Los rangos calculados con el cliente anterior revertirían estos precios
-        if (esGeneral) {
+        if (usaLicoreria) {
             precioRango.reset();
         } else {
             precioRango.calcularCarritoDebounced(
@@ -1048,9 +1049,9 @@ export default function VentaForm() {
         if (field === 'cantidad' && !esUnidadOPrecioFraccionado) {
             console.log(`📊 [updateDetail] Recalculando rango para cantidad de producto ${updatedDetalles[index].producto_id}`);
             // ✅ COMENTADO: Deshabilitado temporalmente para evitar cambios automáticos de precio
-            // ✅ NO calcular si el cliente es GENERAL (no se deben aplicar rangos)
+            // ✅ NO calcular si el cliente es GENERAL o EVENTO (no se deben aplicar rangos)
             // ✅ NUEVO (2026-07-03): EXCLUIR productos con tipo_precio_id === null (OTROS)
-            if (clienteSeleccionado?.codigo_cliente !== 'GENERAL') {
+            if (!pagaLicoreria) {
                 precioRango.calcularCarritoDebounced(
                     updatedDetalles
                         .filter((d) => d.tipo_precio_id !== null) // ✅ EXCLUIR productos con OTROS
@@ -1080,9 +1081,9 @@ export default function VentaForm() {
 
         // 🔑 NUEVO: Recalcular rangos cuando se elimina un producto
         // ✅ COMENTADO: Deshabilitado temporalmente para evitar cambios automáticos de precio
-        // ✅ NO calcular si el cliente es GENERAL (no se deben aplicar rangos)
+        // ✅ NO calcular si el cliente es GENERAL o EVENTO (no se deben aplicar rangos)
         // ✅ NUEVO (2026-07-03): EXCLUIR productos con tipo_precio_id === null (OTROS)
-        if (updatedDetalles.length > 0 && clienteSeleccionado?.codigo_cliente !== 'GENERAL') {
+        if (updatedDetalles.length > 0 && !pagaLicoreria) {
             precioRango.calcularCarritoDebounced(
                 updatedDetalles
                     .filter((d) => d.tipo_precio_id !== null) // ✅ EXCLUIR productos con OTROS
@@ -1692,7 +1693,7 @@ export default function VentaForm() {
                                         setClienteDisplay(option.label);
                                         // Guardar datos completos del cliente incluyendo direcciones
                                         setClienteRaw(option as any);
-                                        // Actualizar clienteSeleccionado para que se use en isClienteGeneral
+                                        // Actualizar clienteSeleccionado con los datos del elegido
                                         setClienteSeleccionado(option as Cliente);
                                         aplicarTipoPrecioDeCliente(option as Cliente);
                                     } else {
@@ -1922,7 +1923,7 @@ export default function VentaForm() {
                             showLoteFields={false}
                             almacen_id={almacen_id_empresa}
                             cliente_id={clienteSeleccionado?.id || null}
-                            isClienteGeneral={clienteSeleccionado?.codigo_cliente === 'GENERAL'}
+                            isClienteGeneral={pagaLicoreria}
                             manuallySelectedTipoPrecio={manuallySelectedTipoPrecio}
                             isCalculatingPrices={precioRango.loading}
                             onUpdateDetailUnidadConPrecio={updateDetailUnidadConPrecio}

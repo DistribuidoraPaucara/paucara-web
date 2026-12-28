@@ -12,6 +12,9 @@ class Cliente extends Model
 
     public $timestamps = false;
 
+    /** Clientes que pagan siempre Precio de Licorería, sin rangos por cantidad */
+    public const CODIGOS_PRECIO_LICORERIA = ['GENERAL', 'EVENTO'];
+
     protected $table = 'clientes';
 
     protected $fillable = [
@@ -21,6 +24,7 @@ class Cliente extends Model
         'telefono',
         'email',
         'activo',
+        'acepta_whatsapp',
         'fecha_registro',
         'limite_credito',
         'puede_tener_credito',      // ← NUEVO
@@ -49,10 +53,17 @@ class Cliente extends Model
     {
         return [
             'activo'                => 'boolean',
+            'acepta_whatsapp'       => 'boolean',
             'puede_tener_credito'   => 'boolean',
             'fecha_registro'        => 'datetime',
             'limite_credito'        => 'decimal:2',
         ];
+    }
+
+    public static function pagaPrecioLicoreria(?int $clienteId): bool
+    {
+        return $clienteId !== null
+            && static::whereKey($clienteId)->whereIn('codigo_cliente', self::CODIGOS_PRECIO_LICORERIA)->exists();
     }
 
     public function localidad()

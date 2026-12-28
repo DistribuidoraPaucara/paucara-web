@@ -143,6 +143,7 @@ class CrearEntregaPorLocalidadService
             // PASO 6: VINCULAR VENTAS (Pivot entrega_venta)
             // ═════════════════════════════════════════════════════════════
             $this->vincularVentas($entrega, $ventas);
+            \App\Services\BitacoraService::completar($entrega);
             Log::info('Después de vincular ventas - transacción activa', ['entrega_id' => $entrega->id]);
 
             // ═════════════════════════════════════════════════════════════

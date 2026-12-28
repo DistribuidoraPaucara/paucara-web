@@ -47,6 +47,7 @@ class PasswordController extends Controller
         ]);
 
         // ✅ NUEVO (2026-03-17): Cerrar sesión después de cambiar contraseña
+        \App\Services\BitacoraService::cierreSesion($user, 'cambió su contraseña');
         Auth::logout();
 
         // ✅ Invalidar la sesión del usuario

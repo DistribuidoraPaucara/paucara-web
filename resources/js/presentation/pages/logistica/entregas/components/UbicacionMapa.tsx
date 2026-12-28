@@ -1,3 +1,4 @@
+import { CENTRO_MAPA } from '@/config/mapa';
 import { useEffect, useState, useCallback } from 'react';
 import { GoogleMap, useLoadScript, Marker, Polyline, InfoWindow } from '@react-google-maps/api';
 import { MapPin, RefreshCw } from 'lucide-react';
@@ -73,7 +74,7 @@ export default function UbicacionMapa({
         ? { lat: latitud, lng: longitud }
         : ventas[0]?.direccion_cliente?.latitud
             ? { lat: ventas[0].direccion_cliente.latitud, lng: ventas[0].direccion_cliente.longitud! }
-            : { lat: -18.964261, lng: -57.8011669 }; // Puerto Suárez por defecto
+            : CENTRO_MAPA;
 
     // Recargar ubicación del servidor
     const handleRefresh = useCallback(async () => {

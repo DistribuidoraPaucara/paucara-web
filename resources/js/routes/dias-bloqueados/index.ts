@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../wayfinder'
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::index
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:20
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:22
  * @route '/logistica/dias-bloqueados'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::index
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:20
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:22
  * @route '/logistica/dias-bloqueados'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::index
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:20
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:22
  * @route '/logistica/dias-bloqueados'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::index
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:20
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:22
  * @route '/logistica/dias-bloqueados'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::index
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:20
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:22
  * @route '/logistica/dias-bloqueados'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::index
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:20
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:22
  * @route '/logistica/dias-bloqueados'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::index
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:20
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:22
  * @route '/logistica/dias-bloqueados'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::store
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:50
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:56
  * @route '/logistica/dias-bloqueados'
  */
 export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -94,7 +94,7 @@ store.definition = {
 
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::store
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:50
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:56
  * @route '/logistica/dias-bloqueados'
  */
 store.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ store.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::store
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:50
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:56
  * @route '/logistica/dias-bloqueados'
  */
 store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -113,7 +113,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::store
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:50
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:56
  * @route '/logistica/dias-bloqueados'
  */
     const storeForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -123,7 +123,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::store
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:50
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:56
  * @route '/logistica/dias-bloqueados'
  */
         storeForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -134,7 +134,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     store.form = storeForm
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::semana
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:77
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:83
  * @route '/logistica/dias-bloqueados/semana'
  */
 export const semana = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -149,7 +149,7 @@ semana.definition = {
 
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::semana
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:77
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:83
  * @route '/logistica/dias-bloqueados/semana'
  */
 semana.url = (options?: RouteQueryOptions) => {
@@ -158,7 +158,7 @@ semana.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::semana
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:77
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:83
  * @route '/logistica/dias-bloqueados/semana'
  */
 semana.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -168,7 +168,7 @@ semana.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
 
     /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::semana
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:77
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:83
  * @route '/logistica/dias-bloqueados/semana'
  */
     const semanaForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -183,7 +183,7 @@ semana.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
 
             /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::semana
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:77
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:83
  * @route '/logistica/dias-bloqueados/semana'
  */
         semanaForm.put = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -198,8 +198,63 @@ semana.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
     
     semana.form = semanaForm
 /**
+* @see \App\Http\Controllers\DiaBloqueadoEntregaController::avisar
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:117
+ * @route '/logistica/dias-bloqueados/avisar'
+ */
+export const avisar = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: avisar.url(options),
+    method: 'post',
+})
+
+avisar.definition = {
+    methods: ["post"],
+    url: '/logistica/dias-bloqueados/avisar',
+} satisfies RouteDefinition<["post"]>
+
+/**
+* @see \App\Http\Controllers\DiaBloqueadoEntregaController::avisar
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:117
+ * @route '/logistica/dias-bloqueados/avisar'
+ */
+avisar.url = (options?: RouteQueryOptions) => {
+    return avisar.definition.url + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\DiaBloqueadoEntregaController::avisar
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:117
+ * @route '/logistica/dias-bloqueados/avisar'
+ */
+avisar.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: avisar.url(options),
+    method: 'post',
+})
+
+    /**
+* @see \App\Http\Controllers\DiaBloqueadoEntregaController::avisar
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:117
+ * @route '/logistica/dias-bloqueados/avisar'
+ */
+    const avisarForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+        action: avisar.url(options),
+        method: 'post',
+    })
+
+            /**
+* @see \App\Http\Controllers\DiaBloqueadoEntregaController::avisar
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:117
+ * @route '/logistica/dias-bloqueados/avisar'
+ */
+        avisarForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+            action: avisar.url(options),
+            method: 'post',
+        })
+    
+    avisar.form = avisarForm
+/**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::destroy
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:103
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:109
  * @route '/logistica/dias-bloqueados/{bloqueo}'
  */
 export const destroy = (args: { bloqueo: number | { id: number } } | [bloqueo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -214,7 +269,7 @@ destroy.definition = {
 
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::destroy
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:103
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:109
  * @route '/logistica/dias-bloqueados/{bloqueo}'
  */
 destroy.url = (args: { bloqueo: number | { id: number } } | [bloqueo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -247,7 +302,7 @@ destroy.url = (args: { bloqueo: number | { id: number } } | [bloqueo: number | {
 
 /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::destroy
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:103
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:109
  * @route '/logistica/dias-bloqueados/{bloqueo}'
  */
 destroy.delete = (args: { bloqueo: number | { id: number } } | [bloqueo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -257,7 +312,7 @@ destroy.delete = (args: { bloqueo: number | { id: number } } | [bloqueo: number 
 
     /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::destroy
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:103
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:109
  * @route '/logistica/dias-bloqueados/{bloqueo}'
  */
     const destroyForm = (args: { bloqueo: number | { id: number } } | [bloqueo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -272,7 +327,7 @@ destroy.delete = (args: { bloqueo: number | { id: number } } | [bloqueo: number 
 
             /**
 * @see \App\Http\Controllers\DiaBloqueadoEntregaController::destroy
- * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:103
+ * @see app/Http/Controllers/DiaBloqueadoEntregaController.php:109
  * @route '/logistica/dias-bloqueados/{bloqueo}'
  */
         destroyForm.delete = (args: { bloqueo: number | { id: number } } | [bloqueo: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -290,6 +345,7 @@ const diasBloqueados = {
     index,
 store,
 semana,
+avisar,
 destroy,
 }
 

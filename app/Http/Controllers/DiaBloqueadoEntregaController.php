@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\DiaBloqueadoEntrega;
 use App\Models\Proforma;
 use App\Models\Venta;
+use App\Services\Logistica\AvisoDiasBloqueadosService;
 use App\Services\Logistica\DiasBloqueadosEntregaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -17,7 +19,7 @@ use Inertia\Response;
  */
 class DiaBloqueadoEntregaController extends Controller
 {
-    public function index(): Response
+    public function index(AvisoDiasBloqueadosService $avisos): Response
     {
         $bloqueos = DiaBloqueadoEntrega::with('usuario:id,name')->orderBy('fecha_inicio')->get();
 
@@ -44,6 +46,10 @@ class DiaBloqueadoEntregaController extends Controller
                         ->whereDoesntHave('estadoDocumento', fn ($q) => $q->where('codigo', 'ANULADO'))
                         ->count(),
                 ])->values(),
+            // Rol => cuántos usuarios activos recibirían el aviso
+            'destinatarios' => collect(AvisoDiasBloqueadosService::ROLES)
+                ->mapWithKeys(fn ($rol) => [$rol => count($avisos->destinatarios([$rol]))])
+                ->filter(),
         ]);
     }
 
@@ -103,6 +109,32 @@ class DiaBloqueadoEntregaController extends Controller
     public function destroy(DiaBloqueadoEntrega $bloqueo): RedirectResponse
     {
         $bloqueo->delete();
+
+        return back();
+    }
+
+    /** Avisa a los roles elegidos, en tiempo real, en la campana y por push. */
+    public function avisar(Request $request, AvisoDiasBloqueadosService $avisos): RedirectResponse
+    {
+        $datos = $request->validate([
+            'titulo'      => 'required|string|max:100',
+            'descripcion' => 'required|string|max:240',
+            'roles'       => 'required|array|min:1',
+            'roles.*'     => [Rule::in(AvisoDiasBloqueadosService::ROLES)],
+        ], [
+            'titulo.required'      => 'Escribe un título.',
+            'descripcion.required' => 'Escribe el mensaje.',
+            'roles.required'       => 'Elige a quién avisar.',
+        ]);
+
+        $userIds = $avisos->destinatarios($datos['roles']);
+        if (empty($userIds)) {
+            return back()->withErrors(['roles' => 'No hay usuarios activos con esos roles.']);
+        }
+
+        // Después de responder: el push va dispositivo por dispositivo y puede tardar
+        dispatch(fn () => app(AvisoDiasBloqueadosService::class)
+            ->enviar($userIds, $datos['titulo'], $datos['descripcion']))->afterResponse();
 
         return back();
     }

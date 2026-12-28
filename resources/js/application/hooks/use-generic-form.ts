@@ -254,8 +254,9 @@ export function useGenericForm<T extends BaseEntity, F extends BaseFormData>(
   // Manejar cambios en los campos
   const handleFieldChange = useCallback((field: keyof F, value: unknown) => {
     console.log(`📝 Campo cambiado: ${String(field)} =`, value);
-    setData({ ...(data as F), [field]: value } as F);
-  }, [setData, data]);
+    // Parte del valor más reciente: así se pueden cambiar varios campos seguidos
+    setData((prev) => ({ ...prev, [field]: value }) as F);
+  }, [setData]);
 
   // Resetear formulario con notificación
   const handleReset = useCallback(() => {

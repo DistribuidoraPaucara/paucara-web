@@ -60,6 +60,7 @@ class AuthController extends Controller
 
         // Crear nuevo token
         $token = $user->createToken('api-token')->plainTextToken;
+        \App\Services\BitacoraService::inicioSesion($user);
 
         // Cargar el cliente asociado para obtener su ID
         $clienteId = null;
@@ -236,6 +237,8 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
+        \App\Services\BitacoraService::cierreSesion($request->user());
+
         // Revocar el token actual
         $request->user()->currentAccessToken()->delete();
 

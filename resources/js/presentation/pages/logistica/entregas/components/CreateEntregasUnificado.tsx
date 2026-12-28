@@ -15,10 +15,13 @@ import {
     AlertDialogTitle,
 } from '@/presentation/components/ui/alert-dialog';
 import { Link } from '@inertiajs/react';
-import { AlertCircle, AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, Loader2, Package, ShoppingCart, Trash2, Truck, Wallet, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, Loader2, Package, Route, ShoppingCart, Trash2, Truck, Wallet, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { localidadDe } from '../utils-localidad';
 import BatchVentaSelector from './BatchVentaSelector';
 import ConsolidacionAutomaticaModal from './ConsolidacionAutomaticaModal';
+import { UbicacionesMultiplesModal } from './UbicacionesMultiplesModal';
+import VentaIdLink from './VentaIdLink';
 
 interface Entrega {
     id: number;
@@ -40,6 +43,7 @@ interface CreateEntregasUnificadoProps {
     vehiculos: VehiculoCompleto[];
     choferes: ChoferEntrega[];
     ventaPreseleccionada?: number;
+    /** Ventas sin entrega cuya fecha comprometida ya pasó */
     paginacion?: {
         current_page: number;
         per_page: number;
@@ -91,6 +95,7 @@ export default function CreateEntregasUnificado({
 
     const [selectedVentaIds, setSelectedVentaIds] = useState<Id[]>(ventaPreseleccionada ? [ventaPreseleccionada] : []);
     const [isConsolidacionModalOpen, setIsConsolidacionModalOpen] = useState(false);
+    const [verRecorrido, setVerRecorrido] = useState(false);
     const [showOutputSelection, setShowOutputSelection] = useState(false);
     const [entregaParaImprimir, setEntregaParaImprimir] = useState<any>(null);
     const [searchResults, setSearchResults] = useState<VentaConDetalles[]>([]);
@@ -103,6 +108,17 @@ export default function CreateEntregasUnificado({
         updateFormData,
         handleSubmit: handleSubmitBatch,
     } = useEntregaBatch(modo, entrega?.id);
+
+    // Acumula: si una búsqueda nueva reemplazara a la anterior, las ventas ya marcadas perderían peso y monto
+    const agregarResultados = useCallback(
+        (nuevas: VentaConDetalles[]) =>
+            setSearchResults((prev) => {
+                const mapa = new Map(prev.map((v) => [v.id, v]));
+                nuevas.forEach((v) => mapa.set(v.id, v));
+                return [...mapa.values()];
+            }),
+        [],
+    );
 
     const handleSelectVehiculo = useCallback((vehiculoId: Id) => updateFormData({ vehiculo_id: vehiculoId }), [updateFormData]);
     const handleSelectChofer = useCallback((choferId: Id) => updateFormData({ chofer_id: choferId }), [updateFormData]);
@@ -314,17 +330,18 @@ export default function CreateEntregasUnificado({
                 <div className="min-w-0 space-y-4">
                     <BatchVentaSelector
                         ventas={ventas}
+                        soloHoy
                         selectedIds={selectedVentaIds}
                         ventasAsignadas={ventasAsignadas.map((v) => v.id)}
                         onToggleVenta={handleToggleVenta}
                         onSelectAll={handleSelectAll}
                         onClearSelection={handleClearSelection}
-                        onSearchResultsChange={setSearchResults}
+                        onSearchResultsChange={agregarResultados}
                     />
 
                     {ventasSeleccionadas.length > 0 && (
                         <div className={`${CARD} overflow-hidden`}>
-                            <div className="flex items-baseline justify-between gap-2 border-b border-blue-100 bg-blue-50/40 px-4 py-3 dark:border-slate-800 dark:bg-white/[0.02]">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-blue-100 bg-blue-50/40 px-4 py-3 dark:border-slate-800 dark:bg-white/[0.02]">
                                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                                     Ventas en la entrega
                                     <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 text-[12px] font-medium text-blue-700 tabular-nums dark:bg-blue-500/15 dark:text-blue-300">
@@ -336,6 +353,9 @@ export default function CreateEntregasUnificado({
                                         {ventasAsignadas.length} existentes · {nuevas.length} nuevas
                                     </span>
                                 )}
+                                <button type="button" className={`${BTN_SEC} ml-auto h-8`} onClick={() => setVerRecorrido(true)}>
+                                    <Route className="h-4 w-4 text-blue-600 dark:text-blue-400" /> Ver recorrido
+                                </button>
                             </div>
                             {errorEliminar && (
                                 <p className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-[13px] text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
@@ -360,7 +380,7 @@ export default function CreateEntregasUnificado({
                                             return (
                                                 <tr key={v.id} className="transition-colors hover:bg-blue-50/40 dark:hover:bg-slate-800/40">
                                                     <td className="px-4 py-2 whitespace-nowrap">
-                                                        <span className="font-medium text-slate-900 dark:text-slate-100">#{v.id}</span>
+                                                        <VentaIdLink id={v.id} />
                                                         {isEditMode && !existente && (
                                                             <span className="ml-1.5 inline-flex items-center rounded-full bg-sky-50 px-1.5 text-[11px] font-medium text-sky-700 ring-1 ring-sky-600/20 ring-inset dark:bg-sky-500/10 dark:text-sky-300">
                                                                 nueva
@@ -369,9 +389,7 @@ export default function CreateEntregasUnificado({
                                                     </td>
                                                     <td className="max-w-[260px] px-3 py-2">
                                                         <p className="truncate text-slate-800 dark:text-slate-200">{v.cliente?.nombre}</p>
-                                                        {v.cliente?.localidad?.nombre && (
-                                                            <p className="truncate text-[12px] text-slate-500">{v.cliente.localidad.nombre}</p>
-                                                        )}
+                                                        <p className="truncate text-[12px] text-slate-500">{localidadDe(v)}</p>
                                                     </td>
                                                     <td className="px-3 py-2 text-right whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-300">
                                                         {pesoDe(v).toLocaleString('es-BO', { maximumFractionDigits: 1 })} kg
@@ -593,6 +611,25 @@ export default function CreateEntregasUnificado({
                     </div>
                 </aside>
             </div>
+
+            <UbicacionesMultiplesModal
+                isOpen={verRecorrido}
+                onClose={() => setVerRecorrido(false)}
+                planificando
+                recorridoAutomatico
+                titulo="Recorrido de las ventas seleccionadas"
+                ubicaciones={ventasSeleccionadas.filter((v) => v.es_vigente !== false).map((v) => ({
+                    id: Number(v.direccionCliente?.id ?? v.id),
+                    venta_id: Number(v.id),
+                    venta_numero: v.numero_venta,
+                    cliente_nombre: v.cliente?.nombre || 'Cliente desconocido',
+                    cliente_telefono: v.cliente?.telefono,
+                    direccion: v.direccionCliente?.direccion || 'Sin dirección',
+                    latitud: v.direccionCliente?.latitud,
+                    longitud: v.direccionCliente?.longitud,
+                    visitada: v.visitada,
+                }))}
+            />
 
             <ConsolidacionAutomaticaModal isOpen={isConsolidacionModalOpen} onClose={() => setIsConsolidacionModalOpen(false)} />
 

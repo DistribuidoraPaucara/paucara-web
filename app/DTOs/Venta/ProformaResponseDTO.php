@@ -131,8 +131,8 @@ class ProformaResponseDTO extends BaseDTO
 
                 if (is_null($tipoPrecioId)) {
                     // Si no tiene tipo_precio asignado, usar lógica de fallback según cliente
-                    if ($model->cliente_id == 32) {
-                        // Cliente general (id=32) → usar LICORERIA
+                    if (\App\Models\Cliente::pagaPrecioLicoreria($model->cliente_id)) {
+                        // GENERAL y EVENTO → usar LICORERIA
                         $tipoPrecioFallback = \App\Models\TipoPrecio::porCodigo('LICORERIA');
                     } else {
                         // Otros clientes → usar VENTA

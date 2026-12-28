@@ -984,6 +984,7 @@ class CompraController extends Controller
                 ]);
 
                 // Eliminar detalles existentes
+                $productosAntes = \App\Services\BitacoraService::productosDe($compra);
                 $deletedCount = $compra->detalles()->delete();
                 Log::info('CompraController::update() - Detalles eliminados', [
                     'compra_id' => $compra->id,
@@ -1027,6 +1028,8 @@ class CompraController extends Controller
                         throw $e;
                     }
                 }
+
+                \App\Services\BitacoraService::productosCambiados($compra, $productosAntes);
 
                 Log::info('CompraController::update() - Detalles recreados exitosamente', [
                     'compra_id' => $compra->id,

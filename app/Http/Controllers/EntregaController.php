@@ -426,6 +426,7 @@ class EntregaController extends Controller
                             'foto_perfil' => $venta->cliente->foto_perfil,
                         ] : null,
                         'es_vigente' => $venta->estaVigente(),
+                        'visitada' => $venta->ultimaConfirmacionEnEntrega() !== null,
                         'total' => (float) $venta->total,
                         'subtotal' => (float) $venta->subtotal,
                         'impuesto' => (float) $venta->impuesto,
@@ -563,36 +564,20 @@ class EntregaController extends Controller
         // pero solo si no tiene una entrega principal asignada
         // ✅ NUEVO: Paginar para evitar carga inicial lenta
         // ✅ NUEVO: Solo ventas APROBADAS (estado_documento_id = 3)
-        $perPage = 25; // Mostrar 25 ventas por página
+        $perPage = 100; // El filtro por localidad trabaja sobre lo cargado
 
         // ✅ FIX: Si hay venta pre-seleccionada, cargarla sin importar tipo_entrega
-        $ventasQuery = \App\Models\Venta::query()
+        // Las de hoy; la venta pre-seleccionada se agrega más abajo aunque sea de otro día
+        $ventasQuery = $this->ventasSinEntrega()
             ->with([
-                'cliente.direcciones', // Cargar direcciones del cliente (fallback)
+                'cliente.direcciones.localidad', // Cargar direcciones del cliente (fallback)
                 'cliente.localidad',   // Cargar localidad del cliente para agrupar
                 'detalles.producto',
                 'estadoDocumento',
-                'direccionCliente', // Dirección específica de la venta (prioridad)
+                'direccionCliente.localidad', // Dirección específica de la venta (prioridad)
                 'estadoLogistica', // ✅ CORREGIDO: nombre correcto de la relación // ✅ NUEVO: Cargar estado logístico
             ])
-            ->whereNull('entrega_id')       // ✅ Phase 3: No tiene entrega principal asignada
-            ->where('requiere_envio', true) // ✅ Solo ventas que requieren envío
-            ->where('estado_documento_id', 3) // ✅ NUEVO: Solo ventas APROBADAS (ID 3)
-            ->where(function ($query) use ($ventaPreseleccionada) {
-                // Lógica:
-                // 1️⃣ Mostrar TODAS las ventas de HOY con tipo DELIVERY
-                $query->where(function ($q) {
-                    $q->whereDate('created_at', today())
-                        ->where('tipo_entrega', 'DELIVERY');
-                });
-
-                // 2️⃣ PLUS la venta pre-seleccionada (sin importar fecha ni tipo)
-                if ($ventaPreseleccionada) {
-                    $query->orWhere('id', $ventaPreseleccionada);
-                }
-            })
-            ->whereNotNull('cliente_id')    // Debe tener cliente
-            ->whereHas('detalles')          // Debe tener detalles de productos
+            ->whereRaw(self::FECHA_DE_ENTREGA . ' = ?', [today()->toDateString()])
             ->latest();
 
         // Paginar en lugar de obtener todo
@@ -618,11 +603,11 @@ class EntregaController extends Controller
             ]);
 
             $ventaPreseleccionadaObj = \App\Models\Venta::with([
-                'cliente.direcciones',
+                'cliente.direcciones.localidad',
                 'cliente.localidad',
                 'detalles.producto',
                 'estadoDocumento',
-                'direccionCliente',
+                'direccionCliente.localidad',
                 'estadoLogistica', // ✅ CORREGIDO: nombre correcto de la relación // ✅ NUEVO: Cargar estado logístico
             ])->find($ventaPreseleccionada);
 
@@ -690,6 +675,7 @@ class EntregaController extends Controller
                         'direccion' => $venta->direccionCliente->direccion,
                         'latitud'   => $venta->direccionCliente->latitud,
                         'longitud'  => $venta->direccionCliente->longitud,
+                        'localidad' => $venta->direccionCliente->localidad?->nombre,
                     ];
                 } elseif ($venta->cliente?->direcciones?->count()) {
                     // Fallback: usar dirección principal del cliente
@@ -700,6 +686,7 @@ class EntregaController extends Controller
                             'direccion' => $dirPrincipal->direccion,
                             'latitud'   => $dirPrincipal->latitud,
                             'longitud'  => $dirPrincipal->longitud,
+                            'localidad' => $dirPrincipal->localidad?->nombre,
                         ];
                     }
                 }
@@ -807,6 +794,32 @@ class EntregaController extends Controller
     }
 
     /**
+     * Ventas aprobadas con envío que todavía no están en ninguna entrega.
+     * Estados por defecto: PENDIENTE_RETIRO (7), PENDIENTE_ENVIO (8) y SIN_ENTREGA (9).
+     */
+    private function ventasSinEntrega(array $estadosLogisticos = [7, 8, 9]): \Illuminate\Database\Eloquent\Builder
+    {
+        return \App\Models\Venta::query()
+            ->whereNull('entrega_id')
+            ->where('requiere_envio', true)
+            ->where('estado_documento_id', 3) // APROBADA
+            ->whereNotNull('cliente_id')
+            ->whereHas('detalles')
+            ->whereIn('estado_logistico_id', $estadosLogisticos);
+    }
+
+    /** Día en que toca entregar: el comprometido o, si no tiene, el de creación de la venta. */
+    private const FECHA_DE_ENTREGA = 'COALESCE(ventas.fecha_entrega_comprometida::date, ventas.created_at::date)';
+
+    /**
+     * Debían entregarse antes de hoy. Sin fecha comprometida, cuentan si se crearon antes de hoy.
+     */
+    private function soloAtrasadas(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->whereRaw(self::FECHA_DE_ENTREGA . ' < ?', [today()->toDateString()]);
+    }
+
+    /**
      * EDITAR entrega existente
      * GET /logistica/entregas/{id}/edit
      *
@@ -822,11 +835,12 @@ class EntregaController extends Controller
         // 1. Obtener ventas ACTUALMENTE ASIGNADAS a esta entrega
         $ventasAsignadas = $entrega->ventas()
             ->with([
-                'cliente.direcciones',
+                'cliente.direcciones.localidad',
                 'cliente.localidad',
                 'detalles.producto',
                 'estadoDocumento',
-                'direccionCliente',
+                'direccionCliente.localidad',
+                'confirmaciones',
             ])
             ->get()
             ->map(function ($venta) {
@@ -849,6 +863,7 @@ class EntregaController extends Controller
                         'direccion' => $venta->direccionCliente->direccion,
                         'latitud'   => $venta->direccionCliente->latitud,
                         'longitud'  => $venta->direccionCliente->longitud,
+                        'localidad' => $venta->direccionCliente->localidad?->nombre,
                     ];
                 } elseif ($venta->cliente?->direcciones?->count()) {
                     $dirPrincipal = $venta->cliente->direcciones->firstWhere('es_principal', true) ?? $venta->cliente->direcciones->first();
@@ -858,6 +873,7 @@ class EntregaController extends Controller
                             'direccion' => $dirPrincipal->direccion,
                             'latitud'   => $dirPrincipal->latitud,
                             'longitud'  => $dirPrincipal->longitud,
+                            'localidad' => $dirPrincipal->localidad?->nombre,
                         ];
                     }
                 }
@@ -881,6 +897,8 @@ class EntregaController extends Controller
                             'nombre' => $venta->cliente?->localidad?->nombre ?? 'Sin localidad',
                         ],
                     ],
+                    'es_vigente'                  => $venta->estaVigente(),
+                    'visitada'                    => $venta->ultimaConfirmacionEnEntrega() !== null,
                     'direccionCliente'            => $direccionCliente,
                     'fecha_entrega_comprometida'  => $venta->fecha_entrega_comprometida?->format('Y-m-d'),
                     'hora_entrega_comprometida'   => $venta->hora_entrega_comprometida?->format('H:i'),
@@ -893,21 +911,21 @@ class EntregaController extends Controller
             });
 
         // 2. Obtener ventas sin entrega (para agregar más)
-        $perPage = 25;
+        $perPage = 100; // El filtro por localidad trabaja sobre lo cargado
         $ventasDisponiblesQuery = \App\Models\Venta::query()
             ->with([
-                'cliente.direcciones',
+                'cliente.direcciones.localidad',
                 'cliente.localidad',
                 'detalles.producto',
                 'estadoDocumento',
-                'direccionCliente',
+                'direccionCliente.localidad',
             ])
             ->whereNull('entrega_id')
             ->where('requiere_envio', true)
             ->where('estado_documento_id', 3) // Solo APROBADAS
             ->whereNotNull('cliente_id')
             ->whereHas('detalles')
-            ->whereDate('created_at', today()) // ✅ En modo edición siempre mostrar solo HOY
+            ->whereRaw(self::FECHA_DE_ENTREGA . ' = ?', [today()->toDateString()]) // Solo las de hoy
             ->latest();
 
         $ventasDisponiblesPaginated = $ventasDisponiblesQuery->paginate($perPage);
@@ -932,6 +950,7 @@ class EntregaController extends Controller
                         'direccion' => $venta->direccionCliente->direccion,
                         'latitud'   => $venta->direccionCliente->latitud,
                         'longitud'  => $venta->direccionCliente->longitud,
+                        'localidad' => $venta->direccionCliente->localidad?->nombre,
                     ];
                 } elseif ($venta->cliente?->direcciones?->count()) {
                     $dirPrincipal = $venta->cliente->direcciones->firstWhere('es_principal', true) ?? $venta->cliente->direcciones->first();
@@ -941,6 +960,7 @@ class EntregaController extends Controller
                             'direccion' => $dirPrincipal->direccion,
                             'latitud'   => $dirPrincipal->latitud,
                             'longitud'  => $dirPrincipal->longitud,
+                            'localidad' => $dirPrincipal->localidad?->nombre,
                         ];
                     }
                 }
@@ -1073,7 +1093,7 @@ class EntregaController extends Controller
         $hora = $request->input('hora', ''); // ✅ NUEVO: Hora específica (ej: "09:00")
         $estadoLogisticoId = $request->input('estado_logistico_id'); // ✅ NUEVO (2026-05-04): Filtro de estado logístico
         $page = $request->input('page', 1);
-        $perPage = 25;
+        $perPage = 100; // El filtro por localidad trabaja sobre lo cargado
 
         // 🔍 LOG: Parámetros recibidos
         \Log::info('🔍 [searchVentas] Parámetros recibidos:', [
@@ -1096,47 +1116,47 @@ class EntregaController extends Controller
             'descripcion' => $estadoLogisticoId ? "Estado específico: {$estadoLogisticoId}" : 'Por defecto: Pendiente Retiro (7), Pendiente Envío (8) o Sin Entrega (9)',
         ]);
 
-        $query = \App\Models\Venta::query()
+        $query = $this->ventasSinEntrega($estadosLogisticos)
             ->with([
-                'cliente.direcciones',
+                'cliente.direcciones.localidad',
                 'cliente.localidad',
                 'detalles.producto',
                 'estadoDocumento',
-                'direccionCliente',
+                'direccionCliente.localidad',
                 'estadoLogistica', // ✅ CORREGIDO: nombre correcto de la relación // ✅ NUEVO: Cargar estado logístico
-            ])
-            ->whereNull('entrega_id')
-            ->where('requiere_envio', true)
-            ->where('estado_documento_id', 3) // ✅ NUEVO: Solo ventas APROBADAS
-            ->whereNotNull('cliente_id')
-            ->whereHas('detalles')
-            // ✅ ACTUALIZADO (2026-05-04): Filtrar por estado(s) logístico(s) dinámicamente
-            ->whereIn('estado_logistico_id', $estadosLogisticos);
+            ]);
+
+        if ($request->boolean('atrasadas')) {
+            $this->soloAtrasadas($query);
+        }
 
         // Aplicar búsqueda si existe término
         if ($searchTerm) {
-            $searchLower = strtolower($searchTerm);
-            $query->where(function ($q) use ($searchLower) {
-                // ✅ Buscar en ID de venta (número)
-                $q->where('id', $searchLower)
-                    // ✅ Buscar en número de venta
-                    ->orWhereRaw('LOWER(numero) LIKE ?', ["%{$searchLower}%"])
-                    // ✅ Buscar en nombre del cliente
-                    ->orWhereHas('cliente', fn($clienteQ) =>
-                        $clienteQ->whereRaw('LOWER(nombre) LIKE ?', ["%{$searchLower}%"])
-                    )
-                    // ✅ NUEVO: Buscar en teléfono del cliente
-                    ->orWhereHas('cliente', fn($clienteQ) =>
-                        $clienteQ->whereRaw('LOWER(telefono) LIKE ?', ["%{$searchLower}%"])
-                    )
-                    // ✅ NUEVO: Buscar en NIT del cliente
-                    ->orWhereHas('cliente', fn($clienteQ) =>
-                        $clienteQ->whereRaw('LOWER(nit) LIKE ?', ["%{$searchLower}%"])
-                    )
-                    // ✅ Buscar en localidad del cliente
-                    ->orWhereHas('cliente.localidad', fn($localidadQ) =>
-                        $localidadQ->whereRaw('LOWER(nombre) LIKE ?', ["%{$searchLower}%"])
-                    );
+            // Sin distinguir mayúsculas ni tildes: "concepcion" encuentra "Concepción"
+            $texto = '%' . addcslashes(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii(trim($searchTerm))), '%_\\') . '%';
+            $contiene = fn($q, string $columna) => $q->whereRaw(
+                "TRANSLATE(LOWER({$columna}), 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunaeiouun') LIKE ?",
+                [$texto]
+            );
+
+            $query->where(function ($q) use ($searchTerm, $contiene) {
+                $q->where(fn($ventaQ) => $contiene($ventaQ, 'numero'))
+                    ->orWhereHas('cliente', fn($clienteQ) => $clienteQ->where(
+                        fn($c) => $c->where(fn($x) => $contiene($x, 'nombre'))
+                            ->orWhere(fn($x) => $contiene($x, 'telefono'))
+                            ->orWhere(fn($x) => $contiene($x, 'nit'))
+                    ))
+                    // Localidad de la entrega; la del cliente solo si la dirección no tiene
+                    ->orWhereHas('direccionCliente.localidad', fn($localidadQ) => $contiene($localidadQ, 'nombre'))
+                    ->orWhere(fn($sinDireccion) => $sinDireccion
+                        ->whereDoesntHave('direccionCliente.localidad')
+                        ->whereHas('cliente.localidad', fn($localidadQ) => $contiene($localidadQ, 'nombre')));
+
+                // El ID es numérico: compararlo con texto hace fallar a PostgreSQL
+                $id = ltrim(trim($searchTerm), '#');
+                if (ctype_digit($id) && strlen($id) <= 18) {
+                    $q->orWhere('id', (int) $id);
+                }
             });
         }
 
@@ -1158,11 +1178,11 @@ class EntregaController extends Controller
                 \Log::info('📅 [searchVentas] Filtrando por fecha_entrega_comprometida:');
                 if ($fechaDesde) {
                     \Log::info('  - desde: ' . $fechaDesde);
-                    $query->whereDate('fecha_entrega_comprometida', '>=', $fechaDesde);
+                    $query->whereRaw(self::FECHA_DE_ENTREGA . ' >= ?', [$fechaDesde]);
                 }
                 if ($fechaHasta) {
                     \Log::info('  - hasta: ' . $fechaHasta);
-                    $query->whereDate('fecha_entrega_comprometida', '<=', $fechaHasta);
+                    $query->whereRaw(self::FECHA_DE_ENTREGA . ' <= ?', [$fechaHasta]);
                 }
             }
         }
@@ -1220,6 +1240,7 @@ class EntregaController extends Controller
                     'direccion' => $venta->direccionCliente->direccion,
                     'latitud'   => $venta->direccionCliente->latitud,
                     'longitud'  => $venta->direccionCliente->longitud,
+                    'localidad' => $venta->direccionCliente->localidad?->nombre,
                 ];
             } elseif ($venta->cliente?->direcciones?->count()) {
                 $dirPrincipal = $venta->cliente->direcciones->firstWhere('es_principal', true) ?? $venta->cliente->direcciones->first();
@@ -1229,6 +1250,7 @@ class EntregaController extends Controller
                         'direccion' => $dirPrincipal->direccion,
                         'latitud'   => $dirPrincipal->latitud,
                         'longitud'  => $dirPrincipal->longitud,
+                        'localidad' => $dirPrincipal->localidad?->nombre,
                     ];
                 }
             }
@@ -1680,6 +1702,7 @@ class EntregaController extends Controller
                             'foto_perfil' => $venta->cliente->foto_perfil,
                         ] : null,
                         'es_vigente' => $venta->estaVigente(),
+                        'visitada' => $venta->ultimaConfirmacionEnEntrega() !== null,
                         'cobro' => $venta->ultimaConfirmacionEnEntrega()?->montosPorTipoPago() ?? [],
                         'unidades' => $venta->unidadesEntregadas(),
                         'faltante_cobro' => $venta->faltanteCobro(),
@@ -1869,6 +1892,7 @@ class EntregaController extends Controller
                         'foto_perfil' => $venta->cliente->foto_perfil,
                     ] : null,
                     'es_vigente' => $venta->estaVigente(),
+                    'visitada' => $venta->ultimaConfirmacionEnEntrega() !== null,
                     'cobro' => $venta->ultimaConfirmacionEnEntrega()?->montosPorTipoPago() ?? [],
                     'unidades' => $venta->unidadesEntregadas(),
                     'faltante_cobro' => $venta->faltanteCobro(),

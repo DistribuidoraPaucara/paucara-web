@@ -85,6 +85,7 @@ class CancelarEntregaService extends BaseLogisticaService
             // ═════════════════════════════════════════════════════════════
             // PASO 4: LIMPIAR entrega_id EN LAS VENTAS
             // ═════════════════════════════════════════════════════════════
+            $ventasAntes = \App\Services\BitacoraService::ventasDe($entrega);
             $desvinculadas = Venta::where('entrega_id', $entregaId)
                 ->update(['entrega_id' => null]);
 
@@ -114,6 +115,7 @@ class CancelarEntregaService extends BaseLogisticaService
                 'cancelada_en' => now(),
                 'cancelada_por_id' => $usuarioId ?? Auth::id(),
             ]);
+            \App\Services\BitacoraService::ventasCambiadas($entrega, $ventasAntes);
 
             Log::info('✅ Estado de entrega actualizado a CANCELADA', [
                 'entrega_id' => $entregaId,

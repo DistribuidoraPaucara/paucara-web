@@ -3026,6 +3026,7 @@ class EntregaController extends Controller
 
                 // Reemplazar ventas asociadas
                 // Primero, obtener las ventas actuales
+                $ventasAntes    = \App\Services\BitacoraService::ventasDe($entrega);
                 $ventasActuales = $entrega->ventas()->pluck('id')->toArray();
                 $ventasNuevas   = $validated['venta_ids'];
 
@@ -3102,6 +3103,8 @@ class EntregaController extends Controller
                         ]);
                     }
                 }
+
+                \App\Services\BitacoraService::ventasCambiadas($entrega, $ventasAntes);
 
                 // Las ventas se cambiaron en bloque (sin observador): actualizar el peso aquí
                 if (! $entrega->recalcularPeso()) {

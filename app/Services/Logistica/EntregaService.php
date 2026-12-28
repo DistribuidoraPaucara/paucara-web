@@ -485,7 +485,9 @@ class EntregaService
 
         // Preparar datos para algoritmo
         $entregasParaOptimizar = $entregas->map(function ($entrega) {
-            $primeraVenta = $entrega->ventas?->first();
+            // La primera venta con punto en el mapa; si ninguna tiene, la entrega queda sin ubicación
+            $primeraVenta = $entrega->ventas?->first(fn($v) => $v->direccionCliente?->latitud && $v->direccionCliente?->longitud)
+                ?? $entrega->ventas?->first();
             $direccion    = $primeraVenta?->direccionCliente ?? null;
 
             return [
@@ -495,17 +497,25 @@ class EntregaService
                 'cliente_id' => $primeraVenta?->cliente_id,
                 'peso'       => $entrega->peso_kg ?? 10, // Default 10kg si no está configurado
                 'peso_kg'    => $entrega->peso_kg ?? 10,
-                'lat'        => $direccion?->latitud ?? -17.3895, // Default: Cochabamba centro
-                'lon'        => $direccion?->longitud ?? -66.1568,
+                'lat'        => $direccion?->latitud ?: null,
+                'lon'        => $direccion?->longitud ?: null,
                 'direccion'  => $primeraVenta?->direccion ?? $direccion?->direccion ?? 'Sin dirección',
             ];
-        })->toArray();
+        });
+
+        // Sin coordenadas no se puede calcular la distancia: se informan aparte
+        [$conUbicacion, $sinUbicacion] = $entregasParaOptimizar->partition(fn($e) => $e['lat'] && $e['lon']);
 
         // Ejecutar optimización
         $resultado = $this->rutaOptimizer->optimizarMultiplesRutas(
-            $entregasParaOptimizar,
+            $conUbicacion->values()->all(),
             $capacidadMaxVehiculo
         );
+
+        $resultado['sin_ubicacion'] = $sinUbicacion
+            ->map(fn($e) => ['entrega_id' => $e['entrega_id'], 'direccion' => $e['direccion']])
+            ->values()
+            ->all();
 
         // Agregar información adicional a cada ruta
         foreach ($resultado['rutas'] as &$ruta) {

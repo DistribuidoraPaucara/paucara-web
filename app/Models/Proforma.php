@@ -537,6 +537,7 @@ class Proforma extends Model
             'fecha_aprobacion' => now(),
             'observaciones_rechazo' => $motivo,
         ]);
+        \App\Services\BitacoraService::actualizado($this);
 
         // ✅ Disparar evento para notificaciones
         try {
@@ -583,6 +584,7 @@ class Proforma extends Model
         // El consumo de reservas se maneja explícitamente en el controller/service
         // Esto previene doble consumo si el observer intenta consumir nuevamente
         $this->updateQuietly(['estado_proforma_id' => 4]); // ID = 4 para CONVERTIDA
+        \App\Services\BitacoraService::actualizado($this);
 
         return true;
     }

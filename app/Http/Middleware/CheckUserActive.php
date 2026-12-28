@@ -43,6 +43,7 @@ class CheckUserActive
             ], 401);
         }
 
+        \App\Services\BitacoraService::cierreSesion($user, 'acceso desactivado');
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

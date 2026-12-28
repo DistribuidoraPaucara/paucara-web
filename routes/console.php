@@ -28,3 +28,10 @@ Schedule::command('proforma:limpiar-reservas-expiradas --force')
     ->onFailure(function () {
         \Illuminate\Support\Facades\Log::error('Falló la limpieza automática de reservas expiradas');
     });
+
+// La bitácora guarda 12 meses
+Schedule::command('activitylog:clean --days=365 --force')
+    ->dailyAt('03:30')
+    ->timezone('America/La_Paz')
+    ->withoutOverlapping()
+    ->runInBackground();

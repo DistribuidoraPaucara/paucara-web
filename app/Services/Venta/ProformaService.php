@@ -453,6 +453,7 @@ class ProformaService
                 'estado_proforma_id' => $estadoRechazada?->id ?? 3,
                 'observaciones'      => ($proforma->observaciones ?? '') . "\nMotivo rechazo: {$motivo}",
             ]);
+            \App\Services\BitacoraService::actualizado($proforma);
 
             // ✅ NUEVO (2026-06-30): Si la proforma tiene venta asociada, actualizar su estado logístico a ANULADA
             if ($proforma->venta) {
@@ -791,6 +792,7 @@ class ProformaService
             // 🔧 Usar el ID correcto del estado (4 = CONVERTIDA en estados_logistica)
             // ✅ Usar updateQuietly() para NO disparar el observer (ya consumimos reservas arriba)
             $proforma->updateQuietly(['estado_proforma_id' => 4]);
+            \App\Services\BitacoraService::actualizado($proforma);
 
             Log::info('✅ [ProformaService::convertirAVenta] Proforma marcada como CONVERTIDA', [
                 'proforma_id' => $proformaId,

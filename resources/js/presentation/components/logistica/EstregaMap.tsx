@@ -1,3 +1,4 @@
+import { CENTRO_MAPA } from '@/config/mapa';
 import React, { useState, useEffect, useCallback } from 'react';
 import { APIProvider, Map, AdvancedMarker, InfoWindow } from '@vis.gl/react-google-maps';
 import { useTracking } from '@/application/hooks/use-tracking';
@@ -14,7 +15,7 @@ interface EstregaMapProps {
     onUbicacionActualizada?: (lat: number, lng: number) => void;
 }
 
-const DEFAULT_CENTER = { lat: -17.78629, lng: -63.18117 }; // Bolivia
+const DEFAULT_CENTER = CENTRO_MAPA;
 const DEFAULT_ZOOM = 14;
 
 /**

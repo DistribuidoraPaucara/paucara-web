@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Settings\PasswordController::updateApi
- * @see app/Http/Controllers/Settings/PasswordController.php:68
+ * @see app/Http/Controllers/Settings/PasswordController.php:69
  * @route '/api/settings/password'
  */
 export const updateApi = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -16,7 +16,7 @@ updateApi.definition = {
 
 /**
 * @see \App\Http\Controllers\Settings\PasswordController::updateApi
- * @see app/Http/Controllers/Settings/PasswordController.php:68
+ * @see app/Http/Controllers/Settings/PasswordController.php:69
  * @route '/api/settings/password'
  */
 updateApi.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ updateApi.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Settings\PasswordController::updateApi
- * @see app/Http/Controllers/Settings/PasswordController.php:68
+ * @see app/Http/Controllers/Settings/PasswordController.php:69
  * @route '/api/settings/password'
  */
 updateApi.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -35,7 +35,7 @@ updateApi.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
 
     /**
 * @see \App\Http\Controllers\Settings\PasswordController::updateApi
- * @see app/Http/Controllers/Settings/PasswordController.php:68
+ * @see app/Http/Controllers/Settings/PasswordController.php:69
  * @route '/api/settings/password'
  */
     const updateApiForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -50,7 +50,7 @@ updateApi.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
 
             /**
 * @see \App\Http\Controllers\Settings\PasswordController::updateApi
- * @see app/Http/Controllers/Settings/PasswordController.php:68
+ * @see app/Http/Controllers/Settings/PasswordController.php:69
  * @route '/api/settings/password'
  */
         updateApiForm.put = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

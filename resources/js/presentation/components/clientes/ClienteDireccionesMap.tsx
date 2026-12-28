@@ -1,7 +1,10 @@
-import { Button } from '@/presentation/components/ui/button';
+import { CENTRO_MAPA } from '@/config/mapa';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
-import { MapIcon, MapPin, Satellite, Trash2, Edit2, Plus, Maximize2, Minimize2 } from 'lucide-react';
-import { useEffect, useMemo, useState, useRef } from 'react';
+import BuscadorDirecciones, { DireccionEncontrada } from '@/presentation/components/maps/BuscadorDirecciones';
+import { centrarEnPunto, iconoPin, Punto, redondear } from '@/presentation/components/maps/MapaPunto';
+import { GoogleMap, InfoWindow, Marker, useLoadScript } from '@react-google-maps/api';
+import { Loader2, MapIcon, MapPin, Satellite, Trash2, Edit2, Plus, Maximize2, Minimize2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import React from 'react';
 
 interface ClienteDireccion {
@@ -15,6 +18,14 @@ interface ClienteDireccion {
     es_principal?: boolean;
     localidad?: { id: number; nombre: string; codigo: string } | null;
 }
+
+/** Punto elegido en el buscador, todavía sin agregar al cliente */
+interface PuntoBuscado extends Punto {
+    direccion: string;
+}
+
+const MAX_DIRECCION = 255;
+const CONTENEDOR_MAPA = { width: '100%', height: '100%' };
 
 interface Localidad {
     id: number;
@@ -36,14 +47,20 @@ export function ClienteDireccionesMap({
     localidades = []
 }: ClienteDireccionesMapProps) {
     const [direcciones, setDirecciones] = useState<ClienteDireccion[]>(initialDirecciones);
-    const [tipoMapa, setTipoMapa] = useState<'osm' | 'satelite'>('osm');
+    const [tipoMapa, setTipoMapa] = useState<'mapa' | 'satelite'>('mapa');
     const [showFormModal, setShowFormModal] = useState(false);
     const [editingIndex, setEditingIndex] = useState<number | null>(null);
     const [formData, setFormData] = useState<ClienteDireccion>({});
-    const [clickedCoords, setClickedCoords] = useState<{ lat: number; lng: number } | null>(null);
     const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
-    const iframeRef = useRef<HTMLIFrameElement>(null);
+    const [mapa, setMapa] = useState<google.maps.Map | null>(null);
+    const [buscado, setBuscado] = useState<PuntoBuscado | null>(null);
+    const [abierta, setAbierta] = useState<number | null>(null);
+    // Cambia para vaciar el buscador
+    const [buscadorKey, setBuscadorKey] = useState(0);
+
+    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    const { isLoaded, loadError } = useLoadScript({ googleMapsApiKey: apiKey || '' });
 
     // Obtener ubicación actual del usuario
     useEffect(() => {
@@ -64,155 +81,61 @@ export function ClienteDireccionesMap({
         }
     }, []);
 
-    const direccionesValidas = direcciones.filter((d) => d.latitud && d.longitud);
+    const puntos = direcciones.flatMap((d, idx) =>
+        d.latitud && d.longitud ? [{ d, idx, lat: Number(d.latitud), lng: Number(d.longitud) }] : [],
+    );
 
-    // Generar HTML del mapa
-    const generateMapHTML = () => {
-        // Calcular center - preferir dirección principal, luego promedio de todas, luego ubicación actual, luego defecto
-        let centerLat = userLocation?.lat ?? -17.78629;
-        let centerLng = userLocation?.lng ?? -63.18117;
+    // Al cargar el mapa: mostrar todas las direcciones o acercarse a la única que hay
+    const alCargarMapa = useCallback(
+        (m: google.maps.Map) => {
+            setMapa(m);
+            if (puntos.length > 1) {
+                const limites = new google.maps.LatLngBounds();
+                puntos.forEach((p) => limites.extend({ lat: p.lat, lng: p.lng }));
+                m.fitBounds(limites, 50);
+            } else {
+                m.setCenter(puntos[0] ? { lat: puntos[0].lat, lng: puntos[0].lng } : CENTRO_MAPA);
+                m.setZoom(14);
+            }
+        },
+        // Solo importa el estado al cargar: después no se mueve la vista de la persona
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [],
+    );
+    const alDesmontarMapa = useCallback(() => setMapa(null), []);
 
-        // Buscar dirección principal
-        const direccionPrincipal = direccionesValidas.find((d) => d.es_principal);
-        if (direccionPrincipal) {
-            centerLat = direccionPrincipal.latitud!;
-            centerLng = direccionPrincipal.longitud!;
-        } else if (direccionesValidas.length > 0) {
-            // Si no hay principal, promediar todas las direcciones
-            centerLat = direccionesValidas.reduce((sum, d) => sum + d.latitud!, 0) / direccionesValidas.length;
-            centerLng = direccionesValidas.reduce((sum, d) => sum + d.longitud!, 0) / direccionesValidas.length;
-        }
+    // Sin direcciones, empezar en la ubicación actual si el navegador la da
+    useEffect(() => {
+        if (mapa && userLocation && puntos.length === 0 && !buscado) mapa.setCenter(userLocation);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [mapa, userLocation]);
 
-        const direccionesJSON = JSON.stringify(
-            direccionesValidas.map((d, idx) => ({
-                id: d.id || idx,
-                lat: d.latitud,
-                lng: d.longitud,
-                direccion: d.direccion || 'Sin descripción',
-                observaciones: d.observaciones || '',
-                esPrincipal: d.es_principal ? '⭐ Principal' : '',
-                color: d.es_principal ? '#3b82f6' : '#22c55e',
-            }))
-        );
-
-        const tileUrl =
-            tipoMapa === 'satelite'
-                ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-                : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-
-        const attribution = tipoMapa === 'satelite' ? '© Esri, DigitalGlobe' : 'Distribuidora Paucara';
-
-        return `
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
-                <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>
-                <style>
-                    body { margin: 0; padding: 0; }
-                    #map { position: absolute; top: 0; bottom: 0; width: 100%; }
-                </style>
-            </head>
-            <body>
-                <div id="map"><\/div>
-                <script>
-                    window.addEventListener('load', function() {
-                        try {
-                            var map = L.map('map').setView([${centerLat}, ${centerLng}], 14);
-
-                            L.tileLayer('${tileUrl}', {
-                                attribution: '${attribution}',
-                                maxZoom: ${tipoMapa === 'satelite' ? 18 : 19}
-                            }).addTo(map);
-
-                            var direcciones = ${direccionesJSON};
-                            var bounds = null;
-
-                            // Agregar marcadores existentes
-                            direcciones.forEach(function(d, idx) {
-                                var popupHTML = '<div style="font-size: 12px;"><b>' + d.direccion + '<\/b><br\/>' + d.esPrincipal + '<br\/>' + d.observaciones + '<\/div>';
-
-                                L.marker([d.lat, d.lng])
-                                    .bindPopup(popupHTML)
-                                    .addTo(map)
-                                    .setIcon(L.divIcon({
-                                        className: 'custom-marker',
-                                        html: '<div style="background: ' + d.color + '; color: white; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2); font-size: 14px;">' + (idx + 1) + '<\/div>',
-                                        iconSize: [36, 36],
-                                        iconAnchor: [18, 18]
-                                    }));
-
-                                if (!bounds) {
-                                    bounds = L.latLngBounds([d.lat, d.lng], [d.lat, d.lng]);
-                                } else {
-                                    bounds.extend([d.lat, d.lng]);
-                                }
-                            });
-
-                            // Ajustar bounds si hay múltiples marcadores
-                            if (bounds && direcciones.length > 1) {
-                                map.fitBounds(bounds, { padding: [50, 50] });
-                            }
-
-                            // Mostrar overlay si no hay direcciones
-                            if (direcciones.length === 0) {
-                                var overlay = document.createElement('div');
-                                overlay.style.position = 'absolute';
-                                overlay.style.top = '50%';
-                                overlay.style.left = '50%';
-                                overlay.style.transform = 'translate(-50%, -50%)';
-                                overlay.style.zIndex = '500';
-                                overlay.innerHTML = '<div style="background: rgba(0,0,0,0.8); color: white; padding: 20px 30px; border-radius: 8px; font-size: 16px; text-align: center; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">📍 Haz clic en el mapa para agregar una dirección</div>';
-                                map._container.appendChild(overlay);
-                            }
-
-                            // Listener para click en el mapa
-                            map.on('click', function(e) {
-                                var msg = 'lat:' + e.latlng.lat.toFixed(5) + '|lng:' + e.latlng.lng.toFixed(5);
-                                console.log('📍 Click en mapa:', msg);
-                                parent.postMessage({ type: 'mapClick', data: msg }, '*');
-                            });
-
-                            // Listener para centrar el mapa desde el componente padre
-                            window.addEventListener('message', function(e) {
-                                if (e.data.type === 'centerMap') {
-                                    console.log('🎯 Centrando mapa en:', e.data.lat, e.data.lng);
-                                    map.setView([e.data.lat, e.data.lng], 16);
-
-                                    // Mostrar popup con la ubicación
-                                    L.popup()
-                                        .setLatLng([e.data.lat, e.data.lng])
-                                        .setContent('📍 Ubicación seleccionada')
-                                        .openOn(map);
-                                }
-                            });
-
-                        } catch (e) {
-                            console.error('Error inicializando mapa:', e);
-                            document.body.innerHTML = '<div style="padding: 20px; color: red;">Error al cargar el mapa: ' + e.message + '<\/div>';
-                        }
-                    });
-                <\/script>
-            </body>
-            </html>
-        `;
+    const abrirNueva = (punto: Punto, direccion?: string) => {
+        setEditingIndex(null);
+        setFormData({ latitud: punto.lat, longitud: punto.lng, direccion, es_principal: false, localidad_id: null });
+        setShowFormModal(true);
     };
 
-    // Manejar clicks del mapa
-    const handleMapMessage = (event: MessageEvent) => {
-        if (event.data.type === 'mapClick') {
-            const [lat, lng] = event.data.data.split('|').map((coord: string) => parseFloat(coord.split(':')[1]));
-            setClickedCoords({ lat, lng });
-            setEditingIndex(null);
-            setFormData({ latitud: lat, longitud: lng, es_principal: false, localidad_id: null });
-            setShowFormModal(true);
-        }
+    const alHacerClic = (e: google.maps.MapMouseEvent) => {
+        if (disabled || !e.latLng) return;
+        const punto = { lat: redondear(e.latLng.lat()), lng: redondear(e.latLng.lng()) };
+        setAbierta(null);
+        // Con un resultado del buscador en pantalla, el clic ajusta ese punto
+        if (buscado) setBuscado({ ...buscado, ...punto });
+        else abrirNueva(punto);
     };
 
-    React.useEffect(() => {
-        window.addEventListener('message', handleMapMessage);
-        return () => window.removeEventListener('message', handleMapMessage);
-    }, []);
+    const alEncontrar = ({ lat, lng, address }: DireccionEncontrada) => {
+        const punto = { lat: redondear(lat), lng: redondear(lng) };
+        setAbierta(null);
+        setBuscado({ ...punto, direccion: address.slice(0, MAX_DIRECCION) });
+        centrarEnPunto(mapa, punto);
+    };
+
+    const quitarBuscado = () => {
+        setBuscado(null);
+        setBuscadorKey((k) => k + 1);
+    };
 
     // Cerrar fullscreen con ESC
     React.useEffect(() => {
@@ -276,13 +199,12 @@ export function ClienteDireccionesMap({
 
         setShowFormModal(false);
         setFormData({});
-        setClickedCoords(null);
+        if (editingIndex === null && buscado) quitarBuscado();
     };
 
     const handleEditDireccion = (index: number) => {
         setEditingIndex(index);
         setFormData(direcciones[index]);
-        setClickedCoords(null);
         setShowFormModal(true);
     };
 
@@ -294,28 +216,41 @@ export function ClienteDireccionesMap({
         }
     };
 
-    const handleCentrarMapa = (direccion: ClienteDireccion) => {
-        if (!iframeRef.current || !direccion.latitud || !direccion.longitud) return;
-
-        iframeRef.current.contentWindow?.postMessage({
-            type: 'centerMap',
-            lat: direccion.latitud,
-            lng: direccion.longitud,
-        }, '*');
+    const handleCentrarMapa = (index: number) => {
+        const p = puntos.find((x) => x.idx === index);
+        if (!p) return;
+        centrarEnPunto(mapa, { lat: p.lat, lng: p.lng });
+        setAbierta(index);
     };
+
+    const puntoAbierto = puntos.find((p) => p.idx === abierta);
 
     return (
         <div className={`flex flex-col md:flex-row rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-900 transition-all ${
-            isFullscreen ? 'fixed inset-0 h-screen w-screen z-50' : 'h-[560px] md:h-[420px]'
+            isFullscreen ? 'fixed inset-0 h-screen w-screen z-50' : 'h-[640px] md:h-[500px]'
         }`}>
-            {/* Mapa */}
-            <div className="flex-1 min-h-0 min-w-0 relative">
-                <div className="absolute top-3 left-14 z-10 flex gap-2">
+            {/* Buscador y mapa */}
+            <div className="flex-1 min-h-0 min-w-0 flex flex-col">
+                {!disabled && (
+                    <div className="shrink-0 border-b border-slate-200 px-3 py-2 dark:border-slate-700">
+                        <label htmlFor="cliente-buscar-direccion" className="sr-only">
+                            Buscar dirección
+                        </label>
+                        <BuscadorDirecciones
+                            key={buscadorKey}
+                            id="cliente-buscar-direccion"
+                            listo={mapa !== null}
+                            onSelect={alEncontrar}
+                        />
+                    </div>
+                )}
+                <div className="relative min-h-0 flex-1">
+                <div className="absolute top-3 left-3 z-10 flex gap-2">
                     <button
                         type="button"
-                        onClick={() => setTipoMapa('osm')}
+                        onClick={() => setTipoMapa('mapa')}
                         className={`px-3 py-1 rounded text-sm flex items-center gap-1 ${
-                            tipoMapa === 'osm'
+                            tipoMapa === 'mapa'
                                 ? 'bg-blue-600 text-white'
                                 : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200'
                         }`}
@@ -353,13 +288,96 @@ export function ClienteDireccionesMap({
                         )}
                     </button>
                 </div>
-                <iframe
-                    ref={iframeRef}
-                    key={tipoMapa}
-                    srcDoc={generateMapHTML()}
-                    className="w-full h-full border-0"
-                    title="Mapa de direcciones"
-                />
+                {!apiKey || loadError ? (
+                    <div className="flex h-full items-center justify-center p-6 text-center text-sm text-red-600 dark:text-red-400">
+                        {apiKey ? 'No se pudo cargar el mapa. Revisa tu conexión a internet y recarga la página.' : 'Falta configurar la clave de Google Maps.'}
+                    </div>
+                ) : !isLoaded ? (
+                    <div className="flex h-full items-center justify-center">
+                        <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+                    </div>
+                ) : (
+                    <GoogleMap
+                        mapContainerStyle={CONTENEDOR_MAPA}
+                        onLoad={alCargarMapa}
+                        onUnmount={alDesmontarMapa}
+                        onClick={alHacerClic}
+                        options={{
+                            mapTypeId: tipoMapa === 'satelite' ? 'hybrid' : 'roadmap',
+                            clickableIcons: false,
+                            mapTypeControl: false,
+                            fullscreenControl: false,
+                            streetViewControl: false,
+                        }}
+                    >
+                        {puntos.map((p) => (
+                            <Marker
+                                key={p.d.id ?? `nueva-${p.idx}`}
+                                position={{ lat: p.lat, lng: p.lng }}
+                                label={{ text: String(p.idx + 1), color: '#ffffff', fontWeight: 'bold', fontSize: '14px' }}
+                                icon={{
+                                    path: google.maps.SymbolPath.CIRCLE,
+                                    scale: 16,
+                                    fillColor: p.d.es_principal ? '#3b82f6' : '#22c55e',
+                                    fillOpacity: 1,
+                                    strokeColor: '#ffffff',
+                                    strokeWeight: 3,
+                                }}
+                                onClick={() => setAbierta(p.idx)}
+                            />
+                        ))}
+                        {puntoAbierto && (
+                            <InfoWindow
+                                key={puntoAbierto.idx}
+                                position={{ lat: puntoAbierto.lat, lng: puntoAbierto.lng }}
+                                onCloseClick={() => setAbierta(null)}
+                                options={{ pixelOffset: new google.maps.Size(0, -16) }}
+                            >
+                                <div className="text-xs text-slate-800">
+                                    <b>{puntoAbierto.d.direccion || 'Sin descripción'}</b>
+                                    {puntoAbierto.d.es_principal && <div>⭐ Principal</div>}
+                                    {puntoAbierto.d.observaciones && <div>{puntoAbierto.d.observaciones}</div>}
+                                </div>
+                            </InfoWindow>
+                        )}
+                        {buscado && (
+                            <Marker
+                                position={{ lat: buscado.lat, lng: buscado.lng }}
+                                draggable
+                                icon={iconoPin()}
+                                zIndex={1000}
+                                onDragEnd={alHacerClic}
+                            />
+                        )}
+                    </GoogleMap>
+                )}
+                {buscado && (
+                    <div className="absolute inset-x-3 bottom-8 z-10 mx-auto flex max-w-md flex-col gap-2 rounded-lg border border-blue-200 bg-white p-3 shadow-lg dark:border-blue-800 dark:bg-slate-900">
+                        <div className="text-sm">
+                            <div className="font-medium">{buscado.direccion}</div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                                Arrastra el punto o haz clic en el mapa para ajustarlo.
+                            </div>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={quitarBuscado}
+                                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-800"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => abrirNueva(buscado, buscado.direccion)}
+                                className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                            >
+                                Agregar esta dirección
+                            </button>
+                        </div>
+                    </div>
+                )}
+                </div>
             </div>
 
             {/* Lista de direcciones - Ocultar en pantalla completa */}
@@ -384,7 +402,7 @@ export function ClienteDireccionesMap({
                 <div className="flex-1 overflow-y-auto">
                     {direcciones.length === 0 ? (
                         <div className="p-4 text-center text-gray-500 text-sm">
-                            Haz clic en el mapa o en el botón (+) para agregar una dirección
+                            Busca una dirección o haz clic en el mapa para agregarla
                         </div>
                     ) : (
                         <div className="divide-y divide-slate-200 dark:divide-slate-700">
@@ -408,7 +426,7 @@ export function ClienteDireccionesMap({
                                         <div className="flex gap-1">
                                             <button
                                                 type="button"
-                                                onClick={() => handleCentrarMapa(d)}
+                                                onClick={() => handleCentrarMapa(idx)}
                                                 className="p-1 hover:bg-blue-100 dark:hover:bg-blue-900 rounded"
                                                 title="Centrar mapa en esta ubicación"
                                             >
@@ -464,6 +482,7 @@ export function ClienteDireccionesMap({
                         <div className="space-y-4">
                             {formData.latitud && formData.longitud && (
                                 <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded text-sm text-blue-700 dark:text-blue-300">
+                                    {formData.direccion && <div className="font-medium">{formData.direccion}</div>}
                                     📍 {formData.latitud.toFixed(4)}, {formData.longitud.toFixed(4)}
                                 </div>
                             )}

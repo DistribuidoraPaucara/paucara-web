@@ -89,6 +89,7 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
 
         $request->session()->regenerate();
+        \App\Services\BitacoraService::inicioSesion($request->user());
 
         // 🔍 DEBUG: Verificar qué usuario está autenticado
         $authenticatedUser = auth()->user();
@@ -145,6 +146,7 @@ class AuthenticatedSessionController extends Controller
             'session_id' => $request->session()->getId(),
         ]);
 
+        \App\Services\BitacoraService::cierreSesion($request->user());
         Auth::guard('web')->logout();
 
         // ✅ Limpiar token Sanctum de la sesión

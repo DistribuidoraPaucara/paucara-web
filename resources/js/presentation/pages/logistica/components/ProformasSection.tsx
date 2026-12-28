@@ -1,8 +1,10 @@
 import { useEstadosProformas } from '@/application/hooks';
+import type { OrdenProformas } from '@/application/hooks/use-proforma-filters';
 import type { ProformaAppExterna } from '@/domain/entities/logistica';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/presentation/components/ui/dropdown-menu';
-import { Link } from '@inertiajs/react';
+import { UbicacionesMultiplesModal } from '@/presentation/pages/logistica/entregas/components/UbicacionesMultiplesModal';
+import { Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     AlertTriangle,
@@ -17,12 +19,15 @@ import {
     ChevronsUpDown,
     ClipboardList,
     Eye,
+    Group,
     Inbox,
     MapPin,
     MoreHorizontal,
+    Navigation,
     PackageSearch,
     Pencil,
     Printer,
+    Route,
     Search,
     SlidersHorizontal,
     Store,
@@ -30,7 +35,7 @@ import {
     X,
     XCircle,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 // ─── Tokens de estilo ────────────────────────────────────────────────────────
 const EYEBROW = 'text-[11px] font-medium tracking-wider text-slate-500 uppercase dark:text-slate-400';
@@ -55,6 +60,20 @@ interface PaginationInfo {
     to: number | null;
 }
 
+interface GrupoCercano {
+    numero: number;
+    cantidad: number;
+    /** Lugares distintos: varias proformas pueden ir al mismo punto */
+    lugares: number;
+    localidad: string | null;
+}
+
+/** Puntos de cada grupo visible, por número de grupo */
+export type RecorridosGrupos = Record<
+    number,
+    { id: number; numero: string; cliente: string; telefono?: string | null; direccion: string; latitud: number; longitud: number }[]
+>;
+
 /** Campos que envía el backend y que no están en la entidad base */
 type ProformaFila = ProformaAppExterna & {
     venta_id?: number | null;
@@ -62,6 +81,10 @@ type ProformaFila = ProformaAppExterna & {
     localidad_nombre?: string | null;
     tipo_entrega?: string | null;
     politica_pago?: string | null;
+    /** Km en línea recta desde el almacén; solo llega al ordenar por cercanía */
+    distancia_km?: number | null;
+    /** Solo llega al agrupar; null = sin punto en el mapa o recojo en tienda */
+    grupo?: GrupoCercano | null;
 };
 
 interface ProformasSectionProps {
@@ -106,6 +129,9 @@ interface ProformasSectionProps {
     setFiltroHoraEntregaSolicitadaHasta: (value: string) => void;
     todasLasFechas: boolean;
     setTodasLasFechas: (value: boolean) => void;
+    orden: OrdenProformas;
+    setOrden: (value: OrdenProformas) => void;
+    recorridos?: RecorridosGrupos;
     cambiarPagina: (page: number) => void;
     onVerProforma: (proforma: ProformaAppExterna) => void;
     onEditarProforma?: (proforma: ProformaAppExterna) => void;
@@ -484,6 +510,9 @@ export function ProformasSection({
     setFiltroHoraEntregaSolicitadaHasta,
     todasLasFechas,
     setTodasLasFechas,
+    orden,
+    setOrden,
+    recorridos,
     cambiarPagina,
     onVerProforma,
     onEditarProforma,
@@ -493,7 +522,9 @@ export function ProformasSection({
 }: ProformasSectionProps) {
     const [sortField, setSortField] = useState<SortField>(null);
     const [sortDirection, setSortDirection] = useState<SortDirection>(null);
+    const { punto_salida: puntoSalida } = usePage<{ punto_salida?: { lat: number; lng: number } | null }>().props;
     const [searchInput, setSearchInput] = useState<string>(searchProforma);
+    const [grupoEnMapa, setGrupoEnMapa] = useState<{ titulo: string; puntos: RecorridosGrupos[number] } | null>(null);
     const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
     const [proformaParaImprimir, setProformaParaImprimir] = useState<ProformaAppExterna | null>(null);
     // Gráfico + alertas: oculto al iniciar; se recuerda la última elección en este navegador
@@ -613,6 +644,7 @@ export function ProformasSection({
 
     // Ordenamiento (cliente, sobre la página actual)
     const handleSort = (field: SortField) => {
+        setOrden(''); // Un solo orden a la vez
         if (sortField === field && sortDirection === 'asc') {
             setSortDirection('desc');
         } else if (sortField === field && sortDirection === 'desc') {
@@ -622,6 +654,12 @@ export function ProformasSection({
             setSortField(field);
             setSortDirection('asc');
         }
+    };
+
+    const alternarOrden = (valor: OrdenProformas) => {
+        setSortField(null);
+        setSortDirection(null);
+        setOrden(orden === valor ? '' : valor);
     };
 
     const filas = proformas as ProformaFila[];
@@ -756,7 +794,11 @@ export function ProformasSection({
                         </p>
                         <h1 className="mt-0.5 text-xl font-semibold text-slate-900 dark:text-slate-50">Proformas por convertir</h1>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            Ordenadas por fecha de entrega solicitada: las más urgentes primero.
+                            {orden === 'cercania'
+                                ? 'Ordenadas por cercanía: las más próximas al almacén primero.'
+                                : orden === 'grupos'
+                                  ? 'Agrupadas las que están cerca entre sí, en orden de recorrido desde el almacén.'
+                                  : 'Ordenadas por fecha de entrega solicitada: las más urgentes primero.'}
                         </p>
                     </div>
                 </div>
@@ -1043,6 +1085,31 @@ export function ProformasSection({
                             <AlertTriangle className="h-3.5 w-3.5" />
                             Solo vencidas
                         </button>
+
+                        {puntoSalida && (
+                            <>
+                                <span className="hidden h-5 w-px bg-slate-200 sm:block dark:bg-slate-700" />
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">Ordenar</span>
+                                    <Chip
+                                        activo={orden === 'cercania'}
+                                        onClick={() => alternarOrden('cercania')}
+                                        title="Primero las más cercanas al almacén (distancia en línea recta). Clic otra vez para volver al orden por fecha."
+                                    >
+                                        <Navigation className="h-3.5 w-3.5" />
+                                        Más cercanas
+                                    </Chip>
+                                    <Chip
+                                        activo={orden === 'grupos'}
+                                        onClick={() => alternarOrden('grupos')}
+                                        title="Junta las proformas que están cerca entre sí (alrededor de 1 km). Clic otra vez para volver al orden por fecha."
+                                    >
+                                        <Group className="h-3.5 w-3.5" />
+                                        Agrupar cercanas
+                                    </Chip>
+                                </div>
+                            </>
+                        )}
                     </div>
 
                     {/* Hora específica dentro del turno */}
@@ -1361,212 +1428,272 @@ export function ProformasSection({
                                 const puedeRechazar =
                                     ['BORRADOR', 'PENDIENTE', 'APROBADA', 'VENCIDA'].includes(codigoEstado) && !proforma.venta_numero;
 
+                                // Encabezado al empezar cada grupo (espera a que lleguen los datos agrupados)
+                                const agrupado = orden === 'grupos' && filas.some((f) => f.grupo);
+                                const grupo = fila.grupo ?? null;
+                                const anterior = i > 0 ? (sortedProformas[i - 1] as ProformaFila) : null;
+                                const abreGrupo = agrupado && (!anterior || anterior.grupo?.numero !== grupo?.numero);
+
                                 return (
-                                    <tr
-                                        key={proforma.id}
-                                        onClick={() => onVerProforma(proforma)}
-                                        title="Clic para abrir la proforma"
-                                        className={`group cursor-pointer transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] ${
-                                            i % 2 === 1 ? 'bg-slate-50/40 dark:bg-white/[0.015]' : ''
-                                        }`}
-                                    >
-                                        <td className={`px-3 py-2.5 align-top ${bordeUrgencia}`}>
-                                            <Link
-                                                href={`/proformas/${proforma.id}`}
-                                                onClick={(e) => e.stopPropagation()}
-                                                className={`font-semibold text-blue-700 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300 ${NUM}`}
-                                            >
-                                                #{proforma.id}
-                                            </Link>
-                                            {proforma.numero && (
-                                                <p className="mt-0.5 font-mono text-[10px] whitespace-nowrap text-slate-400 dark:text-slate-500">
-                                                    {proforma.numero}
-                                                </p>
-                                            )}
-                                        </td>
-                                        <td className="max-w-[220px] px-3 py-2.5 align-top">
-                                            <p
-                                                className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-100"
-                                                title={proforma.cliente_nombre}
-                                            >
-                                                {proforma.cliente_nombre}
-                                            </p>
-                                            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                                <span className="truncate">{proforma.usuario_creador_nombre}</span>
-                                                {proforma.usuario_creador_es_preventista && (
-                                                    <span className="rounded bg-slate-100 px-1 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                                                        Preventista
-                                                    </span>
-                                                )}
-                                            </p>
-                                        </td>
-                                        <td className="max-w-[170px] px-3 py-2.5 align-top text-slate-600 dark:text-slate-300">
-                                            <span className="flex items-center gap-1" title={proforma.localidad_nombre || undefined}>
-                                                <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
-                                                <span className="truncate">{proforma.localidad_nombre || '—'}</span>
-                                            </span>
-                                            {proforma.tipo_entrega && proforma.tipo_entrega !== 'N/A' && (
-                                                <p className="mt-0.5 flex items-center gap-1 text-[11px] whitespace-nowrap text-slate-500 dark:text-slate-400">
-                                                    {proforma.tipo_entrega === 'PICKUP' ? (
-                                                        <Store className="h-3 w-3" />
-                                                    ) : (
-                                                        <Truck className="h-3 w-3" />
-                                                    )}
-                                                    {proforma.tipo_entrega === 'PICKUP' ? 'Recojo en tienda' : capitalizar(proforma.tipo_entrega)}
-                                                </p>
-                                            )}
-                                        </td>
-                                        <td className="px-3 py-2.5 align-top whitespace-nowrap">
-                                            {entrega ? (
-                                                <>
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="font-medium text-slate-800 tabular-nums dark:text-slate-100">
-                                                            {fmtDia(entrega)}
+                                    <Fragment key={proforma.id}>
+                                        {abreGrupo && (
+                                            <tr className="bg-blue-50 dark:bg-blue-500/10">
+                                                <td colSpan={9} className="px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
+                                                    {grupo ? (
+                                                        <span className="flex items-center gap-1.5">
+                                                            <MapPin className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                                                            <strong className="font-semibold text-blue-800 dark:text-blue-200">
+                                                                Grupo {grupo.numero}
+                                                                {grupo.localidad ? ` · ${grupo.localidad}` : ''}
+                                                            </strong>
+                                                            · {grupo.cantidad} {grupo.cantidad === 1 ? 'proforma' : 'proformas'}
+                                                            {recorridos?.[grupo.numero] ? (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setGrupoEnMapa({
+                                                                            titulo: `Recorrido del grupo ${grupo.numero}${grupo.localidad ? ` · ${grupo.localidad}` : ''}`,
+                                                                            puntos: recorridos[grupo.numero],
+                                                                        })
+                                                                    }
+                                                                    className="ml-2 inline-flex h-7 items-center gap-1.5 rounded-md border border-blue-200 bg-white px-2.5 font-medium text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-500/30 dark:bg-transparent dark:text-blue-300 dark:hover:bg-blue-500/20"
+                                                                >
+                                                                    <Route className="h-3.5 w-3.5" />
+                                                                    Ver recorrido
+                                                                </button>
+                                                            ) : (
+                                                                grupo.lugares > 25 && (
+                                                                    <span className="ml-2 text-slate-500 dark:text-slate-400">
+                                                                        {grupo.lugares} lugares: usa los filtros para ver el recorrido (máximo 25)
+                                                                    </span>
+                                                                )
+                                                            )}
                                                         </span>
-                                                        {rel && <Pill tono={rel.tono}>{rel.texto}</Pill>}
-                                                    </div>
-                                                    {horaIni && (
-                                                        <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-                                                            <CalendarClock className="h-3 w-3" />
-                                                            {horaIni}
-                                                            {horaFin && horaFin !== horaIni ? ` – ${horaFin}` : ''}
-                                                        </p>
-                                                    )}
-                                                </>
-                                            ) : (
-                                                <span className="text-slate-400">Sin fecha</span>
-                                            )}
-                                        </td>
-                                        <td className="px-3 py-2.5 align-top whitespace-nowrap">
-                                            <span
-                                                className={`tabular-nums ${
-                                                    vencida
-                                                        ? 'font-medium text-rose-700 dark:text-rose-300'
-                                                        : venceProximo
-                                                          ? 'font-medium text-amber-700 dark:text-amber-300'
-                                                          : 'text-slate-600 dark:text-slate-300'
-                                                }`}
-                                                title={vence ? fmtDiaAnio(vence) : undefined}
-                                            >
-                                                {vence ? (vence.getFullYear() === anioActual ? fmtDia(vence) : fmtDiaAnio(vence)) : '—'}
-                                            </span>
-                                            {vence && !cerrada && (
-                                                <p
-                                                    className={`mt-0.5 text-[11px] ${
-                                                        vencida
-                                                            ? 'font-medium text-rose-600 dark:text-rose-400'
-                                                            : venceProximo
-                                                              ? 'text-amber-600 dark:text-amber-400'
-                                                              : 'text-slate-400 dark:text-slate-500'
-                                                    }`}
-                                                >
-                                                    {cerrada ? '' : vencida ? `vencida ${relativoVence(diasVence)}` : relativoVence(diasVence)}
-                                                </p>
-                                            )}
-                                        </td>
-                                        <td className="hidden px-3 py-2.5 align-top whitespace-nowrap text-slate-500 tabular-nums 2xl:table-cell dark:text-slate-400">
-                                            {creada ? (
-                                                <>
-                                                    <span className="text-slate-600 dark:text-slate-300" title={fmtDiaAnio(creada)}>
-                                                        {fmtDia(creada)}
-                                                    </span>
-                                                    <p className="mt-0.5 text-[11px]">
-                                                        {relativoPasado(diasCreada)} · {fmtHora(creada)}
-                                                    </p>
-                                                </>
-                                            ) : (
-                                                '—'
-                                            )}
-                                        </td>
-                                        <td className="px-3 py-2.5 align-top">
-                                            <Pill tono={TONO_ESTADO[codigoEstado] ?? TONO_ESTADO.BORRADOR}>
-                                                <span className={`h-1.5 w-1.5 rounded-full ${PUNTO_ESTADO[codigoEstado] ?? 'bg-slate-400'}`} />
-                                                {proforma.estado_logistica?.nombre || capitalizar(codigoEstado)}
-                                            </Pill>
-                                            {proforma.venta_numero && (
-                                                <p className="mt-1 text-[11px]">
-                                                    {fila.venta_id ? (
-                                                        <Link
-                                                            href={`/ventas/${fila.venta_id}`}
-                                                            onClick={(e) => e.stopPropagation()}
-                                                            className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-                                                        >
-                                                            → {proforma.venta_numero}
-                                                        </Link>
                                                     ) : (
-                                                        <span className="text-emerald-700 dark:text-emerald-400">→ {proforma.venta_numero}</span>
+                                                        <strong className="font-semibold">Sin punto en el mapa o recojo en tienda</strong>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        )}
+                                        <tr
+                                            onClick={() => onVerProforma(proforma)}
+                                            title="Clic para abrir la proforma"
+                                            className={`group cursor-pointer transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03] ${
+                                                i % 2 === 1 ? 'bg-slate-50/40 dark:bg-white/[0.015]' : ''
+                                            }`}
+                                        >
+                                            <td className={`px-3 py-2.5 align-top ${bordeUrgencia}`}>
+                                                <Link
+                                                    href={`/proformas/${proforma.id}`}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className={`font-semibold text-blue-700 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300 ${NUM}`}
+                                                >
+                                                    #{proforma.id}
+                                                </Link>
+                                                {proforma.numero && (
+                                                    <p className="mt-0.5 font-mono text-[10px] whitespace-nowrap text-slate-400 dark:text-slate-500">
+                                                        {proforma.numero}
+                                                    </p>
+                                                )}
+                                            </td>
+                                            <td className="max-w-[220px] px-3 py-2.5 align-top">
+                                                <p
+                                                    className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-100"
+                                                    title={proforma.cliente_nombre}
+                                                >
+                                                    {proforma.cliente_nombre}
+                                                </p>
+                                                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                                    <span className="truncate">{proforma.usuario_creador_nombre}</span>
+                                                    {proforma.usuario_creador_es_preventista && (
+                                                        <span className="rounded bg-slate-100 px-1 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                            Preventista
+                                                        </span>
                                                     )}
                                                 </p>
-                                            )}
-                                            {proforma.coordinacion_completada && (
-                                                <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400">Coordinada</p>
-                                            )}
-                                        </td>
-                                        <td className="px-3 py-2.5 text-right align-top whitespace-nowrap">
-                                            <span className={`font-semibold text-slate-900 dark:text-slate-50 ${NUM}`}>
-                                                Bs {fmtMonto(proforma.total)}
-                                            </span>
-                                            {proforma.politica_pago && proforma.politica_pago !== 'N/A' && (
-                                                <p className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                                    <span
-                                                        className={`h-1.5 w-1.5 rounded-full ${PUNTO_PAGO[proforma.politica_pago] ?? 'bg-slate-300'}`}
-                                                    />
-                                                    {POLITICAS_PAGO[proforma.politica_pago] ?? proforma.politica_pago.replace(/_/g, ' ')}
-                                                </p>
-                                            )}
-                                        </td>
-                                        <td className="px-2 py-2 align-top" onClick={(e) => e.stopPropagation()}>
-                                            <div className="flex items-center justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onVerProforma(proforma)}
-                                                    className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
-                                                    title="Ver proforma"
+                                            </td>
+                                            <td className="max-w-[170px] px-3 py-2.5 align-top text-slate-600 dark:text-slate-300">
+                                                <span className="flex items-center gap-1" title={proforma.localidad_nombre || undefined}>
+                                                    <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
+                                                    <span className="truncate">{proforma.localidad_nombre || '—'}</span>
+                                                </span>
+                                                {orden && proforma.tipo_entrega !== 'PICKUP' && (
+                                                    <p
+                                                        className={`mt-0.5 flex items-center gap-1 text-[11px] whitespace-nowrap ${
+                                                            fila.distancia_km != null
+                                                                ? 'font-medium text-blue-700 tabular-nums dark:text-blue-300'
+                                                                : 'text-slate-400 dark:text-slate-500'
+                                                        }`}
+                                                    >
+                                                        <Navigation className="h-3 w-3" />
+                                                        {fila.distancia_km != null
+                                                            ? `a ${fila.distancia_km.toLocaleString('es-BO', { minimumFractionDigits: 1 })} km`
+                                                            : 'Sin punto en el mapa'}
+                                                    </p>
+                                                )}
+                                                {proforma.tipo_entrega && proforma.tipo_entrega !== 'N/A' && (
+                                                    <p className="mt-0.5 flex items-center gap-1 text-[11px] whitespace-nowrap text-slate-500 dark:text-slate-400">
+                                                        {proforma.tipo_entrega === 'PICKUP' ? (
+                                                            <Store className="h-3 w-3" />
+                                                        ) : (
+                                                            <Truck className="h-3 w-3" />
+                                                        )}
+                                                        {proforma.tipo_entrega === 'PICKUP' ? 'Recojo en tienda' : capitalizar(proforma.tipo_entrega)}
+                                                    </p>
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                                                {entrega ? (
+                                                    <>
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="font-medium text-slate-800 tabular-nums dark:text-slate-100">
+                                                                {fmtDia(entrega)}
+                                                            </span>
+                                                            {rel && <Pill tono={rel.tono}>{rel.texto}</Pill>}
+                                                        </div>
+                                                        {horaIni && (
+                                                            <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                                                                <CalendarClock className="h-3 w-3" />
+                                                                {horaIni}
+                                                                {horaFin && horaFin !== horaIni ? ` – ${horaFin}` : ''}
+                                                            </p>
+                                                        )}
+                                                    </>
+                                                ) : (
+                                                    <span className="text-slate-400">Sin fecha</span>
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                                                <span
+                                                    className={`tabular-nums ${
+                                                        vencida
+                                                            ? 'font-medium text-rose-700 dark:text-rose-300'
+                                                            : venceProximo
+                                                              ? 'font-medium text-amber-700 dark:text-amber-300'
+                                                              : 'text-slate-600 dark:text-slate-300'
+                                                    }`}
+                                                    title={vence ? fmtDiaAnio(vence) : undefined}
                                                 >
-                                                    <Eye className="h-3.5 w-3.5" />
-                                                    Ver
-                                                </button>
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <button
-                                                            type="button"
-                                                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-                                                            aria-label="Más acciones"
-                                                        >
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end" className="w-40">
-                                                        <DropdownMenuItem
-                                                            onClick={() => setProformaParaImprimir(proforma)}
-                                                            className="cursor-pointer text-xs"
-                                                        >
-                                                            <Printer className="mr-2 h-3.5 w-3.5" />
-                                                            Imprimir
-                                                        </DropdownMenuItem>
-                                                        {puedeEditar && onEditarProforma && (
+                                                    {vence ? (vence.getFullYear() === anioActual ? fmtDia(vence) : fmtDiaAnio(vence)) : '—'}
+                                                </span>
+                                                {vence && !cerrada && (
+                                                    <p
+                                                        className={`mt-0.5 text-[11px] ${
+                                                            vencida
+                                                                ? 'font-medium text-rose-600 dark:text-rose-400'
+                                                                : venceProximo
+                                                                  ? 'text-amber-600 dark:text-amber-400'
+                                                                  : 'text-slate-400 dark:text-slate-500'
+                                                        }`}
+                                                    >
+                                                        {cerrada ? '' : vencida ? `vencida ${relativoVence(diasVence)}` : relativoVence(diasVence)}
+                                                    </p>
+                                                )}
+                                            </td>
+                                            <td className="hidden px-3 py-2.5 align-top whitespace-nowrap text-slate-500 tabular-nums 2xl:table-cell dark:text-slate-400">
+                                                {creada ? (
+                                                    <>
+                                                        <span className="text-slate-600 dark:text-slate-300" title={fmtDiaAnio(creada)}>
+                                                            {fmtDia(creada)}
+                                                        </span>
+                                                        <p className="mt-0.5 text-[11px]">
+                                                            {relativoPasado(diasCreada)} · {fmtHora(creada)}
+                                                        </p>
+                                                    </>
+                                                ) : (
+                                                    '—'
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2.5 align-top">
+                                                <Pill tono={TONO_ESTADO[codigoEstado] ?? TONO_ESTADO.BORRADOR}>
+                                                    <span className={`h-1.5 w-1.5 rounded-full ${PUNTO_ESTADO[codigoEstado] ?? 'bg-slate-400'}`} />
+                                                    {proforma.estado_logistica?.nombre || capitalizar(codigoEstado)}
+                                                </Pill>
+                                                {proforma.venta_numero && (
+                                                    <p className="mt-1 text-[11px]">
+                                                        {fila.venta_id ? (
+                                                            <Link
+                                                                href={`/ventas/${fila.venta_id}`}
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                                                            >
+                                                                → {proforma.venta_numero}
+                                                            </Link>
+                                                        ) : (
+                                                            <span className="text-emerald-700 dark:text-emerald-400">→ {proforma.venta_numero}</span>
+                                                        )}
+                                                    </p>
+                                                )}
+                                                {proforma.coordinacion_completada && (
+                                                    <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400">Coordinada</p>
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2.5 text-right align-top whitespace-nowrap">
+                                                <span className={`font-semibold text-slate-900 dark:text-slate-50 ${NUM}`}>
+                                                    Bs {fmtMonto(proforma.total)}
+                                                </span>
+                                                {proforma.politica_pago && proforma.politica_pago !== 'N/A' && (
+                                                    <p className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                                        <span
+                                                            className={`h-1.5 w-1.5 rounded-full ${PUNTO_PAGO[proforma.politica_pago] ?? 'bg-slate-300'}`}
+                                                        />
+                                                        {POLITICAS_PAGO[proforma.politica_pago] ?? proforma.politica_pago.replace(/_/g, ' ')}
+                                                    </p>
+                                                )}
+                                            </td>
+                                            <td className="px-2 py-2 align-top" onClick={(e) => e.stopPropagation()}>
+                                                <div className="flex items-center justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onVerProforma(proforma)}
+                                                        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-200 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
+                                                        title="Ver proforma"
+                                                    >
+                                                        <Eye className="h-3.5 w-3.5" />
+                                                        Ver
+                                                    </button>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <button
+                                                                type="button"
+                                                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                                                                aria-label="Más acciones"
+                                                            >
+                                                                <MoreHorizontal className="h-4 w-4" />
+                                                            </button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end" className="w-40">
                                                             <DropdownMenuItem
-                                                                onClick={() => onEditarProforma(proforma)}
+                                                                onClick={() => setProformaParaImprimir(proforma)}
                                                                 className="cursor-pointer text-xs"
                                                             >
-                                                                <Pencil className="mr-2 h-3.5 w-3.5" />
-                                                                Editar
+                                                                <Printer className="mr-2 h-3.5 w-3.5" />
+                                                                Imprimir
                                                             </DropdownMenuItem>
-                                                        )}
-                                                        {puedeRechazar && onRechazarProforma && (
-                                                            <DropdownMenuItem
-                                                                onClick={() => onRechazarProforma(proforma)}
-                                                                className="cursor-pointer text-xs text-rose-600 focus:text-rose-700 dark:text-rose-400"
-                                                            >
-                                                                <XCircle className="mr-2 h-3.5 w-3.5" />
-                                                                Anular
-                                                            </DropdownMenuItem>
-                                                        )}
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </div>
-                                        </td>
-                                    </tr>
+                                                            {puedeEditar && onEditarProforma && (
+                                                                <DropdownMenuItem
+                                                                    onClick={() => onEditarProforma(proforma)}
+                                                                    className="cursor-pointer text-xs"
+                                                                >
+                                                                    <Pencil className="mr-2 h-3.5 w-3.5" />
+                                                                    Editar
+                                                                </DropdownMenuItem>
+                                                            )}
+                                                            {puedeRechazar && onRechazarProforma && (
+                                                                <DropdownMenuItem
+                                                                    onClick={() => onRechazarProforma(proforma)}
+                                                                    className="cursor-pointer text-xs text-rose-600 focus:text-rose-700 dark:text-rose-400"
+                                                                >
+                                                                    <XCircle className="mr-2 h-3.5 w-3.5" />
+                                                                    Anular
+                                                                </DropdownMenuItem>
+                                                            )}
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </Fragment>
                                 );
                             })}
                         </tbody>
@@ -1623,6 +1750,24 @@ export function ProformasSection({
                     </div>
                 </div>
             </div>
+
+            <UbicacionesMultiplesModal
+                isOpen={!!grupoEnMapa}
+                onClose={() => setGrupoEnMapa(null)}
+                planificando
+                recorridoAutomatico
+                titulo={grupoEnMapa?.titulo}
+                ubicaciones={(grupoEnMapa?.puntos ?? []).map((p) => ({
+                    id: p.id,
+                    venta_id: p.id,
+                    venta_numero: p.numero,
+                    cliente_nombre: p.cliente,
+                    cliente_telefono: p.telefono ?? undefined,
+                    direccion: p.direccion,
+                    latitud: p.latitud,
+                    longitud: p.longitud,
+                }))}
+            />
 
             {/* Modal de impresión */}
             {proformaParaImprimir && (

@@ -1307,6 +1307,11 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
         ->middleware('permission:consumo-datos.index')
         ->name('consumo-datos.index');
 
+    // Bitácora: qué hizo cada usuario
+    Route::get('bitacora', [\App\Http\Controllers\BitacoraController::class, 'index'])
+        ->middleware('permission:bitacora.index')
+        ->name('bitacora.index');
+
     // ==========================================
     // 📅 DÍAS SIN ENTREGA (proformas y ventas)
     // ==========================================
@@ -1314,6 +1319,7 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
         Route::get('/', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'index'])->name('index');
         Route::post('/', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'store'])->name('store');
         Route::put('/semana', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'semana'])->name('semana');
+        Route::post('/avisar', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'avisar'])->name('avisar');
         Route::delete('/{bloqueo}', [\App\Http\Controllers\DiaBloqueadoEntregaController::class, 'destroy'])->name('destroy');
     });
 

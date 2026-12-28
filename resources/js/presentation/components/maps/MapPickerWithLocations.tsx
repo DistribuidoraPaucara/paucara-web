@@ -1,4 +1,5 @@
 // Google Maps Picker Component con múltiples ubicaciones - Usando @react-google-maps/api
+import { CENTRO_MAPA } from '@/config/mapa';
 import React, { useState, useCallback, useEffect } from 'react';
 import { GoogleMap, LoadScript, Marker, InfoWindow } from '@react-google-maps/api';
 import { Button } from '@/presentation/components/ui/button';
@@ -21,8 +22,7 @@ interface MapPickerWithLocationsProps {
     clienteId?: number | null; // Cliente ID para guardar direcciones en BD
 }
 
-// Coordenadas por defecto - Santa Cruz, Bolivia
-const DEFAULT_CENTER = { lat: -17.78629, lng: -63.18117 };
+const DEFAULT_CENTER = CENTRO_MAPA;
 const DEFAULT_ZOOM = 16; // Zoom más cercano para mejor visualización
 
 // Estilos del mapa

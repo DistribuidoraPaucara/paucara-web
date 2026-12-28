@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Empresa;
 use Exception;
 
 /**
@@ -18,18 +19,32 @@ class RutaOptimizer
 {
     private BinPacker $binPacker;
 
-    public function __construct()
+    /**
+     * Punto de salida y regreso: ['lat', 'lon'], o [] si no se conoce.
+     * null = todavía no se consultó a la empresa principal.
+     */
+    private ?array $punto_inicio;
+
+    public function __construct(?array $punto_inicio = null)
     {
         $this->binPacker = new BinPacker();
+        $this->punto_inicio = $punto_inicio;
     }
+
     /**
-     * Punto de inicio (base/oficina)
+     * Ubicación del almacén guardada en la empresa principal
      */
-    private array $punto_inicio = [
-        'nombre' => 'OFICINA_PAUCARA',
-        'lat' => -17.3895,
-        'lon' => -66.1568
-    ];
+    private function puntoInicio(): array
+    {
+        if ($this->punto_inicio === null) {
+            $empresa = Empresa::principalFresh();
+            $this->punto_inicio = $empresa?->latitud && $empresa?->longitud
+                ? ['lat' => $empresa->latitud, 'lon' => $empresa->longitud]
+                : [];
+        }
+
+        return $this->punto_inicio;
+    }
 
     /**
      * Velocidad promedio (km/hora)
@@ -45,7 +60,7 @@ class RutaOptimizer
      * ALGORITMO: Nearest Neighbor (Greedy) con Retorno a Base
      *
      * FLUJO:
-     * 1. Inicia en punto_inicio (base/oficina)
+     * 1. Inicia en el almacén (ubicación de la empresa principal)
      * 2. Loop: Selecciona entrega más cercana sin visitar
      * 3. Valida capacidad del vehículo
      * 4. Agrega a ruta y actualiza ubicación
@@ -66,8 +81,10 @@ class RutaOptimizer
 
         // Inicializar
         $ruta = [];
-        $ubicacion_actual = $this->punto_inicio;
         $entregas_pendientes = array_values($entregas);  // Reset keys
+        $base = $this->puntoInicio();
+        // Sin almacén configurado, la ruta empieza en la primera entrega
+        $ubicacion_actual = $base ?: $entregas_pendientes[0];
         $distancia_total = 0;
         $peso_acumulado = 0;
 
@@ -128,12 +145,12 @@ class RutaOptimizer
         }
 
         // ✅ IMPORTANTE: Retornar a base (cierre del circuito)
-        $distancia_regreso = $this->calcularDistanciaHaversine(
+        $distancia_regreso = $base ? $this->calcularDistanciaHaversine(
             $ubicacion_actual['lat'],
             $ubicacion_actual['lon'],
-            $this->punto_inicio['lat'],
-            $this->punto_inicio['lon']
-        );
+            $base['lat'],
+            $base['lon']
+        ) : 0;
         $distancia_total += $distancia_regreso;
 
         // Calcular distancia a siguiente parada para cada item
@@ -256,7 +273,9 @@ class RutaOptimizer
                     'total_entregas' => 0,
                     'rutas_creadas' => 0,
                     'uso_promedio_capacidad' => 0,
-                ],
+                    'distancia_total' => 0,
+                    'tiempo_total_minutos' => 0,
+                ] + $this->binPacker->obtenerEstadisticas([], $capacidad_max),
             ];
         }
 
@@ -306,7 +325,9 @@ class RutaOptimizer
                     'total_entregas' => 0,
                     'rutas_creadas' => 0,
                     'uso_promedio_capacidad' => 0,
-                ],
+                    'distancia_total' => 0,
+                    'tiempo_total_minutos' => 0,
+                ] + $this->binPacker->obtenerEstadisticas([], $capacidad_max),
             ];
         }
 

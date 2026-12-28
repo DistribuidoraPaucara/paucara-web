@@ -320,6 +320,8 @@ export interface FiltrosVentas {
     preventista_id?: Id | null;  // ✅ NUEVO (2026-03-01): Filtro por preventista
     /** 'caja' = registradas en mi caja abierta · 'usuario' = hechas por mí */
     mis_ventas?: 'caja' | 'usuario' | null;
+    /** 'presencial' = se entrega en tienda · 'delivery' = requiere envío */
+    tipo_venta?: 'presencial' | 'delivery' | null;
     fecha_desde?: string;
     fecha_hasta?: string;
     monto_min?: number;

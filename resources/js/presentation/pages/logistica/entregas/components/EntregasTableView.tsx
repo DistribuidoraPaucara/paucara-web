@@ -971,7 +971,7 @@ export function EntregasTableView({
                     isOpen
                     onClose={() => setEntregaSeleccionadaParaUbicaciones(null)}
                     ubicaciones={
-                        entregaSeleccionadaParaUbicaciones.ventas?.map((venta) => ({
+                        entregaSeleccionadaParaUbicaciones.ventas?.filter((venta) => venta.es_vigente !== false).map((venta) => ({
                             id: Number(venta.direccion_cliente?.id || venta.id),
                             venta_id: Number(venta.id),
                             venta_numero: venta.numero,
@@ -984,6 +984,7 @@ export function EntregasTableView({
                             longitud: venta.direccion_cliente?.longitud,
                             estado: entregaSeleccionadaParaUbicaciones.estado_entrega?.nombre,
                             tipo_entrega: venta.confirmacion_entrega?.tipo_entrega || 'COMPLETA',
+                            visitada: venta.visitada,
                             confirmacion_entrega: venta.confirmacion_entrega
                                 ? {
                                       tipo_confirmacion: venta.confirmacion_entrega.tipo_confirmacion,

@@ -153,6 +153,38 @@ class EntregaBatchController extends Controller
     }
 
     /**
+     * Convierte las ventas al formato del optimizador y separa las que no tienen punto en el mapa.
+     *
+     * @return array{0: array, 1: array} [con ubicación, sin ubicación]
+     */
+    private function prepararParaOptimizar($ventas): array
+    {
+        $ventas->loadMissing(['cliente.direcciones', 'direccionCliente']);
+
+        [$con, $sin] = $ventas->map(function ($venta) {
+            $cliente   = $venta->cliente;
+            // La dirección elegida en la venta; si no tiene, la primera del cliente
+            $direccion = $venta->direccionCliente ?? $cliente?->direcciones?->first();
+
+            return [
+                'id'             => $venta->id,
+                'venta_id'       => $venta->id,
+                'cliente_id'     => $venta->cliente_id,
+                'cliente_nombre' => $cliente?->nombre ?? 'Sin cliente',
+                'peso'           => $venta->peso_estimado ?? ($venta->detalles?->sum(fn($det) => $det->cantidad * 2) ?? 10),
+                'lat'            => $direccion?->latitud ?: null,
+                'lon'            => $direccion?->longitud ?: null,
+                'direccion'      => $venta->direccion_entrega ?? $direccion?->direccion ?? 'Sin dirección',
+            ];
+        })->partition(fn($v) => $v['lat'] && $v['lon']);
+
+        return [
+            $con->values()->all(),
+            $sin->map(fn($v) => ['venta_id' => $v['venta_id'], 'cliente_nombre' => $v['cliente_nombre'], 'direccion' => $v['direccion']])->values()->all(),
+        ];
+    }
+
+    /**
      * Obtener preview/simulación de creación en lote
      *
      * FASE 3: Usa AdvancedVRPService para mostrar:
@@ -181,21 +213,7 @@ class EntregaBatchController extends Controller
                 ->get();
 
             // Preparar datos para optimización (con GPS si existe)
-            $entregasParaOptimizar = $ventas->map(function ($venta) {
-                $cliente   = $venta->cliente;
-                $direccion = $cliente?->direcciones?->first();
-
-                return [
-                    'id'             => $venta->id,
-                    'venta_id'       => $venta->id,
-                    'cliente_id'     => $venta->cliente_id,
-                    'cliente_nombre' => $cliente?->nombre ?? 'Sin cliente',
-                    'peso'           => $venta->peso_estimado ?? ($venta->detalles->sum(fn($det) => $det->cantidad * 2) ?? 10),
-                    'lat'            => $direccion?->latitud ?? $cliente?->latitud ?? -17.3895,
-                    'lon'            => $direccion?->longitud ?? $cliente?->longitud ?? -66.1568,
-                    'direccion'      => $venta->direccion_entrega ?? $direccion?->direccion ?? 'Sin dirección',
-                ];
-            })->toArray();
+            [$entregasParaOptimizar, $sinUbicacion] = $this->prepararParaOptimizar($ventas);
 
             // Obtener datos de vehiculos y choferes
             $vehiculo  = Vehiculo::findOrFail($request->input('vehiculo_id'));
@@ -249,6 +267,7 @@ class EntregaBatchController extends Controller
                 'message' => 'Preview generado exitosamente',
                 'data'    => [
                     'ventas'       => $ventas->count(),
+                    'sin_ubicacion' => $sinUbicacion,
                     'peso_total'   => $pesoTotal,
                     'vehiculo'     => [
                         'id'           => $vehiculo->id,
@@ -360,21 +379,7 @@ class EntregaBatchController extends Controller
             }
 
             // 4. PREPARAR DATOS: Transformar ventas a formato de optimización
-            $entregasParaOptimizar = $ventas->map(function ($venta) {
-                $cliente   = $venta->cliente;
-                $direccion = $cliente?->direcciones?->first();
-
-                return [
-                    'id'             => $venta->id,
-                    'venta_id'       => $venta->id,
-                    'cliente_id'     => $venta->cliente_id,
-                    'cliente_nombre' => $cliente?->nombre ?? 'Sin cliente',
-                    'peso'           => $venta->peso_estimado ?? ($venta->detalles?->sum(fn($det) => $det->cantidad * 2) ?? 10),
-                    'lat'            => $direccion?->latitud ?? $cliente?->latitud ?? -17.3895,
-                    'lon'            => $direccion?->longitud ?? $cliente?->longitud ?? -66.1568,
-                    'direccion'      => $venta->direccion_entrega ?? $direccion?->direccion ?? 'Sin dirección',
-                ];
-            })->toArray();
+            [$entregasParaOptimizar, $sinUbicacion] = $this->prepararParaOptimizar($ventas);
 
             // 5. OPTIMIZAR: Llamar al servicio VRP
             $radioCluster = $request->input('opciones.radio_cluster_km', 2.0);
@@ -414,6 +419,7 @@ class EntregaBatchController extends Controller
                 'success' => true,
                 'message' => 'Optimización generada exitosamente',
                 'data'    => [
+                    'sin_ubicacion' => $sinUbicacion,
                     'rutas'        => $rutasFormato,
                     'estadisticas' => $resultadoOptimizacion['estadisticas'],
                     'clustering'   => $resultadoOptimizacion['clustering'],

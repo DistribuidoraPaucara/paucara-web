@@ -223,6 +223,17 @@ class ImpresionVentasController extends Controller
         if ($valor('preventista_id')) {
             $etiquetas[] = 'Preventista: ' . (\App\Models\User::find($valor('preventista_id'))?->name ?? '#' . $valor('preventista_id'));
         }
+        if (in_array($valor('tipo_venta'), ['presencial', 'delivery'], true)) {
+            $etiquetas[] = 'Entrega: ' . ucfirst($valor('tipo_venta'));
+        }
+        if ($valor('mis_ventas') === 'caja') {
+            $apertura    = \App\Models\AperturaCaja::with('caja:id,nombre')->find($valor('apertura_caja_id'));
+            $etiquetas[] = $apertura
+                ? 'Mi caja: ' . ($apertura->caja?->nombre ?? 'caja') . ' · desde ' . \Carbon\Carbon::parse($apertura->fecha)->format('d/m/Y H:i')
+                : 'Mi caja (sin caja abierta)';
+        } elseif ($valor('mis_ventas') === 'usuario') {
+            $etiquetas[] = 'Ventas de: ' . (auth()->user()?->name ?? 'mi usuario');
+        }
         if ($valor('monto_min') || $valor('monto_max')) {
             $etiquetas[] = 'Monto ' . ($valor('monto_min') ?: '0') . ' – ' . ($valor('monto_max') ?: '∞');
         }

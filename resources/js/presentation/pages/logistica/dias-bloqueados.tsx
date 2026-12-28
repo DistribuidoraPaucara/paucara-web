@@ -1,6 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
+import AvisarDiasBloqueadosDialog, { type Aviso } from '@/presentation/components/entregas/AvisarDiasBloqueadosDialog';
 import { Head, router, useForm } from '@inertiajs/react';
-import { CalendarX, Loader2, Lock, Trash2 } from 'lucide-react';
+import { BellRing, CalendarX, Loader2, Lock, Trash2 } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import toast from 'react-hot-toast';
 
@@ -18,6 +19,8 @@ interface Props {
     hoy: string;
     semana: number[];
     fechas: Bloqueo[];
+    /** Rol => usuarios activos que recibirían el aviso */
+    destinatarios: Record<string, number>;
 }
 
 const RUTA = '/logistica/dias-bloqueados';
@@ -46,8 +49,48 @@ const formatear = (iso: string) => {
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
-export default function DiasBloqueados({ hoy, semana, fechas }: Props) {
+const fechaLarga = (iso: string) => {
+    const [a, m, d] = iso.split('-').map(Number);
+    return new Date(a, m - 1, d).toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long' });
+};
+
+const textoFechas = (inicio: string, fin: string) =>
+    !fin || fin === inicio ? `el ${fechaLarga(inicio)}` : `del ${fechaLarga(inicio)} al ${fechaLarga(fin)}`;
+
+/** "los lunes, martes y domingos" */
+const textoSemana = (dias: number[]) => {
+    const nombres = SEMANA.filter(([v]) => dias.includes(v)).map(([, n]) => (n.endsWith('s') ? n : `${n}s`).toLowerCase());
+    const ultimo = nombres.pop();
+    return `los ${nombres.length ? `${nombres.join(', ')} y ` : ''}${ultimo}`;
+};
+
+const avisoSinEntregas = (cuando: string, motivo?: string | null): Aviso => ({
+    titulo: 'Días sin entregas',
+    descripcion: `No haremos entregas ${cuando}${motivo ? ` (${motivo})` : ''}. Programa tu pedido para otra fecha.`,
+});
+
+const avisoConEntregas = (cuando: string): Aviso => ({
+    titulo: 'Entregas habilitadas',
+    descripcion: `Sí haremos entregas ${cuando}. Ya puedes programar tu pedido.`,
+});
+
+/** Si el rango liberado incluye un día fijo bloqueado, no se puede anunciar que hay entregas */
+const incluyeDiaFijo = (b: Bloqueo, semana: number[]) => {
+    const [a, m, d] = b.fecha_inicio.split('-').map(Number);
+    const [a2, m2, d2] = b.fecha_fin.split('-').map(Number);
+    const fin = new Date(a2, m2 - 1, d2);
+    for (let i = 0, dia = new Date(a, m - 1, d); i < 7 && dia <= fin; i++, dia = new Date(a, m - 1, d + i)) {
+        if (semana.includes(dia.getDay())) return true;
+    }
+    return false;
+};
+
+const BOTON_AVISAR =
+    'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 text-xs font-medium text-sky-700 transition hover:border-sky-400 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300';
+
+export default function DiasBloqueados({ hoy, semana, fechas, destinatarios }: Props) {
     const [ocupado, setOcupado] = useState(false);
+    const [aviso, setAviso] = useState<Aviso | null>(null);
     const { data, setData, post, processing, errors, reset, clearErrors } = useForm({ fecha_inicio: '', fecha_fin: '', motivo: '' });
 
     const bloquear = (e: FormEvent) => {
@@ -55,6 +98,7 @@ export default function DiasBloqueados({ hoy, semana, fechas }: Props) {
         post(RUTA, {
             preserveScroll: true,
             onSuccess: () => {
+                setAviso(avisoSinEntregas(textoFechas(data.fecha_inicio, data.fecha_fin), data.motivo));
                 reset();
                 toast.success('Bloqueo guardado');
             },
@@ -88,8 +132,18 @@ export default function DiasBloqueados({ hoy, semana, fechas }: Props) {
                     </div>
 
                     <div className="border-b border-slate-200 px-4 py-4 dark:border-white/[0.07]">
-                        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Todas las semanas</h2>
-                        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Toca un día para bloquearlo o liberarlo.</p>
+                        <div className="mb-3 flex items-start justify-between gap-3">
+                            <div>
+                                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Todas las semanas</h2>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">Toca un día para bloquearlo o liberarlo.</p>
+                            </div>
+                            {semana.length > 0 && (
+                                <button type="button" onClick={() => setAviso(avisoSinEntregas(textoSemana(semana)))} className={BOTON_AVISAR}>
+                                    <BellRing className="h-3.5 w-3.5" />
+                                    Avisar
+                                </button>
+                            )}
+                        </div>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
                             {SEMANA.map(([valor, nombre]) => {
                                 const bloqueado = semana.includes(valor);
@@ -99,7 +153,17 @@ export default function DiasBloqueados({ hoy, semana, fechas }: Props) {
                                         type="button"
                                         aria-pressed={bloqueado}
                                         disabled={ocupado}
-                                        onClick={() => router.put(`${RUTA}/semana`, { dia_semana: valor, bloqueado: !bloqueado }, opciones)}
+                                        onClick={() =>
+                                            router.put(
+                                                `${RUTA}/semana`,
+                                                { dia_semana: valor, bloqueado: !bloqueado },
+                                                {
+                                                    ...opciones,
+                                                    onSuccess: () =>
+                                                        setAviso((bloqueado ? avisoConEntregas : avisoSinEntregas)(textoSemana([valor]))),
+                                                },
+                                            )
+                                        }
                                         className={`rounded-lg border px-3 py-2 text-left transition disabled:opacity-60 ${
                                             bloqueado
                                                 ? 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300'
@@ -216,21 +280,42 @@ export default function DiasBloqueados({ hoy, semana, fechas }: Props) {
                                             </p>
                                         )}
                                     </div>
-                                    <button
-                                        type="button"
-                                        disabled={ocupado}
-                                        onClick={() => router.delete(`${RUTA}/${b.id}`, { ...opciones, onSuccess: () => toast.success('Día liberado') })}
-                                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 transition hover:border-rose-300 hover:text-rose-700 disabled:opacity-60 dark:border-white/[0.1] dark:text-slate-300 dark:hover:text-rose-300"
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                        Liberar
-                                    </button>
+                                    <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setAviso(avisoSinEntregas(textoFechas(b.fecha_inicio, b.fecha_fin), b.motivo))}
+                                            className={BOTON_AVISAR}
+                                        >
+                                            <BellRing className="h-3.5 w-3.5" />
+                                            Avisar
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={ocupado}
+                                            onClick={() =>
+                                                router.delete(`${RUTA}/${b.id}`, {
+                                                    ...opciones,
+                                                    onSuccess: () => {
+                                                        toast.success('Día liberado');
+                                                        if (!incluyeDiaFijo(b, semana)) {
+                                                            setAviso(avisoConEntregas(textoFechas(b.fecha_inicio, b.fecha_fin)));
+                                                        }
+                                                    },
+                                                })
+                                            }
+                                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 transition hover:border-rose-300 hover:text-rose-700 disabled:opacity-60 dark:border-white/[0.1] dark:text-slate-300 dark:hover:text-rose-300"
+                                        >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                            Liberar
+                                        </button>
+                                    </div>
                                 </li>
                             ))}
                         </ul>
                     )}
                 </section>
             </div>
+            {aviso && <AvisarDiasBloqueadosDialog aviso={aviso} destinatarios={destinatarios} onCerrar={() => setAviso(null)} />}
         </AppLayout>
     );
 }

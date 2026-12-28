@@ -648,6 +648,16 @@ class VentaService
         });
     }
 
+    /** Ventas registradas en una apertura de caja: lo usan el listado y su impresión ("Mi caja") */
+    public static function filtrarPorApertura($query, int $aperturaId)
+    {
+        return $query->whereIn('id', \App\Models\MovimientoCaja::query()
+            ->select('venta_id')
+            ->where('apertura_caja_id', $aperturaId)
+            ->whereNotNull('venta_id')
+            ->whereHas('tipoOperacion', fn($t) => $t->whereIn('codigo', ['VENTA', 'CREDITO'])));
+    }
+
     /**
      * Listar ventas con paginación
      *
@@ -745,11 +755,7 @@ class VentaService
                 )
                 // Ventas registradas en una apertura de caja (movimiento de VENTA o CRÉDITO)
                 ->when($filtros['apertura_caja_id'] ?? null, fn($q, $aperturaId) =>
-                    $q->whereIn('id', \App\Models\MovimientoCaja::query()
-                        ->select('venta_id')
-                        ->where('apertura_caja_id', (int) $aperturaId)
-                        ->whereNotNull('venta_id')
-                        ->whereHas('tipoOperacion', fn($t) => $t->whereIn('codigo', ['VENTA', 'CREDITO'])))
+                    self::filtrarPorApertura($q, (int) $aperturaId)
                 )
                 // Ventas hechas por un usuario ("Mis ventas")
                 ->when($filtros['vendedor_id'] ?? null, fn($q, $vendedorId) =>

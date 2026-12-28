@@ -232,6 +232,8 @@ class EgresosController extends Controller
                     ]);
                 }
 
+                \App\Services\BitacoraService::completar($egreso);
+
                 return $egreso;
             });
 

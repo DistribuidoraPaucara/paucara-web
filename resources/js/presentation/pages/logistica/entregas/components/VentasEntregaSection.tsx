@@ -10,7 +10,7 @@ import ActualizarEstadoLogisticoModal from '@/presentation/components/ventas/Act
 import { ConfirmacionesModal } from '@/presentation/components/ventas/ConfirmacionesModal';
 import QuitarVentaDeEntregaModal from '@/presentation/components/ventas/QuitarVentaDeEntregaModal';
 import RegistrarConfirmacionModal from '@/presentation/components/ventas/RegistrarConfirmacionModal';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     ChevronDown,
     ChevronRight,
@@ -305,6 +305,9 @@ function DetalleConfirmacion({ confirmacion }: { confirmacion: any }) {
     );
 }
 
+// Solo los datos: conserva la pestaña, el orden y el desplazamiento
+const recargar = () => router.reload({ only: ['entrega'] });
+
 type CampoOrden = 'id' | 'cliente' | 'monto' | 'estado' | 'logistica' | 'confirmacion' | 'cobrado' | 'unidades' | 'peso';
 
 export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaSectionProps) {
@@ -336,11 +339,6 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
     }
 
     const cantidadExcluidas = entrega?.totales?.cantidad_excluidas ?? 0;
-    const ventasVigentes = ventas.filter((v) => v.es_vigente !== false);
-    const montoTotal = ventasVigentes.reduce((s, v) => s + (Number(v.subtotal) || 0), 0);
-    const pesoTotal = ventasVigentes.reduce((s, v) => s + (Number(v.peso_total_estimado) || 0), 0);
-    const unidadesVendidas = ventasVigentes.reduce((s, v) => s + (Number(v.unidades?.vendidas) || 0), 0);
-    const unidadesEntregadas = ventasVigentes.reduce((s, v) => s + (Number(v.unidades?.entregadas) || 0), 0);
 
     // Valor de cada venta para ordenar
     const valorOrden = (v: VentaEntrega, campo: CampoOrden): string | number => {
@@ -411,24 +409,6 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
 
     return (
         <div className="overflow-hidden rounded-xl border border-t-2 border-slate-200 border-t-blue-500 bg-white dark:border-slate-800 dark:border-t-blue-500 dark:bg-slate-900">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-blue-100 bg-blue-50/40 px-3 py-2 text-xs dark:border-slate-800 dark:bg-white/[0.02]">
-                <span className="text-slate-600 dark:text-slate-300">
-                    <span className="font-semibold text-blue-700 tabular-nums dark:text-blue-300">{ventasVigentes.length}</span> ventas
-                </span>
-                <span className="text-slate-500 dark:text-slate-400">
-                    Monto <span className={`font-semibold text-emerald-700 dark:text-emerald-300 ${NUM}`}>{bs(montoTotal)}</span>
-                </span>
-                <span className="text-slate-500 dark:text-slate-400">
-                    Peso{' '}
-                    <span className={`font-semibold text-indigo-700 dark:text-indigo-300 ${NUM}`}>
-                        {pesoTotal.toLocaleString('es-BO', { maximumFractionDigits: 2 })} kg
-                    </span>
-                </span>
-                <span className="text-slate-500 dark:text-slate-400">
-                    Unidades <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">{unidadesEntregadas}</span>
-                    <span className="text-slate-400"> / {unidadesVendidas}</span>
-                </span>
-            </div>
             {cantidadExcluidas > 0 && (
                 <div className="border-b border-amber-100 bg-amber-50/60 px-4 py-2 text-[13px] text-amber-800 dark:border-slate-800 dark:bg-amber-950/20 dark:text-amber-200">
                     {cantidadExcluidas} {cantidadExcluidas === 1 ? 'venta anulada o cancelada no suma' : 'ventas anuladas o canceladas no suman'} en
@@ -498,6 +478,14 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                                             <p className="truncate text-slate-800 dark:text-slate-200" title={venta.cliente?.nombre}>
                                                 {venta.cliente?.nombre || 'N/A'}
                                             </p>
+                                            {venta.direccion_cliente?.direccion && (
+                                                <p
+                                                    className="truncate text-[12px] text-slate-500 dark:text-slate-400"
+                                                    title={venta.direccion_cliente.direccion}
+                                                >
+                                                    {venta.direccion_cliente.direccion}
+                                                </p>
+                                            )}
                                         </td>
                                         <td className={`${TD} text-right whitespace-nowrap`}>
                                             <p
@@ -719,7 +707,7 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                     setReasignarModalOpen(false);
                     setVentaAReasignar(undefined);
                 }}
-                onSuccess={() => window.location.reload()}
+                onSuccess={() => recargar()}
             />
 
             {ventaSeleccionadaModal && (
@@ -730,7 +718,7 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                     venta={ventaSeleccionadaModal}
                     onConfirmacionDeleted={() => {
                         setShowConfirmacionesModal(false);
-                        window.location.reload();
+                        recargar();
                     }}
                 />
             )}
@@ -761,7 +749,7 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                     onClose={() => setShowRegistrarConfirmacionModal(false)}
                     onSuccess={() => {
                         setShowRegistrarConfirmacionModal(false);
-                        setTimeout(() => window.location.reload(), 500);
+                        recargar();
                     }}
                 />
             )}
@@ -776,7 +764,7 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                     }}
                     onSuccess={() => {
                         setShowActualizarEstadoModal(false);
-                        setTimeout(() => window.location.reload(), 500);
+                        recargar();
                     }}
                 />
             )}
@@ -794,7 +782,7 @@ export default function VentasEntregaSection({ entrega, ventas }: VentasEntregaS
                     }}
                     onSuccess={() => {
                         setShowQuitarVentaModal(false);
-                        setTimeout(() => window.location.reload(), 500);
+                        recargar();
                     }}
                 />
             )}
