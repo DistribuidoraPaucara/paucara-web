@@ -25,7 +25,7 @@
         "phpoffice/phpspreadsheet": "^5.4",
         "spatie/laravel-activitylog": "^4.12",
         "spatie/laravel-permission": "^6.21",
-        "spatie/pdf-to-image": "^1.2"
+        "spatie/pdf-to-image": "^3.5"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
