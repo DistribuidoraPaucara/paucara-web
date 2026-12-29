@@ -1100,10 +1100,12 @@ class ApiProformaController extends Controller
 
             // Actualizar detalles: eliminar viejos y crear nuevos (solo si vienen productos)
             if ($request->filled('productos')) {
+                $productosAntes = \App\Services\BitacoraService::productosDe($proforma);
                 $proforma->detalles()->delete();
                 foreach ($productosValidados as $detalle) {
                     $proforma->detalles()->create($detalle);
                 }
+                \App\Services\BitacoraService::productosCambiados($proforma, $productosAntes);
 
                 // Liberar y regenerar reservas de stock
                 $proforma->liberarReservas();
@@ -4790,6 +4792,7 @@ class ApiProformaController extends Controller
             $totalNuevo       = $subtotalNuevo; // ✅ Total SIN impuesto
 
             // Eliminar detalles antiguos
+            $productosAntes = \App\Services\BitacoraService::productosDe($proforma);
             $proforma->detalles()->delete();
 
             // Crear nuevos detalles (con procesamiento de combo_items_seleccionados)
@@ -4819,6 +4822,7 @@ class ApiProformaController extends Controller
 
                 $proforma->detalles()->create($detalleData);
             }
+            \App\Services\BitacoraService::productosCambiados($proforma, $productosAntes);
 
             // Actualizar la proforma con los nuevos totales y campos adicionales opcionales
             $updateData  = [

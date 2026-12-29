@@ -2,16 +2,22 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Empresa;
 use App\Models\Entrega;
 use App\Models\EstadoLogistica;
 use App\Models\Localidad;
 use App\Models\Proforma;
 use App\Models\User;
+use App\Services\Logistica\AgrupadorCercania;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 class LogisticaController extends Controller
 {
+    /** Paradas que acepta Google en un recorrido (igual que MAX_PARADAS en Recorrido.tsx) */
+    private const MAX_PARADAS = 25;
+
     /**
      * Dashboard principal de logística
      */
@@ -268,13 +274,22 @@ class LogisticaController extends Controller
         }
 
         // ✅ ACTUALIZADO 2026-03-06: Ordenar por fecha_entrega_solicitada para priorizar las más urgentes
+        // orden=cercania: primero las más cercanas al almacén; orden=grupos: juntas las cercanas entre sí
+        $grupos = [];
+        if (request('orden') === 'cercania') {
+            $this->ordenarPorCercania($query);
+        } elseif (request('orden') === 'grupos') {
+            $grupos = $this->ordenarPorGrupos($query);
+        }
+        $consultaGrupos = clone $query;
+
         $proformasPaginated = $query
             ->orderBy('fecha_entrega_solicitada', 'asc')  // ✅ Entrega más próxima primero
             ->orderBy('id', 'desc')  // Secondary: ID descendente como tiebreaker
             ->paginate(15); // 15 por página
 
         $proformasRecientes = [
-            'data'         => $proformasPaginated->map(function ($proforma) {
+            'data'         => $proformasPaginated->map(function ($proforma) use ($grupos) {
                 return [
                     'id'                              => $proforma->id,
                     'numero'                          => $proforma->numero,
@@ -308,6 +323,12 @@ class LogisticaController extends Controller
                         'icono'  => $proforma->estadoLogistica->icono,
                     ] : null,
                     'estado_logistica_id'             => $proforma->estado_proforma_id,
+                    // Solo con orden=grupos: a qué grupo pertenece (null = sin punto en el mapa o recojo en tienda)
+                    'grupo'                           => $proforma->tipo_entrega !== 'PICKUP'
+                        ? ($grupos[$proforma->direccion_entrega_solicitada_id] ?? null)
+                        : null,
+                    // Solo al ordenar por cercanía: km en línea recta desde el almacén
+                    'distancia_km'                    => $proforma->distancia_km !== null ? round((float) $proforma->distancia_km, 1) : null,
                     'coordinacion_completada'         => (bool) $proforma->coordinacion_completada,
                     // Datos de solicitud
                     'fecha_entrega_solicitada'        => $proforma->fecha_entrega_solicitada,
@@ -339,6 +360,7 @@ class LogisticaController extends Controller
             'total'        => $proformasPaginated->total(),
             'from'         => $proformasPaginated->firstItem(),
             'to'           => $proformasPaginated->lastItem(),
+            'recorridos'   => $this->recorridosDeGrupos($consultaGrupos, $grupos, $proformasPaginated->getCollection()),
         ];
 
         // ✅ Obtener lista de localidades para el filtro
@@ -400,6 +422,152 @@ class LogisticaController extends Controller
                 'permissions' => $user->getAllPermissions()->pluck('name')->toArray(),
             ],
         ]);
+    }
+
+    /**
+     * Ordena por distancia en línea recta desde el almacén.
+     * Los recojos en tienda y las direcciones sin punto en el mapa quedan al final.
+     */
+    private function ordenarPorCercania(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        if ($this->agregarDistancia($query)) {
+            $query->orderByRaw('distancia_km ASC NULLS LAST');
+        }
+    }
+
+    /**
+     * Junta las proformas cuyas direcciones están cerca entre sí y ordena los grupos como un
+     * recorrido desde el almacén. Se calcula sobre todo lo filtrado, no solo la página visible.
+     *
+     * @return array<int, array{numero: int, cantidad: int, lugares: int, localidad: string|null}> por id de dirección
+     */
+    private function ordenarPorGrupos(\Illuminate\Database\Eloquent\Builder $query): array
+    {
+        $cantidades = (clone $query)->toBase()
+            ->whereNotNull('direccion_entrega_solicitada_id')
+            ->whereRaw("COALESCE(tipo_entrega, '') <> 'PICKUP'")
+            ->selectRaw('direccion_entrega_solicitada_id as direccion_id, COUNT(*) as cantidad')
+            ->groupBy('direccion_entrega_solicitada_id')
+            ->pluck('cantidad', 'direccion_id');
+
+        if (! $this->agregarDistancia($query)) {
+            return [];
+        }
+
+        $direcciones = DB::table('direcciones_cliente as d')
+            ->leftJoin('localidades as l', 'l.id', '=', 'd.localidad_id')
+            ->whereIn('d.id', $cantidades->keys())
+            ->whereNotNull('d.latitud')
+            ->whereNotNull('d.longitud')
+            ->where('d.latitud', '<>', 0)
+            ->orderBy('d.id')
+            ->get(['d.id', 'd.latitud', 'd.longitud', 'l.nombre as localidad'])
+            ->keyBy('id');
+
+        $empresa = Empresa::principal();
+        $grupos  = (new AgrupadorCercania)->agrupar(
+            $direcciones->map(fn ($d) => ['lat' => (float) $d->latitud, 'lng' => (float) $d->longitud])->all(),
+            (float) $empresa->latitud,
+            (float) $empresa->longitud
+        );
+
+        $porDireccion = [];
+        foreach ($grupos as $i => $ids) {
+            // El grupo lleva el nombre de la localidad que más se repite en sus proformas
+            $localidades = [];
+            foreach ($ids as $id) {
+                if ($nombre = $direcciones[$id]->localidad) {
+                    $localidades[$nombre] = ($localidades[$nombre] ?? 0) + $cantidades[$id];
+                }
+            }
+            arsort($localidades);
+            $grupo = [
+                'numero'    => $i + 1,
+                'cantidad'  => (int) $cantidades->only($ids)->sum(),
+                'lugares'   => $direcciones->only($ids)->unique(fn ($d) => (float) $d->latitud . ',' . (float) $d->longitud)->count(),
+                'localidad' => array_key_first($localidades),
+            ];
+            foreach ($ids as $id) {
+                $porDireccion[$id] = $grupo;
+            }
+        }
+
+        if ($porDireccion !== []) {
+            $query->orderByRaw(
+                "CASE WHEN COALESCE(proformas.tipo_entrega, '') <> 'PICKUP'"
+                . ' THEN array_position(?::bigint[], proformas.direccion_entrega_solicitada_id::bigint) END ASC NULLS LAST',
+                ['{' . implode(',', array_keys($porDireccion)) . '}']
+            );
+        }
+
+        return $porDireccion;
+    }
+
+    /**
+     * Puntos de cada grupo visible, completos aunque el grupo siga en otra página, para dibujar su recorrido.
+     * Sin las rechazadas (no hay que visitarlas) ni los grupos que superan las paradas que acepta Google.
+     *
+     * @param  array<int, array{numero: int, lugares: int}>  $grupos  por id de dirección
+     * @return array<int, array<int, array<string, mixed>>> por número de grupo
+     */
+    private function recorridosDeGrupos(\Illuminate\Database\Eloquent\Builder $query, array $grupos, \Illuminate\Support\Collection $visibles): array
+    {
+        $numeros = $visibles
+            ->reject(fn ($p) => $p->tipo_entrega === 'PICKUP')
+            ->map(fn ($p) => $grupos[$p->direccion_entrega_solicitada_id]['numero'] ?? null)
+            ->filter()->unique()->all();
+        $direcciones = array_keys(array_filter(
+            $grupos,
+            fn ($g) => $g['lugares'] <= self::MAX_PARADAS && in_array($g['numero'], $numeros, true)
+        ));
+        if ($direcciones === []) {
+            return [];
+        }
+
+        return $query->setEagerLoads([])
+            ->with(['cliente:id,nombre,telefono', 'direccionSolicitada:id,direccion,latitud,longitud'])
+            ->whereIn('direccion_entrega_solicitada_id', $direcciones)
+            ->whereRaw("COALESCE(tipo_entrega, '') <> 'PICKUP'")
+            ->where('estado_proforma_id', '<>', Proforma::obtenerIdEstado('RECHAZADA', 'proforma') ?? 0)
+            ->orderBy('fecha_entrega_solicitada')
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy(fn ($p) => $grupos[$p->direccion_entrega_solicitada_id]['numero'])
+            ->map(fn ($lista) => $lista->map(fn ($p) => [
+                'id'        => $p->id,
+                'numero'    => $p->numero,
+                'cliente'   => $p->cliente->nombre ?? 'N/A',
+                'telefono'  => $p->cliente->telefono ?? null,
+                'direccion' => $p->direccionSolicitada->direccion,
+                'latitud'   => (float) $p->direccionSolicitada->latitud,
+                'longitud'  => (float) $p->direccionSolicitada->longitud,
+            ])->values()->all())
+            ->all();
+    }
+
+    /** Agrega distancia_km; devuelve false si la empresa no tiene su punto en el mapa */
+    private function agregarDistancia(\Illuminate\Database\Eloquent\Builder $query): bool
+    {
+        $empresa = Empresa::principal();
+        if ($empresa?->latitud === null || $empresa?->longitud === null) {
+            return false;
+        }
+
+        $distancia = DB::table('direcciones_cliente as d')
+            ->selectRaw(
+                '6371 * 2 * ASIN(LEAST(1, SQRT('
+                . 'POWER(SIN(RADIANS(d.latitud::float8 - ?) / 2), 2)'
+                . ' + COS(RADIANS(?)) * COS(RADIANS(d.latitud::float8)) * POWER(SIN(RADIANS(d.longitud::float8 - ?) / 2), 2))))',
+                [(float) $empresa->latitud, (float) $empresa->latitud, (float) $empresa->longitud]
+            )
+            ->whereColumn('d.id', 'proformas.direccion_entrega_solicitada_id')
+            ->whereRaw("COALESCE(proformas.tipo_entrega, '') <> 'PICKUP'")
+            ->where('d.latitud', '<>', 0);
+
+        $query->select('proformas.*')
+            ->selectSub($distancia, 'distancia_km');
+
+        return true;
     }
 
     /**

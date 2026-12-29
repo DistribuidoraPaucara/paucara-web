@@ -76,6 +76,8 @@ export type EstadoEntregaVenta = 'ENTREGADO' | 'PARCIAL' | 'NO_ENTREGADO' | 'PEN
 
 export interface VentaEntrega {
     es_vigente?: boolean;
+    /** El chofer ya registró un resultado en esta entrega */
+    visitada?: boolean;
     estado_documento?: { id?: Id; codigo: string; nombre?: string } | null;
     /** Dinero recibido en la última confirmación, agrupado por tipo de pago */
     cobro?: Array<{ tipo_pago_id: number | null; tipo_pago: string; monto: number }>;
@@ -148,6 +150,7 @@ export interface DireccionClienteEntrega {
     latitud?: number;
     longitud?: number;
     observaciones?: string | null;
+    localidad?: string | null; // Nombre
 }
 
 /**
@@ -232,6 +235,8 @@ export interface TotalesVentasVigentes {
     cantidad_excluidas: number;
     subtotal: number;
     total_sin_credito: number;
+    /** Lo que la entrega debe traer: sin crédito, rechazadas ni devoluciones */
+    a_cobrar?: number;
 }
 
 export interface Entrega extends BaseEntity {
@@ -391,6 +396,9 @@ export interface ActualizarUbicacionFormData extends BaseFormData {
  * Interfaces expandidas para crear/editar entregas
  */
 export interface VentaConDetalles {
+    /** Solo al editar una entrega: ventas que ya tiene asignadas */
+    es_vigente?: boolean;
+    visitada?: boolean;
     id: Id;
     numero_venta: string;
     subtotal: number;                       // ✅ NUEVO: Subtotal sin impuesto

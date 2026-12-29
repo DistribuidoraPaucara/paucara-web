@@ -34,6 +34,11 @@ export class EmpresasService extends GenericService<Empresa, EmpresaFormData> {
     return Controllers.EmpresaController.destroy(Number(id)).url;
   }
 
+  // El formulario no envía valores null: el texto vacío permite borrar la ubicación
+  prepareDataForBackend(data: EmpresaFormData): EmpresaFormData {
+    return { ...data, latitud: data.latitud ?? '', longitud: data.longitud ?? '' } as unknown as EmpresaFormData;
+  }
+
   // Override validation if needed (using parent's generic validation)
   validateData(data: EmpresaFormData): string[] {
     return super.validateData(data);

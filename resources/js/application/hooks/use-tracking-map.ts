@@ -1,3 +1,4 @@
+import { CENTRO_MAPA } from '@/config/mapa';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { Id } from '@/domain/entities/shared';
 import type { Entrega, UbicacionEntrega } from '@/domain/entities/logistica';
@@ -50,7 +51,7 @@ interface UseTrackingMapReturn {
  */
 export function useTrackingMap(options: UseTrackingMapOptions = {}) {
     const {
-        defaultCenter = { lat: -17.78629, lng: -63.18117 }, // Bolivia
+        defaultCenter = CENTRO_MAPA,
         defaultZoom = 12,
     } = options;
 

@@ -1,3 +1,4 @@
+import WhatsAppWebhookController from './WhatsAppWebhookController'
 import AuthController from './AuthController'
 import EmpleadoApiController from './EmpleadoApiController'
 import TipoAjusteInventarioController from './TipoAjusteInventarioController'
@@ -42,7 +43,8 @@ import EgresosAnalisisController from './EgresosAnalisisController'
 import EgresosController from './EgresosController'
 import LogsController from './LogsController'
 const Api = {
-    AuthController,
+    WhatsAppWebhookController,
+AuthController,
 EmpleadoApiController,
 TipoAjusteInventarioController,
 TipoPagoController,

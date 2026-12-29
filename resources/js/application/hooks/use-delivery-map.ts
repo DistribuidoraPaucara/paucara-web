@@ -1,3 +1,4 @@
+import { CENTRO_MAPA } from '@/config/mapa';
 import { useRef, useCallback, useEffect } from 'react';
 import L from 'leaflet';
 import type { Id } from '@/domain/entities/shared';
@@ -32,7 +33,7 @@ interface UseDeliveryMapReturn {
  */
 export function useDeliveryMap(options: UseDeliveryMapOptions = {}) {
     const {
-        centro = [-16.5, -68.15], // Bolivia como centro predeterminado
+        centro = [CENTRO_MAPA.lat, CENTRO_MAPA.lng],
         zoom = 6,
     } = options;
 

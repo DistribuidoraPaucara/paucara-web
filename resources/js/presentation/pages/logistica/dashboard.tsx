@@ -8,7 +8,7 @@ import { useProformaFilters } from '@/application/hooks/use-proforma-filters';
 import { useProformaModals } from '@/application/hooks/use-proforma-modals';
 
 // Componentes
-import { ProformasSection, type Panorama } from './components/ProformasSection';
+import { ProformasSection, type Panorama, type RecorridosGrupos } from './components/ProformasSection';
 import { ProformaRechazoModal } from './components/modals/ProformaRechazoModal';
 
 // Domain entities (centralized type definitions)
@@ -170,6 +170,9 @@ export default function LogisticaDashboard({ proformasRecientes, localidades, us
                     setFiltroHoraEntregaSolicitadaHasta={proformaFilters.setFiltroHoraEntregaSolicitadaHasta}
                     todasLasFechas={proformaFilters.todasLasFechas}
                     setTodasLasFechas={proformaFilters.setTodasLasFechas}
+                    orden={proformaFilters.orden}
+                    setOrden={proformaFilters.setOrden}
+                    recorridos={(proformasRecientes as { recorridos?: RecorridosGrupos }).recorridos}
                     cambiarPagina={proformaFilters.cambiarPagina}
                     onVerProforma={handleVerProforma}
                     onEditarProforma={handleEditarProforma}

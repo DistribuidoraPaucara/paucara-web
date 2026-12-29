@@ -38,6 +38,7 @@ interface Ruta {
 
 interface ResultadoOptimizacion {
     rutas: Ruta[];
+    sin_ubicacion?: Array<{ entrega_id: number; direccion: string }>;
     estadisticas: {
         cantidad_bins: number;
         items_totales: number;
@@ -228,6 +229,23 @@ export function ModalOptimizacionRutas({ open, onClose, entregasIds, vehiculos =
                             </Card>
                         </div>
 
+                        {!!resultado.sin_ubicacion?.length && (
+                            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                                <p className="font-medium">
+                                    {resultado.sin_ubicacion.length === 1
+                                        ? '1 entrega quedó fuera del cálculo porque no tiene punto en el mapa:'
+                                        : `${resultado.sin_ubicacion.length} entregas quedaron fuera del cálculo porque no tienen punto en el mapa:`}
+                                </p>
+                                <ul className="mt-1 list-inside list-disc">
+                                    {resultado.sin_ubicacion.map((e) => (
+                                        <li key={e.entrega_id}>
+                                            #{e.entrega_id} - {e.direccion}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+
                         {/* Rutas */}
                         <div className="space-y-4">
                             {resultado.rutas.map((ruta) => (
@@ -360,7 +378,7 @@ export function ModalOptimizacionRutas({ open, onClose, entregasIds, vehiculos =
                             </Button>
                             <Button
                                 onClick={asignarRutas}
-                                disabled={asignando || resultado.rutas.some(r => !asignaciones[r.bin_numero]?.vehiculo_id || !asignaciones[r.bin_numero]?.chofer_id)}
+                                disabled={asignando || resultado.rutas.length === 0 || resultado.rutas.some(r => !asignaciones[r.bin_numero]?.vehiculo_id || !asignaciones[r.bin_numero]?.chofer_id)}
                                 className="bg-green-600 hover:bg-green-700"
                             >
                                 {asignando ? (

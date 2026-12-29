@@ -134,6 +134,9 @@ export interface FormField<F extends BaseFormData> {
     error?: string;
     disabled?: boolean;
     field: FormField<F>;
+    formData?: F;
+    updateField?: (fieldKey: keyof F, value: unknown) => void;
+    extraData?: Record<string, unknown>;
   }) => React.ReactNode;
 }
 

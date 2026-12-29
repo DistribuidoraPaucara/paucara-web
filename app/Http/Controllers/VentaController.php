@@ -685,6 +685,7 @@ class VentaController extends Controller
         return [
             'clientes'             => collect($clienteGeneral ? [$clienteGeneral] : []), // ✅ OPTIMIZADO: Solo cliente GENERAL para auto-seleccionar
             'cliente_general'      => $clienteGeneral, // ✅ NUEVO: Para referencia explícita en frontend
+            'clientes_licoreria_ids' => Cliente::whereIn('codigo_cliente', Cliente::CODIGOS_PRECIO_LICORERIA)->pluck('id'), // GENERAL y EVENTO
             'productos'            => $productos,                                                                                      // ✅ MODIFICADO: Solo productos con stock en almacén
             'almacenes'            => Almacen::activos()->select('id', 'nombre')->get(),
             'monedas'              => Moneda::activos()->select('id', 'codigo', 'nombre', 'simbolo')->get(),
@@ -1462,7 +1463,10 @@ class VentaController extends Controller
                 'observaciones_logistica'       => $venta->observaciones_logistica,
                 'requiere_envio'                => (bool) $venta->requiere_envio,
                 'fecha_entrega_comprometida'    => $venta->fecha_entrega_comprometida,
-                'hora_entrega_comprometida'     => $venta->hora_entrega_comprometida,
+                // Solo la hora: como fecha completa, la pantalla no podía mostrarla
+                'hora_entrega_comprometida'     => $venta->hora_entrega_comprometida?->format('H:i'),
+                'ventana_entrega_ini'           => $venta->ventana_entrega_ini?->format('H:i'),
+                'ventana_entrega_fin'           => $venta->ventana_entrega_fin?->format('H:i'),
                 'entrega'                       => $venta->entrega ? [
                     'id'                => $venta->entrega->id,
                     'numero'            => $venta->entrega->numero,
@@ -1519,6 +1523,7 @@ class VentaController extends Controller
 
             return \Inertia\Inertia::render('ventas/show', [
                 'venta' => $ventaTransformada,
+                'puede_editar_cliente' => $venta->cliente && (bool) auth()->user()?->can('update', $venta->cliente),
             ]);
 
         } catch (\Exception $e) {

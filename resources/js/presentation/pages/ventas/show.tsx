@@ -3,6 +3,7 @@ import { useCajaWarning } from '@/application/hooks/use-caja-warning';
 import { nombreEstadoPrestamo } from '@/domain/entities/prestamos';
 import { urlRegistrarPrestamo, type VentaShow } from '@/domain/entities/ventas';
 import AppLayout from '@/layouts/app-layout';
+import EditarClienteLink from '@/presentation/components/clientes/EditarClienteLink';
 import { formatCurrencyWith2Decimals } from '@/lib/utils';
 import { OutputSelectionModal } from '@/presentation/components/impresion/OutputSelectionModal';
 import { Dialog, DialogContent } from '@/presentation/components/ui/dialog';
@@ -51,10 +52,11 @@ const formatearPesoKg = (kg: number) => `${kg.toLocaleString('es-BO', { maximumF
 
 interface PageProps extends InertiaPageProps {
     venta: VentaShow;
+    puede_editar_cliente?: boolean;
 }
 
 export default function VentaShow() {
-    const { venta } = usePage<PageProps>().props;
+    const { venta, puede_editar_cliente } = usePage<PageProps>().props;
     const { can } = useAuth();
     const [imagenCargada, setImagenCargada] = useState(true);
     const [anularModal, setAnularModal] = useState<{ isOpen: boolean; duplicarDespues?: boolean }>({ isOpen: false });
@@ -217,6 +219,9 @@ export default function VentaShow() {
         ...(confirmacionEntrega?.firma_digital_url ? [{ url: confirmacionEntrega.firma_digital_url, etiqueta: 'Firma' }] : []),
         ...(confirmacionEntrega?.foto_comprobante ? [{ url: confirmacionEntrega.foto_comprobante, etiqueta: 'Comprobante' }] : []),
     ];
+    // Rango "09:00 – 17:00"; una sola hora si no hay rango o empieza y termina igual
+    const horaEntrega =
+        [...new Set([venta.ventana_entrega_ini ?? venta.hora_entrega_comprometida, venta.ventana_entrega_fin])].filter(Boolean).join(' – ') || null;
     const tieneUbicacion = Boolean(venta.requiere_envio && venta.direccion_cliente);
     const telefonoWa = venta.cliente?.telefono ? venta.cliente.telefono.replace(/\D/g, '') : '';
 
@@ -437,6 +442,7 @@ export default function VentaShow() {
                                         {venta.cliente.telefono}
                                     </a>
                                 )}
+                                {puede_editar_cliente && venta.cliente && <EditarClienteLink clienteId={venta.cliente.id} />}
                             </div>
                         </div>
                     </div>
@@ -479,12 +485,7 @@ export default function VentaShow() {
                                 {venta.fecha_entrega_comprometida ? (
                                     <span className="tabular-nums">
                                         {fmtDia(venta.fecha_entrega_comprometida)}
-                                        {venta.hora_entrega_comprometida && (
-                                            <span className="text-slate-500 dark:text-slate-400">
-                                                {' '}
-                                                · {venta.hora_entrega_comprometida.substring(0, 5)}
-                                            </span>
-                                        )}
+                                        <span className="block text-[13px] text-slate-500 dark:text-slate-400">{horaEntrega ?? 'Sin hora'}</span>
                                     </span>
                                 ) : (
                                     <span className="text-slate-400">Sin fecha</span>
@@ -1029,7 +1030,7 @@ export default function VentaShow() {
                 isOpen={showMapaUbicacion}
                 onClose={() => setShowMapaUbicacion(false)}
                 ubicaciones={
-                    venta.direccion_cliente?.latitud && venta.direccion_cliente?.longitud
+                    venta.direccion_cliente
                         ? [
                               {
                                   id: venta.direccion_cliente.id,

@@ -141,6 +141,8 @@ interface Props {
     detallesProforma?: ProformaDetalleLocal[]; // ✅ NUEVO: Detalles precargados
     direccionesCliente?: Array<{ id: number; direccion: string; localidad_id: number }>; // ✅ NUEVO: Direcciones del cliente
     default_tipo_precio_id?: number | string; // ✅ NUEVO: ID del tipo de precio por defecto (VENTA)
+    tipo_precio_licoreria_id?: number | null;
+    clientes_licoreria_ids?: number[]; // Clientes que pagan LICORERIA sin rangos (GENERAL y EVENTO)
     logistica_envios?: boolean; // ✅ CORREGIDO (2026-04-05): Indicador para mostrar/ocultar logística de envíos
     estadosProforma?: EstadoProforma[]; // ✅ NUEVO (2026-07-18): Estados dinámicos de proforma
 }
@@ -157,6 +159,8 @@ export default function ProformasCreate({
     detallesProforma = [],
     direccionesCliente = [],
     default_tipo_precio_id = 1, // ✅ NUEVO: Tipo precio por defecto (fallback a 1)
+    tipo_precio_licoreria_id = null,
+    clientes_licoreria_ids = [],
     logistica_envios = false, // ✅ CORREGIDO (2026-04-05): Indicador para mostrar/ocultar logística de envíos
     estadosProforma = [], // ✅ NUEVO (2026-07-18): Estados dinámicos de proforma
 }: Props) {
@@ -532,12 +536,67 @@ export default function ProformasCreate({
 
     // Cálculo de precios por rango
     const {
-        calcularCarritoDebounced,
-        getPrecioActualizado,
-        carritoCalculado, // ✅ NUEVO (2026-02-17): Extraer datos calculados para ProductosTable
+        calcularCarritoDebounced: calcularRangos,
+        getPrecioActualizado: getPrecioRango,
+        carritoCalculado: carritoRangos, // ✅ NUEVO (2026-02-17): Extraer datos calculados para ProductosTable
+        reset: resetRangos,
         loading: isCalculandoRangos,
         error: errorRangos,
     } = usePrecioRangoCarrito(400);
+
+    const esClienteLicoreria = (clienteId: unknown) => clientes_licoreria_ids.includes(Number(clienteId));
+    const pagaLicoreria = esClienteLicoreria(clienteValue);
+
+    // GENERAL y EVENTO pagan siempre LICORERIA: no se calculan ni se aplican rangos por cantidad
+    const carritoCalculado = pagaLicoreria ? null : carritoRangos;
+    const getPrecioActualizado = (productoId: number) => (pagaLicoreria ? null : getPrecioRango(productoId));
+    const calcularCarritoDebounced = (items: Parameters<typeof calcularRangos>[0]) => {
+        if (!pagaLicoreria) calcularRangos(items);
+    };
+
+    // Productos con el tipo de precio elegido a mano: no se tocan al cambiar de cliente
+    const tipoPrecioManualRef = useRef(new Set<string>());
+    // Si los precios de la tabla corresponden a un cliente de LICORERIA. No se borra al quitar el cliente:
+    // así, al elegir el siguiente, se sabe si hay que cambiarlos.
+    const preciosLicoreriaRef = useRef(esClienteLicoreria((proforma ?? proforma_duplicar)?.cliente_id));
+
+    // Solo al elegir el usuario otro cliente: al cargar una proforma los precios no deben cambiar
+    const aplicarTipoPrecioDeCliente = (clienteId: unknown) => {
+        const usaLicoreria = esClienteLicoreria(clienteId);
+        if (usaLicoreria === preciosLicoreriaRef.current) return;
+        preciosLicoreriaRef.current = usaLicoreria;
+        resetRangos();
+
+        const tipoPrecioId = usaLicoreria ? tipo_precio_licoreria_id : default_tipo_precio_id;
+        if (!tipoPrecioId || detalles.length === 0) return;
+
+        const actualizados = detalles.map((d) => {
+            // Un fraccionado tiene el precio por su unidad de venta: no corresponde el precio base del tipo
+            const esFraccionadoConUnidad = (d as any).es_fraccionado && (d as any).unidad_venta_id;
+            if (d.tipo_precio_id === null || tipoPrecioManualRef.current.has(String(d.producto_id)) || esFraccionadoConUnidad) return d;
+
+            const precio = (d.producto as any)?.precios?.find((p: any) => String(p.tipo_precio_id) === String(tipoPrecioId));
+            if (!precio) return d;
+
+            const precioUnitario = Number(precio.precio) || 0;
+            return {
+                ...d,
+                tipo_precio_id: precio.tipo_precio_id,
+                tipo_precio_nombre: precio.nombre,
+                precio_unitario: precioUnitario,
+                subtotal: d.cantidad * precioUnitario,
+            };
+        });
+        setDetalles(actualizados);
+
+        if (!usaLicoreria) {
+            calcularRangos(
+                actualizados
+                    .filter((d) => d.tipo_precio_id !== null)
+                    .map((d) => ({ producto_id: d.producto_id, cantidad: d.cantidad, tipo_precio_id: d.tipo_precio_id })) as Parameters<typeof calcularRangos>[0],
+            );
+        }
+    };
 
     // Calcular totales
     const calcularTotales = () => {
@@ -587,6 +646,7 @@ export default function ProformasCreate({
             tipo_precio_nombre: precioRecomendado?.nombre,
         };
 
+        tipoPrecioManualRef.current.delete(String(producto.id));
         const nuevosDetalles = [...detalles, nuevoDetalle];
         setDetalles(nuevosDetalles);
 
@@ -669,6 +729,7 @@ export default function ProformasCreate({
         setClienteValue(cliente.id);
         setClienteDisplay(cliente.nombre);
         setClienteSeleccionado(cliente);
+        aplicarTipoPrecioDeCliente(cliente.id);
     };
 
     const handleCreateCliente = (textoBuscado = '') => {
@@ -903,6 +964,7 @@ export default function ProformasCreate({
                                             setClienteValue(value);
                                             if (option && value) {
                                                 setClienteDisplay(option.label);
+                                                aplicarTipoPrecioDeCliente(value);
                                                 // ✅ CORREGIDO (2026-04-06): Fetch cliente completo desde API con validación
                                                 const clienteId = Number(value);
                                                 if (!isNaN(clienteId) && clienteId > 0) {
@@ -1121,14 +1183,15 @@ export default function ProformasCreate({
                                 almacen_id={almacenIdSeguro}
                                 isCalculatingPrices={isCalculandoRangos}
                                 errors={undefined}
-                                default_tipo_precio_id={default_tipo_precio_id}
+                                default_tipo_precio_id={(pagaLicoreria && tipo_precio_licoreria_id) || default_tipo_precio_id}
                                 carritoCalculado={carritoCalculado}
                                 permitirProductosSinStock={true}
                                 resumirDatosProducto
                                 enlaceEditarProducto={can('productos.manage')}
                                 enlaceReservas={can('inventario.reservas.index')}
                                 mostrarPesoEnvio={requiereEnvio}
-                                ocultarRangos={clienteSeleccionado?.codigo_cliente === 'GENERAL'}
+                                isClienteGeneral={pagaLicoreria}
+                                onManualTipoPrecioChange={(productoId) => tipoPrecioManualRef.current.add(String(productoId))}
                                 onDetallesActualizados={(nuevosDetalles) => {
                                     console.log('🔄 [proformas/Create.tsx] ProductosTable notificó cambios en detalles por rangos');
                                     setDetalles(nuevosDetalles);

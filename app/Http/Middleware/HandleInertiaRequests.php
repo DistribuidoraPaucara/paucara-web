@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Inertia\Middleware;
 use App\Models\AperturaCaja;
 use App\Models\ConfiguracionSitio;
+use App\Models\Empresa;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -121,7 +122,21 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // ✅ Estado de caja disponible en todas las páginas
             'caja_status' => $cajaStatus,
+            // De dónde salen los pedidos: lo usan los mapas para mostrar el recorrido
+            'punto_salida' => fn () => $user ? $this->puntoSalida() : null,
         ];
+    }
+
+    /**
+     * @return array{lat: float, lng: float}|null
+     */
+    private function puntoSalida(): ?array
+    {
+        $empresa = Empresa::principal();
+
+        return $empresa?->latitud !== null && $empresa?->longitud !== null
+            ? ['lat' => $empresa->latitud, 'lng' => $empresa->longitud]
+            : null;
     }
 
     /**

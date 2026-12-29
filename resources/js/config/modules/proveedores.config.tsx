@@ -172,7 +172,7 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
             colSpan: 3,
             fullWidth: true,
             section: 'Ubicación',
-            render: ({ formData, onChange }) => {
+            render: ({ formData, updateField }) => {
                 const mostrarMapa = (formData as any)?.mostrar_ubicacion === true;
                 const latitud = (formData as any)?.latitud;
                 const longitud = (formData as any)?.longitud;
@@ -187,7 +187,7 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
                                 e.preventDefault();
                                 e.stopPropagation();
                                 // Actualizar el campo mostrar_ubicacion
-                                onChange({ mostrar_ubicacion: true });
+                                updateField?.('mostrar_ubicacion' as any, true);
                             },
                         },
                             createElement('span', null, '📍'),
@@ -206,7 +206,7 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
                                 e.preventDefault();
                                 e.stopPropagation();
                                 // Ocultar el mapa
-                                onChange({ mostrar_ubicacion: false });
+                                updateField?.('mostrar_ubicacion' as any, false);
                             },
                         },
                             createElement('span', null, '❌'),
@@ -216,9 +216,10 @@ export const proveedoresConfig: ModuleConfig<Proveedor, ProveedorFormData> = {
                     createElement(MapPicker, {
                         latitude: latitud,
                         longitude: longitud,
-                        onLocationSelect: (lat: number, lng: number, address?: string) => {
+                        onLocationSelect: (lat: number, lng: number) => {
                             // Actualizar los campos latitud y longitud
-                            onChange({ latitud: lat, longitud: lng, address });
+                            updateField?.('latitud', lat || null);
+                            updateField?.('longitud', lng || null);
                         },
                         label: 'Ubicación del proveedor',
                         description: 'Selecciona la ubicación del proveedor en el mapa',

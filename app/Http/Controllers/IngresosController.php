@@ -224,6 +224,8 @@ class IngresosController extends Controller
                     ]);
                 }
 
+                \App\Services\BitacoraService::completar($ingreso);
+
                 return $ingreso;
             });
 

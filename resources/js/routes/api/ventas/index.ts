@@ -4,7 +4,7 @@ import pagos from './pagos'
 import filtros from './filtros'
 /**
 * @see \App\Http\Controllers\VentaController::registrarPago
- * @see app/Http/Controllers/VentaController.php:2118
+ * @see app/Http/Controllers/VentaController.php:2123
  * @route '/api/app/ventas/{venta}/pagos'
  */
 export const registrarPago = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -19,7 +19,7 @@ registrarPago.definition = {
 
 /**
 * @see \App\Http\Controllers\VentaController::registrarPago
- * @see app/Http/Controllers/VentaController.php:2118
+ * @see app/Http/Controllers/VentaController.php:2123
  * @route '/api/app/ventas/{venta}/pagos'
  */
 registrarPago.url = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -47,7 +47,7 @@ registrarPago.url = (args: { venta: string | number } | [venta: string | number 
 
 /**
 * @see \App\Http\Controllers\VentaController::registrarPago
- * @see app/Http/Controllers/VentaController.php:2118
+ * @see app/Http/Controllers/VentaController.php:2123
  * @route '/api/app/ventas/{venta}/pagos'
  */
 registrarPago.post = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -57,7 +57,7 @@ registrarPago.post = (args: { venta: string | number } | [venta: string | number
 
     /**
 * @see \App\Http\Controllers\VentaController::registrarPago
- * @see app/Http/Controllers/VentaController.php:2118
+ * @see app/Http/Controllers/VentaController.php:2123
  * @route '/api/app/ventas/{venta}/pagos'
  */
     const registrarPagoForm = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -67,7 +67,7 @@ registrarPago.post = (args: { venta: string | number } | [venta: string | number
 
             /**
 * @see \App\Http\Controllers\VentaController::registrarPago
- * @see app/Http/Controllers/VentaController.php:2118
+ * @see app/Http/Controllers/VentaController.php:2123
  * @route '/api/app/ventas/{venta}/pagos'
  */
         registrarPagoForm.post = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -78,7 +78,7 @@ registrarPago.post = (args: { venta: string | number } | [venta: string | number
     registrarPago.form = registrarPagoForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3278
+ * @see app/Http/Controllers/Api/EntregaController.php:3281
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
 export const obtenerEntrega = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -93,7 +93,7 @@ obtenerEntrega.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3278
+ * @see app/Http/Controllers/Api/EntregaController.php:3281
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
 obtenerEntrega.url = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -121,7 +121,7 @@ obtenerEntrega.url = (args: { ventaId: string | number } | [ventaId: string | nu
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3278
+ * @see app/Http/Controllers/Api/EntregaController.php:3281
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
 obtenerEntrega.get = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -130,7 +130,7 @@ obtenerEntrega.get = (args: { ventaId: string | number } | [ventaId: string | nu
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3278
+ * @see app/Http/Controllers/Api/EntregaController.php:3281
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
 obtenerEntrega.head = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -140,7 +140,7 @@ obtenerEntrega.head = (args: { ventaId: string | number } | [ventaId: string | n
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3278
+ * @see app/Http/Controllers/Api/EntregaController.php:3281
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
     const obtenerEntregaForm = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -150,7 +150,7 @@ obtenerEntrega.head = (args: { ventaId: string | number } | [ventaId: string | n
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3278
+ * @see app/Http/Controllers/Api/EntregaController.php:3281
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
         obtenerEntregaForm.get = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -159,7 +159,7 @@ obtenerEntrega.head = (args: { ventaId: string | number } | [ventaId: string | n
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::obtenerEntrega
- * @see app/Http/Controllers/Api/EntregaController.php:3278
+ * @see app/Http/Controllers/Api/EntregaController.php:3281
  * @route '/api/app/ventas/{ventaId}/entrega'
  */
         obtenerEntregaForm.head = (args: { ventaId: string | number } | [ventaId: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -175,7 +175,7 @@ obtenerEntrega.head = (args: { ventaId: string | number } | [ventaId: string | n
     obtenerEntrega.form = obtenerEntregaForm
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasConfirmaciones
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3823
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
 export const entregasConfirmaciones = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -190,7 +190,7 @@ entregasConfirmaciones.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasConfirmaciones
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3823
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
 entregasConfirmaciones.url = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -218,7 +218,7 @@ entregasConfirmaciones.url = (args: { venta_id: string | number } | [venta_id: s
 
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasConfirmaciones
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3823
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
 entregasConfirmaciones.get = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -227,7 +227,7 @@ entregasConfirmaciones.get = (args: { venta_id: string | number } | [venta_id: s
 })
 /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasConfirmaciones
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3823
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
 entregasConfirmaciones.head = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -237,7 +237,7 @@ entregasConfirmaciones.head = (args: { venta_id: string | number } | [venta_id: 
 
     /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasConfirmaciones
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3823
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
     const entregasConfirmacionesForm = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -247,7 +247,7 @@ entregasConfirmaciones.head = (args: { venta_id: string | number } | [venta_id: 
 
             /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasConfirmaciones
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3823
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
         entregasConfirmacionesForm.get = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -256,7 +256,7 @@ entregasConfirmaciones.head = (args: { venta_id: string | number } | [venta_id: 
         })
             /**
 * @see \App\Http\Controllers\Api\EntregaController::entregasConfirmaciones
- * @see app/Http/Controllers/Api/EntregaController.php:3820
+ * @see app/Http/Controllers/Api/EntregaController.php:3823
  * @route '/api/ventas/{venta_id}/entregas-confirmaciones'
  */
         entregasConfirmacionesForm.head = (args: { venta_id: string | number } | [venta_id: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -272,7 +272,7 @@ entregasConfirmaciones.head = (args: { venta_id: string | number } | [venta_id: 
     entregasConfirmaciones.form = entregasConfirmacionesForm
 /**
 * @see \App\Http\Controllers\VentaController::imprimir
- * @see app/Http/Controllers/VentaController.php:2351
+ * @see app/Http/Controllers/VentaController.php:2356
  * @route '/api/ventas/{venta}/imprimir'
  */
 export const imprimir = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -287,7 +287,7 @@ imprimir.definition = {
 
 /**
 * @see \App\Http\Controllers\VentaController::imprimir
- * @see app/Http/Controllers/VentaController.php:2351
+ * @see app/Http/Controllers/VentaController.php:2356
  * @route '/api/ventas/{venta}/imprimir'
  */
 imprimir.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -320,7 +320,7 @@ imprimir.url = (args: { venta: number | { id: number } } | [venta: number | { id
 
 /**
 * @see \App\Http\Controllers\VentaController::imprimir
- * @see app/Http/Controllers/VentaController.php:2351
+ * @see app/Http/Controllers/VentaController.php:2356
  * @route '/api/ventas/{venta}/imprimir'
  */
 imprimir.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -329,7 +329,7 @@ imprimir.get = (args: { venta: number | { id: number } } | [venta: number | { id
 })
 /**
 * @see \App\Http\Controllers\VentaController::imprimir
- * @see app/Http/Controllers/VentaController.php:2351
+ * @see app/Http/Controllers/VentaController.php:2356
  * @route '/api/ventas/{venta}/imprimir'
  */
 imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -339,7 +339,7 @@ imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { i
 
     /**
 * @see \App\Http\Controllers\VentaController::imprimir
- * @see app/Http/Controllers/VentaController.php:2351
+ * @see app/Http/Controllers/VentaController.php:2356
  * @route '/api/ventas/{venta}/imprimir'
  */
     const imprimirForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -349,7 +349,7 @@ imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { i
 
             /**
 * @see \App\Http\Controllers\VentaController::imprimir
- * @see app/Http/Controllers/VentaController.php:2351
+ * @see app/Http/Controllers/VentaController.php:2356
  * @route '/api/ventas/{venta}/imprimir'
  */
         imprimirForm.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -358,7 +358,7 @@ imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { i
         })
             /**
 * @see \App\Http\Controllers\VentaController::imprimir
- * @see app/Http/Controllers/VentaController.php:2351
+ * @see app/Http/Controllers/VentaController.php:2356
  * @route '/api/ventas/{venta}/imprimir'
  */
         imprimirForm.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -374,7 +374,7 @@ imprimir.head = (args: { venta: number | { id: number } } | [venta: number | { i
     imprimir.form = imprimirForm
 /**
 * @see \App\Http\Controllers\VentaController::preview
- * @see app/Http/Controllers/VentaController.php:2464
+ * @see app/Http/Controllers/VentaController.php:2469
  * @route '/api/ventas/{venta}/preview'
  */
 export const preview = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -389,7 +389,7 @@ preview.definition = {
 
 /**
 * @see \App\Http\Controllers\VentaController::preview
- * @see app/Http/Controllers/VentaController.php:2464
+ * @see app/Http/Controllers/VentaController.php:2469
  * @route '/api/ventas/{venta}/preview'
  */
 preview.url = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -422,7 +422,7 @@ preview.url = (args: { venta: number | { id: number } } | [venta: number | { id:
 
 /**
 * @see \App\Http\Controllers\VentaController::preview
- * @see app/Http/Controllers/VentaController.php:2464
+ * @see app/Http/Controllers/VentaController.php:2469
  * @route '/api/ventas/{venta}/preview'
  */
 preview.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -431,7 +431,7 @@ preview.get = (args: { venta: number | { id: number } } | [venta: number | { id:
 })
 /**
 * @see \App\Http\Controllers\VentaController::preview
- * @see app/Http/Controllers/VentaController.php:2464
+ * @see app/Http/Controllers/VentaController.php:2469
  * @route '/api/ventas/{venta}/preview'
  */
 preview.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -441,7 +441,7 @@ preview.head = (args: { venta: number | { id: number } } | [venta: number | { id
 
     /**
 * @see \App\Http\Controllers\VentaController::preview
- * @see app/Http/Controllers/VentaController.php:2464
+ * @see app/Http/Controllers/VentaController.php:2469
  * @route '/api/ventas/{venta}/preview'
  */
     const previewForm = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -451,7 +451,7 @@ preview.head = (args: { venta: number | { id: number } } | [venta: number | { id
 
             /**
 * @see \App\Http\Controllers\VentaController::preview
- * @see app/Http/Controllers/VentaController.php:2464
+ * @see app/Http/Controllers/VentaController.php:2469
  * @route '/api/ventas/{venta}/preview'
  */
         previewForm.get = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -460,7 +460,7 @@ preview.head = (args: { venta: number | { id: number } } | [venta: number | { id
         })
             /**
 * @see \App\Http\Controllers\VentaController::preview
- * @see app/Http/Controllers/VentaController.php:2464
+ * @see app/Http/Controllers/VentaController.php:2469
  * @route '/api/ventas/{venta}/preview'
  */
         previewForm.head = (args: { venta: number | { id: number } } | [venta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -476,7 +476,7 @@ preview.head = (args: { venta: number | { id: number } } | [venta: number | { id
     preview.form = previewForm
 /**
 * @see \App\Http\Controllers\VentaController::search
- * @see app/Http/Controllers/VentaController.php:3165
+ * @see app/Http/Controllers/VentaController.php:3170
  * @route '/api/ventas/search'
  */
 export const search = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -491,7 +491,7 @@ search.definition = {
 
 /**
 * @see \App\Http\Controllers\VentaController::search
- * @see app/Http/Controllers/VentaController.php:3165
+ * @see app/Http/Controllers/VentaController.php:3170
  * @route '/api/ventas/search'
  */
 search.url = (options?: RouteQueryOptions) => {
@@ -500,7 +500,7 @@ search.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\VentaController::search
- * @see app/Http/Controllers/VentaController.php:3165
+ * @see app/Http/Controllers/VentaController.php:3170
  * @route '/api/ventas/search'
  */
 search.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -509,7 +509,7 @@ search.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\VentaController::search
- * @see app/Http/Controllers/VentaController.php:3165
+ * @see app/Http/Controllers/VentaController.php:3170
  * @route '/api/ventas/search'
  */
 search.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -519,7 +519,7 @@ search.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\VentaController::search
- * @see app/Http/Controllers/VentaController.php:3165
+ * @see app/Http/Controllers/VentaController.php:3170
  * @route '/api/ventas/search'
  */
     const searchForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -529,7 +529,7 @@ search.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\VentaController::search
- * @see app/Http/Controllers/VentaController.php:3165
+ * @see app/Http/Controllers/VentaController.php:3170
  * @route '/api/ventas/search'
  */
         searchForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -538,7 +538,7 @@ search.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\VentaController::search
- * @see app/Http/Controllers/VentaController.php:3165
+ * @see app/Http/Controllers/VentaController.php:3170
  * @route '/api/ventas/search'
  */
         searchForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -869,7 +869,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\VentaController::store
- * @see app/Http/Controllers/VentaController.php:919
+ * @see app/Http/Controllers/VentaController.php:920
  * @route '/api/ventas'
  */
 export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -884,7 +884,7 @@ store.definition = {
 
 /**
 * @see \App\Http\Controllers\VentaController::store
- * @see app/Http/Controllers/VentaController.php:919
+ * @see app/Http/Controllers/VentaController.php:920
  * @route '/api/ventas'
  */
 store.url = (options?: RouteQueryOptions) => {
@@ -893,7 +893,7 @@ store.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\VentaController::store
- * @see app/Http/Controllers/VentaController.php:919
+ * @see app/Http/Controllers/VentaController.php:920
  * @route '/api/ventas'
  */
 store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -903,7 +903,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\VentaController::store
- * @see app/Http/Controllers/VentaController.php:919
+ * @see app/Http/Controllers/VentaController.php:920
  * @route '/api/ventas'
  */
     const storeForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -913,7 +913,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\VentaController::store
- * @see app/Http/Controllers/VentaController.php:919
+ * @see app/Http/Controllers/VentaController.php:920
  * @route '/api/ventas'
  */
         storeForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -924,7 +924,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     store.form = storeForm
 /**
 * @see \App\Http\Controllers\VentaController::show
- * @see app/Http/Controllers/VentaController.php:1115
+ * @see app/Http/Controllers/VentaController.php:1116
  * @route '/api/ventas/{venta}'
  */
 export const show = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -939,7 +939,7 @@ show.definition = {
 
 /**
 * @see \App\Http\Controllers\VentaController::show
- * @see app/Http/Controllers/VentaController.php:1115
+ * @see app/Http/Controllers/VentaController.php:1116
  * @route '/api/ventas/{venta}'
  */
 show.url = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -967,7 +967,7 @@ show.url = (args: { venta: string | number } | [venta: string | number ] | strin
 
 /**
 * @see \App\Http\Controllers\VentaController::show
- * @see app/Http/Controllers/VentaController.php:1115
+ * @see app/Http/Controllers/VentaController.php:1116
  * @route '/api/ventas/{venta}'
  */
 show.get = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -976,7 +976,7 @@ show.get = (args: { venta: string | number } | [venta: string | number ] | strin
 })
 /**
 * @see \App\Http\Controllers\VentaController::show
- * @see app/Http/Controllers/VentaController.php:1115
+ * @see app/Http/Controllers/VentaController.php:1116
  * @route '/api/ventas/{venta}'
  */
 show.head = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -986,7 +986,7 @@ show.head = (args: { venta: string | number } | [venta: string | number ] | stri
 
     /**
 * @see \App\Http\Controllers\VentaController::show
- * @see app/Http/Controllers/VentaController.php:1115
+ * @see app/Http/Controllers/VentaController.php:1116
  * @route '/api/ventas/{venta}'
  */
     const showForm = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -996,7 +996,7 @@ show.head = (args: { venta: string | number } | [venta: string | number ] | stri
 
             /**
 * @see \App\Http\Controllers\VentaController::show
- * @see app/Http/Controllers/VentaController.php:1115
+ * @see app/Http/Controllers/VentaController.php:1116
  * @route '/api/ventas/{venta}'
  */
         showForm.get = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1005,7 +1005,7 @@ show.head = (args: { venta: string | number } | [venta: string | number ] | stri
         })
             /**
 * @see \App\Http\Controllers\VentaController::show
- * @see app/Http/Controllers/VentaController.php:1115
+ * @see app/Http/Controllers/VentaController.php:1116
  * @route '/api/ventas/{venta}'
  */
         showForm.head = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -1021,7 +1021,7 @@ show.head = (args: { venta: string | number } | [venta: string | number ] | stri
     show.form = showForm
 /**
 * @see \App\Http\Controllers\VentaController::update
- * @see app/Http/Controllers/VentaController.php:1565
+ * @see app/Http/Controllers/VentaController.php:1570
  * @route '/api/ventas/{venta}'
  */
 export const update = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -1036,7 +1036,7 @@ update.definition = {
 
 /**
 * @see \App\Http\Controllers\VentaController::update
- * @see app/Http/Controllers/VentaController.php:1565
+ * @see app/Http/Controllers/VentaController.php:1570
  * @route '/api/ventas/{venta}'
  */
 update.url = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1064,7 +1064,7 @@ update.url = (args: { venta: string | number } | [venta: string | number ] | str
 
 /**
 * @see \App\Http\Controllers\VentaController::update
- * @see app/Http/Controllers/VentaController.php:1565
+ * @see app/Http/Controllers/VentaController.php:1570
  * @route '/api/ventas/{venta}'
  */
 update.put = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -1073,7 +1073,7 @@ update.put = (args: { venta: string | number } | [venta: string | number ] | str
 })
 /**
 * @see \App\Http\Controllers\VentaController::update
- * @see app/Http/Controllers/VentaController.php:1565
+ * @see app/Http/Controllers/VentaController.php:1570
  * @route '/api/ventas/{venta}'
  */
 update.patch = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'patch'> => ({
@@ -1083,7 +1083,7 @@ update.patch = (args: { venta: string | number } | [venta: string | number ] | s
 
     /**
 * @see \App\Http\Controllers\VentaController::update
- * @see app/Http/Controllers/VentaController.php:1565
+ * @see app/Http/Controllers/VentaController.php:1570
  * @route '/api/ventas/{venta}'
  */
     const updateForm = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1098,7 +1098,7 @@ update.patch = (args: { venta: string | number } | [venta: string | number ] | s
 
             /**
 * @see \App\Http\Controllers\VentaController::update
- * @see app/Http/Controllers/VentaController.php:1565
+ * @see app/Http/Controllers/VentaController.php:1570
  * @route '/api/ventas/{venta}'
  */
         updateForm.put = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1112,7 +1112,7 @@ update.patch = (args: { venta: string | number } | [venta: string | number ] | s
         })
             /**
 * @see \App\Http\Controllers\VentaController::update
- * @see app/Http/Controllers/VentaController.php:1565
+ * @see app/Http/Controllers/VentaController.php:1570
  * @route '/api/ventas/{venta}'
  */
         updateForm.patch = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1128,7 +1128,7 @@ update.patch = (args: { venta: string | number } | [venta: string | number ] | s
     update.form = updateForm
 /**
 * @see \App\Http\Controllers\VentaController::destroy
- * @see app/Http/Controllers/VentaController.php:1598
+ * @see app/Http/Controllers/VentaController.php:1603
  * @route '/api/ventas/{venta}'
  */
 export const destroy = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -1143,7 +1143,7 @@ destroy.definition = {
 
 /**
 * @see \App\Http\Controllers\VentaController::destroy
- * @see app/Http/Controllers/VentaController.php:1598
+ * @see app/Http/Controllers/VentaController.php:1603
  * @route '/api/ventas/{venta}'
  */
 destroy.url = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -1171,7 +1171,7 @@ destroy.url = (args: { venta: string | number } | [venta: string | number ] | st
 
 /**
 * @see \App\Http\Controllers\VentaController::destroy
- * @see app/Http/Controllers/VentaController.php:1598
+ * @see app/Http/Controllers/VentaController.php:1603
  * @route '/api/ventas/{venta}'
  */
 destroy.delete = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -1181,7 +1181,7 @@ destroy.delete = (args: { venta: string | number } | [venta: string | number ] |
 
     /**
 * @see \App\Http\Controllers\VentaController::destroy
- * @see app/Http/Controllers/VentaController.php:1598
+ * @see app/Http/Controllers/VentaController.php:1603
  * @route '/api/ventas/{venta}'
  */
     const destroyForm = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -1196,7 +1196,7 @@ destroy.delete = (args: { venta: string | number } | [venta: string | number ] |
 
             /**
 * @see \App\Http\Controllers\VentaController::destroy
- * @see app/Http/Controllers/VentaController.php:1598
+ * @see app/Http/Controllers/VentaController.php:1603
  * @route '/api/ventas/{venta}'
  */
         destroyForm.delete = (args: { venta: string | number } | [venta: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

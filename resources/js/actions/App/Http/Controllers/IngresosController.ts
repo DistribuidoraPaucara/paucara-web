@@ -212,7 +212,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     store.form = storeForm
 /**
 * @see \App\Http\Controllers\IngresosController::anular
- * @see app/Http/Controllers/IngresosController.php:267
+ * @see app/Http/Controllers/IngresosController.php:269
  * @route '/ingresos/{ingreso}/anular'
  */
 export const anular = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -227,7 +227,7 @@ anular.definition = {
 
 /**
 * @see \App\Http\Controllers\IngresosController::anular
- * @see app/Http/Controllers/IngresosController.php:267
+ * @see app/Http/Controllers/IngresosController.php:269
  * @route '/ingresos/{ingreso}/anular'
  */
 anular.url = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -260,7 +260,7 @@ anular.url = (args: { ingreso: number | { id: number } } | [ingreso: number | { 
 
 /**
 * @see \App\Http\Controllers\IngresosController::anular
- * @see app/Http/Controllers/IngresosController.php:267
+ * @see app/Http/Controllers/IngresosController.php:269
  * @route '/ingresos/{ingreso}/anular'
  */
 anular.post = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -270,7 +270,7 @@ anular.post = (args: { ingreso: number | { id: number } } | [ingreso: number | {
 
     /**
 * @see \App\Http\Controllers\IngresosController::anular
- * @see app/Http/Controllers/IngresosController.php:267
+ * @see app/Http/Controllers/IngresosController.php:269
  * @route '/ingresos/{ingreso}/anular'
  */
     const anularForm = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -280,7 +280,7 @@ anular.post = (args: { ingreso: number | { id: number } } | [ingreso: number | {
 
             /**
 * @see \App\Http\Controllers\IngresosController::anular
- * @see app/Http/Controllers/IngresosController.php:267
+ * @see app/Http/Controllers/IngresosController.php:269
  * @route '/ingresos/{ingreso}/anular'
  */
         anularForm.post = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -291,7 +291,7 @@ anular.post = (args: { ingreso: number | { id: number } } | [ingreso: number | {
     anular.form = anularForm
 /**
 * @see \App\Http\Controllers\IngresosController::imprimir
- * @see app/Http/Controllers/IngresosController.php:287
+ * @see app/Http/Controllers/IngresosController.php:289
  * @route '/ingresos/{ingreso}/imprimir'
  */
 export const imprimir = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -306,7 +306,7 @@ imprimir.definition = {
 
 /**
 * @see \App\Http\Controllers\IngresosController::imprimir
- * @see app/Http/Controllers/IngresosController.php:287
+ * @see app/Http/Controllers/IngresosController.php:289
  * @route '/ingresos/{ingreso}/imprimir'
  */
 imprimir.url = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -339,7 +339,7 @@ imprimir.url = (args: { ingreso: number | { id: number } } | [ingreso: number | 
 
 /**
 * @see \App\Http\Controllers\IngresosController::imprimir
- * @see app/Http/Controllers/IngresosController.php:287
+ * @see app/Http/Controllers/IngresosController.php:289
  * @route '/ingresos/{ingreso}/imprimir'
  */
 imprimir.get = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -348,7 +348,7 @@ imprimir.get = (args: { ingreso: number | { id: number } } | [ingreso: number | 
 })
 /**
 * @see \App\Http\Controllers\IngresosController::imprimir
- * @see app/Http/Controllers/IngresosController.php:287
+ * @see app/Http/Controllers/IngresosController.php:289
  * @route '/ingresos/{ingreso}/imprimir'
  */
 imprimir.head = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -358,7 +358,7 @@ imprimir.head = (args: { ingreso: number | { id: number } } | [ingreso: number |
 
     /**
 * @see \App\Http\Controllers\IngresosController::imprimir
- * @see app/Http/Controllers/IngresosController.php:287
+ * @see app/Http/Controllers/IngresosController.php:289
  * @route '/ingresos/{ingreso}/imprimir'
  */
     const imprimirForm = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -368,7 +368,7 @@ imprimir.head = (args: { ingreso: number | { id: number } } | [ingreso: number |
 
             /**
 * @see \App\Http\Controllers\IngresosController::imprimir
- * @see app/Http/Controllers/IngresosController.php:287
+ * @see app/Http/Controllers/IngresosController.php:289
  * @route '/ingresos/{ingreso}/imprimir'
  */
         imprimirForm.get = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -377,7 +377,7 @@ imprimir.head = (args: { ingreso: number | { id: number } } | [ingreso: number |
         })
             /**
 * @see \App\Http\Controllers\IngresosController::imprimir
- * @see app/Http/Controllers/IngresosController.php:287
+ * @see app/Http/Controllers/IngresosController.php:289
  * @route '/ingresos/{ingreso}/imprimir'
  */
         imprimirForm.head = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -393,7 +393,7 @@ imprimir.head = (args: { ingreso: number | { id: number } } | [ingreso: number |
     imprimir.form = imprimirForm
 /**
 * @see \App\Http\Controllers\IngresosController::show
- * @see app/Http/Controllers/IngresosController.php:244
+ * @see app/Http/Controllers/IngresosController.php:246
  * @route '/ingresos/{ingreso}'
  */
 export const show = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -408,7 +408,7 @@ show.definition = {
 
 /**
 * @see \App\Http\Controllers\IngresosController::show
- * @see app/Http/Controllers/IngresosController.php:244
+ * @see app/Http/Controllers/IngresosController.php:246
  * @route '/ingresos/{ingreso}'
  */
 show.url = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -441,7 +441,7 @@ show.url = (args: { ingreso: number | { id: number } } | [ingreso: number | { id
 
 /**
 * @see \App\Http\Controllers\IngresosController::show
- * @see app/Http/Controllers/IngresosController.php:244
+ * @see app/Http/Controllers/IngresosController.php:246
  * @route '/ingresos/{ingreso}'
  */
 show.get = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -450,7 +450,7 @@ show.get = (args: { ingreso: number | { id: number } } | [ingreso: number | { id
 })
 /**
 * @see \App\Http\Controllers\IngresosController::show
- * @see app/Http/Controllers/IngresosController.php:244
+ * @see app/Http/Controllers/IngresosController.php:246
  * @route '/ingresos/{ingreso}'
  */
 show.head = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -460,7 +460,7 @@ show.head = (args: { ingreso: number | { id: number } } | [ingreso: number | { i
 
     /**
 * @see \App\Http\Controllers\IngresosController::show
- * @see app/Http/Controllers/IngresosController.php:244
+ * @see app/Http/Controllers/IngresosController.php:246
  * @route '/ingresos/{ingreso}'
  */
     const showForm = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -470,7 +470,7 @@ show.head = (args: { ingreso: number | { id: number } } | [ingreso: number | { i
 
             /**
 * @see \App\Http\Controllers\IngresosController::show
- * @see app/Http/Controllers/IngresosController.php:244
+ * @see app/Http/Controllers/IngresosController.php:246
  * @route '/ingresos/{ingreso}'
  */
         showForm.get = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -479,7 +479,7 @@ show.head = (args: { ingreso: number | { id: number } } | [ingreso: number | { i
         })
             /**
 * @see \App\Http\Controllers\IngresosController::show
- * @see app/Http/Controllers/IngresosController.php:244
+ * @see app/Http/Controllers/IngresosController.php:246
  * @route '/ingresos/{ingreso}'
  */
         showForm.head = (args: { ingreso: number | { id: number } } | [ingreso: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

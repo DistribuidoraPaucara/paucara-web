@@ -261,6 +261,20 @@ class StockApiController extends Controller
             if (!empty($filtros['estado_logistico'])) {
                 $query->where('estado_logistico', $filtros['estado_logistico']);
             }
+            if (in_array($filtros['tipo_venta'] ?? null, ['presencial', 'delivery'], true)) {
+                $query->where('requiere_envio', $filtros['tipo_venta'] === 'delivery');
+            }
+            // "Mi caja" / "Mis ventas": siempre del usuario autenticado, igual que en el listado
+            unset($filtros['apertura_caja_id']);
+            if (($filtros['mis_ventas'] ?? null) === 'caja') {
+                $filtros['apertura_caja_id'] = \App\Models\AperturaCaja::where('user_id', auth()->id())
+                    ->whereDoesntHave('cierre')
+                    ->latest('id')
+                    ->value('id') ?? -1; // sin caja abierta: ninguna venta
+                \App\Services\Venta\VentaService::filtrarPorApertura($query, (int) $filtros['apertura_caja_id']);
+            } elseif (($filtros['mis_ventas'] ?? null) === 'usuario') {
+                $query->where('usuario_id', auth()->id());
+            }
             // ✅ CORREGIDO: Usar created_at en lugar de fecha para obtener TODAS las 22 ventas
             if (!empty($filtros['fecha_desde'])) {
                 $query->whereDate('created_at', '>=', $filtros['fecha_desde']);

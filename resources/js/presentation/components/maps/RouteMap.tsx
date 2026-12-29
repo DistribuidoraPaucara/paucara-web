@@ -1,4 +1,5 @@
 // Google Maps Route Visualization Component
+import { CENTRO_MAPA } from '@/config/mapa';
 import React, { useState, useEffect, useCallback } from 'react';
 import { APIProvider, Map, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/presentation/components/ui/card';
@@ -25,7 +26,7 @@ interface RouteMapProps {
     onRouteCalculated?: (distance: number, duration: number) => void;
 }
 
-const DEFAULT_CENTER = { lat: -17.78629, lng: -63.18117 };
+const DEFAULT_CENTER = CENTRO_MAPA;
 const DEFAULT_ZOOM = 12;
 
 export default function RouteMap({

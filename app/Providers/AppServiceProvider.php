@@ -63,5 +63,16 @@ class AppServiceProvider extends ServiceProvider
 
         // ✅ NUEVO - FASE 5: Observer para sincronización WebSocket Entrega-Venta
         Entrega::observe(EntregaObserver::class);
+        Entrega::observe(\App\Observers\AvisoWhatsappObserver::class);
+        \App\Models\EntregaVentaConfirmacion::observe(\App\Observers\AvisoWhatsappObserver::class);
+
+        // Bitácora: va al final para anotar el número definitivo que asigna ProformaObserver
+        \App\Models\Venta::observe(\App\Observers\BitacoraObserver::class);
+        Compra::observe(\App\Observers\BitacoraObserver::class);
+        Proforma::observe(\App\Observers\BitacoraObserver::class);
+        Entrega::observe(\App\Observers\BitacoraObserver::class);
+        \App\Models\EntregaVentaConfirmacion::observe(\App\Observers\BitacoraObserver::class);
+        \App\Models\Egreso::observe(\App\Observers\BitacoraObserver::class);
+        \App\Models\Ingreso::observe(\App\Observers\BitacoraObserver::class);
     }
 }

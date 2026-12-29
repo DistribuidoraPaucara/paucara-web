@@ -306,6 +306,15 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
         },
         // ✅ Estado activo - Solo visible en modo EDICIÓN
         {
+            key: 'acepta_whatsapp',
+            label: 'Acepta avisos por WhatsApp',
+            type: 'boolean',
+            defaultValue: false,
+            colSpan: 1,
+            section: 'Información Personal',
+            description: 'Marcar solo si el cliente aceptó recibir avisos de sus pedidos en su celular',
+        },
+        {
             key: 'activo',
             label: 'Cliente activo',
             type: 'boolean',

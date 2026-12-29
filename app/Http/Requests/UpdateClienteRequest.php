@@ -45,6 +45,9 @@ class UpdateClienteRequest extends FormRequest
             if ($this->has('cambiar_credenciales')) {
                 $data['cambiar_credenciales'] = $this->convertToBoolean($this->input('cambiar_credenciales'));
             }
+            if ($this->has('acepta_whatsapp')) {
+                $data['acepta_whatsapp'] = $this->convertToBoolean($this->input('acepta_whatsapp'));
+            }
             if ($this->has('puede_tener_credito')) {
                 $data['puede_tener_credito'] = $this->convertToBoolean($this->input('puede_tener_credito'));
             }
@@ -144,6 +147,7 @@ class UpdateClienteRequest extends FormRequest
             'puede_tener_credito'            => 'sometimes|boolean|nullable',
             'localidad_id'                   => 'nullable|exists:localidades,id',
             'activo'                         => 'sometimes|boolean|nullable',
+            'acepta_whatsapp'                => 'sometimes|boolean',
             'observaciones'                  => 'nullable|string',
 
             // Archivos de imagen (opcionales)
@@ -258,6 +262,7 @@ class UpdateClienteRequest extends FormRequest
             'puede_tener_credito'              => 'habilitación de crédito',
             'localidad_id'                     => 'localidad',
             'activo'                           => 'estado activo',
+            'acepta_whatsapp'                  => 'avisos por WhatsApp',
             'observaciones'                    => 'observaciones',
             'crear_usuario'                    => 'crear usuario',
 

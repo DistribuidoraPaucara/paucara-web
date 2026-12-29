@@ -13,6 +13,9 @@ export interface Empresa extends BaseEntity {
   direccion?: string | null;
   ciudad?: string | null;
   pais?: string | null;
+  /** Punto de donde salen los pedidos */
+  latitud?: number | null;
+  longitud?: number | null;
   logo_principal?: string | null;
   logo_compacto?: string | null;
   logo_footer?: string | null;
@@ -40,6 +43,9 @@ export interface EmpresaFormData extends BaseFormData {
   direccion?: string | null;
   ciudad?: string | null;
   pais?: string | null;
+  /** Punto de donde salen los pedidos */
+  latitud?: number | null;
+  longitud?: number | null;
   logo_principal?: File | string | null;
   logo_compacto?: File | string | null;
   logo_footer?: File | string | null;

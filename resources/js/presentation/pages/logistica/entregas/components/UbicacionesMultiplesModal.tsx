@@ -1,6 +1,9 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
+import { centrarEnPunto } from '@/presentation/components/maps/MapaPunto';
+import MapaUbicaciones, { verTodos } from '@/presentation/components/maps/MapaUbicaciones';
+import Recorrido from '@/presentation/components/maps/Recorrido';
 import { ExternalLink, Maximize2, MapPinOff } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface Ubicacion {
     id: number;
@@ -15,6 +18,8 @@ interface Ubicacion {
     longitud?: number;
     estado?: string;
     tipo_entrega?: 'COMPLETA' | 'CON_NOVEDAD';
+    /** El chofer ya pasó: no entra en el recorrido */
+    visitada?: boolean;
     confirmacion_entrega?: {
         tipo_confirmacion?: string;
         total_dinero_recibido?: number;
@@ -30,6 +35,10 @@ interface UbicacionesMultiplesModalProps {
     titulo?: string;
     // Muestra el título solo como tooltip (queda accesible para lectores de pantalla)
     tituloComoTooltip?: boolean;
+    // La entrega todavía no existe: no hay estados que mostrar
+    planificando?: boolean;
+    // Calcula el recorrido al abrir
+    recorridoAutomatico?: boolean;
 }
 
 type Estado = 'completa' | 'novedad' | 'pendiente' | 'neutral';
@@ -64,101 +73,14 @@ const coord = (v: unknown) => {
 
 const bs = (v: unknown) => `Bs ${Number(v || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const TILES = {
-    osm: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '© OpenStreetMap', max: 19 },
-    satelite: {
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        attr: '© Esri, DigitalGlobe, Earthstar Geographics',
-        max: 18,
-    },
-};
-
-/** Documento del iframe: mapa Leaflet controlado por postMessage (capa, foco, encuadre). */
-function documentoMapa(puntos: { n: number; lat: number; lng: number; color: string; cliente: string; folio: string; direccion: string }[]) {
-    // Escapar "<" evita que un nombre con "</script>" rompa el documento
-    const datos = JSON.stringify(puntos).replace(/</g, '\\u003c');
-    const tiles = JSON.stringify(TILES);
-    return `<!DOCTYPE html>
-<html><head>
-<meta charset="utf-8" />
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<style>
-  html,body{margin:0;padding:0;height:100%;font-family:ui-sans-serif,system-ui,sans-serif}
-  #map{position:absolute;inset:0}
-  .pin{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;color:#fff;font:600 12px ui-sans-serif,system-ui;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .15s}
-  .pin.activo{transform:scale(1.3);box-shadow:0 0 0 3px rgba(15,23,42,.35),0 2px 6px rgba(0,0,0,.4)}
-  .pop b{display:block;font-size:13px;color:#0f172a}
-  .pop span{display:block;font-size:12px;color:#475569;margin-top:2px}
-  .leaflet-popup-content{margin:10px 12px}
-</style>
-</head><body>
-<div id="map"></div>
-<script>
-window.addEventListener('load', function () {
-  var TILES = ${tiles};
-  var puntos = ${datos};
-  var map = L.map('map', { zoomControl: true });
-  var capa = null;
-  function ponerCapa(tipo) {
-    var t = TILES[tipo] || TILES.osm;
-    if (capa) map.removeLayer(capa);
-    capa = L.tileLayer(t.url, { attribution: t.attr, maxZoom: t.max }).addTo(map);
-  }
-  ponerCapa('osm');
-
-  var marcadores = {};
-  var activo = null;
-  var bounds = L.latLngBounds([]);
-  puntos.forEach(function (p) {
-    var icono = L.divIcon({ className: '', html: '<div class="pin" style="background:' + p.color + '">' + p.n + '</div>', iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14] });
-    var pop = document.createElement('div');
-    pop.className = 'pop';
-    var b = document.createElement('b'); b.textContent = p.n + '. ' + p.cliente; pop.appendChild(b);
-    if (p.folio) { var f = document.createElement('span'); f.textContent = 'Folio ' + p.folio; pop.appendChild(f); }
-    if (p.direccion) { var d = document.createElement('span'); d.textContent = p.direccion; pop.appendChild(d); }
-    var m = L.marker([p.lat, p.lng], { icon: icono }).bindPopup(pop).addTo(map);
-    m.on('click', function () { marcar(p.n); window.parent.postMessage({ fuente: 'mapa-ubicaciones', tipo: 'seleccion', n: p.n }, '*'); });
-    marcadores[p.n] = m;
-    bounds.extend([p.lat, p.lng]);
-  });
-
-  function encuadrar() {
-    if (puntos.length === 1) map.setView([puntos[0].lat, puntos[0].lng], 16);
-    else map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
-  }
-  function marcar(n) {
-    if (activo && marcadores[activo]) { var e = marcadores[activo].getElement(); if (e && e.firstChild) e.firstChild.classList.remove('activo'); }
-    activo = n;
-    var m = marcadores[n];
-    if (m) { var el = m.getElement(); if (el && el.firstChild) el.firstChild.classList.add('activo'); m.setZIndexOffset(1000); }
-  }
-  encuadrar();
-
-  window.addEventListener('message', function (ev) {
-    var msg = ev.data || {};
-    if (msg.fuente !== 'modal-ubicaciones') return;
-    if (msg.tipo === 'capa') ponerCapa(msg.capa);
-    if (msg.tipo === 'encuadrar') { map.closePopup(); encuadrar(); }
-    if (msg.tipo === 'foco' && marcadores[msg.n]) {
-      marcar(msg.n);
-      map.setView(marcadores[msg.n].getLatLng(), Math.max(map.getZoom(), 16));
-      marcadores[msg.n].openPopup();
-    }
-  });
-});
-</script>
-</body></html>`;
-}
-
-export function UbicacionesMultiplesModal({ isOpen, onClose, ubicaciones, titulo = 'Ubicaciones de entrega', tituloComoTooltip = false }: UbicacionesMultiplesModalProps) {
-    const [tipoMapa, setTipoMapa] = useState<'osm' | 'satelite'>('osm');
+export function UbicacionesMultiplesModal({ isOpen, onClose, ubicaciones, titulo = 'Ubicaciones de entrega', tituloComoTooltip = false, planificando = false, recorridoAutomatico = false }: UbicacionesMultiplesModalProps) {
+    const [tipoMapa, setTipoMapa] = useState<'mapa' | 'satelite'>('mapa');
     const [seleccion, setSeleccion] = useState<number | null>(null);
-    const iframeRef = useRef<HTMLIFrameElement>(null);
+    const [mapa, setMapa] = useState<google.maps.Map | null>(null);
     const filaRefs = useRef<Record<number, HTMLLIElement | null>>({});
 
     // Solo hay "estado de entrega" cuando el modal muestra una entrega (varias ventas o alguna confirmada)
-    const modoEntrega = ubicaciones.length > 1 || ubicaciones.some((u) => u.confirmacion_entrega);
+    const modoEntrega = !planificando && (ubicaciones.length > 1 || ubicaciones.some((u) => u.confirmacion_entrega));
 
     const items = useMemo(
         () =>
@@ -188,53 +110,41 @@ export function UbicacionesMultiplesModal({ isOpen, onClose, ubicaciones, titulo
         return c;
     }, [items]);
 
-    // El documento solo cambia si cambian los puntos; capa y foco van por postMessage
-    const srcDoc = useMemo(
-        () =>
-            documentoMapa(
-                conUbicacion.map((i) => ({
-                    n: i.n,
-                    lat: i.lat!,
-                    lng: i.lng!,
-                    color: COLOR[i.estado],
-                    cliente: i.u.cliente_nombre || 'Cliente',
-                    folio: i.u.venta_numero || '',
-                    direccion: i.u.direccion || '',
-                })),
-            ),
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [items],
-    );
+    const puntos = conUbicacion.map((i) => ({
+        n: i.n,
+        lat: i.lat!,
+        lng: i.lng!,
+        color: COLOR[i.estado],
+        titulo: i.u.cliente_nombre || 'Cliente',
+        detalles: [i.u.venta_numero && `Folio ${i.u.venta_numero}`, i.u.direccion].filter((d): d is string => !!d),
+    }));
 
-    const enviar = useCallback((msg: Record<string, unknown>) => {
-        iframeRef.current?.contentWindow?.postMessage({ fuente: 'modal-ubicaciones', ...msg }, '*');
-    }, []);
-
-    useEffect(() => {
-        enviar({ tipo: 'capa', capa: tipoMapa });
-    }, [tipoMapa, enviar]);
+    // Recorrido: solo lo que falta visitar, y una sola parada por lugar (menos paradas, consulta más barata)
+    const porVisitar = conUbicacion.filter((i) => !i.u.visitada);
+    const paradas = new Map<string, { lat: number; lng: number; numeros: number[] }>();
+    porVisitar.forEach((i) => {
+        const clave = `${i.lat},${i.lng}`;
+        const parada = paradas.get(clave) ?? { lat: i.lat!, lng: i.lng!, numeros: [] };
+        parada.numeros.push(i.n);
+        paradas.set(clave, parada);
+    });
+    const destinos = [...paradas.values()].map((p) => ({ lat: p.lat, lng: p.lng, etiqueta: p.numeros.join('+') }));
+    const omitidas = conUbicacion.length - porVisitar.length;
 
     useEffect(() => {
         if (!isOpen) setSeleccion(null);
     }, [isOpen]);
 
     // Clic en un marcador → resaltar la fila
-    useEffect(() => {
-        const alRecibir = (ev: MessageEvent) => {
-            if (ev.source !== iframeRef.current?.contentWindow) return;
-            const msg = ev.data || {};
-            if (msg.fuente === 'mapa-ubicaciones' && msg.tipo === 'seleccion') {
-                setSeleccion(msg.n);
-                filaRefs.current[msg.n]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            }
-        };
-        window.addEventListener('message', alRecibir);
-        return () => window.removeEventListener('message', alRecibir);
-    }, []);
+    const alElegirEnMapa = (n: number | null) => {
+        setSeleccion(n);
+        if (n !== null) filaRefs.current[n]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
 
     const enfocar = (n: number) => {
         setSeleccion(n);
-        enviar({ tipo: 'foco', n });
+        const punto = puntos.find((p) => p.n === n);
+        if (punto) centrarEnPunto(mapa, { lat: punto.lat, lng: punto.lng });
     };
 
     const segBtn = (activo: boolean) =>
@@ -263,7 +173,7 @@ export function UbicacionesMultiplesModal({ isOpen, onClose, ubicaciones, titulo
                                 type="button"
                                 onClick={() => {
                                     setSeleccion(null);
-                                    enviar({ tipo: 'encuadrar' });
+                                    verTodos(mapa, puntos);
                                 }}
                                 title="Ver todos los puntos"
                                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -272,7 +182,7 @@ export function UbicacionesMultiplesModal({ isOpen, onClose, ubicaciones, titulo
                             </button>
                         )}
                         <div className="inline-flex rounded-md bg-slate-100 p-0.5 dark:bg-slate-800">
-                            <button type="button" className={segBtn(tipoMapa === 'osm')} onClick={() => setTipoMapa('osm')}>
+                            <button type="button" className={segBtn(tipoMapa === 'mapa')} onClick={() => setTipoMapa('mapa')}>
                                 Mapa
                             </button>
                             <button type="button" className={segBtn(tipoMapa === 'satelite')} onClick={() => setTipoMapa('satelite')}>
@@ -286,13 +196,21 @@ export function UbicacionesMultiplesModal({ isOpen, onClose, ubicaciones, titulo
                     {/* Mapa */}
                     <div className="relative min-h-[300px] flex-1 bg-slate-100 dark:bg-slate-950">
                         {conUbicacion.length > 0 ? (
-                            <iframe
-                                ref={iframeRef}
-                                srcDoc={srcDoc}
-                                onLoad={() => enviar({ tipo: 'capa', capa: tipoMapa })}
-                                className="absolute inset-0 h-full w-full border-0"
-                                title="Mapa de ubicaciones"
-                            />
+                            <div className="absolute inset-0">
+                                <MapaUbicaciones
+                                    puntos={puntos}
+                                    tipo={tipoMapa}
+                                    seleccion={seleccion}
+                                    onSeleccion={alElegirEnMapa}
+                                    onMapa={setMapa}
+                                />
+                                <Recorrido
+                                    mapa={mapa}
+                                    destinos={destinos}
+                                    automatico={recorridoAutomatico}
+                                    nota={omitidas > 0 ? `Solo lo pendiente: sin ${omitidas} ya ${omitidas === 1 ? 'visitada' : 'visitadas'}` : undefined}
+                                />
+                            </div>
                         ) : (
                             <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                                 <MapPinOff className="h-6 w-6 text-slate-400" />

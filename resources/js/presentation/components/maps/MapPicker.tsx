@@ -1,11 +1,12 @@
 // Google Maps Picker Component - Using @react-google-maps/api
+import { CENTRO_MAPA } from '@/config/mapa';
 import React, { useState, useCallback, useEffect } from 'react';
 import { GoogleMap, LoadScript, Marker } from '@react-google-maps/api';
 import { Button } from '@/presentation/components/ui/button';
-import { Input } from '@/presentation/components/ui/input';
 import { Label } from '@/presentation/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/presentation/components/ui/card';
-import { MapPin, Search, Loader2, Navigation } from 'lucide-react';
+import { MapPin, Loader2, Navigation } from 'lucide-react';
+import BuscadorDirecciones, { DireccionEncontrada } from './BuscadorDirecciones';
 
 interface MapPickerProps {
     latitude?: number | null;
@@ -17,8 +18,7 @@ interface MapPickerProps {
     height?: string;
 }
 
-// Coordenadas por defecto - Santa Cruz, Bolivia
-const DEFAULT_CENTER = { lat: -17.78629, lng: -63.18117 };
+const DEFAULT_CENTER = CENTRO_MAPA;
 const DEFAULT_ZOOM = 13;
 
 // Estilos del mapa
@@ -57,9 +57,8 @@ export default function MapPicker({
     const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number }>(
         latitude && longitude ? { lat: Number(latitude), lng: Number(longitude) } : DEFAULT_CENTER
     );
-    const [searchQuery, setSearchQuery] = useState('');
-    const [isSearching, setIsSearching] = useState(false);
-    const [searchError, setSearchError] = useState<string | null>(null);
+    // Cambia para vaciar el buscador al limpiar la ubicación
+    const [buscadorKey, setBuscadorKey] = useState(0);
     const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
     const [map, setMap] = useState<google.maps.Map | null>(null);
     const [isGettingLocation, setIsGettingLocation] = useState(false);
@@ -131,10 +130,6 @@ export default function MapPicker({
                     map.panTo({ lat, lng });
                     map.setZoom(15);
                 }
-
-                // Mensaje de éxito temporal
-                setSearchError('✅ Ubicación obtenida correctamente');
-                setTimeout(() => setSearchError(null), 3000);
             },
             (error) => {
                 setIsGettingLocation(false);
@@ -195,55 +190,23 @@ export default function MapPicker({
         }
     };
 
-    // Buscar dirección
-    const handleSearch = async () => {
-        if (!searchQuery.trim()) {
-            setSearchError('Por favor ingresa una dirección');
-            return;
-        }
+    // Dirección elegida en el buscador
+    const handleDireccionEncontrada = ({ lat, lng, address }: DireccionEncontrada) => {
+        setSelectedPosition({ lat, lng });
+        setMapCenter({ lat, lng });
+        setSelectedAddress(address);
+        onLocationSelect(lat, lng, address);
 
-        setIsSearching(true);
-        setSearchError(null);
-
-        try {
-            const geocoder = new google.maps.Geocoder();
-            const response = await geocoder.geocode({
-                address: searchQuery,
-                region: 'BO' // Priorizar resultados de Bolivia
-            });
-
-            if (response.results[0]) {
-                const location = response.results[0].geometry.location;
-                const lat = location.lat();
-                const lng = location.lng();
-                const address = response.results[0].formatted_address;
-
-                setSelectedPosition({ lat, lng });
-                setMapCenter({ lat, lng });
-                setSelectedAddress(address);
-                onLocationSelect(lat, lng, address);
-
-                // Centrar el mapa en la nueva ubicación
-                if (map) {
-                    map.panTo({ lat, lng });
-                    map.setZoom(15);
-                }
-            } else {
-                setSearchError('No se encontró la dirección');
-            }
-        } catch (error) {
-            console.error('Error en búsqueda:', error);
-            setSearchError('Error al buscar la dirección. Verifica tu conexión a internet.');
-        } finally {
-            setIsSearching(false);
+        if (map) {
+            map.panTo({ lat, lng });
+            map.setZoom(17);
         }
     };
 
     // Limpiar ubicación
     const handleClear = () => {
         setSelectedPosition(null);
-        setSearchQuery('');
-        setSearchError(null);
+        setBuscadorKey((k) => k + 1);
         setSelectedAddress(null);
         setMapCenter(DEFAULT_CENTER);
         onLocationSelect(0, 0);
@@ -302,31 +265,13 @@ export default function MapPicker({
                             )}
                         </Button>
                     </div>
-                    <div className="flex gap-2">
-                        <Input
-                            id="address-search"
-                            placeholder="Ej: Av. Cristo Redentor, Santa Cruz"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && !isSearching && handleSearch()}
-                            disabled={disabled || isSearching}
-                        />
-                        <Button
-                            type="button"
-                            onClick={handleSearch}
-                            disabled={disabled || isSearching}
-                            variant="outline"
-                        >
-                            {isSearching ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                                <Search className="h-4 w-4" />
-                            )}
-                        </Button>
-                    </div>
-                    {searchError && (
-                        <p className="text-sm text-destructive">{searchError}</p>
-                    )}
+                    <BuscadorDirecciones
+                        key={buscadorKey}
+                        id="address-search"
+                        listo={map !== null}
+                        onSelect={handleDireccionEncontrada}
+                        disabled={disabled}
+                    />
                     {locationError && (
                         <p className="text-sm text-amber-600 dark:text-amber-400 flex items-center gap-1">
                             <span>⚠️</span>

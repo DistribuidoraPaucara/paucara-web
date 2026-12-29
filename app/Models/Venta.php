@@ -786,6 +786,25 @@ class Venta extends Model
     }
 
     /**
+     * Dinero que la entrega debe traer por esta venta: el total menos lo devuelto.
+     * Cero si es a crédito o si el cliente no recibió el pedido.
+     */
+    public function montoACobrar(): float
+    {
+        if ($this->tipoPago?->codigo === 'CREDITO') {
+            return 0.0;
+        }
+
+        $confirmacion = $this->ultimaConfirmacionEnEntrega();
+
+        if ($confirmacion && ! $confirmacion->entregoProductos()) {
+            return 0.0;
+        }
+
+        return max(0.0, round((float) $this->total - (float) ($confirmacion?->monto_devuelto ?? 0), 2));
+    }
+
+    /**
      * Ventas vigentes sin peso registrado: sumarlas daría un peso menor al real.
      */
     public function scopeSinPesoRegistrado($query)

@@ -999,6 +999,8 @@ class Entrega extends Model
                 (float) $vigentes->filter(fn (Venta $venta) => $venta->tipoPago?->codigo !== 'CREDITO')->sum('total'),
                 2
             ),
+            // Igual que el anterior, pero sin lo rechazado ni lo devuelto
+            'a_cobrar'           => round((float) $vigentes->sum(fn (Venta $venta) => $venta->montoACobrar()), 2),
         ];
     }
 

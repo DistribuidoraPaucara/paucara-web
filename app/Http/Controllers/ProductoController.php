@@ -4104,7 +4104,7 @@ class ProductoController extends Controller
             ->when($tipo === 'venta', function ($q) use ($clienteId) {
                 // ✅ Filtrar por tipo_precio del cliente
                 return $q->whereHas('precios', function ($pq) use ($clienteId) {
-                    $tipoPrecioCode = ($clienteId == 32) ? 'LICORERIA' : 'VENTA';
+                    $tipoPrecioCode = \App\Models\Cliente::pagaPrecioLicoreria($clienteId) ? 'LICORERIA' : 'VENTA';
                     $pq->where('activo', true)->whereHas('tipoPrecio', function ($tq) use ($tipoPrecioCode) {
                         $tq->where('codigo', $tipoPrecioCode);
                     });

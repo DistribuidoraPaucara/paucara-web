@@ -117,6 +117,7 @@ import ConteoFisicoController from './ConteoFisicoController'
 import AnalisisAbcController from './AnalisisAbcController'
 import ImpresionStockController from './ImpresionStockController'
 import ImpresionVentasController from './ImpresionVentasController'
+import BitacoraController from './BitacoraController'
 import EgresosController from './EgresosController'
 import IngresosController from './IngresosController'
 import ProductoPromocionController from './ProductoPromocionController'
@@ -240,6 +241,7 @@ ConteoFisicoController,
 AnalisisAbcController,
 ImpresionStockController,
 ImpresionVentasController,
+BitacoraController,
 EgresosController,
 IngresosController,
 ProductoPromocionController,

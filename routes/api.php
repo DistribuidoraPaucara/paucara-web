@@ -63,6 +63,10 @@ use App\Http\Controllers\TipoOperacionCajaController;
 use App\Http\Controllers\Api\EgresosAnalisisController;
 use Illuminate\Support\Facades\Route;
 
+// Meta avisa aquí el estado de los mensajes de WhatsApp (sin sesión; se valida la firma)
+Route::get('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'verificar']);
+Route::post('/whatsapp/webhook', [\App\Http\Controllers\Api\WhatsAppWebhookController::class, 'recibir']);
+
 // ==========================================
 // 🔓 RUTAS API PÚBLICAS (sin autenticación)
 // ==========================================

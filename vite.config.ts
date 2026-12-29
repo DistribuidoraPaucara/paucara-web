@@ -42,6 +42,10 @@ export default defineConfig({
             }),
     ],
     server: {
+        // Archivos subidos y logs: no vigilarlos. En Windows, uno ocupado (EBUSY) cierra Vite
+        watch: {
+            ignored: ['**/storage/app/**', '**/storage/logs/**', '**/public/storage/**'],
+        },
         host: process.env.VITE_HOST || 'localhost',  // ✅ Usa localhost para desarrollo, o env var
         port: 5173,
         strictPort: true, // si 5173 está ocupado, falla en vez de cambiar de puerto (el firewall/red esperan 5173)

@@ -76,6 +76,26 @@ return [
     | ejecutar las notificaciones recurrentes. Debe ser la misma en ambos .env
     |
     */
+    // Avisos al cliente por WhatsApp (API oficial de Meta). Apagado mientras WHATSAPP_ENABLED no sea true.
+    'whatsapp' => [
+        'enabled' => env('WHATSAPP_ENABLED', false),
+        'version' => env('WHATSAPP_API_VERSION', 'v27.0'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'token' => env('WHATSAPP_TOKEN'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+        // Con un número aquí, todos los avisos van a ese número y no a los clientes
+        'numero_prueba' => env('WHATSAPP_NUMERO_PRUEBA'),
+        'idioma' => env('WHATSAPP_IDIOMA', 'es'),
+        'plantillas' => [
+            'en_camino' => env('WHATSAPP_PLANTILLA_EN_CAMINO', 'pedido_en_camino'),
+            'entregado' => env('WHATSAPP_PLANTILLA_ENTREGADO', 'pedido_entregado'),
+            'entregado_pdf' => env('WHATSAPP_PLANTILLA_ENTREGADO_PDF', 'pedido_entregado_pdf'),
+        ],
+        // Adjunta el comprobante al aviso de entregado. Encender cuando Meta apruebe su plantilla.
+        'comprobante_pdf' => env('WHATSAPP_COMPROBANTE_PDF', false),
+    ],
+
     'notificaciones' => [
         'api_key' => env('NOTIFICACIONES_API_KEY'),
     ],

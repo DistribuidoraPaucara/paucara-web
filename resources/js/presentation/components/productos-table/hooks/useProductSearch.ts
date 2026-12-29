@@ -87,7 +87,7 @@ export function useProductSearch({
                 let tipoNombreBuscado = null;
 
                 if (isClienteGeneral) {
-                    // ✅ CLIENTE GENERAL → buscar LICORERIA
+                    // ✅ GENERAL o EVENTO → buscar LICORERIA
                     tipoNombreBuscado = 'LICORERIA';
                 } else {
                     // ✅ OTROS CLIENTES → buscar VENTA
@@ -316,7 +316,7 @@ export function useProductSearch({
         }
 
         // 💾 Revisar caché primero - ✅ MODIFICADO (2026-05-26): Incluir permitirProductosSinStock en clave
-        const cacheKey = `${term}_${tipo}_${almacen_id}_${cliente_id}_${permitirProductosSinStock}`;
+        const cacheKey = `${term}_${tipo}_${almacen_id}_${cliente_id}_${isClienteGeneral}_${permitirProductosSinStock}`;
         if (searchCacheRef.current.has(cacheKey)) {
             cancelarBusqueda();
             setTerminoResultados(term);
@@ -400,7 +400,7 @@ export function useProductSearch({
                 }
             }
         }, inmediato ? 0 : 300); // ⏱️ 300ms debounce (Enter y el botón buscan al instante)
-    }, [cancelarBusqueda, productSearch, tipo, almacen_id, cliente_id, useFuseSearch, productosInicioCargados]);
+    }, [cancelarBusqueda, productSearch, tipo, almacen_id, cliente_id, isClienteGeneral, useFuseSearch, productosInicioCargados]);
 
     // ✅ Limpiar timeout al desmontar o cuando cambian dependencias
     useEffect(() => {
@@ -517,7 +517,7 @@ export function useProductSearch({
         } finally {
             setIsLoading(false);
         }
-    }, [tipo, almacen_id, cliente_id, useFuseSearch, productosInicioCargados]);
+    }, [tipo, almacen_id, cliente_id, isClienteGeneral, useFuseSearch, productosInicioCargados]);
 
     return {
         productSearch,

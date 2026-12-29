@@ -80,7 +80,8 @@ class AdvancedVRPService
             return [
                 'rutas' => [],
                 'asignaciones' => [],
-                'estadisticas' => [],
+                'estadisticas' => $this->calcularEstadisticasFinales([], [], $vehiculos, $entregas),
+                'clustering' => [],
                 'problemas' => [],
                 'exitoso' => true,
             ];

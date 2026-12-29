@@ -1,6 +1,8 @@
 // Configuration: Empresas module configuration
 import type { ModuleConfig } from '@/domain/entities/generic';
 import type { Empresa, EmpresaFormData } from '@/domain/entities/empresas';
+import MapPicker from '@/presentation/components/maps/MapPicker';
+import { createElement } from 'react';
 
 export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
   // Module identification
@@ -147,6 +149,26 @@ export const empresasConfig: ModuleConfig<Empresa, EmpresaFormData> = {
       type: 'text',
       placeholder: 'Ingrese el país',
       validation: { maxLength: 100 }
+    },
+    {
+      key: 'latitud',
+      section: 'ubicacion',
+      label: 'Punto de salida de los pedidos',
+      type: 'custom',
+      colSpan: 2,
+      render: ({ formData, updateField, disabled }) =>
+        createElement(MapPicker, {
+          latitude: formData?.latitud as number | null | undefined,
+          longitude: formData?.longitud as number | null | undefined,
+          onLocationSelect: (lat: number, lng: number) => {
+            updateField?.('latitud', lat || null);
+            updateField?.('longitud', lng || null);
+          },
+          label: 'Punto de salida de los pedidos',
+          description: 'Tienda o almacén: desde aquí se calculan las rutas de entrega',
+          disabled: Boolean(disabled),
+          height: '300px',
+        }),
     },
 
     // Logos

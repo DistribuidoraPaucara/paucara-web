@@ -1,5 +1,6 @@
 import { useAuth } from '@/application/hooks/use-auth';
 import AppLayout from '@/layouts/app-layout';
+import EditarClienteLink from '@/presentation/components/clientes/EditarClienteLink';
 import ProductosTable, { DetalleProducto } from '@/presentation/components/ProductosTable'; // ✅ NUEVO: Componente centralizado
 import { ProformaEstadoBadge } from '@/presentation/components/proforma/ProformaEstadoBadge';
 import ResumenCreditoProforma from '@/presentation/components/proformas/ResumenCreditoProforma';
@@ -76,6 +77,8 @@ interface Props {
     item: Proforma;
     tiposPrecio?: TipoPrecioOption[];
     almacen_id_empresa?: number;
+    puede_editar_cliente?: boolean;
+    paga_licoreria?: boolean; // Cliente GENERAL o EVENTO: precio LICORERIA, sin rangos
 }
 
 // Interfaz para detalle que devuelve el diálogo de selección
@@ -346,7 +349,7 @@ function ProductSelectionDialog({
 // ✅ NUEVO: Helper para verificar si una proforma puede ser editada/aprobada
 const puedeSerEditada = (estado: string) => ['PENDIENTE', 'BORRADOR'].includes(estado);
 
-export default function ProformasShow({ item: proforma, tiposPrecio = [], almacen_id_empresa = 1 }: Props) {
+export default function ProformasShow({ item: proforma, tiposPrecio = [], almacen_id_empresa = 1, puede_editar_cliente = false, paga_licoreria = false }: Props) {
     const { can } = useAuth();
     // APPLICATION LAYER: Lógica de negocio desde hook
     // ✅ LOGS COMPLETOS - Ver qué datos llegan al componente
@@ -561,12 +564,19 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
 
     // Hook para cálculo de precios por rango de cantidad
     const {
-        calcularCarritoDebounced,
-        getPrecioActualizado,
-        carritoCalculado, // ✅ NUEVO (2026-02-17): Extraer datos calculados para ProductosTable
+        calcularCarritoDebounced: calcularRangos,
+        getPrecioActualizado: getPrecioRango,
+        carritoCalculado: carritoRangos, // ✅ NUEVO (2026-02-17): Extraer datos calculados para ProductosTable
         loading: isCalculandoRangos,
         error: errorRangos,
     } = usePrecioRangoCarrito(400);
+
+    // GENERAL y EVENTO pagan siempre LICORERIA: no se calculan ni se aplican rangos por cantidad
+    const carritoCalculado = paga_licoreria ? null : carritoRangos;
+    const getPrecioActualizado = (productoId: number) => (paga_licoreria ? null : getPrecioRango(productoId));
+    const calcularCarritoDebounced = (items: Parameters<typeof calcularRangos>[0]) => {
+        if (!paga_licoreria) calcularRangos(items);
+    };
 
     // Función helper para calcular fecha/hora por defecto (DEBE estar aquí para usarla en useState)
     // 🔧 Helper para extraer solo la hora (HH:ii) - mantener por compatibilidad con datos legados
@@ -1944,6 +1954,7 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                                             {proforma.cliente.telefono}
                                         </a>
                                     )}
+                                    {puede_editar_cliente && <EditarClienteLink clienteId={proforma.cliente.id} />}
                                 </div>
                             </div>
                         </div>
@@ -2089,7 +2100,7 @@ export default function ProformasShow({ item: proforma, tiposPrecio = [], almace
                             resumirDatosProducto
                             enlaceEditarProducto={can('productos.manage')}
                             mostrarPesoEnvio={(proforma as any).tipo_entrega === 'DELIVERY'}
-                            ocultarRangos={(proforma.cliente as any)?.codigo_cliente === 'GENERAL'}
+                            isClienteGeneral={paga_licoreria}
                             enlaceReservas={can('inventario.reservas.index')}
                         />
                     </div>
