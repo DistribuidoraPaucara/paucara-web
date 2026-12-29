@@ -307,7 +307,7 @@ export default function PrestamosClientesIndex() {
             .filter((p) => {
                 if (q) {
                     const c: any = p.cliente ?? {};
-                    const texto = [c.nombre, c.razon_social, c.nit, c.codigo_cliente, `#${p.id}`, p.venta_id ? `#${p.venta_id}` : '']
+                    const texto = [c.nombre, c.razon_social, c.nit, c.codigo_cliente, p.referencia, `#${p.id}`, p.venta_id ? `#${p.venta_id}` : '']
                         .filter(Boolean)
                         .join(' ')
                         .toLowerCase();
@@ -508,7 +508,7 @@ export default function PrestamosClientesIndex() {
                                         type="text"
                                         value={busqueda}
                                         onChange={(e) => setBusqueda(e.target.value)}
-                                        placeholder="Buscar cliente, NIT, código o #préstamo…"
+                                        placeholder="Buscar cliente, NIT, código, referencia o #préstamo…"
                                         className={`${INPUT} pl-8`}
                                     />
                                 </div>
@@ -659,6 +659,7 @@ export default function PrestamosClientesIndex() {
                                     <thead className="sticky top-0 z-10 border-b border-blue-100 bg-blue-50 dark:border-slate-800 dark:bg-[#0e1620]">
                                         <tr>
                                             <th className={`${TH} w-24`}>Préstamo</th>
+                                            <th className={TH}>Referencia</th>
                                             <th className={TH}>Cliente</th>
                                             <th className={TH}>Prestado</th>
                                             <th className={TH}>Vence</th>
@@ -707,6 +708,12 @@ export default function PrestamosClientesIndex() {
                                                                 )}
                                                                 #{id}
                                                             </div>
+                                                        </td>
+                                                        <td
+                                                            className={`${TD} max-w-40 truncate text-slate-700 dark:text-slate-300`}
+                                                            title={p.referencia ?? undefined}
+                                                        >
+                                                            {p.referencia || '—'}
                                                         </td>
                                                         <td className={`${TD} max-w-64`}>
                                                             <p className="truncate font-medium text-slate-900 dark:text-slate-100">
@@ -806,7 +813,7 @@ export default function PrestamosClientesIndex() {
 
                                                     {desplegado && (
                                                         <tr className="bg-blue-50/40 shadow-[inset_3px_0_0_#3b82f6] dark:bg-blue-500/[0.04]">
-                                                            <td colSpan={9} className="px-4 py-3 pl-10">
+                                                            <td colSpan={10} className="px-4 py-3 pl-10">
                                                                 {r.lineas.length > 0 ? (
                                                                     <div className="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                                                                         <table className="w-full text-[13px]">

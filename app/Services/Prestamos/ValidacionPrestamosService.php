@@ -253,6 +253,10 @@ class ValidacionPrestamosService
             $errores[] = 'fecha_prestamo requerida';
         }
 
+        if (isset($datos['referencia']) && (!is_string($datos['referencia']) || mb_strlen($datos['referencia']) > 100)) {
+            $errores[] = 'referencia debe ser un texto de hasta 100 caracteres';
+        }
+
         // Validar es_evento (opcional)
         if (isset($datos['es_evento'])) {
             $esEvento = $datos['es_evento'];

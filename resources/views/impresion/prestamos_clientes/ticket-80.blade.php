@@ -37,6 +37,9 @@ if($documento->devoluciones && count($documento->devoluciones) > 0) {
     <div style="text-align: center;">
         <h3 class="text-center text-sm font-bold mb-1"><strong>Prestamos Clientes</strong></h3>
         <p class="text-center text-sm font-bold mb-1"><strong>Folio: #{{ $documento->id }}</strong></p>
+        @if($documento->referencia)
+        <p class="text-xs mb-1"><strong>Referencia: {{ $documento->referencia }}</strong></p>
+        @endif
         @if($documento->venta)
         <p class="text-xs mb-1">
             <strong>Folio Venta: #{{ $documento->venta->id ?? 'N/D' }}</strong>

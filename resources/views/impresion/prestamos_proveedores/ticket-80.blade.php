@@ -33,6 +33,9 @@ $totalExcedido += $devolucion->monto_excedido_garantia ?? 0;
     <div style="text-align: center;">
         <p style="font-size: 11px; font-weight: bold;">PRÉSTAMO DE CANASTILLAS / EMBASES</p>
         <h3 class="text-center text-sm font-bold mb-1">Préstamo Proveedor # <strong>{{ $documento->id }}</strong></h3>
+        @if($documento->referencia)
+        <p class="text-xs mb-1"><strong>Referencia:</strong> {{ $documento->referencia }}</p>
+        @endif
         @if($documento->compra)
         <p class="text-xs mb-1">
             <strong>Folio Compra:</strong> #{{ $documento->compra->id ?? 'N/D' }}

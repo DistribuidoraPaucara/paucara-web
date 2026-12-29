@@ -54,6 +54,9 @@
         <!-- HEADER -->
         <div style="text-align: center; margin-bottom: 4px;">
             <h3 style="font-size: 14px; font-weight: bold; margin: 2px 0;">PRÉSTAMO EVENTO #{{ $documento->id }}</h3>
+            @if($documento->referencia)
+            <p style="margin: 2px 0;"><strong>Referencia:</strong> {{ $documento->referencia }}</p>
+            @endif
         </div>
 
         <!-- ESTADO DESTACADO -->

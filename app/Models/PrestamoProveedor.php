@@ -20,6 +20,8 @@ class PrestamoProveedor extends Model
         'monto_garantia',
         'fecha_prestamo',
         'fecha_esperada_devolucion',
+        'referencia',
+        'solo_deuda',
         'observaciones',
         'estado',
         'created_by',
@@ -30,6 +32,7 @@ class PrestamoProveedor extends Model
 
     protected $casts = [
         'es_compra' => 'boolean',
+        'solo_deuda' => 'boolean',
         'monto_garantia' => 'decimal:2',
         'fecha_prestamo' => 'date',
         'fecha_esperada_devolucion' => 'date',

@@ -284,7 +284,14 @@ export default function PrestamosProveedoresIndex() {
             .filter((p) => {
                 if (q) {
                     const pr: any = (p as any).proveedor ?? {};
-                    const texto = [pr.nombre, pr.razon_social, pr.nit, `#${p.id}`, (p as any).compra_id ? `#${(p as any).compra_id}` : '']
+                    const texto = [
+                        pr.nombre,
+                        pr.razon_social,
+                        pr.nit,
+                        p.referencia,
+                        `#${p.id}`,
+                        (p as any).compra_id ? `#${(p as any).compra_id}` : '',
+                    ]
                         .filter(Boolean)
                         .join(' ')
                         .toLowerCase();
@@ -479,7 +486,7 @@ export default function PrestamosProveedoresIndex() {
                                         type="text"
                                         value={busqueda}
                                         onChange={(e) => setBusqueda(e.target.value)}
-                                        placeholder="Buscar proveedor, NIT, #préstamo o #compra…"
+                                        placeholder="Buscar proveedor, NIT, referencia, #préstamo o #compra…"
                                         className={`${INPUT} pl-8`}
                                     />
                                 </div>
@@ -605,6 +612,7 @@ export default function PrestamosProveedoresIndex() {
                                     <thead className="sticky top-0 z-10 border-b border-blue-100 bg-blue-50 dark:border-slate-800 dark:bg-[#0e1620]">
                                         <tr>
                                             <th className={`${TH} w-24`}>Préstamo</th>
+                                            <th className={TH}>Referencia</th>
                                             <th className={TH}>Proveedor</th>
                                             <th className={TH}>Recibido</th>
                                             <th className={TH}>Vence</th>
@@ -653,6 +661,12 @@ export default function PrestamosProveedoresIndex() {
                                                                 )}
                                                                 #{id}
                                                             </div>
+                                                        </td>
+                                                        <td
+                                                            className={`${TD} max-w-40 truncate text-slate-700 dark:text-slate-300`}
+                                                            title={p.referencia ?? undefined}
+                                                        >
+                                                            {p.referencia || '—'}
                                                         </td>
                                                         <td className={`${TD} max-w-64`}>
                                                             <p className="truncate font-medium text-slate-900 dark:text-slate-100">
@@ -755,7 +769,7 @@ export default function PrestamosProveedoresIndex() {
 
                                                     {desplegado && (
                                                         <tr className="bg-blue-50/40 shadow-[inset_3px_0_0_#3b82f6] dark:bg-blue-500/[0.04]">
-                                                            <td colSpan={9} className="px-4 py-3 pl-10">
+                                                            <td colSpan={10} className="px-4 py-3 pl-10">
                                                                 {r.lineas.length > 0 ? (
                                                                     <div className="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                                                                         <table className="w-full text-[13px]">

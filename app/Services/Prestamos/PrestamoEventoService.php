@@ -168,6 +168,8 @@ class PrestamoEventoService
                     'fecha_prestamo' => $datos['fecha_prestamo'],
                     'fecha_entrega' => $datos['fecha_entrega'] ?? null,
                     'fecha_esperada_devolucion' => $datos['fecha_esperada_devolucion'] ?? null,
+                    'referencia' => $datos['referencia'] ?? null,
+                    'solo_deuda' => $datos['solo_deuda'] ?? false,
                     'estado' => 'ACTIVO',
                     'created_by' => auth()->id(), // ✅ Usuario que creó el préstamo
                 ]);
@@ -296,6 +298,11 @@ class PrestamoEventoService
                             'es_proveedor' => (bool) $almacen->es_proveedor,
                         ]);
 
+                        if ($prestamo->solo_deuda) {
+                            // El almacén puede no haber tenido nunca este prestable
+                            PrestableStock::firstOrCreate(['prestable_id' => $detalle['prestable_id'], 'almacenes_prestables_id' => $almacenId]);
+                        }
+
                         // Consumir stock del almacén
                         $stock = PrestableStock::where('prestable_id', $detalle['prestable_id'])
                             ->where('almacenes_prestables_id', $almacenId)
@@ -303,7 +310,8 @@ class PrestamoEventoService
 
                         // Igual que préstamo a cliente: la venta ya sacó los llenos y asumió que volvían los vacíos
                         // (sin_liquido +N); el préstamo descuenta los vacíos que el evento se lleva.
-                        if ((int) ($stock->cantidad_sin_liquido ?? 0) < $cantidadAlmacen) {
+                        // Con solo_deuda (préstamo antiguo) esos vacíos ya no estaban contados: no se exigen ni se descuentan.
+                        if (!$prestamo->solo_deuda && (int) ($stock->cantidad_sin_liquido ?? 0) < $cantidadAlmacen) {
                             throw new \Exception("Stock sin líquido insuficiente en almacén {$almacen->nombre}. Sin líquido: " . (int) ($stock->cantidad_sin_liquido ?? 0) . ", solicitado: {$cantidadAlmacen}");
                         }
 
@@ -321,7 +329,7 @@ class PrestamoEventoService
                         // - evento_deudor +k (el evento me los debe)
                         $stock->update([
                             'cantidad_evento_deudor' => $stock->cantidad_evento_deudor + $cantidadAlmacen,
-                            'cantidad_sin_liquido' => ($stock->cantidad_sin_liquido ?? 0) - $cantidadAlmacen,
+                            'cantidad_sin_liquido' => ($stock->cantidad_sin_liquido ?? 0) - ($prestamo->solo_deuda ? 0 : $cantidadAlmacen),
                         ]);
 
                         $stock->refresh();
@@ -830,9 +838,9 @@ class PrestamoEventoService
                             $eventoDeudorAntes = $stock->cantidad_evento_deudor;
 
                             // Devolver (inverso de crear: incrementa sin_liquido, disminuye deudor)
-                            // ✅ NO cambiar disponible (histórico)
+                            // ✅ NO cambiar disponible (histórico); solo_deuda nunca descontó sin_liquido
                             $stock->update([
-                                'cantidad_sin_liquido' => $stock->cantidad_sin_liquido + $cantidadPendienteDelAlmacen,
+                                'cantidad_sin_liquido' => $stock->cantidad_sin_liquido + ($prestamo->solo_deuda ? 0 : $cantidadPendienteDelAlmacen),
                                 'cantidad_evento_deudor' => max(0, $stock->cantidad_evento_deudor - $cantidadPendienteDelAlmacen),
                             ]);
 

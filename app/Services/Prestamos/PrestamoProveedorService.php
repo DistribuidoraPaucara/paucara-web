@@ -305,6 +305,8 @@ class PrestamoProveedorService
                     'monto_garantia' => $datos['monto_garantia'] ?? 0,
                     'fecha_prestamo' => $datos['fecha_prestamo'],
                     'fecha_esperada_devolucion' => $datos['fecha_esperada_devolucion'] ?? null,
+                    'referencia' => $datos['referencia'] ?? null,
+                    'solo_deuda' => $datos['solo_deuda'] ?? false,
                     'observaciones' => $datos['observaciones'] ?? null,
                     'estado' => 'ACTIVO',
                     'created_by' => auth()->id(),
@@ -369,9 +371,10 @@ class PrestamoProveedorService
 
                         // Préstamo de proveedor: la compra asumió que entregué todos los vacíos (sin_liquido −N).
                         // Los k que no llevé siguen conmigo (sin_liquido +k) y quedan como deuda (proveedor +k).
+                        // Con solo_deuda esos vacíos ya estaban contados: únicamente sube la deuda.
                         if ($stock && !$datos['es_compra']) {
                             $stock->update([
-                                'cantidad_sin_liquido' => $stock->cantidad_sin_liquido + $cantidad,
+                                'cantidad_sin_liquido' => $stock->cantidad_sin_liquido + ($prestamo->solo_deuda ? 0 : $cantidad),
                                 'cantidad_proveedor_acreedor' => $stock->cantidad_proveedor_acreedor + $cantidad,
                             ]);
                             // Recargar para obtener valores posteriores actualizados
@@ -748,9 +751,9 @@ class PrestamoProveedorService
                             $sinLiquidoAntes = (int) $stock->cantidad_sin_liquido;
 
                             // Inverso de crear: los vacíos que no llevé y siguen pendientes dejan de contarse
-                            // en sin_liquido y baja la deuda con el proveedor.
+                            // en sin_liquido (salvo solo_deuda, que nunca los sumó) y baja la deuda con el proveedor.
                             $stock->update([
-                                'cantidad_sin_liquido' => $sinLiquidoAntes - $cantidadPendienteDelAlmacen,
+                                'cantidad_sin_liquido' => $sinLiquidoAntes - ($prestamo->solo_deuda ? 0 : $cantidadPendienteDelAlmacen),
                                 'cantidad_proveedor_acreedor' => max(0, $stock->cantidad_proveedor_acreedor - $cantidadPendienteDelAlmacen),
                             ]);
 

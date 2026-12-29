@@ -26,12 +26,15 @@ class PrestamoCliente extends Model
         'fecha_esperada_devolucion',
         'estado',
         'observaciones',
+        'referencia',
+        'solo_deuda',
         'created_by', // ✅ Usuario que creó el préstamo
     ];
 
     protected $casts = [
         'es_venta' => 'boolean',
         'es_evento' => 'boolean',
+        'solo_deuda' => 'boolean',
         'monto_garantia' => 'decimal:2',
         'fecha_prestamo' => 'date',
         'fecha_esperada_devolucion' => 'date',

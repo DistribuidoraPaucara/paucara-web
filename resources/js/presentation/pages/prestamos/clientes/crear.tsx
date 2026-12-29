@@ -1,4 +1,5 @@
 import type { Prestable } from '@/domain/entities/prestamos';
+import { conStockPrestable } from '@/infrastructure/helpers/prestables.helper';
 import prestamoClienteService from '@/infrastructure/services/prestamo-cliente.service';
 import AppLayout from '@/layouts/app-layout';
 import DynamicSearchSelect from '@/presentation/components/form-sections/DynamicSearchSelect';
@@ -81,19 +82,6 @@ const TONO_BORDE: Record<Tono, string> = {
     emerald: 'border-t-emerald-500',
 };
 
-/**
- * El servidor solo presta envases vacíos: valida y descuenta `cantidad_sin_liquido`
- * (PrestamoClienteController::store). En este formulario ese es el stock que se muestra
- * y se valida, para no aceptar cantidades que el servidor luego rechaza.
- */
-const conStockPrestable = (p: Prestable): Prestable => ({
-    ...p,
-    stocks: p.stocks?.map((s) => {
-        const sinLiquido = (s as { cantidad_sin_liquido?: number | null }).cantidad_sin_liquido;
-        return sinLiquido == null ? s : { ...s, cantidad_disponible: Number(sinLiquido) };
-    }),
-});
-
 /** Fecha local YYYY-MM-DD (sin pasar por UTC). */
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const sumarDias = (fecha: string, dias: number) => {
@@ -164,6 +152,8 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
         fecha_prestamo: hoy,
         fecha_esperada_devolucion: sumarDias(hoy, 7),
         monto_garantia: 0,
+        referencia: '',
+        solo_deuda: false,
     });
     const [garantiaTexto, setGarantiaTexto] = useState('');
     const actualizar = (cambios: Partial<typeof formData>) => setFormData((prev) => ({ ...prev, ...cambios }));
@@ -469,7 +459,7 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                     (p) =>
                         p.tipo === 'EMBASES' &&
                         Number((p as any).prestable_relacionado_id) === Number(prestable.id) &&
-                        getStockDisponibleTotal(p) > 0,
+                        (formData.solo_deuda || getStockDisponibleTotal(p) > 0),
                 )
                 .forEach((embase) => {
                     const cant = prestable.capacidad || 0;
@@ -504,7 +494,8 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
         const dias = diasEntre(formData.fecha_prestamo, formData.fecha_esperada_devolucion);
         if (dias === null || dias < 0) return fallar('La fecha de devolución no puede ser anterior al préstamo');
 
-        for (const item of prestablesAgregados) {
+        // Solo deuda: no salen vacíos, no hay stock ni reparto que validar
+        for (const item of formData.solo_deuda ? [] : prestablesAgregados) {
             const prestable = prestables.find((p) => Number(p.id) === item.prestable_id);
             if (!prestable) continue;
             const almacenesAUsar =
@@ -547,9 +538,12 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                 fecha_prestamo: formData.fecha_prestamo,
                 fecha_esperada_devolucion: formData.fecha_esperada_devolucion,
                 monto_garantia: formData.monto_garantia,
+                referencia: formData.referencia.trim() || null,
+                solo_deuda: formData.solo_deuda,
                 observaciones: '',
                 detalles: prestablesAgregados.map((item) => {
                     const d: any = { prestable_id: item.prestable_id, cantidad: item.cantidad };
+                    if (formData.solo_deuda) return d; // todo va al almacén general
                     if (item.almacenes && item.almacenes.length > 0) d.almacenes = item.almacenes;
                     else if (item.almacenes_ids && item.almacenes_ids.length > 0) d.almacenes_ids = item.almacenes_ids;
                     return d;
@@ -728,7 +722,36 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                         placeholder="Opcional"
                                     />
                                 </div>
+                                <div>
+                                    <label htmlFor="referencia" className={LABEL}>
+                                        Referencia
+                                    </label>
+                                    <input
+                                        id="referencia"
+                                        type="text"
+                                        maxLength={100}
+                                        value={formData.referencia}
+                                        onChange={(e) => actualizar({ referencia: e.target.value })}
+                                        className={INPUT}
+                                        placeholder="N.º del préstamo antiguo (opcional)"
+                                    />
+                                </div>
                             </div>
+                            <label className="mt-3 flex cursor-pointer items-start gap-2 text-[13px] text-slate-700 dark:text-slate-300">
+                                <input
+                                    type="checkbox"
+                                    checked={formData.solo_deuda}
+                                    onChange={(e) => actualizar({ solo_deuda: e.target.checked })}
+                                    className="mt-0.5 h-4 w-4 cursor-pointer"
+                                />
+                                <span>
+                                    <span className="font-medium">Préstamo antiguo: registrar solo la deuda</span>
+                                    <span className="block text-slate-500 dark:text-slate-400">
+                                        Márcalo si el cliente ya tenía estos vacíos cuando contaste el stock. Sube la deuda del cliente sin descontar
+                                        vacíos del almacén.
+                                    </span>
+                                </span>
+                            </label>
 
                             {/* Ubicación */}
                             <div
@@ -785,7 +808,8 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                 onSelectItem={handleAgregarCanastilla}
                                 onDeleteItem={handleEliminarPrestable}
                                 onUpdateCantidad={handleCambiarCantidad}
-                                onEditAlmacenes={handleEditAlmacenes}
+                                onEditAlmacenes={formData.solo_deuda ? undefined : handleEditAlmacenes}
+                                soloDeuda={formData.solo_deuda}
                                 getStockDisponibleTotal={getStockDisponibleTotal}
                                 almacen_prestable_id={formData.almacenes_prestables_id}
                                 emptyMessage="Busca y agrega canastillas o embases."
@@ -988,6 +1012,11 @@ export default function CrearPrestamoCliente({ clientes, choferes, almacenes, ve
                                     <p className="flex items-start gap-2 rounded-md bg-rose-50 px-3 py-2 text-[13px] text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
                                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                                         {error}
+                                    </p>
+                                )}
+                                {formData.solo_deuda && (
+                                    <p className="rounded-md bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                        Solo deuda: no se descuentan vacíos del almacén.
                                     </p>
                                 )}
                                 {motivoBloqueo && (

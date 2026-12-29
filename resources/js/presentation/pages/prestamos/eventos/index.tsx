@@ -242,7 +242,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
             const filtros: Record<string, string | number> = { page: pagina, per_page: POR_PAGINA };
             if (filtroEstado) filtros.estado = filtroEstado;
             if (filtroIdD) filtros.id = filtroIdD;
-            if (busquedaD) filtros.nombre_evento = busquedaD;
+            if (busquedaD) filtros.buscar = busquedaD;
             if (encargadoD) filtros.encargado_evento = encargadoD;
             if (choferNombre) filtros.nombre_chofer = choferNombre;
             if (vehiculoPlaca) filtros.vehiculo_asignado = vehiculoPlaca;
@@ -438,7 +438,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                         type="text"
                                         value={busqueda}
                                         onChange={(e) => setBusqueda(e.target.value)}
-                                        placeholder="Buscar por nombre del evento…"
+                                        placeholder="Buscar por nombre del evento o referencia…"
                                         className={`${INPUT} pl-8`}
                                     />
                                 </div>
@@ -561,6 +561,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                     <thead className="sticky top-0 z-10 border-b border-blue-100 bg-blue-50 dark:border-slate-800 dark:bg-[#0e1620]">
                                         <tr>
                                             <th className={`${TH} w-24`}>Préstamo</th>
+                                            <th className={TH}>Referencia</th>
                                             <th className={TH}>Evento</th>
                                             <th className={TH}>Despacho</th>
                                             <th className={TH}>Prestado</th>
@@ -610,6 +611,12 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
                                                                 )}
                                                                 #{id}
                                                             </div>
+                                                        </td>
+                                                        <td
+                                                            className={`${TD} max-w-40 truncate text-slate-700 dark:text-slate-300`}
+                                                            title={p.referencia ?? undefined}
+                                                        >
+                                                            {p.referencia || '—'}
                                                         </td>
                                                         <td className={`${TD} max-w-64`}>
                                                             <p className="truncate font-medium text-slate-900 dark:text-slate-100">
@@ -703,7 +710,7 @@ export default function PrestamosEventosIndex({ choferes = [], vehiculos = [] }:
 
                                                     {desplegado && (
                                                         <tr className="bg-blue-50/40 shadow-[inset_3px_0_0_#3b82f6] dark:bg-blue-500/[0.04]">
-                                                            <td colSpan={10} className="px-4 py-3 pl-10">
+                                                            <td colSpan={11} className="px-4 py-3 pl-10">
                                                                 {r.lineas.length > 0 ? (
                                                                     <div className="overflow-hidden rounded-md border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                                                                         <table className="w-full text-[13px]">

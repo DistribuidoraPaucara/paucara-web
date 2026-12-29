@@ -159,6 +159,8 @@ export interface PrestamoCliente extends BaseEntity {
     telefono_cliente_2?: string | null;
     es_venta: boolean;
     es_evento?: boolean;
+    referencia?: string | null;
+    solo_deuda?: boolean;
     monto_garantia: number;
     fecha_prestamo: string;
     fecha_esperada_devolucion?: string | null;
@@ -212,6 +214,8 @@ export interface PrestamoProveedor extends BaseEntity {
     chofer_id?: Id | null;
     vehiculo_asignado?: string | null;
     compra_id?: Id | null;
+    referencia?: string | null;
+    solo_deuda?: boolean;
     es_compra: boolean;
     monto_garantia: number;
     fecha_prestamo: string;
@@ -328,6 +332,8 @@ export interface NuevoPrestamoCliente extends BaseFormData {
     telefono_cliente_2?: string;
     es_venta: boolean;
     es_evento?: boolean;
+    referencia?: string | null;
+    solo_deuda?: boolean;
     fecha_prestamo: string;
     fecha_esperada_devolucion?: string;
     monto_garantia?: number;
@@ -341,6 +347,8 @@ export interface NuevoPrestamoProveedor extends BaseFormData {
     chofer_id?: Id | null;
     vehiculo_asignado?: string | null;
     compra_id?: Id;
+    referencia?: string | null;
+    solo_deuda?: boolean;
     es_compra: boolean;
     monto_garantia?: number;
     fecha_prestamo: string;
@@ -395,6 +403,8 @@ export interface PrestamoEvento extends BaseEntity {
     cliente_id?: Id | null;
     almacenes_prestables_id?: Id | null;
     nombre_evento: string;
+    referencia?: string | null;
+    solo_deuda?: boolean;
     encargado_evento?: string | null;
     vehiculo_asignado?: string | null;
     direccion_evento?: string | null;
@@ -425,6 +435,8 @@ export interface NuevoPrestamoEventoDetalle {
 
 export interface NuevoPrestamoEvento extends BaseFormData {
     nombre_evento: string;
+    referencia?: string | null;
+    solo_deuda?: boolean;
     encargado_evento?: string;
     vehiculo_asignado?: string;
     direccion_evento?: string;

@@ -1,4 +1,5 @@
 import type { Prestable } from '@/domain/entities/prestamos';
+import { conStockPrestable } from '@/infrastructure/helpers/prestables.helper';
 import { prestamoEventoService } from '@/infrastructure/services/prestamo-evento.service';
 import AppLayout from '@/layouts/app-layout';
 import DynamicSearchSelect from '@/presentation/components/form-sections/DynamicSearchSelect';
@@ -165,7 +166,8 @@ function Seccion({
 }
 
 export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, localidades }: Props) {
-    const { prestables, loading: loadingPrestables, fetchPrestables } = usePrestables();
+    const { prestables: catalogo, loading: loadingPrestables, fetchPrestables } = usePrestables();
+    const prestables = useMemo(() => catalogo.map(conStockPrestable), [catalogo]);
     const { toasts, removeToast, error: toastError, warning: toastWarning, success: toastSuccess } = useToast();
     const buscarPrestable = (id: unknown) => prestables.find((p) => Number(p.id) === Number(id));
 
@@ -182,6 +184,8 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
         fecha_prestamo: hoy,
         fecha_esperada_devolucion: sumarDias(hoy, 7),
         monto_garantia: 0,
+        referencia: '',
+        solo_deuda: false,
     });
     const actualizar = (cambios: Partial<typeof formData>) => setFormData((prev) => ({ ...prev, ...cambios }));
     const [garantiaTexto, setGarantiaTexto] = useState('');
@@ -446,7 +450,12 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
         const nuevos: PrestamoItem[] = [{ prestable_id: Number(prestable.id), cantidad: 1, almacenes_ids: [], prestable }];
         if (prestable.tipo === 'CANASTILLA') {
             prestables
-                .filter((p) => p.tipo === 'EMBASES' && (p as any).prestable_relacionado_id === Number(prestable.id) && getStockDisponibleTotal(p) > 0)
+                .filter(
+                    (p) =>
+                        p.tipo === 'EMBASES' &&
+                        (p as any).prestable_relacionado_id === Number(prestable.id) &&
+                        (formData.solo_deuda || getStockDisponibleTotal(p) > 0),
+                )
                 .forEach((embase) =>
                     nuevos.push({
                         prestable_id: Number(embase.id),
@@ -533,7 +542,10 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
         const dias = diasEntre(formData.fecha_prestamo, formData.fecha_esperada_devolucion);
         if (dias !== null && dias < 0) return fallar('La fecha de devolución no puede ser anterior al préstamo');
 
-        for (const item of prestablesAgregados) {
+        if (formData.solo_deuda && !formData.almacenes_prestables_id) return fallar('Elige el almacén general');
+
+        // Solo deuda: no salen vacíos, no hay stock ni reparto que validar
+        for (const item of formData.solo_deuda ? [] : prestablesAgregados) {
             const prestable = prestables.find((p) => Number(p.id) === item.prestable_id);
             if (!prestable) continue;
             if (item.almacenes && item.almacenes.length > 0) {
@@ -543,7 +555,9 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
                     const disponible = getStockDisponibleEnAlmacenes(prestable, [a.almacenes_prestables_id]);
                     if (a.cantidad > disponible) {
                         const nombre = almacenes.find((x) => x.id === a.almacenes_prestables_id)?.nombre || `Almacén #${a.almacenes_prestables_id}`;
-                        return fallar(`${prestable.nombre} en ${nombre}: stock insuficiente (disponible ${disponible}, solicitado ${a.cantidad})`);
+                        return fallar(
+                            `${prestable.nombre} en ${nombre}: sin stock vacío suficiente (disponible ${disponible}, solicitado ${a.cantidad})`,
+                        );
                     }
                     suma += a.cantidad;
                 }
@@ -560,7 +574,9 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
             if (almacenesAValidar.length === 0) return fallar(`${prestable.nombre}: elige un almacén (general o en la fila)`);
             const stock = getStockDisponibleEnAlmacenes(prestable, almacenesAValidar);
             if (item.cantidad > stock)
-                return fallar(`${prestable.nombre}: stock insuficiente en los almacenes elegidos (disponible ${stock}, solicitado ${item.cantidad})`);
+                return fallar(
+                    `${prestable.nombre}: sin stock vacío suficiente en los almacenes elegidos (disponible ${stock}, solicitado ${item.cantidad})`,
+                );
         }
 
         setLoading(true);
@@ -578,9 +594,12 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
                 fecha_prestamo: formData.fecha_prestamo,
                 fecha_esperada_devolucion: formData.fecha_esperada_devolucion,
                 monto_garantia: formData.monto_garantia,
+                referencia: formData.referencia.trim() || null,
+                solo_deuda: formData.solo_deuda,
                 // Sin almacenes en el detalle, el backend usa el almacén general
                 detalles: prestablesAgregados.map((item) => {
                     const d: any = { prestable_id: item.prestable_id, cantidad: item.cantidad };
+                    if (formData.solo_deuda) return d; // todo va al almacén general
                     if (item.almacenes && item.almacenes.length > 0) d.almacenes = item.almacenes;
                     else if (item.almacenes_ids && item.almacenes_ids.length > 0) d.almacenes_ids = item.almacenes_ids;
                     return d;
@@ -751,7 +770,36 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
                                         placeholder="Salón, calle, referencia…"
                                     />
                                 </div>
+                                <div className="md:col-span-2">
+                                    <label htmlFor="referencia" className={LABEL}>
+                                        Referencia
+                                    </label>
+                                    <input
+                                        id="referencia"
+                                        type="text"
+                                        maxLength={100}
+                                        value={formData.referencia}
+                                        onChange={(e) => actualizar({ referencia: e.target.value })}
+                                        className={INPUT}
+                                        placeholder="N.º del préstamo antiguo (opcional)"
+                                    />
+                                </div>
                             </div>
+                            <label className="mt-3 flex cursor-pointer items-start gap-2 text-[13px] text-slate-700 dark:text-slate-300">
+                                <input
+                                    type="checkbox"
+                                    checked={formData.solo_deuda}
+                                    onChange={(e) => actualizar({ solo_deuda: e.target.checked })}
+                                    className="mt-0.5 h-4 w-4 cursor-pointer"
+                                />
+                                <span>
+                                    <span className="font-medium">Préstamo antiguo: registrar solo la deuda</span>
+                                    <span className="block text-slate-500 dark:text-slate-400">
+                                        Márcalo si el evento ya tenía estos vacíos cuando contaste el stock. Sube la deuda del evento sin descontar
+                                        vacíos del almacén.
+                                    </span>
+                                </span>
+                            </label>
 
                             {/* Ubicación */}
                             <div
@@ -850,7 +898,7 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
                             icono={Package}
                             tono="amber"
                             titulo="Prestables"
-                            descripcion="Al agregar una canastilla se suman sus embases según la capacidad."
+                            descripcion="Al agregar una canastilla se suman sus embases según la capacidad. El stock mostrado es el vacío (sin líquido), que es lo que se puede prestar."
                         >
                             <PrestablesSelectionTable
                                 label=""
@@ -860,7 +908,8 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
                                 onSelectItem={handleAgregarCanastilla}
                                 onDeleteItem={handleEliminarPrestable}
                                 onUpdateCantidad={handleCambiarCantidad}
-                                onEditAlmacenes={handleEditAlmacenes}
+                                onEditAlmacenes={formData.solo_deuda ? undefined : handleEditAlmacenes}
+                                soloDeuda={formData.solo_deuda}
                                 getStockDisponibleTotal={getStockDisponibleTotal}
                                 loading={loadingPrestables}
                                 almacen_prestable_id={formData.almacenes_prestables_id}
@@ -1061,6 +1110,11 @@ export default function CrearPrestamoEvento({ choferes, almacenes, vehiculos, lo
                                     <p className="flex items-start gap-2 rounded-md bg-rose-50 px-3 py-2 text-[13px] text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">
                                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                                         {error}
+                                    </p>
+                                )}
+                                {formData.solo_deuda && (
+                                    <p className="rounded-md bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                        Solo deuda: no se descuentan vacíos del almacén.
                                     </p>
                                 )}
                                 {motivoBloqueo && (

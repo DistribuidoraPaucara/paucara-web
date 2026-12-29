@@ -13,6 +13,9 @@
         <div style="text-align: center; margin-bottom: 4px;">
             <h3 style="font-size: 14px; font-weight: bold; margin: 2px 0;">DEVOLUCIÓN EVENTO #{{ $devolucion->id }}</h3>
             <p style="font-size: 10px; margin: 1px 0; color: #666;">Préstamo: {{ $prestamo->id }}</p>
+            @if($prestamo->referencia)
+            <p style="font-size: 10px; margin: 1px 0;">Referencia: {{ $prestamo->referencia }}</p>
+            @endif
         </div>
 
         <!-- ESTADO DESTACADO -->
