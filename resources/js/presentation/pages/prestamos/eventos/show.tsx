@@ -31,6 +31,8 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 interface PrestamoEventoShow {
     id: number;
     nombre_evento: string;
+    referencia?: string | null;
+    solo_deuda?: boolean;
     encargado_evento?: string;
     direccion_evento?: string;
     vehiculo_asignado?: string;
@@ -908,6 +910,8 @@ export default function PrestamosEventosShow() {
                                 <Fila label="Almacén">{prestamo.almacen?.nombre || '—'}</Fila>
                                 <Fila label="Chofer">{prestamo.chofer?.name || '—'}</Fila>
                                 <Fila label="Vehículo">{prestamo.vehiculo_asignado || '—'}</Fila>
+                                {prestamo.referencia && <Fila label="Referencia">{prestamo.referencia}</Fila>}
+                                {prestamo.solo_deuda && <Fila label="Stock">Solo deuda (no descontó vacíos)</Fila>}
                                 <Fila label={ventas.length > 1 ? 'Ventas' : 'Venta'}>
                                     {ventas.length > 0 ? (
                                         <span className="inline-flex flex-wrap justify-end gap-x-2">

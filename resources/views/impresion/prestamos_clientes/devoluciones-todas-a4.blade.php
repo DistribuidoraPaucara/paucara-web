@@ -12,6 +12,9 @@
         <div class="titulo-documento">
             <h1>📋 REGISTRO DE DEVOLUCIONES</h1>
             <p class="subtitulo">Préstamo #{{ $prestamo->id }}</p>
+            @if($prestamo->referencia)
+            <p class="subtitulo">Referencia: {{ $prestamo->referencia }}</p>
+            @endif
         </div>
     </div>
 

@@ -9,6 +9,9 @@
     <div class="ticket">
         <div style="text-align: center;">
             <h3 class="text-center text-sm font-bold mb-1">DEVOLUCIONES - Préstamo # <strong>{{ $prestamo->id }}</strong></h3>
+            @if($prestamo->referencia)
+            <p class="text-xs mb-1"><strong>Referencia:</strong> {{ $prestamo->referencia }}</p>
+            @endif
             <p style="color: #666; margin: 2px 0;">
                 {{ count($prestamo->devoluciones) }} devolución(es)
             </p>

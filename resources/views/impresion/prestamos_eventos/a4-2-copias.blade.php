@@ -19,7 +19,6 @@
             width: 29.7cm;
             height: 21cm;
             background: white;
-            page-break-after: always;
             padding: 0;
         }
         .copia {
@@ -148,6 +147,12 @@
                 <p>PRÉSTAMO DE CANASTILLAS / EMBASES A EVENTO</p>
             </div>
 
+            @if($documento->referencia)
+            <div class="info-row">
+                <strong>Referencia:</strong> {{ $documento->referencia }}
+            </div>
+            @endif
+
             <!-- Garantía -->
             <div class="info-row">
                 <strong>Garantía:</strong> Bs {{ number_format($documento->monto_garantia ?? 0, 2) }}
@@ -261,6 +266,12 @@
                 <h3>Préstamo Evento # <strong>{{ $documento->id }}</strong></h3>
                 <p>PRÉSTAMO DE CANASTILLAS / EMBASES A EVENTO</p>
             </div>
+
+            @if($documento->referencia)
+            <div class="info-row">
+                <strong>Referencia:</strong> {{ $documento->referencia }}
+            </div>
+            @endif
 
             <!-- Garantía -->
             <div class="info-row">

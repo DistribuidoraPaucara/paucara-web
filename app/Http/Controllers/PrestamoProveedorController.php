@@ -99,6 +99,8 @@ class PrestamoProveedorController extends Controller
                 'monto_garantia' => 'nullable|numeric|min:0',
                 'fecha_prestamo' => 'required|date',
                 'fecha_esperada_devolucion' => 'nullable|date|after_or_equal:fecha_prestamo',
+                'referencia' => 'nullable|string|max:100',
+                'solo_deuda' => 'boolean',
                 'observaciones' => 'nullable|string|max:1000',
                 'detalles' => 'required|array|min:1',
                 'detalles.*.prestable_id' => 'required|exists:prestables,id',

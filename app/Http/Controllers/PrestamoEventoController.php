@@ -112,6 +112,14 @@ class PrestamoEventoController extends Controller
                 $query->whereRaw(SearchHelper::contiene('nombre_evento'), ['%' . strtolower($searchTerm) . '%']);
             }
 
+            // Buscador del listado: nombre del evento o referencia
+            if ($request->has('buscar')) {
+                $termino = '%' . strtolower($request->string('buscar')) . '%';
+                $query->where(fn($q) => $q
+                    ->whereRaw(SearchHelper::contiene('nombre_evento'), [$termino])
+                    ->orWhereRaw(SearchHelper::contiene('referencia'), [$termino]));
+            }
+
             // Filtro por encargado evento (case insensitive)
             if ($request->has('encargado_evento')) {
                 $searchTerm = $request->string('encargado_evento');
@@ -177,6 +185,8 @@ class PrestamoEventoController extends Controller
             // Validar datos
             $validated = $request->validate([
                 'nombre_evento' => 'required|string|max:255',
+                'referencia' => 'nullable|string|max:100',
+                'solo_deuda' => 'boolean',
                 'encargado_evento' => 'nullable|string|max:255',
                 'vehiculo_asignado' => 'nullable|string|max:255',
                 'direccion_evento' => 'nullable|string|max:255',
@@ -227,7 +237,7 @@ class PrestamoEventoController extends Controller
             }
 
             // Validar que se especifique almacén en cabecera O en detalles
-            if (!$validated['almacenes_prestables_id']) {
+            if (empty($validated['almacenes_prestables_id'])) {
                 $tieneAlmacenesEnDetalles = false;
                 foreach ($validated['detalles'] as $detalle) {
                     if (!empty($detalle['almacenes']) || !empty($detalle['almacenes_ids'])) {
@@ -250,36 +260,39 @@ class PrestamoEventoController extends Controller
 
             // Validar stock para cada detalle
             $detalles = $validated['detalles'] ?? [];
+            // Solo deuda: los vacíos ya no están en el stock contado, no se exige stock
+            $soloDeuda = $request->boolean('solo_deuda');
 
-            foreach ($detalles as $i => $detalle) {
-                // ✅ CORREGIDO: Si no hay almacenes en detalle, usar almacén de cabecera
-                $almacenesIds = array_values(array_filter(array_map('intval', (array) ($detalle['almacenes_ids'] ?? []))));
-
-                // Si detalle no especifica almacenes, usar almacén de cabecera
-                if (count($almacenesIds) === 0 && !empty($validated['almacenes_prestables_id'])) {
-                    $almacenesIds = [(int) $validated['almacenes_prestables_id']];
-                } elseif (count($almacenesIds) === 0) {
-                    // Solo error si no hay almacenes Y no hay almacén de cabecera
-                    return response()->json([
-                        'success' => false,
-                        'message' => "Detalle {$i}: Debes especificar almacenes en la cabecera O en los detalles",
-                    ], 422);
+            foreach ($soloDeuda ? [] : $detalles as $detalle) {
+                // Reparto explícito por almacén; si no, almacenes_ids o el almacén de cabecera en conjunto
+                $solicitado = (int) $detalle['cantidad'];
+                $grupos = [];
+                if (!empty($detalle['almacenes'])) {
+                    foreach ($detalle['almacenes'] as $a) {
+                        $grupos[] = [[(int) $a['almacenes_prestables_id']], (int) ($a['cantidad'] ?? $solicitado)];
+                    }
+                } else {
+                    $grupos[] = [
+                        !empty($detalle['almacenes_ids']) ? $detalle['almacenes_ids'] : [$validated['almacenes_prestables_id'] ?? null],
+                        $solicitado,
+                    ];
                 }
 
-                $cantidadDisponible = (int) PrestableStock::where('prestable_id', (int) $detalle['prestable_id'])
-                    ->whereIn('almacenes_prestables_id', $almacenesIds)
-                    ->sum('cantidad_disponible');
+                // El evento se lleva vacíos: se valida sin_liquido, lo mismo que descuenta PrestamoEventoService
+                foreach ($grupos as [$almacenesIds, $cantidad]) {
+                    $vacios = (int) PrestableStock::where('prestable_id', (int) $detalle['prestable_id'])
+                        ->whereIn('almacenes_prestables_id', $almacenesIds)
+                        ->sum('cantidad_sin_liquido');
 
-                if ($cantidadDisponible < (int) $detalle['cantidad']) {
-                    Log::warning('⚠️ Stock insuficiente en detalle ' . $i, [
-                        'prestable_id' => $detalle['prestable_id'],
-                        'cantidad_disponible' => $cantidadDisponible,
-                        'cantidad_solicitada' => $detalle['cantidad'],
-                    ]);
-                    return response()->json([
-                        'success' => false,
-                        'message' => "Detalle {$i}: Stock insuficiente en almacenes seleccionados. Disponible: {$cantidadDisponible}, solicitado: {$detalle['cantidad']}",
-                    ], 422);
+                    if ($vacios < $cantidad) {
+                        $prestable = \App\Models\Prestable::whereKey($detalle['prestable_id'])->value('nombre');
+                        $almacen = \App\Models\AlmacenPrestable::whereKey($almacenesIds)->pluck('nombre')->join(', ') ?: 'sin almacén';
+
+                        return response()->json([
+                            'success' => false,
+                            'message' => "{$prestable} ({$almacen}): vacíos insuficientes. Hay {$vacios}, solicitado: {$cantidad}",
+                        ], 422);
+                    }
                 }
             }
 

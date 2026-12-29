@@ -29,6 +29,8 @@ interface PrestamoProveedorShow {
     id: number;
     proveedor_id: number;
     compra_id?: number | null;
+    referencia?: string | null;
+    solo_deuda?: boolean;
     es_compra?: boolean;
     almacenes_prestables_id: number;
     vehiculo_asignado?: string;
@@ -872,6 +874,8 @@ export default function PrestamosProveedoresShow() {
                                 <Fila label="Almacén">{prestamo.almacen?.nombre || '—'}</Fila>
                                 {prestamo.chofer?.name && <Fila label="Chofer">{prestamo.chofer.name}</Fila>}
                                 {prestamo.vehiculo_asignado && <Fila label="Vehículo">{prestamo.vehiculo_asignado}</Fila>}
+                                {prestamo.referencia && <Fila label="Referencia">{prestamo.referencia}</Fila>}
+                                {prestamo.solo_deuda && <Fila label="Stock">Solo deuda (no sumó vacíos)</Fila>}
                                 <Fila label="Compra">
                                     {prestamo.compra_id ? (
                                         <a

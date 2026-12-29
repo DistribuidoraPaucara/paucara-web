@@ -41,6 +41,8 @@ interface PrestamoClienteShow {
     fecha_esperada_devolucion: string;
     estado: string;
     observaciones?: string;
+    referencia?: string | null;
+    solo_deuda?: boolean;
     created_by?: number;
     venta_id?: number;
     cliente?: any;
@@ -894,6 +896,8 @@ export default function PrestamosClientesShow() {
                                 <Fila label="Almacén">{prestamo.almacen?.nombre || '—'}</Fila>
                                 <Fila label="Chofer">{prestamo.chofer?.name || '—'}</Fila>
                                 <Fila label="Vehículo">{prestamo.vehiculo?.placa || '—'}</Fila>
+                                {prestamo.referencia && <Fila label="Referencia">{prestamo.referencia}</Fila>}
+                                {prestamo.solo_deuda && <Fila label="Stock">Solo deuda (no descontó vacíos)</Fila>}
                                 <Fila label="Venta">
                                     {prestamo.venta ? (
                                         <a

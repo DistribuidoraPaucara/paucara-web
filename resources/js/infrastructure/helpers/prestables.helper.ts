@@ -1,3 +1,5 @@
+import type { Prestable } from '@/domain/entities/prestamos';
+
 /**
  * Helper para detectar y calcular prestables de una venta
  */
@@ -168,3 +170,16 @@ export function abrirPantallaPrestamoProveedorEnNuevaVentana(
     const url = `/prestamos/proveedores/prestamos/crear?${params.toString()}`;
     return window.open(url, '_blank') !== null;
 }
+
+/**
+ * El servidor solo presta envases vacíos: valida y descuenta `cantidad_sin_liquido`
+ * (préstamos a clientes y a eventos). En esos formularios ese es el stock que se muestra
+ * y se valida, para no aceptar cantidades que el servidor luego rechaza.
+ */
+export const conStockPrestable = (p: Prestable): Prestable => ({
+    ...p,
+    stocks: p.stocks?.map((s) => {
+        const sinLiquido = (s as { cantidad_sin_liquido?: number | null }).cantidad_sin_liquido;
+        return sinLiquido == null ? s : { ...s, cantidad_disponible: Number(sinLiquido) };
+    }),
+});

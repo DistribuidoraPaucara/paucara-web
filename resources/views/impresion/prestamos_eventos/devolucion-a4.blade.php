@@ -10,6 +10,9 @@
         <div class="titulo-documento">
             <h1>COMPROBANTE DE DEVOLUCIÓN - EVENTO</h1>
             <p class="subtitulo">Devolución de Préstamo Evento #{{ $prestamo->id }}</p>
+            @if($prestamo->referencia)
+            <p class="subtitulo">Referencia del préstamo: {{ $prestamo->referencia }}</p>
+            @endif
         </div>
     </div>
 

@@ -63,3 +63,6 @@ nul
 **/secrets/**
 # Configuración local de MCP (puede contener API keys)
 mcp_config*.json
+
+# Mapa de código generado por graphify
+/graphify-out/

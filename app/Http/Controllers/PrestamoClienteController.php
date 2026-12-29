@@ -187,6 +187,9 @@ class PrestamoClienteController extends Controller
                 'cantidad_detalles' => count($detalles),
             ]);
 
+            // Solo deuda: los vacíos ya no están en el stock contado, no se exige tenerlos
+            $soloDeuda = $request->boolean('solo_deuda');
+
             // ✅ MODIFICADO: Validar cantidad_sin_liquido en lugar de cantidad_disponible
             foreach ($detalles as $i => $detalle) {
                 $prestableId = (int) $detalle['prestable_id'];
@@ -217,7 +220,7 @@ class PrestamoClienteController extends Controller
                         ->where('almacenes_prestables_id', $almacenValidar['id'])
                         ->value('cantidad_sin_liquido') ?? 0;
 
-                    if ($cantidadSinLiquido < $almacenValidar['cantidad']) {
+                    if (!$soloDeuda && $cantidadSinLiquido < $almacenValidar['cantidad']) {
                         Log::warning('⚠️ Cantidad sin líquido insuficiente en detalle ' . $i, [
                             'prestable_id' => $prestableId,
                             'almacen_id' => $almacenValidar['id'],
@@ -245,7 +248,7 @@ class PrestamoClienteController extends Controller
 
             // Crear préstamo
             Log::info('💾 Creando préstamo');
-            $prestamo = $this->prestamoService->crearPrestamo($request->all());
+            $prestamo = $this->prestamoService->crearPrestamo([...$request->all(), 'solo_deuda' => $soloDeuda]);
 
             if (!$prestamo) {
                 return response()->json([

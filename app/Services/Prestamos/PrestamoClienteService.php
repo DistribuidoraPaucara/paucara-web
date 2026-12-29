@@ -169,6 +169,8 @@ class PrestamoClienteService
                     'fecha_prestamo' => $datos['fecha_prestamo'],
                     'fecha_esperada_devolucion' => $datos['fecha_esperada_devolucion'] ?? null,
                     'observaciones' => $datos['observaciones'] ?? null,
+                    'referencia' => $datos['referencia'] ?? null,
+                    'solo_deuda' => $datos['solo_deuda'] ?? false,
                     'estado' => 'ACTIVO',
                     'created_by' => auth()->id(), // ✅ Registrar quién creó el préstamo
                 ]);
@@ -244,7 +246,8 @@ class PrestamoClienteService
                             (int) $detalle['prestable_id'],
                             (int) $almacenData['cantidad'],
                             $almacenId,
-                            (bool) $datos['es_venta']
+                            (bool) $datos['es_venta'],
+                            $prestamo->solo_deuda
                         );
 
                         if (!($resultadoConsumo['exito'] ?? false)) {
@@ -282,7 +285,7 @@ class PrestamoClienteService
                                 'cantidad' => -$cantidadMovida,
                                 'disponible_anterior' => $disponiblePosterior,
                                 'disponible_posterior' => $disponiblePosterior,
-                                'cantidad_sin_liquido_anterior' => $sinLiquidoPosterior + $cantidadMovida,
+                                'cantidad_sin_liquido_anterior' => $sinLiquidoPosterior + ($prestamo->solo_deuda ? 0 : $cantidadMovida),
                                 'cantidad_sin_liquido_posterior' => $sinLiquidoPosterior,
                                 'prestamo_cliente_anterior' => $prestamoClientePosterior - $cantidadMovida,
                                 'prestamo_cliente_posterior' => $prestamoClientePosterior,
@@ -324,22 +327,30 @@ class PrestamoClienteService
     /**
      * Consumir stock de UN SOLO almacén específico.
      * ✅ MODIFICADO: Para préstamos, disminuye cantidad_sin_liquido e incrementa cantidad_cliente_deudor
+     * Con $soloDeuda (préstamo antiguo) solo incrementa cantidad_cliente_deudor, sin exigir vacíos.
      */
     private function consumirStockDelAlmacen(
         int $prestableId,
         int $cantidad,
         int $almacenId,
-        bool $esVenta
+        bool $esVenta,
+        bool $soloDeuda = false
     ): array {
         try {
-            return DB::transaction(function () use ($prestableId, $cantidad, $almacenId, $esVenta) {
+            return DB::transaction(function () use ($prestableId, $cantidad, $almacenId, $esVenta, $soloDeuda) {
+                $aDescontar = $soloDeuda ? 0 : $cantidad;
+                if ($soloDeuda) {
+                    // El almacén puede no haber tenido nunca este prestable
+                    PrestableStock::firstOrCreate(['prestable_id' => $prestableId, 'almacenes_prestables_id' => $almacenId]);
+                }
+
                 $stock = PrestableStock::where('prestable_id', $prestableId)
                     ->where('almacenes_prestables_id', $almacenId)
                     ->firstOrFail();
 
                 // ✅ CORREGIDO: Tanto para venta como para préstamo, disminuir sin_liquido e incrementar cliente_deudor
                 // La venta YA decrementó disponible, ahora solo consumimos lo que vendimos
-                if ((int) $stock->cantidad_sin_liquido < $cantidad) {
+                if (!$soloDeuda && (int) $stock->cantidad_sin_liquido < $cantidad) {
                     throw new \Exception("Stock sin líquido insuficiente en el almacén. Disponible: {$stock->cantidad_sin_liquido}, solicitado: {$cantidad}");
                 }
 
@@ -354,7 +365,7 @@ class PrestamoClienteService
                 ]);
 
                 $stock->update([
-                    'cantidad_sin_liquido' => $stock->cantidad_sin_liquido - $cantidad,
+                    'cantidad_sin_liquido' => $stock->cantidad_sin_liquido - $aDescontar,
                     'cantidad_cliente_deudor' => $stock->cantidad_cliente_deudor + $cantidad,
                 ]);
 
@@ -1012,8 +1023,9 @@ class PrestamoClienteService
                             $prestamoProveedorAntes = $stock->cantidad_proveedor_acreedor;
 
                             // ✅ CORREGIDO: Devolver a sin_liquido (no a disponible) porque la venta sigue siendo deuda
+                            // (salvo solo_deuda, que nunca los descontó)
                             $stock->update([
-                                'cantidad_sin_liquido' => $stock->cantidad_sin_liquido + $cantidadPendienteDelAlmacen,
+                                'cantidad_sin_liquido' => $stock->cantidad_sin_liquido + ($prestamo->solo_deuda ? 0 : $cantidadPendienteDelAlmacen),
                                 'cantidad_cliente_deudor' => max(0, $stock->cantidad_cliente_deudor - $cantidadPendienteDelAlmacen),
                             ]);
 

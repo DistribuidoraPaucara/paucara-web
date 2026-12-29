@@ -13,7 +13,8 @@ import { AlertCircle, ArrowLeft, CalendarClock, Loader2, Package, ShoppingCart, 
 import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 /*
- * Préstamo a proveedor: el proveedor nos presta canastillas/embases junto con una compra.
+ * Préstamo a proveedor: el proveedor nos presta canastillas/embases, normalmente junto con una compra
+ * (opcional: los préstamos antiguos pueden no tenerla).
  * Al elegir la compra (GET /api/compras/{id}/detalles) se carga el proveedor y los prestables
  * de sus productos; todo ingresa al almacén destino.
  */
@@ -129,6 +130,8 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
         fecha_prestamo: hoy,
         fecha_esperada_devolucion: sumarDias(hoy, 7),
         monto_garantia: 0,
+        referencia: '',
+        solo_deuda: false,
     });
     const actualizar = (cambios: Partial<typeof formData>) => setFormData((prev) => ({ ...prev, ...cambios }));
     const [garantiaTexto, setGarantiaTexto] = useState('');
@@ -392,7 +395,6 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
         e.preventDefault();
         setError('');
 
-        if (!formData.compra_id) return fallar('Elige la compra con la que llegan los prestables');
         if (!formData.proveedor_id) return fallar('Elige el proveedor');
         if (!formData.almacenes_prestables_id) return fallar('Elige el almacén donde se recibirán los prestables');
         if (prestablesAgregados.length === 0) return fallar('Agrega al menos un prestable');
@@ -412,6 +414,8 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                 fecha_prestamo: formData.fecha_prestamo,
                 fecha_esperada_devolucion: formData.fecha_esperada_devolucion,
                 monto_garantia: formData.monto_garantia,
+                referencia: formData.referencia.trim() || null,
+                solo_deuda: formData.solo_deuda,
                 observaciones: '',
                 detalles: prestablesAgregados.map((item) => ({ prestable_id: item.prestable_id, cantidad: item.cantidad })),
             };
@@ -453,8 +457,8 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
     }, [prestablesAgregados, prestables]);
 
     const plazo = diasEntre(formData.fecha_prestamo, formData.fecha_esperada_devolucion);
-    const motivoBloqueo = !formData.compra_id
-        ? 'Falta elegir la compra.'
+    const motivoBloqueo = !formData.proveedor_id
+        ? 'Falta elegir el proveedor.'
         : !formData.almacenes_prestables_id
           ? 'Falta el almacén destino.'
           : prestablesAgregados.length === 0
@@ -502,11 +506,11 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                             icono={ShoppingCart}
                             tono="emerald"
                             titulo="Compra y proveedor"
-                            descripcion="Al elegir la compra se completan el proveedor y los prestables que llegan con ella."
+                            descripcion="Si eliges la compra se completan el proveedor y sus prestables; sin compra, cárgalos a mano."
                         >
                             <div className="grid gap-3 md:grid-cols-2">
                                 <DynamicSearchSelect
-                                    label="Compra *"
+                                    label="Compra (opcional)"
                                     placeholder="Buscar por número o proveedor…"
                                     selectedItem={compraSeleccionada}
                                     items={comprasResults}
@@ -531,7 +535,7 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                 />
                                 <DynamicSearchSelect
                                     label="Proveedor *"
-                                    placeholder={formData.compra_id ? 'Buscar proveedor…' : 'Se completa con la compra'}
+                                    placeholder="Buscar proveedor…"
                                     selectedItem={proveedorSeleccionado}
                                     items={proveedoresFiltered}
                                     isLoading={false}
@@ -554,7 +558,36 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                     getItemId={(p) => p.id}
                                     getDisplayValue={(p) => p.nombre}
                                 />
+                                <div>
+                                    <label htmlFor="referencia" className={LABEL}>
+                                        Referencia
+                                    </label>
+                                    <input
+                                        id="referencia"
+                                        type="text"
+                                        maxLength={100}
+                                        value={formData.referencia}
+                                        onChange={(e) => actualizar({ referencia: e.target.value })}
+                                        className={INPUT}
+                                        placeholder="N.º del préstamo antiguo (opcional)"
+                                    />
+                                </div>
                             </div>
+                            <label className="mt-3 flex cursor-pointer items-start gap-2 text-[13px] text-slate-700 dark:text-slate-300">
+                                <input
+                                    type="checkbox"
+                                    checked={formData.solo_deuda}
+                                    onChange={(e) => actualizar({ solo_deuda: e.target.checked })}
+                                    className="mt-0.5 h-4 w-4 cursor-pointer"
+                                />
+                                <span>
+                                    <span className="font-medium">Préstamo antiguo: registrar solo la deuda</span>
+                                    <span className="block text-slate-500 dark:text-slate-400">
+                                        Márcalo si estos vacíos ya están contados en el stock. Sube la deuda con el proveedor sin sumar vacíos al
+                                        almacén.
+                                    </span>
+                                </span>
+                            </label>
                             {proveedorDistinto && (
                                 <p className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
                                     <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
@@ -580,6 +613,7 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                 loading={loadingPrestables}
                                 almacen_prestable_id={formData.almacenes_prestables_id}
                                 esPrestamoProveedor={true}
+                                soloDeuda={formData.solo_deuda}
                                 emptyMessage="Elige una compra o agrega canastillas y embases."
                             />
                         </Seccion>
@@ -778,7 +812,8 @@ export default function CrearPrestamoProveedor({ proveedores, almacenes_prestabl
                                     <p className="flex items-center gap-2 rounded-md bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
                                         <Warehouse className="h-4 w-4 shrink-0" />
                                         <span>
-                                            Ingresan a <span className="font-semibold">{almacenSeleccionado.nombre}</span>
+                                            {formData.solo_deuda ? 'Solo deuda, sin sumar vacíos a' : 'Ingresan a'}{' '}
+                                            <span className="font-semibold">{almacenSeleccionado.nombre}</span>
                                         </span>
                                     </p>
                                 )}

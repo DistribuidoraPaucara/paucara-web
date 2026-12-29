@@ -29,6 +29,8 @@ interface PrestablesSelectionTableProps {
     emptyMessage?: string;
     almacen_prestable_id?: number;
     esPrestamoProveedor?: boolean;
+    /** Préstamo antiguo: no mueve vacíos, así que ni se exige ni se muestra stock. */
+    soloDeuda?: boolean;
 }
 
 type Variante = 'canastilla' | 'embase-vinculado' | 'embase-suelto' | 'otro';
@@ -63,6 +65,7 @@ export default function PrestablesSelectionTable({
     emptyMessage = 'Busca arriba para agregar prestables',
     almacen_prestable_id,
     esPrestamoProveedor = false,
+    soloDeuda = false,
 }: PrestablesSelectionTableProps) {
     const [busqueda, setBusqueda] = useState('');
     const [abierto, setAbierto] = useState(false);
@@ -78,9 +81,10 @@ export default function PrestablesSelectionTable({
     }, []);
 
     // En préstamos de proveedor se recibe mercadería: no hace falta tener stock previo
+    const sinExigirStock = esPrestamoProveedor || soloDeuda;
     const disponibles = useMemo(
-        () => prestables.filter((p) => p.activo && (esPrestamoProveedor || getStockDisponibleTotal(p) > 0)),
-        [prestables, getStockDisponibleTotal, esPrestamoProveedor],
+        () => prestables.filter((p) => p.activo && (sinExigirStock || getStockDisponibleTotal(p) > 0)),
+        [prestables, getStockDisponibleTotal, sinExigirStock],
     );
 
     const resultados = useMemo(() => {
@@ -131,7 +135,7 @@ export default function PrestablesSelectionTable({
     const nombreAlmacen = (id: number) => almacenes.find((a) => a.id === id)?.nombre || `Almacén #${id}`;
 
     const mostrarAlmacen = !!onEditAlmacenes && !esPrestamoProveedor;
-    const mostrarStock = !!almacen_prestable_id;
+    const mostrarStock = !!almacen_prestable_id && !soloDeuda;
     const columnas = 4 + (mostrarAlmacen ? 1 : 0) + (mostrarStock ? 1 : 0);
 
     // Filas: cada canastilla seguida de sus embases automáticos; luego embases sueltos y otros
@@ -251,8 +255,8 @@ export default function PrestablesSelectionTable({
                         {resultados.length === 0 ? (
                             <p className="px-3 py-2.5 text-[13px] text-slate-500 dark:text-slate-400">
                                 {busqueda
-                                    ? `Sin prestables${esPrestamoProveedor ? '' : ' con stock'} para “${busqueda}”`
-                                    : esPrestamoProveedor
+                                    ? `Sin prestables${sinExigirStock ? '' : ' con stock'} para “${busqueda}”`
+                                    : sinExigirStock
                                       ? 'No hay prestables activos'
                                       : 'No hay prestables con stock disponible'}
                             </p>
