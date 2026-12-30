@@ -88,9 +88,14 @@ return [
         'numero_prueba' => env('WHATSAPP_NUMERO_PRUEBA'),
         'idioma' => env('WHATSAPP_IDIOMA', 'es'),
         'plantillas' => [
+            'recibido' => env('WHATSAPP_PLANTILLA_RECIBIDO', 'pedido_recibido'),
+            'aceptado' => env('WHATSAPP_PLANTILLA_ACEPTADO', 'pedido_aceptado'),
+            'no_aceptado' => env('WHATSAPP_PLANTILLA_NO_ACEPTADO', 'pedido_no_aceptado'),
             'en_camino' => env('WHATSAPP_PLANTILLA_EN_CAMINO', 'pedido_en_camino'),
             'entregado' => env('WHATSAPP_PLANTILLA_ENTREGADO', 'pedido_entregado'),
             'entregado_pdf' => env('WHATSAPP_PLANTILLA_ENTREGADO_PDF', 'pedido_entregado_pdf'),
+            'rechazado' => env('WHATSAPP_PLANTILLA_RECHAZADO', 'pedido_rechazado'),
+            'no_encontrado' => env('WHATSAPP_PLANTILLA_NO_ENCONTRADO', 'pedido_no_encontrado'),
         ],
         // Adjunta el comprobante al aviso de entregado. Encender cuando Meta apruebe su plantilla.
         'comprobante_pdf' => env('WHATSAPP_COMPROBANTE_PDF', false),

@@ -1307,6 +1307,12 @@ Route::middleware(['auth', 'verified', 'platform'])->group(function () {
         ->middleware('permission:consumo-datos.index')
         ->name('consumo-datos.index');
 
+    // Lo que responden los clientes a los avisos de WhatsApp
+    Route::prefix('whatsapp/respuestas')->name('whatsapp.respuestas.')->middleware('permission:whatsapp.respuestas')->group(function () {
+        Route::get('/', [\App\Http\Controllers\RespuestaWhatsappController::class, 'index'])->name('index');
+        Route::post('/{respuesta}/atender', [\App\Http\Controllers\RespuestaWhatsappController::class, 'atender'])->name('atender');
+    });
+
     // Bitácora: qué hizo cada usuario
     Route::get('bitacora', [\App\Http\Controllers\BitacoraController::class, 'index'])
         ->middleware('permission:bitacora.index')

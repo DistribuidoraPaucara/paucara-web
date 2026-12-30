@@ -65,6 +65,9 @@ class AppServiceProvider extends ServiceProvider
         Entrega::observe(EntregaObserver::class);
         Entrega::observe(\App\Observers\AvisoWhatsappObserver::class);
         \App\Models\EntregaVentaConfirmacion::observe(\App\Observers\AvisoWhatsappObserver::class);
+        Proforma::observe(\App\Observers\AvisoWhatsappObserver::class);
+        \App\Models\Venta::observe(\App\Observers\AvisoWhatsappObserver::class);
+        \Illuminate\Support\Facades\Event::listen(\App\Events\ProformaRechazada::class, [\App\Observers\AvisoWhatsappObserver::class, 'proformaRechazada']);
 
         // Bitácora: va al final para anotar el número definitivo que asigna ProformaObserver
         \App\Models\Venta::observe(\App\Observers\BitacoraObserver::class);

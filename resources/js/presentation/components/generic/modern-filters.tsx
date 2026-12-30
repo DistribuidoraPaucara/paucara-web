@@ -461,6 +461,8 @@ export default function ModernFilters({
                             const option = options?.find(opt => opt.id === Number(value));
                             displayValue = option?.nombre || displayValue;
                             badgeColor = 'from-purple-100 to-purple-200 text-purple-800 border-purple-300 dark:from-purple-900/40 dark:to-purple-800/40 dark:text-purple-200 dark:border-purple-700';
+                        } else if (field.type === 'select') {
+                            displayValue = field.options?.find(opt => String(opt.value) === String(value))?.label ?? displayValue;
                         } else if (field.type === 'boolean') {
                             displayValue = value === '1' ? 'Activos' : 'Inactivos';
                             badgeColor = value === '1'

@@ -96,7 +96,7 @@ class ClienteController extends Controller
         $orderDir = $options['default_order_dir'];
 
         if ($options['include_order_options']) {
-            $allowedOrderBy = ['id', 'nombre', 'fecha_registro'];
+            $allowedOrderBy = ['id', 'nombre', 'razon_social', 'puede_tener_credito', 'limite_credito', 'fecha_registro'];
             $rawOrderBy     = (string) $request->string('order_by');
             $orderBy        = in_array($rawOrderBy, $allowedOrderBy, true) ? $rawOrderBy : $options['default_order_by'];
 
@@ -142,6 +142,12 @@ class ClienteController extends Controller
             ->when($localidadId && is_numeric($localidadId), function ($query) use ($localidadId) {
                 $query->where('clientes.localidad_id', $localidadId);
             })
+            ->when($request->filled('puede_tener_credito'), function ($query) use ($request) {
+                $query->where('clientes.puede_tener_credito', $request->boolean('puede_tener_credito'));
+            })
+            ->when($request->filled('acepta_whatsapp'), function ($query) use ($request) {
+                $query->where('clientes.acepta_whatsapp', $request->boolean('acepta_whatsapp'));
+            })
             // Preventista: llega el usuario; clientes.preventista_id es del empleado
             ->when($request->integer('preventista_id'), function ($query, $userId) {
                 $query->whereIn('clientes.preventista_id', \App\Models\Empleado::where('user_id', $userId)->select('id'));
@@ -149,16 +155,12 @@ class ClienteController extends Controller
             ->when($request->integer('creado_por_id'), function ($query, $userId) {
                 $query->where('clientes.usuario_creacion_id', $userId);
             })
-            ->when($q,
-                // Si hay búsqueda, ordenar por relevancia
-                function ($query) {
-                    $query->orderBy('relevancia', 'asc');
-                },
-                // Si no hay búsqueda, ordenar por los parámetros solicitados
-                function ($query) use ($orderBy, $orderDir) {
-                    $query->orderBy('clientes.' . $orderBy, $orderDir);
-                }
-            );
+            // Si hay búsqueda, primero por relevancia
+            ->when($q, fn ($query) => $query->orderBy('relevancia', 'asc'))
+            // Los vacíos al final (en PostgreSQL irían primero al ordenar descendente)
+            ->orderByRaw("clientes.{$orderBy} {$orderDir} NULLS LAST")
+            // Desempate fijo: sin él, un cliente puede repetirse o faltar entre páginas
+            ->orderBy('clientes.id', 'desc');
 
         return $query->paginate($request->integer('per_page', $options['per_page']))->withQueryString();
     }
@@ -250,7 +252,7 @@ class ClienteController extends Controller
             $additionalData = [];
             if (! $this->isApiRequest()) {
                 $additionalData = [
-                    'filters'     => $request->only(['q', 'activo', 'localidad_id', 'order_by', 'order_dir']),
+                    'filters'     => $request->only(['q', 'activo', 'puede_tener_credito', 'acepta_whatsapp', 'localidad_id', 'order_by', 'order_dir']),
                     'localidades' => Localidad::where('activo', true)
                         ->orderBy('nombre')
                         ->get(['id', 'nombre', 'codigo']),

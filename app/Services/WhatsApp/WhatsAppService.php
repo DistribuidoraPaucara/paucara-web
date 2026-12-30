@@ -3,10 +3,12 @@
 namespace App\Services\WhatsApp;
 
 use App\Jobs\EnviarMensajesWhatsapp;
+use App\Models\Cliente;
 use App\Models\Empresa;
 use App\Models\Entrega;
 use App\Models\EntregaVentaConfirmacion;
 use App\Models\MensajeWhatsapp;
+use App\Models\Proforma;
 use App\Models\Venta;
 use App\Services\ImpresionService;
 use Illuminate\Http\Client\ConnectionException;
@@ -24,6 +26,13 @@ class WhatsAppService
 {
     /** Una entrega registrada con más atraso que esto ya no se avisa: confundiría al cliente. */
     private const DIAS_MAXIMOS_ATRASO = 7;
+
+    private const AVISO_POR_CONFIRMACION = [
+        'COMPLETA' => 'entregado',
+        'RECHAZADO' => 'rechazado',
+        'CLIENTE_CERRADO' => 'no_encontrado',
+        'NO_CONTACTADO' => 'no_encontrado',
+    ];
 
     public static function activo(): bool
     {
@@ -48,25 +57,77 @@ class WhatsAppService
         };
     }
 
+    public function avisarPedidoRecibido(Proforma $proforma): void
+    {
+        $this->despuesDeGuardar(function () use ($proforma) {
+            $pedido = Proforma::with('cliente')->find($proforma->id);
+            // Un borrador todavía no es un pedido: se avisa cuando pasa a pendiente
+            if ($pedido?->estado !== Proforma::PENDIENTE) {
+                return [];
+            }
+
+            return [$this->registrar('recibido', "recibido:{$pedido->id}", $pedido->cliente, [
+                "#{$pedido->id}", self::monto($pedido->total),
+            ])];
+        });
+    }
+
+    /** El pedido (proforma) se convirtió en venta. Se dicen los dos números porque cambia. */
+    public function avisarPedidoAceptado(Venta $venta): void
+    {
+        $this->despuesDeGuardar(function () use ($venta) {
+            $venta = Venta::vigentes()->with('cliente')->find($venta->id);
+            if (! $venta?->proforma_id) {
+                return [];
+            }
+
+            return [$this->registrar('aceptado', "aceptado:{$venta->proforma_id}", $venta->cliente, [
+                "#{$venta->proforma_id}", "#{$venta->id}", self::monto($venta->total),
+            ], $venta->id)];
+        });
+    }
+
+    public function avisarPedidoNoAceptado(Proforma $proforma): void
+    {
+        $this->despuesDeGuardar(function () use ($proforma) {
+            $pedido = Proforma::with('cliente')->find($proforma->id);
+            // Si ya era venta, el cliente recibió «aceptado»: anularla es otro caso
+            if ($pedido?->estado !== Proforma::RECHAZADA || $pedido->venta()->exists()) {
+                return [];
+            }
+
+            return [$this->registrar('no_aceptado', "no_aceptado:{$pedido->id}", $pedido->cliente, ["#{$pedido->id}"])];
+        });
+    }
+
+    private static function monto($valor): string
+    {
+        return number_format((float) $valor, 2, ',', '.');
+    }
+
     public function avisarEnCamino(Entrega $entrega): void
     {
         $this->despuesDeGuardar(function () use ($entrega) {
             $ventas = $entrega->ventas()->vigentes()->with('cliente')->get();
 
             return $ventas->map(fn (Venta $venta) => $this->registrar(
-                'en_camino', "en_camino:{$entrega->id}:{$venta->id}", $venta, $entrega->id
+                'en_camino', "en_camino:{$entrega->id}:{$venta->id}", $venta->cliente, ["#{$venta->id}"], $venta->id, $entrega->id
             ))->all();
         });
     }
 
-    public function avisarEntregado(EntregaVentaConfirmacion $confirmacion): void
+    public function avisarConfirmacion(EntregaVentaConfirmacion $confirmacion): void
     {
-        if ($confirmacion->tipo_confirmacion !== 'COMPLETA') {
+        $tipo = self::AVISO_POR_CONFIRMACION[$confirmacion->tipo_confirmacion] ?? null;
+        if (! $tipo) {
             return;
         }
 
-        $this->despuesDeGuardar(function () use ($confirmacion) {
-            $venta = Venta::vigentes()->with('cliente')->find($confirmacion->venta_id);
+        $this->despuesDeGuardar(function () use ($confirmacion, $tipo) {
+            // Una venta no entregada se anula y se vuelve a crear: igual corresponde avisar
+            $venta = Venta::with('cliente')
+                ->when($tipo === 'entregado', fn ($q) => $q->vigentes())
+                ->find($confirmacion->venta_id);
             if (! $venta || ! $venta->requiere_envio) {
                 return [];
             }
@@ -76,9 +137,16 @@ class WhatsAppService
                 return [];
             }
 
-            $monto = number_format((float) ($confirmacion->monto_aceptado ?? $venta->total), 2, ',', '.');
+            if ($tipo !== 'entregado') {
+                // Uno por día: puede haber otra visita otro día
+                $clave = "{$tipo}:{$venta->id}:".now()->toDateString();
 
-            return [$this->registrar('entregado', "entregado:{$venta->id}", $venta, $confirmacion->entrega_id, [$monto])];
+                return [$this->registrar($tipo, $clave, $venta->cliente, ["#{$venta->id}"], $venta->id, $confirmacion->entrega_id)];
+            }
+
+            $monto = self::monto($confirmacion->monto_aceptado ?? $venta->total);
+
+            return [$this->registrar('entregado', "entregado:{$venta->id}", $venta->cliente, ["#{$venta->id}", $monto], $venta->id, $confirmacion->entrega_id)];
         });
     }
 
@@ -106,9 +174,8 @@ class WhatsAppService
     }
 
     /** Devuelve el id del mensaje por enviar, o null si no corresponde enviarlo. */
-    private function registrar(string $tipo, string $clave, Venta $venta, ?int $entregaId, array $extra = []): ?int
+    private function registrar(string $tipo, string $clave, ?Cliente $cliente, array $datos, ?int $ventaId = null, ?int $entregaId = null): ?int
     {
-        $cliente = $venta->cliente;
         $numeroPrueba = config('services.whatsapp.numero_prueba');
 
         if (! $cliente || (blank($numeroPrueba) && ! $cliente->acepta_whatsapp)) {
@@ -120,12 +187,12 @@ class WhatsAppService
 
         $mensaje = MensajeWhatsapp::createOrFirst(['clave' => $clave], [
             'tipo' => $tipo,
-            'venta_id' => $venta->id,
+            'venta_id' => $ventaId,
             'entrega_id' => $entregaId,
             'cliente_id' => $cliente->id,
             'telefono' => $telefono,
             'plantilla' => config("services.whatsapp.plantillas.$tipo"),
-            'parametros' => [$nombre, "#{$venta->id}", ...$extra],
+            'parametros' => [$nombre, ...$datos],
             'estado' => $telefono ? 'pendiente' : 'fallido',
             'error' => $telefono ? null : 'El teléfono del cliente no es un celular válido',
         ]);
