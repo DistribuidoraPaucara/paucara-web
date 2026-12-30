@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::verificar
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:23
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:32
  * @route '/api/whatsapp/webhook'
  */
 export const verificar = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ verificar.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::verificar
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:23
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:32
  * @route '/api/whatsapp/webhook'
  */
 verificar.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ verificar.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::verificar
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:23
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:32
  * @route '/api/whatsapp/webhook'
  */
 verificar.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ verificar.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::verificar
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:23
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:32
  * @route '/api/whatsapp/webhook'
  */
 verificar.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ verificar.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::verificar
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:23
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:32
  * @route '/api/whatsapp/webhook'
  */
     const verificarForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ verificar.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::verificar
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:23
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:32
  * @route '/api/whatsapp/webhook'
  */
         verificarForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ verificar.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::verificar
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:23
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:32
  * @route '/api/whatsapp/webhook'
  */
         verificarForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ verificar.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     verificar.form = verificarForm
 /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::recibir
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:37
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:46
  * @route '/api/whatsapp/webhook'
  */
 export const recibir = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -94,7 +94,7 @@ recibir.definition = {
 
 /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::recibir
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:37
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:46
  * @route '/api/whatsapp/webhook'
  */
 recibir.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ recibir.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::recibir
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:37
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:46
  * @route '/api/whatsapp/webhook'
  */
 recibir.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -113,7 +113,7 @@ recibir.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::recibir
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:37
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:46
  * @route '/api/whatsapp/webhook'
  */
     const recibirForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -123,7 +123,7 @@ recibir.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\Api\WhatsAppWebhookController::recibir
- * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:37
+ * @see app/Http/Controllers/Api/WhatsAppWebhookController.php:46
  * @route '/api/whatsapp/webhook'
  */
         recibirForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

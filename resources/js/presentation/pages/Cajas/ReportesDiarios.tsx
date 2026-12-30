@@ -95,7 +95,7 @@ const CAMPO =
     'h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 focus:outline-none dark:border-white/[0.08] dark:bg-[#10151c] dark:text-slate-100 dark:focus:border-blue-400';
 const BTN_ICONO =
     'inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-blue-50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-blue-500/10 dark:hover:text-blue-300';
-const TH = 'px-3 py-2 text-left text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
+const TH = 'px-2 py-2 text-left text-[11px] font-medium tracking-wider whitespace-nowrap text-slate-500 uppercase dark:text-slate-400';
 
 const fmtBs = (n: number) => `Bs ${Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fmtFecha = (iso: string | null, patron = 'dd/MM/yy HH:mm') => (iso ? format(parseISO(iso), patron, { locale: es }) : '—');
@@ -136,7 +136,7 @@ function Diferencia({ valor }: { valor: number }) {
         <span className={`font-semibold ${NUM} ${dif < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
             {dif > 0 ? '+' : '−'}
             {fmtBs(Math.abs(dif))}
-            <span className="ml-1 text-[10px] font-medium uppercase">{dif < 0 ? 'falta' : 'sobra'}</span>
+            <span className="block text-[10px] font-medium uppercase">{dif < 0 ? 'falta' : 'sobra'}</span>
         </span>
     );
 }
@@ -222,7 +222,7 @@ export default function ReportesDiarios({ cierres, estadisticas, usuarios, filtr
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Reportes diarios de cajas" />
 
-            <div className="mx-auto max-w-7xl space-y-4 p-4 sm:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-7xl space-y-4 p-4 sm:px-6">
                 {/* Encabezado */}
                 <header className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -375,45 +375,45 @@ export default function ReportesDiarios({ cierres, estadisticas, usuarios, filtr
                                         const notaRevision = c.observaciones_rechazo || c.observaciones_verificacion;
                                         return (
                                             <tr key={c.id} className="align-top transition-colors hover:bg-blue-50/40 dark:hover:bg-white/[0.03]">
-                                                <td className="px-3 py-2 whitespace-nowrap">
+                                                <td className="px-2 py-2 whitespace-nowrap">
                                                     <span className={`font-semibold text-blue-700 dark:text-blue-400 ${NUM}`}>#{c.id}</span>
                                                     <span className={`block text-[11px] text-slate-400 ${NUM}`}>apertura #{c.apertura_caja_id}</span>
                                                 </td>
-                                                <td className="px-3 py-2">
+                                                <td className="px-2 py-2">
                                                     <span className="font-medium text-slate-800 dark:text-slate-100">{c.caja.nombre}</span>
                                                     <span className="block text-[11px] text-slate-500 dark:text-slate-400">{c.usuario.name}</span>
                                                     {c.observaciones && (
                                                         <span
                                                             title={c.observaciones}
-                                                            className="mt-0.5 flex max-w-[16rem] items-center gap-1 truncate text-[11px] text-slate-400 italic"
+                                                            className="mt-0.5 flex max-w-[10rem] items-center gap-1 truncate text-[11px] text-slate-400 italic"
                                                         >
                                                             <MessageSquare className="h-3 w-3 shrink-0" />
                                                             <span className="truncate">{c.observaciones}</span>
                                                         </span>
                                                     )}
                                                 </td>
-                                                <td className={`px-3 py-2 whitespace-nowrap text-slate-600 dark:text-slate-300 ${NUM}`}>
-                                                    <span className="inline-flex items-center gap-1">
-                                                        {fmtFecha(c.fecha_apertura)}
+                                                <td className={`px-2 py-2 whitespace-nowrap text-slate-600 dark:text-slate-300 ${NUM}`}>
+                                                    {fmtFecha(c.fecha_apertura)}
+                                                    <span className="flex items-center gap-1">
                                                         <ArrowRight className="h-3 w-3 text-slate-400" />
                                                         {fmtFecha(c.fecha_ejecucion)}
                                                     </span>
                                                 </td>
-                                                <td className={`px-3 py-2 text-right whitespace-nowrap text-blue-700 dark:text-blue-300 ${NUM}`}>
+                                                <td className={`px-2 py-2 text-right whitespace-nowrap text-blue-700 dark:text-blue-300 ${NUM}`}>
                                                     {fmtBs(c.apertura_monto)}
                                                 </td>
-                                                <td className={`px-3 py-2 text-right whitespace-nowrap text-indigo-700 dark:text-indigo-300 ${NUM}`}>
+                                                <td className={`px-2 py-2 text-right whitespace-nowrap text-indigo-700 dark:text-indigo-300 ${NUM}`}>
                                                     {fmtBs(c.total_monto_esperado)}
                                                 </td>
                                                 <td
-                                                    className={`px-3 py-2 text-right font-semibold whitespace-nowrap text-slate-900 dark:text-slate-100 ${NUM}`}
+                                                    className={`px-2 py-2 text-right font-semibold whitespace-nowrap text-slate-900 dark:text-slate-100 ${NUM}`}
                                                 >
                                                     {fmtBs(c.total_monto_real)}
                                                 </td>
-                                                <td className="px-3 py-2 text-right whitespace-nowrap">
+                                                <td className="px-2 py-2 text-right whitespace-nowrap">
                                                     <Diferencia valor={c.total_diferencias} />
                                                 </td>
-                                                <td className="px-3 py-2">
+                                                <td className="px-2 py-2">
                                                     {est ? (
                                                         <Pill tono={est.tono} title={c.estado_cierre?.nombre}>
                                                             {est.texto}
@@ -422,20 +422,20 @@ export default function ReportesDiarios({ cierres, estadisticas, usuarios, filtr
                                                         <Pill tono="slate">Sin estado</Pill>
                                                     )}
                                                     {c.verificador && (
-                                                        <span className="mt-0.5 block text-[11px] whitespace-nowrap text-slate-500 dark:text-slate-400">
+                                                        <span className="mt-0.5 block max-w-[8rem] text-[11px] text-slate-500 dark:text-slate-400">
                                                             {c.verificador} · {fmtFecha(c.fecha_verificacion, 'dd/MM HH:mm')}
                                                         </span>
                                                     )}
                                                     {notaRevision && (
                                                         <span
                                                             title={notaRevision}
-                                                            className="block max-w-[12rem] truncate text-[11px] text-slate-400 italic"
+                                                            className="block max-w-[8rem] truncate text-[11px] text-slate-400 italic"
                                                         >
                                                             {notaRevision}
                                                         </span>
                                                     )}
                                                 </td>
-                                                <td className="px-3 py-2">
+                                                <td className="px-2 py-2">
                                                     <div className="flex justify-end gap-0.5">
                                                         <button
                                                             type="button"

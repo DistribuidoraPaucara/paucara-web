@@ -3,6 +3,7 @@ import type { Cliente, ClienteFormData } from '@/domain/entities/clientes';
 import type { ModuleConfig } from '@/domain/entities/generic';
 import type { Id } from '@/domain/entities/shared';
 import { ClienteDireccionesMap } from '@/presentation/components/clientes/ClienteDireccionesMap';
+import ClienteInterruptor from '@/presentation/components/clientes/ClienteInterruptor';
 import UsuarioEnlace from '@/presentation/components/usuarios/UsuarioEnlace';
 import VentanasEntregaSelector from '@/presentation/components/clientes/VentanasEntregaSelector';
 import FileUploadPreview from '@/presentation/components/generic/FileUploadPreview';
@@ -170,17 +171,13 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             key: 'puede_tener_credito',
             label: 'Crédito',
             type: 'boolean',
-            render: (value: unknown, row: any) => {
-                if (!value) return createElement('span', { className: 'text-gray-400 text-sm' }, '❌ Deshabilitado');
-                return createElement(
-                    'div',
-                    { className: 'flex items-center space-x-1' },
-                    createElement('span', { className: 'text-green-600 text-sm' }, '✅ Habilitado'),
-                    row.limite_credito
-                        ? createElement('span', { className: 'text-blue-600 text-xs' }, `(Límite: Bs. ${parseFloat(row.limite_credito).toFixed(2)})`)
-                        : null,
-                );
-            },
+            render: (_, cliente) => <ClienteInterruptor cliente={cliente} campo="puede_tener_credito" />,
+        },
+        {
+            key: 'acepta_whatsapp',
+            label: 'WhatsApp',
+            type: 'boolean',
+            render: (_, cliente) => <ClienteInterruptor cliente={cliente} campo="acepta_whatsapp" />,
         },
         /* {
             key: 'credito_utilizado',
@@ -226,7 +223,12 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
                 );
             }
         }, */
-        { key: 'activo', label: 'Estado', type: 'boolean' },
+        {
+            key: 'activo',
+            label: 'Activo',
+            type: 'boolean',
+            render: (_, cliente) => <ClienteInterruptor cliente={cliente} campo="activo" />,
+        },
     ],
 
     // Form configuration
@@ -600,9 +602,24 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             },
             {
                 key: 'puede_tener_credito',
-                label: 'Habilitación de crédito',
-                type: 'boolean',
-                placeholder: 'Todos los tipos',
+                label: 'Crédito',
+                type: 'select',
+                placeholder: 'Con y sin crédito',
+                options: [
+                    { value: '1', label: 'Con crédito' },
+                    { value: '0', label: 'Sin crédito' },
+                ],
+                width: 'sm',
+            },
+            {
+                key: 'acepta_whatsapp',
+                label: 'Avisos por WhatsApp',
+                type: 'select',
+                placeholder: 'Todos',
+                options: [
+                    { value: '1', label: 'Acepta' },
+                    { value: '0', label: 'No acepta o falta preguntar' },
+                ],
                 width: 'sm',
             },
             {
@@ -620,8 +637,7 @@ export const clientesConfig: ModuleConfig<Cliente, ClienteFormData> = {
             { value: 'razon_social', label: 'Razón Social' },
             { value: 'puede_tener_credito', label: 'Habilitación de crédito' },
             { value: 'limite_credito', label: 'Límite de crédito' },
-            { value: 'created_at', label: 'Fecha registro' },
-            { value: 'updated_at', label: 'Última actualización' },
+            { value: 'fecha_registro', label: 'Fecha registro' },
         ],
         defaultSort: { field: 'nombre', direction: 'asc' },
         layout: 'grid',
