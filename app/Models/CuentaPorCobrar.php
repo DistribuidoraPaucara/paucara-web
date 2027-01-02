@@ -60,6 +60,36 @@ class CuentaPorCobrar extends Model
         };
     }
 
+    protected static function booted(): void
+    {
+        // Aquí y no en cada controlador: se paga y se anula desde la web, la app y comandos
+        static::updated(function (self $cuenta) {
+            if ($cuenta->wasChanged('saldo_pendiente')) {
+                $cuenta->sincronizarPagoDeVenta();
+            }
+        });
+    }
+
+    /** La venta a crédito refleja lo que falta cobrar de su cuenta. */
+    private function sincronizarPagoDeVenta(): void
+    {
+        // Al anular la cuenta el saldo queda en 0, pero nadie pagó
+        if ($this->estado === 'ANULADO' || ! $venta = $this->venta()->first()) {
+            return;
+        }
+
+        $saldo = max(0, (float) $this->saldo_pendiente);
+        $venta->update([
+            'estado_pago' => match (true) {
+                $saldo <= 0 => 'PAGADO',
+                $saldo < (float) $this->monto_original => 'PARCIAL',
+                default => 'PENDIENTE',
+            },
+            'monto_pagado' => max(0, round((float) $venta->total - $saldo, 2)),
+            'monto_pendiente' => $saldo,
+        ]);
+    }
+
     // Relaciones
     public function venta()
     {

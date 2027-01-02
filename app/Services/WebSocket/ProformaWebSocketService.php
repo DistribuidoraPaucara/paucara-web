@@ -153,6 +153,11 @@ class ProformaWebSocketService extends BaseWebSocketService
             $userIds[] = $proforma->preventista_id;
         }
 
+        // El cliente no necesita que le avisen de lo que él mismo anuló
+        if ($proforma->anuladaPorCliente()) {
+            $userIds = array_values(array_diff($userIds, [$proforma->cliente?->user_id]));
+        }
+
         // ✅ Enviar a múltiples canales en un solo evento
         return $this->notifyMultiChannel('proforma.rechazada', $eventData, array_unique($userIds), $roles);
     }

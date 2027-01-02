@@ -82,7 +82,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
  * @see app/Http/Controllers/RespuestaWhatsappController.php:46
  * @route '/whatsapp/respuestas/{respuesta}/atender'
  */
-export const atender = (args: { respuesta: number | { id: number } } | [respuesta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+export const atender = (args: { respuesta: string | number | { id: string | number } } | [respuesta: string | number | { id: string | number } ] | string | number | { id: string | number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     url: atender.url(args, options),
     method: 'post',
 })
@@ -97,7 +97,7 @@ atender.definition = {
  * @see app/Http/Controllers/RespuestaWhatsappController.php:46
  * @route '/whatsapp/respuestas/{respuesta}/atender'
  */
-atender.url = (args: { respuesta: number | { id: number } } | [respuesta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
+atender.url = (args: { respuesta: string | number | { id: string | number } } | [respuesta: string | number | { id: string | number } ] | string | number | { id: string | number }, options?: RouteQueryOptions) => {
     if (typeof args === 'string' || typeof args === 'number') {
         args = { respuesta: args }
     }
@@ -130,7 +130,7 @@ atender.url = (args: { respuesta: number | { id: number } } | [respuesta: number
  * @see app/Http/Controllers/RespuestaWhatsappController.php:46
  * @route '/whatsapp/respuestas/{respuesta}/atender'
  */
-atender.post = (args: { respuesta: number | { id: number } } | [respuesta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+atender.post = (args: { respuesta: string | number | { id: string | number } } | [respuesta: string | number | { id: string | number } ] | string | number | { id: string | number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     url: atender.url(args, options),
     method: 'post',
 })
@@ -140,7 +140,7 @@ atender.post = (args: { respuesta: number | { id: number } } | [respuesta: numbe
  * @see app/Http/Controllers/RespuestaWhatsappController.php:46
  * @route '/whatsapp/respuestas/{respuesta}/atender'
  */
-    const atenderForm = (args: { respuesta: number | { id: number } } | [respuesta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+    const atenderForm = (args: { respuesta: string | number | { id: string | number } } | [respuesta: string | number | { id: string | number } ] | string | number | { id: string | number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
         action: atender.url(args, options),
         method: 'post',
     })
@@ -150,7 +150,7 @@ atender.post = (args: { respuesta: number | { id: number } } | [respuesta: numbe
  * @see app/Http/Controllers/RespuestaWhatsappController.php:46
  * @route '/whatsapp/respuestas/{respuesta}/atender'
  */
-        atenderForm.post = (args: { respuesta: number | { id: number } } | [respuesta: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+        atenderForm.post = (args: { respuesta: string | number | { id: string | number } } | [respuesta: string | number | { id: string | number } ] | string | number | { id: string | number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
             action: atender.url(args, options),
             method: 'post',
         })

@@ -298,6 +298,25 @@ class EntregaVentaConfirmacion extends Model
         })->toArray();
     }
 
+    /** Solo choferes y administradores corrigen o eliminan lo registrado en una visita. */
+    public static function puedeGestionar(?User $usuario): bool
+    {
+        return (bool) $usuario?->hasAnyRole(['chofer', 'admin', 'Super Admin']);
+    }
+
+    /** Estado logístico en que deja a la venta el resultado de esta visita. */
+    public function codigoEstadoVenta(): string
+    {
+        // Las visitas antiguas guardaban CON_NOVEDAD y el motivo real en tipo_novedad
+        $tipo = $this->tipo_confirmacion === 'CON_NOVEDAD' ? $this->tipo_novedad : $this->tipo_confirmacion;
+
+        return match ($tipo) {
+            'COMPLETA' => 'ENTREGADO',
+            'RECHAZADO', 'DEVOLUCION_PARCIAL', 'CLIENTE_CERRADO' => $tipo,
+            default => 'EN_TRANSITO',
+        };
+    }
+
     /** Confirmaciones en las que el cliente no recibió ningún producto. */
     public const TIPOS_SIN_ENTREGA = ['RECHAZADO', 'CLIENTE_CERRADO', 'NO_CONTACTADO'];
 

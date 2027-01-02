@@ -458,7 +458,7 @@ class RoleController extends Controller
             'clientes.edit'                 => 'Editar cualquier cliente, incluidos su usuario y contraseña',
             'clientes.edit-own'             => 'Editar solo los clientes que tiene asignados',
             'clientes.credito'              => 'Habilitar el crédito de un cliente y cambiar su límite',
-            'clientes.direcciones.propias'  => 'El cliente maneja solo sus propias direcciones',
+            'clientes.direcciones.propias'  => 'El cliente ve y corrige solo sus propias direcciones',
             'clientes.direcciones.*'        => 'Gestión de direcciones de clientes',
             'clientes.fotos.*'              => 'Gestión de fotos/documentos',
             'clientes.ventanas-entrega.*'   => 'Gestión de ventanas de entrega',

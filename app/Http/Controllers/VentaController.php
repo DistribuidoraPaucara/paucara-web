@@ -279,6 +279,7 @@ class VentaController extends Controller
                 'tipo_venta'          => $request->input('tipo_venta'),
                 'estado_pago'         => $request->input('estado_pago'),      // ✅ NUEVO: Para filtro de estado de pago
                 'estado_logistico'    => $request->input('estado_logistico'), // ✅ NUEVO: Para filtro de estado logístico
+                'etapa'               => $request->input('etapa'),            // Por dónde va para el cliente (Proforma::ETAPAS)
                 // ✅ NUEVO (2026-10-01): Incluir parámetros de ordenamiento en filtros para que se pasen a ImprimirVentasButton
                 'sort_by'             => $sortBy,
                 'sort_order'          => $sortOrder,
@@ -303,6 +304,7 @@ class VentaController extends Controller
                 || !empty($filtros['tipo_venta'])
                 || !empty($filtros['estado_pago'])
                 || !empty($filtros['estado_logistico'])
+                || !empty($filtros['etapa'])
                 || !empty($filtros['busqueda_cliente'])
                 || ($filtros['mis_ventas'] ?? null) === 'caja' // la caja puede venir abierta de días anteriores
                 || !empty($filtros['estado_documento_id']);
@@ -586,6 +588,10 @@ class VentaController extends Controller
                     'current_page'   => $ventasPaginadas->currentPage(),
                     'last_page'      => $ventasPaginadas->lastPage(),
                     'has_more_pages' => $hasMorePages, // ✅ Para que Flutter sepa si cargar más
+                    // Todas las del cliente, sin los demás filtros; solo él filtra así
+                    'por_etapa'      => $request->user()?->tieneRolCliente()
+                        ? Venta::contarPorEtapa($request->user()->cliente?->id)
+                        : null,
                 ], 200);
             }
 
@@ -3363,6 +3369,10 @@ class VentaController extends Controller
      */
     public function destroyConfirmacion(int $ventaId, int $confirmacionId): JsonResponse
     {
+        if (! EntregaVentaConfirmacion::puedeGestionar(Auth::user())) {
+            return response()->json(['message' => 'Solo choferes y administradores pueden eliminar una entrega registrada'], 403);
+        }
+
         try {
             $venta = Venta::findOrFail($ventaId);
             $confirmacion = EntregaVentaConfirmacion::findOrFail($confirmacionId);
@@ -3374,46 +3384,27 @@ class VentaController extends Controller
                 ], 403);
             }
 
-            $confirmacionId = $confirmacion->id;
-            $confirmacion->delete();
+            // La venta vuelve a como la dejó la visita anterior o, si no hay otra, a como va su entrega
+            $confirmacionesRestantes = DB::transaction(function () use ($venta, $confirmacion) {
+                $confirmacion->delete();
+                $visitas = $venta->confirmaciones()->orderByDesc('id')->get();
 
-            // ✅ NUEVO: Actualizar estado logístico si no hay más confirmaciones
-            $confirmacionesRestantes = $venta->confirmaciones()->count();
-
-            if ($confirmacionesRestantes === 0) {
-                // Si la venta tiene una entrega asignada, usar el estado de la entrega
-                if ($venta->entrega_id && $venta->entrega) {
-                    // Obtener el estado logístico de la entrega
-                    $estadoEntrega = $venta->entrega->estadoEntrega;
-                    if ($estadoEntrega) {
-                        $venta->update(['estado_logistico_id' => $estadoEntrega->id]);
-                        Log::info('✅ Estado logístico actualizado desde entrega', [
-                            'venta_id' => $venta->id,
-                            'estado_anterior' => 'ENTREGADA',
-                            'estado_nuevo' => $estadoEntrega->codigo,
-                            'entrega_id' => $venta->entrega_id,
-                        ]);
-                    }
-                } else {
-                    // Si no tiene entrega, buscar estado logístico 'SIN_ENTREGA'
-                    $estadoSinEntrega = EstadoLogistica::where('codigo', 'SIN_ENTREGA')
-                        ->where('categoria', 'venta_logistica')
-                        ->first();
-
-                    if ($estadoSinEntrega) {
-                        $venta->update(['estado_logistico_id' => $estadoSinEntrega->id]);
-                        Log::info('✅ Estado logístico actualizado a SIN_ENTREGA', [
-                            'venta_id' => $venta->id,
-                            'estado_anterior' => 'ENTREGADA',
-                            'estado_nuevo' => 'SIN_ENTREGA',
-                        ]);
-                    } else {
-                        Log::warning('⚠️ No se encontró estado logístico SIN_ENTREGA', [
-                            'venta_id' => $venta->id,
-                        ]);
+                // Una venta anulada conserva su estado
+                if (Venta::vigentes()->whereKey($venta->id)->exists()) {
+                    $codigo = $visitas->first()?->codigoEstadoVenta() ?? match ($venta->entrega?->estadoEntrega?->codigo) {
+                        null, 'CANCELADA' => 'SIN_ENTREGA',
+                        'PREPARACION_CARGA', 'LISTO_PARA_ENTREGA' => 'PREPARACION_CARGA',
+                        'ENTREGADO' => 'SIN_REPORTE',
+                        default => 'EN_TRANSITO',
+                    };
+                    $estadoId = EstadoLogistica::where('categoria', 'venta_logistica')->where('codigo', $codigo)->value('id');
+                    if ($estadoId) {
+                        $venta->update(['estado_logistico_id' => $estadoId]);
                     }
                 }
-            }
+
+                return $visitas->count();
+            });
 
             Log::info('✅ Confirmación de entrega eliminada', [
                 'confirmacion_id' => $confirmacionId,
@@ -3423,6 +3414,7 @@ class VentaController extends Controller
             ]);
 
             return response()->json([
+                'success' => true,
                 'message' => 'Confirmación eliminada exitosamente',
             ], 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {

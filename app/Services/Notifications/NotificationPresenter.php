@@ -111,7 +111,7 @@ class NotificationPresenter
             'proforma.creada'      => ['📋 Nueva proforma', trim("{$proforma} · {$cliente}{$total}", ' ·')],
             'proforma.actualizada' => ['📝 Proforma actualizada', trim("{$proforma} · {$cliente}{$total}", ' ·')],
             'proforma.aprobada'    => ['✅ Proforma aprobada', trim("{$proforma} · {$cliente}" . (isset($d['aprobador']) ? " · por {$d['aprobador']}" : ''), ' ·')],
-            'proforma.rechazada'   => ['❌ Proforma rechazada', trim("{$proforma} · {$cliente}" . (isset($d['motivo_rechazo']) ? " · {$d['motivo_rechazo']}" : ''), ' ·')],
+            'proforma.rechazada'   => [str_starts_with($d['motivo_rechazo'] ?? '', \App\Models\Proforma::ANULADO_POR_CLIENTE) ? '❌ Pedido anulado' : '❌ Proforma rechazada', trim("{$proforma} · {$cliente}" . (isset($d['motivo_rechazo']) ? " · {$d['motivo_rechazo']}" : ''), ' ·')],
             'proforma.convertida'  => ['🔄 Proforma convertida', trim("{$proforma} → {$venta} · {$cliente}", ' ·→')],
             'proforma.coordinacion.actualizada' => ['🗓️ Coordinación actualizada', trim("{$proforma} · {$cliente}", ' ·')],
 
@@ -122,7 +122,7 @@ class NotificationPresenter
             'entrega.estado_cambio'   => ['🔁 Entrega cambió de estado', trim("{$entrega} · " . self::estado($d['estado_nuevo'] ?? ''), ' ·')],
             'entrega.listo_para_entrega' => ['📤 Entrega lista para salir', trim("{$entrega}" . ($chofer ? " · {$chofer}" : ''), ' ·')],
 
-            'venta.en-transito', 'venta.en_transito' => ['🚚 Venta en camino', trim(($venta ?: $entrega) . " · {$cliente}", ' ·')],
+            'venta.en-transito', 'venta.en_transito' => ['🚚 Venta en tránsito', trim(($venta ?: $entrega) . " · {$cliente}", ' ·')],
             'venta.preparacion_carga'                => ['📦 Preparando carga', trim("{$entrega} · {$cliente}", ' ·')],
             'venta.estado_logistico_cambio'          => ['🔁 Cambio de estado logístico', trim("{$entrega} · " . self::estado($d['estado_nuevo'] ?? ''), ' ·')],
             'venta.confirmada.entrega',

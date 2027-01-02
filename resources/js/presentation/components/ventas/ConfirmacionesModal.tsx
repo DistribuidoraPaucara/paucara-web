@@ -1,3 +1,4 @@
+import { useAuth } from '@/application/hooks/use-auth';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/presentation/components/ui/dialog';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -72,6 +73,9 @@ function Bloque({ titulo, children, className = '' }: { titulo: string; children
 }
 
 export function ConfirmacionesModal({ open, onOpenChange, confirmaciones = [], venta, onConfirmacionDeleted }: ConfirmacionesModalProps) {
+    const { hasRole } = useAuth();
+    // La misma regla que EntregaVentaConfirmacion::puedeGestionar
+    const puedeEliminar = ['chofer', 'admin', 'Super Admin'].some(hasRole);
     const [deletingId, setDeletingId] = useState<number | null>(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
@@ -152,7 +156,7 @@ export function ConfirmacionesModal({ open, onOpenChange, confirmaciones = [], v
                                                 <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400">· la más reciente</span>
                                             )}
                                             <div className="ml-auto">
-                                                {confirmDeleteId === c.id ? (
+                                                {!puedeEliminar ? null : confirmDeleteId === c.id ? (
                                                     <span className="inline-flex items-center gap-1.5 text-[13px]">
                                                         <span className="text-rose-700 dark:text-rose-300">¿Eliminar esta confirmación?</span>
                                                         <button

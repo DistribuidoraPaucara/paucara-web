@@ -917,6 +917,10 @@ class ProformaController extends Controller
     public function rechazar(string $id): JsonResponse
     {
         try {
+            if (! Proforma::findOrFail($id)->puedeAnularlaUsuario(request()->user())) {
+                return response()->json(['success' => false, 'message' => 'Solo preventistas y administradores pueden rechazar un pedido'], 403);
+            }
+
             $motivo = request()->input('motivo', '');
             $proformaDTO = $this->proformaService->rechazar((int) $id, $motivo);
 

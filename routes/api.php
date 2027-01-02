@@ -844,6 +844,7 @@ Route::middleware(['auth:sanctum,web', 'platform'])->group(function () {
         Route::patch('{cliente}/direcciones/{direccion}/principal', [DireccionClienteApiController::class, 'establecerPrincipal']);
 
         // ✅ FASE 3: Nuevas rutas para créditos mejoradas
+        Route::get('{cliente}/prestamos', [ClienteController::class, 'prestamosApi'])->name('api.cliente.prestamos');
         Route::get('{cliente}/credito-detalles', [ClienteController::class, 'obtenerDetallesCreditoApi'])->name('api.cliente.credito-detalles');
         Route::get('{cliente}/cuentas-pendientes', [ClienteController::class, 'obtenerCuentasPendientes'])->name('api.cliente.cuentas-pendientes');
         Route::get('{cliente}/cuentas-vencidas', [ClienteController::class, 'obtenerCuentasVencidas'])->name('api.cliente.cuentas-vencidas');
@@ -938,6 +939,8 @@ Route::middleware(['auth:sanctum', 'platform'])->group(function () {
         // Endpoints legacy (mantener para compatibilidad)
         Route::get('/entregas', [EntregaController::class, 'entregasAsignadas']);
         Route::get('/entregas/{id}', [EntregaController::class, 'showEntrega']);
+        Route::get('/entregas/{id}/recorrido', [EntregaController::class, 'recorrido']);
+        Route::get('/punto-salida', [EntregaController::class, 'puntoSalida']);
         Route::post('/entregas/{id}/iniciar-ruta', [EntregaController::class, 'iniciarRuta']);
         Route::post('/entregas/{id}/actualizar-estado', [EntregaController::class, 'actualizarEstado']);
         Route::post('/entregas/{id}/marcar-llegada', [EntregaController::class, 'marcarLlegada']);
@@ -956,6 +959,8 @@ Route::middleware(['auth:sanctum', 'platform'])->group(function () {
 
         // ✅ REFACTORIZADO 2026-06-13: Actualizar confirmación solo por ID (simplificado)
         Route::put('/confirmaciones/{confirmacion_id}', [EntregaController::class, 'actualizarConfirmacionPorId']);
+
+        Route::delete('/ventas/{venta}/confirmaciones/{confirmacion}', [\App\Http\Controllers\VentaController::class, 'destroyConfirmacion']);
 
         // ✅ NUEVA RUTA: Finalizar entrega (después de todas las ventas entregadas)
         Route::post('/entregas/{id}/finalizar-entrega', [EntregaController::class, 'finalizarEntrega']);

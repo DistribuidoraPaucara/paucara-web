@@ -91,8 +91,8 @@ class WhatsAppService
     {
         $this->despuesDeGuardar(function () use ($proforma) {
             $pedido = Proforma::with('cliente')->find($proforma->id);
-            // Si ya era venta, el cliente recibió «aceptado»: anularla es otro caso
-            if ($pedido?->estado !== Proforma::RECHAZADA || $pedido->venta()->exists()) {
+            // Si ya era venta, el cliente recibió «aceptado»: anularla es otro caso. Y si lo anuló él, ya lo sabe
+            if ($pedido?->estado !== Proforma::RECHAZADA || $pedido->venta()->exists() || $pedido->anuladaPorCliente()) {
                 return [];
             }
 

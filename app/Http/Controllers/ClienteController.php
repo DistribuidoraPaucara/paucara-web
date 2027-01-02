@@ -11,6 +11,8 @@ use App\Http\Traits\ApiInertiaUnifiedResponse;
 use App\Models\CategoriaCliente;
 use App\Models\Cliente as ClienteModel;
 use App\Models\Localidad;
+use App\Models\PrestamoCliente;
+use App\Models\PrestamoEvento;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -1536,18 +1538,6 @@ class ClienteController extends Controller
                 'estado'          => $nuevoEstado,
             ]);
 
-            // ✅ Si la cuenta se pagó completamente, actualizar estado en la venta
-            if ($nuevoEstado === 'PAGADO') {
-                $venta = $cuenta->venta;
-                if ($venta) {
-                    $venta->update([
-                        'estado_pago'     => 'PAGADO',
-                        'monto_pagado'    => $venta->total, // ✅ Campo correcto: 'total', no 'monto_total'
-                        'monto_pendiente' => 0,
-                    ]);
-                }
-            }
-
             // ✅ NUEVO: Registrar movimiento en caja
             // ✅ MEJORADO: Siempre incluir número de venta en observaciones
             $venta       = $cuenta->venta;
@@ -1687,23 +1677,6 @@ class ClienteController extends Controller
                     'pago_id' => $pago->id,
                     'estado' => 'ANULADO',
                 ]);
-
-                // ✅ Si la cuenta vuelve a PARCIAL (había sido PAGADO), actualizar venta
-                if ($nuevoEstado === 'PARCIAL') {
-                    $venta = $cuenta->venta;
-                    if ($venta) {
-                        $venta->update([
-                            'estado_pago' => 'PARCIAL',
-                            'monto_pendiente' => $nuevoSaldo,
-                            'monto_pagado' => $venta->total - $nuevoSaldo,
-                        ]);
-
-                        Log::info('✅ [ANULAR PAGO] Venta revertida a PARCIAL', [
-                            'venta_id' => $venta->id,
-                            'estado_pago' => 'PARCIAL',
-                        ]);
-                    }
-                }
 
                 // ✅ MEJORADO: NO crear movimiento de caja de reversión
                 // El estado ANULADO del pago es suficiente para que CierreCajaService lo excluya de los cálculos
@@ -2018,6 +1991,44 @@ class ClienteController extends Controller
             ]);
             return ApiResponse::error('Error al listar créditos: ' . $e->getMessage(), 500);
         }
+    }
+
+    /**
+     * GET /api/clientes/{cliente}/prestamos
+     * Canastillas y embases que tiene prestados, también los de sus eventos.
+     */
+    public function prestamosApi(ClienteModel $cliente): JsonResponse
+    {
+        $this->authorize('view', $cliente);
+
+        // Columnas contadas: lo lee el propio cliente, sin las notas internas
+        $prestamo   = ['id', 'cliente_id', 'estado', 'referencia', 'monto_garantia', 'fecha_prestamo', 'fecha_esperada_devolucion'];
+        $devolucion = ['id', 'fecha_devolucion', 'monto_cobrado_daño_total', 'monto_garantia_devuelta_total', 'estado'];
+        $vigentes   = fn(string $fk) => fn($q) => $q->select([...$devolucion, $fk])
+            ->whereNotIn('estado', ['ANULADA', 'CANCELADA'])
+            ->orderBy('fecha_devolucion')->orderBy('id');
+
+        return ApiResponse::success([
+            'clientes' => PrestamoCliente::where('cliente_id', $cliente->id)
+                ->select([...$prestamo, 'venta_id'])
+                ->with([
+                    'detalles:id,prestamo_cliente_id,prestable_id,cantidad_prestada',
+                    'detalles.prestable:id,nombre,codigo,tipo',
+                    'devoluciones' => $vigentes('prestamo_cliente_id'),
+                    'devoluciones.detalles:id,devolucion_cliente_id,prestamo_cliente_detalle_id,cantidad_devuelta,cantidad_dañada_total',
+                    'devoluciones.detalles.detallePrestamoCliente:id,prestamo_cliente_id,prestable_id',
+                ])
+                ->orderByDesc('fecha_prestamo')->orderByDesc('id')->get(),
+            'eventos'  => PrestamoEvento::where('cliente_id', $cliente->id)
+                ->select([...$prestamo, 'nombre_evento', 'cantidad'])
+                ->with([
+                    'detalles:id,prestamo_evento_id,prestable_id,cantidad_prestada',
+                    'detalles.prestable:id,nombre,codigo,tipo',
+                    'devoluciones' => $vigentes('prestamo_evento_id'),
+                    'devoluciones.detalles:id,devolucion_evento_id,prestamo_evento_detalle_id,cantidad_devuelta,cantidad_dañada_total',
+                ])
+                ->orderByDesc('fecha_prestamo')->orderByDesc('id')->get(),
+        ]);
     }
 
     /**

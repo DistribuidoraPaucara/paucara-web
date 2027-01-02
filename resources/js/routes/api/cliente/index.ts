@@ -2,8 +2,110 @@ import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFo
 import credito from './credito'
 import pago from './pago'
 /**
+* @see \App\Http\Controllers\ClienteController::prestamos
+ * @see app/Http/Controllers/ClienteController.php:2000
+ * @route '/api/clientes/{cliente}/prestamos'
+ */
+export const prestamos = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: prestamos.url(args, options),
+    method: 'get',
+})
+
+prestamos.definition = {
+    methods: ["get","head"],
+    url: '/api/clientes/{cliente}/prestamos',
+} satisfies RouteDefinition<["get","head"]>
+
+/**
+* @see \App\Http\Controllers\ClienteController::prestamos
+ * @see app/Http/Controllers/ClienteController.php:2000
+ * @route '/api/clientes/{cliente}/prestamos'
+ */
+prestamos.url = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
+    if (typeof args === 'string' || typeof args === 'number') {
+        args = { cliente: args }
+    }
+
+            if (typeof args === 'object' && !Array.isArray(args) && 'id' in args) {
+            args = { cliente: args.id }
+        }
+    
+    if (Array.isArray(args)) {
+        args = {
+                    cliente: args[0],
+                }
+    }
+
+    args = applyUrlDefaults(args)
+
+    const parsedArgs = {
+                        cliente: typeof args.cliente === 'object'
+                ? args.cliente.id
+                : args.cliente,
+                }
+
+    return prestamos.definition.url
+            .replace('{cliente}', parsedArgs.cliente.toString())
+            .replace(/\/+$/, '') + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\ClienteController::prestamos
+ * @see app/Http/Controllers/ClienteController.php:2000
+ * @route '/api/clientes/{cliente}/prestamos'
+ */
+prestamos.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+    url: prestamos.url(args, options),
+    method: 'get',
+})
+/**
+* @see \App\Http\Controllers\ClienteController::prestamos
+ * @see app/Http/Controllers/ClienteController.php:2000
+ * @route '/api/clientes/{cliente}/prestamos'
+ */
+prestamos.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
+    url: prestamos.url(args, options),
+    method: 'head',
+})
+
+    /**
+* @see \App\Http\Controllers\ClienteController::prestamos
+ * @see app/Http/Controllers/ClienteController.php:2000
+ * @route '/api/clientes/{cliente}/prestamos'
+ */
+    const prestamosForm = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+        action: prestamos.url(args, options),
+        method: 'get',
+    })
+
+            /**
+* @see \App\Http\Controllers\ClienteController::prestamos
+ * @see app/Http/Controllers/ClienteController.php:2000
+ * @route '/api/clientes/{cliente}/prestamos'
+ */
+        prestamosForm.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: prestamos.url(args, options),
+            method: 'get',
+        })
+            /**
+* @see \App\Http\Controllers\ClienteController::prestamos
+ * @see app/Http/Controllers/ClienteController.php:2000
+ * @route '/api/clientes/{cliente}/prestamos'
+ */
+        prestamosForm.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
+            action: prestamos.url(args, {
+                        [options?.mergeQuery ? 'mergeQuery' : 'query']: {
+                            _method: 'HEAD',
+                            ...(options?.query ?? options?.mergeQuery ?? {}),
+                        }
+                    }),
+            method: 'get',
+        })
+    
+    prestamos.form = prestamosForm
+/**
 * @see \App\Http\Controllers\ClienteController::creditoDetalles
- * @see app/Http/Controllers/ClienteController.php:1266
+ * @see app/Http/Controllers/ClienteController.php:1268
  * @route '/api/clientes/{cliente}/credito-detalles'
  */
 export const creditoDetalles = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -18,7 +120,7 @@ creditoDetalles.definition = {
 
 /**
 * @see \App\Http\Controllers\ClienteController::creditoDetalles
- * @see app/Http/Controllers/ClienteController.php:1266
+ * @see app/Http/Controllers/ClienteController.php:1268
  * @route '/api/clientes/{cliente}/credito-detalles'
  */
 creditoDetalles.url = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -51,7 +153,7 @@ creditoDetalles.url = (args: { cliente: number | { id: number } } | [cliente: nu
 
 /**
 * @see \App\Http\Controllers\ClienteController::creditoDetalles
- * @see app/Http/Controllers/ClienteController.php:1266
+ * @see app/Http/Controllers/ClienteController.php:1268
  * @route '/api/clientes/{cliente}/credito-detalles'
  */
 creditoDetalles.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -60,7 +162,7 @@ creditoDetalles.get = (args: { cliente: number | { id: number } } | [cliente: nu
 })
 /**
 * @see \App\Http\Controllers\ClienteController::creditoDetalles
- * @see app/Http/Controllers/ClienteController.php:1266
+ * @see app/Http/Controllers/ClienteController.php:1268
  * @route '/api/clientes/{cliente}/credito-detalles'
  */
 creditoDetalles.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -70,7 +172,7 @@ creditoDetalles.head = (args: { cliente: number | { id: number } } | [cliente: n
 
     /**
 * @see \App\Http\Controllers\ClienteController::creditoDetalles
- * @see app/Http/Controllers/ClienteController.php:1266
+ * @see app/Http/Controllers/ClienteController.php:1268
  * @route '/api/clientes/{cliente}/credito-detalles'
  */
     const creditoDetallesForm = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -80,7 +182,7 @@ creditoDetalles.head = (args: { cliente: number | { id: number } } | [cliente: n
 
             /**
 * @see \App\Http\Controllers\ClienteController::creditoDetalles
- * @see app/Http/Controllers/ClienteController.php:1266
+ * @see app/Http/Controllers/ClienteController.php:1268
  * @route '/api/clientes/{cliente}/credito-detalles'
  */
         creditoDetallesForm.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -89,7 +191,7 @@ creditoDetalles.head = (args: { cliente: number | { id: number } } | [cliente: n
         })
             /**
 * @see \App\Http\Controllers\ClienteController::creditoDetalles
- * @see app/Http/Controllers/ClienteController.php:1266
+ * @see app/Http/Controllers/ClienteController.php:1268
  * @route '/api/clientes/{cliente}/credito-detalles'
  */
         creditoDetallesForm.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -105,7 +207,7 @@ creditoDetalles.head = (args: { cliente: number | { id: number } } | [cliente: n
     creditoDetalles.form = creditoDetallesForm
 /**
 * @see \App\Http\Controllers\ClienteController::cuentasPendientes
- * @see app/Http/Controllers/ClienteController.php:1929
+ * @see app/Http/Controllers/ClienteController.php:1902
  * @route '/api/clientes/{cliente}/cuentas-pendientes'
  */
 export const cuentasPendientes = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -120,7 +222,7 @@ cuentasPendientes.definition = {
 
 /**
 * @see \App\Http\Controllers\ClienteController::cuentasPendientes
- * @see app/Http/Controllers/ClienteController.php:1929
+ * @see app/Http/Controllers/ClienteController.php:1902
  * @route '/api/clientes/{cliente}/cuentas-pendientes'
  */
 cuentasPendientes.url = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -153,7 +255,7 @@ cuentasPendientes.url = (args: { cliente: number | { id: number } } | [cliente: 
 
 /**
 * @see \App\Http\Controllers\ClienteController::cuentasPendientes
- * @see app/Http/Controllers/ClienteController.php:1929
+ * @see app/Http/Controllers/ClienteController.php:1902
  * @route '/api/clientes/{cliente}/cuentas-pendientes'
  */
 cuentasPendientes.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -162,7 +264,7 @@ cuentasPendientes.get = (args: { cliente: number | { id: number } } | [cliente: 
 })
 /**
 * @see \App\Http\Controllers\ClienteController::cuentasPendientes
- * @see app/Http/Controllers/ClienteController.php:1929
+ * @see app/Http/Controllers/ClienteController.php:1902
  * @route '/api/clientes/{cliente}/cuentas-pendientes'
  */
 cuentasPendientes.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -172,7 +274,7 @@ cuentasPendientes.head = (args: { cliente: number | { id: number } } | [cliente:
 
     /**
 * @see \App\Http\Controllers\ClienteController::cuentasPendientes
- * @see app/Http/Controllers/ClienteController.php:1929
+ * @see app/Http/Controllers/ClienteController.php:1902
  * @route '/api/clientes/{cliente}/cuentas-pendientes'
  */
     const cuentasPendientesForm = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -182,7 +284,7 @@ cuentasPendientes.head = (args: { cliente: number | { id: number } } | [cliente:
 
             /**
 * @see \App\Http\Controllers\ClienteController::cuentasPendientes
- * @see app/Http/Controllers/ClienteController.php:1929
+ * @see app/Http/Controllers/ClienteController.php:1902
  * @route '/api/clientes/{cliente}/cuentas-pendientes'
  */
         cuentasPendientesForm.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -191,7 +293,7 @@ cuentasPendientes.head = (args: { cliente: number | { id: number } } | [cliente:
         })
             /**
 * @see \App\Http\Controllers\ClienteController::cuentasPendientes
- * @see app/Http/Controllers/ClienteController.php:1929
+ * @see app/Http/Controllers/ClienteController.php:1902
  * @route '/api/clientes/{cliente}/cuentas-pendientes'
  */
         cuentasPendientesForm.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -207,7 +309,7 @@ cuentasPendientes.head = (args: { cliente: number | { id: number } } | [cliente:
     cuentasPendientes.form = cuentasPendientesForm
 /**
 * @see \App\Http\Controllers\ClienteController::cuentasVencidas
- * @see app/Http/Controllers/ClienteController.php:1947
+ * @see app/Http/Controllers/ClienteController.php:1920
  * @route '/api/clientes/{cliente}/cuentas-vencidas'
  */
 export const cuentasVencidas = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -222,7 +324,7 @@ cuentasVencidas.definition = {
 
 /**
 * @see \App\Http\Controllers\ClienteController::cuentasVencidas
- * @see app/Http/Controllers/ClienteController.php:1947
+ * @see app/Http/Controllers/ClienteController.php:1920
  * @route '/api/clientes/{cliente}/cuentas-vencidas'
  */
 cuentasVencidas.url = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -255,7 +357,7 @@ cuentasVencidas.url = (args: { cliente: number | { id: number } } | [cliente: nu
 
 /**
 * @see \App\Http\Controllers\ClienteController::cuentasVencidas
- * @see app/Http/Controllers/ClienteController.php:1947
+ * @see app/Http/Controllers/ClienteController.php:1920
  * @route '/api/clientes/{cliente}/cuentas-vencidas'
  */
 cuentasVencidas.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -264,7 +366,7 @@ cuentasVencidas.get = (args: { cliente: number | { id: number } } | [cliente: nu
 })
 /**
 * @see \App\Http\Controllers\ClienteController::cuentasVencidas
- * @see app/Http/Controllers/ClienteController.php:1947
+ * @see app/Http/Controllers/ClienteController.php:1920
  * @route '/api/clientes/{cliente}/cuentas-vencidas'
  */
 cuentasVencidas.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -274,7 +376,7 @@ cuentasVencidas.head = (args: { cliente: number | { id: number } } | [cliente: n
 
     /**
 * @see \App\Http\Controllers\ClienteController::cuentasVencidas
- * @see app/Http/Controllers/ClienteController.php:1947
+ * @see app/Http/Controllers/ClienteController.php:1920
  * @route '/api/clientes/{cliente}/cuentas-vencidas'
  */
     const cuentasVencidasForm = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -284,7 +386,7 @@ cuentasVencidas.head = (args: { cliente: number | { id: number } } | [cliente: n
 
             /**
 * @see \App\Http\Controllers\ClienteController::cuentasVencidas
- * @see app/Http/Controllers/ClienteController.php:1947
+ * @see app/Http/Controllers/ClienteController.php:1920
  * @route '/api/clientes/{cliente}/cuentas-vencidas'
  */
         cuentasVencidasForm.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -293,7 +395,7 @@ cuentasVencidas.head = (args: { cliente: number | { id: number } } | [cliente: n
         })
             /**
 * @see \App\Http\Controllers\ClienteController::cuentasVencidas
- * @see app/Http/Controllers/ClienteController.php:1947
+ * @see app/Http/Controllers/ClienteController.php:1920
  * @route '/api/clientes/{cliente}/cuentas-vencidas'
  */
         cuentasVencidasForm.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -309,7 +411,7 @@ cuentasVencidas.head = (args: { cliente: number | { id: number } } | [cliente: n
     cuentasVencidas.form = cuentasVencidasForm
 /**
 * @see \App\Http\Controllers\ClienteController::pagos
- * @see app/Http/Controllers/ClienteController.php:1966
+ * @see app/Http/Controllers/ClienteController.php:1939
  * @route '/api/clientes/{cliente}/pagos'
  */
 export const pagos = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -324,7 +426,7 @@ pagos.definition = {
 
 /**
 * @see \App\Http\Controllers\ClienteController::pagos
- * @see app/Http/Controllers/ClienteController.php:1966
+ * @see app/Http/Controllers/ClienteController.php:1939
  * @route '/api/clientes/{cliente}/pagos'
  */
 pagos.url = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -357,7 +459,7 @@ pagos.url = (args: { cliente: number | { id: number } } | [cliente: number | { i
 
 /**
 * @see \App\Http\Controllers\ClienteController::pagos
- * @see app/Http/Controllers/ClienteController.php:1966
+ * @see app/Http/Controllers/ClienteController.php:1939
  * @route '/api/clientes/{cliente}/pagos'
  */
 pagos.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -366,7 +468,7 @@ pagos.get = (args: { cliente: number | { id: number } } | [cliente: number | { i
 })
 /**
 * @see \App\Http\Controllers\ClienteController::pagos
- * @see app/Http/Controllers/ClienteController.php:1966
+ * @see app/Http/Controllers/ClienteController.php:1939
  * @route '/api/clientes/{cliente}/pagos'
  */
 pagos.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -376,7 +478,7 @@ pagos.head = (args: { cliente: number | { id: number } } | [cliente: number | { 
 
     /**
 * @see \App\Http\Controllers\ClienteController::pagos
- * @see app/Http/Controllers/ClienteController.php:1966
+ * @see app/Http/Controllers/ClienteController.php:1939
  * @route '/api/clientes/{cliente}/pagos'
  */
     const pagosForm = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -386,7 +488,7 @@ pagos.head = (args: { cliente: number | { id: number } } | [cliente: number | { 
 
             /**
 * @see \App\Http\Controllers\ClienteController::pagos
- * @see app/Http/Controllers/ClienteController.php:1966
+ * @see app/Http/Controllers/ClienteController.php:1939
  * @route '/api/clientes/{cliente}/pagos'
  */
         pagosForm.get = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -395,7 +497,7 @@ pagos.head = (args: { cliente: number | { id: number } } | [cliente: number | { 
         })
             /**
 * @see \App\Http\Controllers\ClienteController::pagos
- * @see app/Http/Controllers/ClienteController.php:1966
+ * @see app/Http/Controllers/ClienteController.php:1939
  * @route '/api/clientes/{cliente}/pagos'
  */
         pagosForm.head = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -411,7 +513,7 @@ pagos.head = (args: { cliente: number | { id: number } } | [cliente: number | { 
     pagos.form = pagosForm
 /**
 * @see \App\Http\Controllers\ClienteController::registrarPago
- * @see app/Http/Controllers/ClienteController.php:1416
+ * @see app/Http/Controllers/ClienteController.php:1418
  * @route '/api/clientes/{cliente}/registrar-pago'
  */
 export const registrarPago = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -426,7 +528,7 @@ registrarPago.definition = {
 
 /**
 * @see \App\Http\Controllers\ClienteController::registrarPago
- * @see app/Http/Controllers/ClienteController.php:1416
+ * @see app/Http/Controllers/ClienteController.php:1418
  * @route '/api/clientes/{cliente}/registrar-pago'
  */
 registrarPago.url = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -459,7 +561,7 @@ registrarPago.url = (args: { cliente: number | { id: number } } | [cliente: numb
 
 /**
 * @see \App\Http\Controllers\ClienteController::registrarPago
- * @see app/Http/Controllers/ClienteController.php:1416
+ * @see app/Http/Controllers/ClienteController.php:1418
  * @route '/api/clientes/{cliente}/registrar-pago'
  */
 registrarPago.post = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -469,7 +571,7 @@ registrarPago.post = (args: { cliente: number | { id: number } } | [cliente: num
 
     /**
 * @see \App\Http\Controllers\ClienteController::registrarPago
- * @see app/Http/Controllers/ClienteController.php:1416
+ * @see app/Http/Controllers/ClienteController.php:1418
  * @route '/api/clientes/{cliente}/registrar-pago'
  */
     const registrarPagoForm = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -479,7 +581,7 @@ registrarPago.post = (args: { cliente: number | { id: number } } | [cliente: num
 
             /**
 * @see \App\Http\Controllers\ClienteController::registrarPago
- * @see app/Http/Controllers/ClienteController.php:1416
+ * @see app/Http/Controllers/ClienteController.php:1418
  * @route '/api/clientes/{cliente}/registrar-pago'
  */
         registrarPagoForm.post = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -490,7 +592,7 @@ registrarPago.post = (args: { cliente: number | { id: number } } | [cliente: num
     registrarPago.form = registrarPagoForm
 /**
 * @see \App\Http\Controllers\ClienteController::ajustarLimite
- * @see app/Http/Controllers/ClienteController.php:2150
+ * @see app/Http/Controllers/ClienteController.php:2161
  * @route '/api/clientes/{cliente}/ajustar-limite'
  */
 export const ajustarLimite = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -505,7 +607,7 @@ ajustarLimite.definition = {
 
 /**
 * @see \App\Http\Controllers\ClienteController::ajustarLimite
- * @see app/Http/Controllers/ClienteController.php:2150
+ * @see app/Http/Controllers/ClienteController.php:2161
  * @route '/api/clientes/{cliente}/ajustar-limite'
  */
 ajustarLimite.url = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -538,7 +640,7 @@ ajustarLimite.url = (args: { cliente: number | { id: number } } | [cliente: numb
 
 /**
 * @see \App\Http\Controllers\ClienteController::ajustarLimite
- * @see app/Http/Controllers/ClienteController.php:2150
+ * @see app/Http/Controllers/ClienteController.php:2161
  * @route '/api/clientes/{cliente}/ajustar-limite'
  */
 ajustarLimite.post = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -548,7 +650,7 @@ ajustarLimite.post = (args: { cliente: number | { id: number } } | [cliente: num
 
     /**
 * @see \App\Http\Controllers\ClienteController::ajustarLimite
- * @see app/Http/Controllers/ClienteController.php:2150
+ * @see app/Http/Controllers/ClienteController.php:2161
  * @route '/api/clientes/{cliente}/ajustar-limite'
  */
     const ajustarLimiteForm = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -558,7 +660,7 @@ ajustarLimite.post = (args: { cliente: number | { id: number } } | [cliente: num
 
             /**
 * @see \App\Http\Controllers\ClienteController::ajustarLimite
- * @see app/Http/Controllers/ClienteController.php:2150
+ * @see app/Http/Controllers/ClienteController.php:2161
  * @route '/api/clientes/{cliente}/ajustar-limite'
  */
         ajustarLimiteForm.post = (args: { cliente: number | { id: number } } | [cliente: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -568,7 +670,8 @@ ajustarLimite.post = (args: { cliente: number | { id: number } } | [cliente: num
     
     ajustarLimite.form = ajustarLimiteForm
 const cliente = {
-    creditoDetalles,
+    prestamos,
+creditoDetalles,
 cuentasPendientes,
 cuentasVencidas,
 pagos,

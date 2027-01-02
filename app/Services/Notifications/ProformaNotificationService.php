@@ -92,8 +92,11 @@ class ProformaNotificationService
     public function notifyRejected(Proforma $proforma, string $reason = ''): bool
     {
         // 1. Obtener usuarios a notificar
-        $users   = $this->getUsersForRejected($proforma);
-        $userIds = $users->pluck('id')->toArray();
+        // Si lo anuló el cliente, quien debe enterarse es la empresa
+        $users   = $proforma->anuladaPorCliente()
+            ? $this->getUsersForCreated($proforma)->where('id', '!=', $proforma->cliente?->user_id)
+            : $this->getUsersForRejected($proforma);
+        $userIds = $users->pluck('id')->values()->toArray();
 
         // 2. Guardar en BD
         $this->dbNotificationService->create($userIds, 'proforma.rechazada', [

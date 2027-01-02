@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use App\Events\ProformaConvertida;
 use App\Services\Notifications\ProformaNotificationService;
 use Illuminate\Support\Facades\Log;
@@ -15,7 +16,8 @@ use Illuminate\Support\Facades\Log;
  *    - Guarda la notificación en BD (persistente)
  *    - Envía notificación en tiempo real vía WebSocket
  */
-class SendProformaConvertedNotification
+// Tras el commit: la app recarga el pedido al recibir el aviso y debe leerlo ya convertido
+class SendProformaConvertedNotification implements ShouldHandleEventsAfterCommit
 {
     protected ProformaNotificationService $notificationService;
 

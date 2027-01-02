@@ -14,6 +14,7 @@ use App\Models\EstadoLogistica;
 use App\Models\Proforma;                            // ✅ Importar modelo Venta
 use App\Models\Venta;                               // ✅ Importar modelo confirmaciones
 use App\Services\EntregaLocalidadesService;         // ✅ NUEVO: Importar servicio de productos
+use App\Services\Logistica\RecorridoService;
 use App\Services\ImpresionEntregaService;           // ✅ NUEVO: WebSocket service
 use App\Services\WebSocket\EntregaWebSocketService; // ✅ NUEVO: Servicio de localidades de entrega
 use Carbon\Carbon;
@@ -208,8 +209,8 @@ class EntregaController extends Controller
 
             // Seleccionar solo campos necesarios para la lista
             $entregas = Entrega::when(!$esAdmin, function ($q) use ($user) {
-                    // Si NO es admin, las suyas como chofer o entregador
-                    return $q->deUsuario($user->id);
+                    // Si NO es admin, las suyas; al preventista, también las de sus ventas
+                    return $q->visiblesPara($user);
                 })
                 ->when($entregaId, function ($q) use ($entregaId) {
                     return $q->where('id', $entregaId);
@@ -668,11 +669,12 @@ class EntregaController extends Controller
                 'ventas.estadoLogistica',           // ✅ Estado logístico de cada venta
                 'ventas.estadoDocumento:id,codigo,nombre', // Para distinguir las anuladas
                 'ventas.confirmaciones',            // ✅ Confirmaciones de cada venta
+                'historialEstados',                 // La hora en que salió a repartir
             ])->findOrFail($id);
 
             // Verificar autorización
-            // Solo el chofer, el entregador o quien puede ver todas
-            if (! $entrega->esDeUsuario($user->id) && ! auth()->user()->can('entregas.ver-todas')) {
+            // El chofer, el entregador, el preventista de alguna venta o quien puede ver todas
+            if (! $entrega->esVisiblePara($user)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'No autorizado',
@@ -691,6 +693,8 @@ class EntregaController extends Controller
 
             $datos               = $entrega->toArray();
             $datos['entregador'] = $entrega->entregador?->name; // la app lo lee como texto
+            // El preventista la consulta, pero no la reparte
+            $datos['solo_lectura'] = ! $entrega->esDeUsuario($user->id) && ! $user->can('entregas.ver-todas');
 
             return response()->json([
                 'success'     => true,
@@ -708,6 +712,45 @@ class EntregaController extends Controller
                 'message' => 'Error al obtener entrega',
                 'error'   => $e->getMessage(),
             ], 500);
+        }
+    }
+
+    /**
+     * GET /api/chofer/entregas/{id}/recorrido
+     * Camino desde el almacén a las ventas que faltan visitar o, con `venta_id`, solo a esa.
+     */
+    public function recorrido(Request $request, $id, RecorridoService $recorridos)
+    {
+        $entrega = Entrega::findOrFail($id);
+        if (! $entrega->esVisiblePara(Auth::user())) {
+            return response()->json(['success' => false, 'message' => 'No autorizado'], 403);
+        }
+
+        $ventaId = $request->integer('venta_id');
+        $ventas  = Venta::where('entrega_id', $entrega->id)
+            ->vigentes()
+            ->when($ventaId, fn($q) => $q->whereKey($ventaId))
+            ->with(['direccionCliente', 'confirmaciones'])
+            ->get()
+            ->filter(fn($venta) => $ventaId || $venta->ultimaConfirmacionEnEntrega() === null);
+
+        try {
+            return response()->json(['success' => true, 'data' => $recorridos->desdeAlmacen($ventas)]);
+        } catch (\DomainException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * GET /api/chofer/punto-salida
+     * Dónde queda el almacén.
+     */
+    public function puntoSalida(RecorridoService $recorridos)
+    {
+        try {
+            return response()->json(['success' => true, 'data' => $recorridos->salida()]);
+        } catch (\DomainException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
 
@@ -4071,6 +4114,7 @@ class EntregaController extends Controller
                     'ventas.confirmaciones'             => function ($q) {
                         $q->orderByDesc('id');
                     },
+                    'ventas.confirmaciones.confirmadoPor:id,name',
                 ])
                 ->firstOrFail();
 
@@ -4490,6 +4534,10 @@ class EntregaController extends Controller
      */
     private function editarVisita(Request $request, ?EntregaVentaConfirmacion $visita)
     {
+        if (! EntregaVentaConfirmacion::puedeGestionar($request->user())) {
+            return response()->json(['success' => false, 'message' => 'Solo choferes y administradores pueden editar una entrega registrada'], 403);
+        }
+
         $venta = $visita?->venta()->with('detalles.producto')->first();
 
         if (! $venta) {
@@ -4646,11 +4694,7 @@ class EntregaController extends Controller
     /** Estado logístico en que queda una venta según el resultado de la visita. */
     private function estadoLogisticoDeVisita(string $tipo): ?int
     {
-        $codigo = match ($tipo) {
-            'COMPLETA' => 'ENTREGADO',
-            'RECHAZADO', 'DEVOLUCION_PARCIAL', 'CLIENTE_CERRADO' => $tipo,
-            default => 'EN_TRANSITO',
-        };
+        $codigo = (new EntregaVentaConfirmacion(['tipo_confirmacion' => $tipo]))->codigoEstadoVenta();
 
         return EstadoLogistica::where('categoria', 'venta_logistica')->where('codigo', $codigo)->value('id');
     }
