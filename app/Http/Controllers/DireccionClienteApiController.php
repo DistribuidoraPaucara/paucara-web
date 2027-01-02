@@ -16,13 +16,16 @@ class DireccionClienteApiController extends Controller
      * Con 'clientes.direcciones.propias' el cliente maneja solo las suyas. Para
      * las de cualquier cliente hace falta 'clientes.manage', que no alcanza si
      * el usuario es únicamente un cliente.
+     *
+     * $soloEmpresa: ni siquiera el dueño puede. Por ahora la empresa es la única
+     * que agrega y elimina direcciones.
      */
-    private function autorizar(Request $request, Cliente $cliente): void
+    private function autorizar(Request $request, Cliente $cliente, bool $soloEmpresa = false): void
     {
         $user = $request->user();
 
         $esSuyo = $cliente->user_id !== null && $cliente->user_id === $user->id;
-        if ($esSuyo && $user->can('clientes.direcciones.propias')) {
+        if (! $soloEmpresa && $esSuyo && $user->can('clientes.direcciones.propias')) {
             return;
         }
 
@@ -32,7 +35,9 @@ class DireccionClienteApiController extends Controller
         abort_if(
             $soloCliente || ! $user->can('clientes.manage'),
             403,
-            'No tienes permiso para manejar las direcciones de este cliente'
+            $soloEmpresa
+                ? 'Solo la empresa puede agregar o eliminar direcciones'
+                : 'No tienes permiso para manejar las direcciones de este cliente'
         );
     }
 
@@ -57,7 +62,7 @@ class DireccionClienteApiController extends Controller
      */
     public function store(Request $request, Cliente $cliente): JsonResponse
     {
-        $this->autorizar($request, $cliente);
+        $this->autorizar($request, $cliente, soloEmpresa: true);
 
         $data = $request->validate([
             'direccion'     => ['required', 'string', 'max:255'],
@@ -143,7 +148,7 @@ class DireccionClienteApiController extends Controller
      */
     public function destroy(Request $request, Cliente $cliente, DireccionCliente $direccion): JsonResponse
     {
-        $this->autorizar($request, $cliente);
+        $this->autorizar($request, $cliente, soloEmpresa: true);
 
         // Verificar que la dirección pertenece al cliente
         if ($direccion->cliente_id !== $cliente->id) {

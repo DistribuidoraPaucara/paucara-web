@@ -714,7 +714,7 @@ class EntregaWebSocketService extends BaseWebSocketService
             'chofer_nombre' => $entrega->chofer?->name ?? 'Chofer asignado',
             'chofer_id' => $entrega->chofer_id,
             'total' => (float) $venta->total,
-            'mensaje' => "🚚 Venta #{$venta->numero} está EN_TRANSITO - Sus productos están en camino",
+            'mensaje' => "🚚 Venta #{$venta->numero} está en tránsito",
             'tipo' => $tipo,
         ]);
     }}

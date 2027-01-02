@@ -102,6 +102,20 @@ class VentaWebSocketService extends BaseWebSocketService
     }
 
     /**
+     * Avisar que se creó una venta o cambió su pago o entrega, para que las pantallas abiertas
+     * la recarguen. No muestra notificación, por eso solo lleva el id.
+     */
+    public function notifyActualizada(Venta $venta): bool
+    {
+        return $this->notifyMultiChannel(
+            'venta.actualizada',
+            ['venta_id' => $venta->id],
+            [$venta->cliente?->user_id, $venta->usuario_id, $venta->preventista_id],
+            ['admin', 'manager', 'preventista', 'cajero', 'cobrador', 'logistica']
+        );
+    }
+
+    /**
      * Notificar que venta está en tránsito
      * (Notificación especial con enfoque en tracking)
      */
@@ -139,7 +153,7 @@ class VentaWebSocketService extends BaseWebSocketService
                     'placa' => $venta->entrega->vehiculo->placa,
                 ] : null,
             ] : null,
-            'mensaje' => 'Tu venta está en camino',
+            'mensaje' => 'Tu compra está en tránsito',
             'fecha_cambio' => now()->toIso8601String(),
         ]);
     }

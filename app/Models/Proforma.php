@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Services\Notifications\ProformaNotificationService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Models\User;
 
@@ -268,23 +269,68 @@ class Proforma extends Model
 
     /**
      * Las proformas cuyo preventista es $userId, con la misma regla que
-     * preventistasDe(): asignado, si no el creador y si no el del cliente.
+     * preventistasDe(): el asignado y, si no hay, el creador.
      */
     public function scopeDelPreventista($query, int $userId)
     {
-        $ids  = self::idsPreventistas();
-        $sinValido = fn(string $columna) => fn($q) => $q->whereNull($columna)->orWhereNotIn($columna, $ids);
-        $esDe = in_array($userId, $ids, true);
+        $ids = self::idsPreventistas();
+        if (! in_array($userId, $ids, true)) {
+            return $query->whereRaw('1 = 0');
+        }
 
-        return $query->where(function ($q) use ($userId, $esDe, $sinValido) {
-            if ($esDe) {
-                $q->where('preventista_id', $userId)
-                    ->orWhere(fn($q) => $q->where($sinValido('preventista_id'))->where('usuario_creador_id', $userId));
-            }
-            $q->orWhere(fn($q) => $q->where($sinValido('preventista_id'))
-                    ->where($sinValido('usuario_creador_id'))
-                    ->whereHas('cliente.preventista', fn($e) => $e->where('user_id', $userId)));
-        });
+        return $query->where(fn($q) => $q->where('preventista_id', $userId)
+                ->orWhere(fn($q) => $q->where('usuario_creador_id', $userId)
+                        ->where(fn($q) => $q->whereNull('preventista_id')->orWhereNotIn('preventista_id', $ids))));
+    }
+
+    /** Por dónde va el pedido para el cliente, en orden. */
+    public const ETAPAS = ['por_aprobar', 'preparando', 'por_retirar', 'en_transito', 'entregado', 'con_problema'];
+
+    /**
+     * proforma_id y etapa de cada pedido, juntando su estado con el de su venta.
+     * Misma regla que EstadoCliente (estado_cliente.dart) en la app: si cambia
+     * una, cambiar la otra. La parte de la venta está en Venta::SQL_ETAPA.
+     */
+    public static function etapas(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('proformas as p')
+            ->leftJoin('estados_logistica as ep', 'ep.id', '=', 'p.estado_proforma_id')
+            // Una por pedido: unos pocos tienen dos
+            ->leftJoinSub(
+                DB::table('ventas')->whereNotNull('proforma_id')->orderBy('proforma_id')->orderBy('id')
+                    ->selectRaw('DISTINCT ON (proforma_id) id, proforma_id, entrega_id, estado_logistico_id, estado_documento_id'),
+                'v',
+                'v.proforma_id',
+                '=',
+                'p.id'
+            )
+            ->leftJoin('estados_logistica as el', 'el.id', '=', 'v.estado_logistico_id')
+            ->leftJoin('estados_documento as ed', 'ed.id', '=', 'v.estado_documento_id')
+            ->selectRaw("p.id as proforma_id, CASE
+                WHEN v.id IS NULL THEN CASE
+                    WHEN ep.codigo IN ('RECHAZADA', 'VENCIDA') THEN 'con_problema'
+                    WHEN ep.codigo IN ('APROBADA', 'CONVERTIDA') THEN 'preparando'
+                    ELSE 'por_aprobar' END
+                ELSE " . Venta::SQL_ETAPA . " END as etapa");
+    }
+
+    /** Las que van por $etapa (una de ETAPAS). */
+    public function scopeEnEtapa($query, string $etapa)
+    {
+        return $query->whereIn('proformas.id', DB::query()
+                ->fromSub(self::etapas(), 'e')
+                ->where('etapa', $etapa)
+                ->select('proforma_id'));
+    }
+
+    /** Las que debían entregarse antes de hoy y siguen abiertas. */
+    public function scopeAtrasadas($query)
+    {
+        return $query->whereDate('proformas.fecha_entrega_solicitada', '<', today())
+            ->whereIn('proformas.id', DB::query()
+                    ->fromSub(self::etapas(), 'e')
+                    ->whereNotIn('etapa', ['entregado', 'con_problema'])
+                    ->select('proforma_id'));
     }
 
     /** Las que hizo el propio cliente desde su cuenta. */
@@ -296,36 +342,31 @@ class Proforma extends Model
     }
 
     /**
-     * Preventista de cada proforma: el asignado, si no quien la creó si es
-     * preventista y si no el del cliente (pedido hecho por él mismo).
+     * Preventista de cada proforma: el asignado y, si no hay, quien la creó si
+     * es preventista. Lo que pide el propio cliente no tiene, aunque el cliente
+     * tenga uno: igual que en la web y en preventistaParaVenta().
      *
      * Creador y preventista pueden ser distintos: en caja registran pedidos de otro.
      *
      * El asignado solo vale si tiene el rol: hay proformas antiguas que
      * guardaron el id del empleado, que como usuario es otra persona.
      *
-     * @param  iterable<Proforma>  $proformas  con 'cliente' cargado
+     * @param  iterable<Proforma>  $proformas
      * @return array<int, array{id: int, name: string}|null>  por id de proforma
      */
     public static function preventistasDe(iterable $proformas): array
     {
         $proformas    = collect($proformas);
         $preventistas = User::whereIn('id', self::idsPreventistas())->pluck('name', 'id');
-        $delCliente = Empleado::with('user')
-            ->whereIn('id', $proformas->pluck('cliente.preventista_id')->filter()->unique())
-            ->get()
-            ->keyBy('id');
 
-        return $proformas->mapWithKeys(function ($proforma) use ($preventistas, $delCliente) {
+        return $proformas->mapWithKeys(function ($proforma) use ($preventistas) {
             foreach ([$proforma->preventista_id, $proforma->usuario_creador_id] as $id) {
                 if ($id && $preventistas->has($id)) {
                     return [$proforma->id => ['id' => $id, 'name' => $preventistas[$id]]];
                 }
             }
-            $usuario = $delCliente->get($proforma->cliente?->preventista_id)?->user;
 
-            // Empleado sin usuario: la relación devuelve uno vacío
-            return [$proforma->id => $usuario?->exists ? ['id' => $usuario->id, 'name' => $usuario->name] : null];
+            return [$proforma->id => null];
         })->all();
     }
 
@@ -359,6 +400,26 @@ class Proforma extends Model
     {
         return in_array($this->estado, ['BORRADOR', self::PENDIENTE, self::APROBADA, self::VENCIDA], true)
             && ! $this->venta()->exists();
+    }
+
+    /** Con esto empieza el motivo cuando lo anuló el cliente y no la empresa. La app lo busca igual (Pedido). */
+    public const ANULADO_POR_CLIENTE = 'Anulado por el cliente: ';
+
+    /** El cliente anula su propio pedido; el preventista y los administradores rechazan cualquiera. */
+    public function puedeAnularlaUsuario(?User $usuario): bool
+    {
+        return self::rechazaPedidos($usuario)
+            || ($usuario?->tieneRolCliente() && $usuario->cliente && $usuario->cliente->id === $this->cliente_id);
+    }
+
+    public function anuladaPorCliente(): bool
+    {
+        return str_starts_with((string) $this->observaciones_rechazo, self::ANULADO_POR_CLIENTE);
+    }
+
+    private static function rechazaPedidos(?User $usuario): bool
+    {
+        return (bool) $usuario?->hasAnyRole(['preventista', 'admin', 'Super Admin']);
     }
 
     public function puedeConvertirseAVenta(): bool
@@ -498,6 +559,10 @@ class Proforma extends Model
     {
         if (! $this->puedeAnularse()) {
             return false;
+        }
+
+        if ($usuario->tieneRolCliente() && ! self::rechazaPedidos($usuario)) {
+            $motivo = self::ANULADO_POR_CLIENTE . $motivo;
         }
 
         // ✅ LIBERAR RESERVAS DE STOCK cuando se rechaza

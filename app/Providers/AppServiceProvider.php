@@ -53,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         // ✅ Observers
         Cliente::observe(ClienteObserver::class);
         \App\Models\Venta::observe(VentaPesoEntregaObserver::class);
+        \App\Models\Venta::observe(\App\Observers\AvisoVentaActualizadaObserver::class);
         ModuloSidebar::observe(ModuloSidebarObserver::class);
         PrecioProducto::observe(PrecioProductoObserver::class);
         Compra::observe(CompraObserver::class);

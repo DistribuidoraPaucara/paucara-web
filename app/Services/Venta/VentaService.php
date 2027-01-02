@@ -695,6 +695,7 @@ class VentaService
                 $filtros['tipo_venta'] ?? null,
                 $filtros['estado_pago'] ?? null,
                 $filtros['estado_logistico'] ?? null,
+                $filtros['etapa'] ?? null,
             ]));
 
             // ✅ ACTUALIZADO: Crear query SIN with() para que paginate() cuente correctamente
@@ -795,7 +796,11 @@ class VentaService
                     $q->whereHas('estadoLogistica', fn($subQ) =>
                         $subQ->where('codigo', $estadoLogistico)
                     )
-                );
+                )
+                // Por dónde va para el cliente (app: Mis compras)
+                ->when($filtros['etapa'] ?? null, fn($q, $etapa) => $etapa === 'atrasados'
+                    ? $q->atrasadas()
+                    : $q->enEtapa((string) $etapa));
 
             // ✅ OPTIMIZACIÓN (2026-08-12): Si NO hay filtros de búsqueda, limitar a últimas 200 ventas
             // Esto acelera significativamente el listado inicial sin afectar búsquedas filtradas
@@ -842,7 +847,7 @@ class VentaService
                     'estadoLogistica',
                     'detalles.producto',
                     'proforma',
-                    'confirmaciones',
+                    'confirmaciones.confirmadoPor:id,name,email',
                     'preventista',
                     'entrega.chofer',
                     'entrega.vehiculo',

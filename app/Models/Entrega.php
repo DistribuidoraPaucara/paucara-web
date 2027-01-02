@@ -197,6 +197,21 @@ class Entrega extends Model
         return $this->chofer_id === $userId || $this->entregador_id === $userId;
     }
 
+    /** Las suyas y, si es preventista, también las que llevan alguna de sus ventas. */
+    public function scopeVisiblesPara($query, User $user)
+    {
+        return $query->where(fn($q) => $q->deUsuario($user->id)
+            ->when($user->hasRole(['preventista', 'Preventista']), fn($q) => $q
+                ->orWhereHas('ventas', fn($v) => $v->where('preventista_id', $user->id))));
+    }
+
+    /** Si puede consultarla; no implica que pueda gestionarla. */
+    public function esVisiblePara(User $user): bool
+    {
+        return $user->can('entregas.ver-todas')
+            || static::whereKey($this->id)->visiblesPara($user)->exists();
+    }
+
     /**
      * Vehículo asignado a esta entrega
      */

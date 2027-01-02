@@ -1248,6 +1248,7 @@ class ApiProformaController extends Controller
             'search'                         => 'nullable|string|max:100',
             // Filtros de estado
             'estado'                         => 'nullable|in:' . $estadosValidos,
+            'etapa'                          => 'nullable|in:atrasados,' . implode(',', Proforma::ETAPAS),
             'canal_origen'                   => 'nullable|string',
             // Filtros de cliente y usuario
             'cliente_id'                     => 'nullable|integer|exists:clientes,id',
@@ -1339,6 +1340,13 @@ class ApiProformaController extends Controller
             // Si no existe el estado, simplemente no aplica el filtro
         }
 
+        // Por dónde va para el cliente: junta el estado del pedido y el de su venta
+        if ($request->etapa === 'atrasados') {
+            $query->atrasadas();
+        } elseif ($request->filled('etapa')) {
+            $query->enEtapa($request->etapa);
+        }
+
         if ($request->filled('canal_origen')) {
             $query->where('canal_origen', $request->canal_origen);
         }
@@ -1422,7 +1430,7 @@ class ApiProformaController extends Controller
             $query->where('usuario_creador_id', $request->usuario_creador_id);
         }
 
-        // El preventista que se muestra en cada pedido (asignado, creador o el del cliente)
+        // El preventista que se muestra en cada pedido (asignado o creador)
         if ($request->filled('preventista_id')) {
             $query->delPreventista((int) $request->preventista_id);
         }
@@ -1772,6 +1780,17 @@ class ApiProformaController extends Controller
                 ->get()
                 ->keyBy('estado_proforma_id');
 
+            // Por etapa: solo el cliente filtra así sus pedidos
+            $porEtapa = in_array('cliente', $userRoles)
+                ? DB::query()
+                    ->fromSub(Proforma::etapas(), 'e')
+                    ->whereIn('proforma_id', (clone $query)->select('id'))
+                    ->groupBy('etapa')
+                    ->selectRaw('etapa, COUNT(*) as cantidad')
+                    ->pluck('cantidad', 'etapa')
+                    ->all()
+                : null;
+
             // Por canal origen
             $porCanal = (clone $query)
                 ->selectRaw('canal_origen, COUNT(*) as cantidad')
@@ -1821,6 +1840,10 @@ class ApiProformaController extends Controller
                         'convertida' => $porEstado->get($estadoIds['convertida'])?->cantidad ?? 0,
                         'vencida'    => $porEstado->get($estadoIds['vencida'])?->cantidad ?? 0,
                     ],
+                    'por_etapa'         => $porEtapa === null
+                        ? null
+                        : [...array_fill_keys(Proforma::ETAPAS, 0), ...$porEtapa],
+                    'atrasados'         => (clone $query)->atrasadas()->count(),
                     'montos_por_estado' => [
                         'pendiente'  => (float) ($porEstado->get($estadoIds['pendiente'])?->monto_total ?? 0),
                         'aprobada'   => (float) ($porEstado->get($estadoIds['aprobada'])?->monto_total ?? 0),
@@ -2044,6 +2067,10 @@ class ApiProformaController extends Controller
      */
     public function rechazar(Proforma $proforma, Request $request)
     {
+        if (! $proforma->puedeAnularlaUsuario($request->user())) {
+            return response()->json(['success' => false, 'message' => 'No tienes permiso para anular este pedido'], 403);
+        }
+
         // 🔧 Cargar la relación estadoLogistica para el accessor
         $proforma->load('estadoLogistica');
 

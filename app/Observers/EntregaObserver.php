@@ -43,7 +43,7 @@ class EntregaObserver
         // Esperar al commit: el servicio crea la entrega sin número y le asigna número y ventas
         // después, dentro de la misma transacción. Así el aviso sale con los datos finales y no
         // se avisa de una entrega que se revierte. Sin transacción, se ejecuta enseguida.
-        // (Solo created(): updated() necesita isDirty(), que se pierde después del commit.)
+        // (En updated() isDirty() se lee antes: se pierde después del commit.)
         DB::afterCommit(fn () => $this->notificarCreacion($entrega));
     }
 
@@ -118,11 +118,12 @@ class EntregaObserver
 
                 if (!$esPreparacionATransito) {
                     // ✅ FASE 6: Usar servicio de notificaciones (BD + WebSocket)
-                    $this->notificationService->notifyEstadoSincronizado(
+                    // Tras el commit: la app recarga la venta al recibir el aviso
+                    DB::afterCommit(fn () => $this->notificationService->notifyEstadoSincronizado(
                         $entrega,
                         $estadoNuevo,
                         $estadoAnterior
-                    );
+                    ));
                 } else {
                     Log::info('⏭️ EntregaObserver: Saltando notificación genérica (PREPARACION_CARGA → EN_TRANSITO será manejado por EntregaSalidoAEntrega)', [
                         'entrega_id' => $entrega->id,

@@ -674,6 +674,75 @@ class Venta extends Model
         );
     }
 
+    /**
+     * Por dónde va una compra para el cliente (una de Proforma::ETAPAS), con
+     * v = ventas, el = su estado logístico y ed = su estado de documento.
+     * NULL = compra directa sin entrega: no hay nada que seguir.
+     * Misma regla que EstadoCliente.deVenta en la app: si cambia una, cambiar la otra.
+     */
+    public const SQL_ETAPA = "CASE
+        WHEN el.codigo = 'ANULADA' OR UPPER(ed.codigo) IN ('ANULADO', 'CANCELADO') THEN 'con_problema'
+        WHEN el.codigo IN ('CLIENTE_CERRADO', 'RECHAZADO') THEN 'con_problema'
+        WHEN el.codigo IN ('ENTREGADO', 'RETIRADO', 'DEVOLUCION_PARCIAL') THEN 'entregado'
+        WHEN el.codigo = 'EN_TRANSITO' THEN 'en_transito'
+        WHEN el.codigo = 'PENDIENTE_RETIRO' THEN 'por_retirar'
+        WHEN (el.codigo IS NULL OR el.codigo IN ('SIN_ENTREGA', 'SIN_REPORTE'))
+            AND (SELECT COALESCE(c.tipo_entrega, 'COMPLETA') FROM entregas_venta_confirmaciones c
+                WHERE c.venta_id = v.id ORDER BY c.id DESC LIMIT 1) = 'COMPLETA' THEN 'entregado'
+        WHEN el.codigo = 'SIN_REPORTE' THEN 'en_transito'
+        WHEN (el.codigo IS NULL OR el.codigo = 'SIN_ENTREGA')
+            AND v.proforma_id IS NULL AND v.entrega_id IS NULL THEN NULL
+        ELSE 'preparando' END";
+
+    /** venta_id, cliente_id y etapa de cada venta. */
+    public static function etapas(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('ventas as v')
+            ->leftJoin('estados_logistica as el', 'el.id', '=', 'v.estado_logistico_id')
+            ->leftJoin('estados_documento as ed', 'ed.id', '=', 'v.estado_documento_id')
+            ->selectRaw('v.id as venta_id, v.cliente_id, ' . self::SQL_ETAPA . ' as etapa');
+    }
+
+    /** Cuántas compras tiene el cliente en cada etapa, y cuántas atrasadas. */
+    public static function contarPorEtapa(?int $clienteId): array
+    {
+        $cuantas = DB::query()->fromSub(self::etapas(), 'e')
+            ->where('cliente_id', $clienteId)
+            ->whereNotNull('etapa')
+            ->groupBy('etapa')
+            ->selectRaw('etapa, COUNT(*) as cantidad')
+            ->pluck('cantidad', 'etapa')
+            ->all();
+
+        return [
+            ...array_fill_keys(Proforma::ETAPAS, 0),
+            ...$cuantas,
+            'atrasados' => self::where('cliente_id', $clienteId)->atrasadas()->count(),
+        ];
+    }
+
+    /** Las que van por $etapa (una de Proforma::ETAPAS). */
+    public function scopeEnEtapa($query, string $etapa)
+    {
+        return $query->whereIn('ventas.id', DB::query()
+                ->fromSub(self::etapas(), 'e')
+                ->where('etapa', $etapa)
+                ->select('venta_id'));
+    }
+
+    /**
+     * Las que el pedido debía entregar antes de hoy y siguen abiertas. Misma
+     * fecha que Proforma::scopeAtrasadas; una compra directa no tiene.
+     */
+    public function scopeAtrasadas($query)
+    {
+        return $query->whereHas('proforma', fn($q) => $q->whereDate('fecha_entrega_solicitada', '<', today()))
+            ->whereIn('ventas.id', DB::query()
+                    ->fromSub(self::etapas(), 'e')
+                    ->whereNotIn('etapa', ['entregado', 'con_problema'])
+                    ->select('venta_id'));
+    }
+
     public function scopeVigentes($query)
     {
         return $query->whereDoesntHave(

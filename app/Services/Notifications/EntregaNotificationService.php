@@ -1040,7 +1040,7 @@ class EntregaNotificationService
             }
 
             $choferNombre = $entrega->chofer?->name ?? 'Chofer asignado';
-            $mensaje = "🚚 Venta #{$venta->numero} está EN_TRANSITO - Sus productos están en camino. Chofer: {$choferNombre}";
+            $mensaje = "🚚 Venta #{$venta->numero} está en tránsito. Chofer: {$choferNombre}";
 
             // Guardar en BD
             $this->dbNotificationService->create([$user->id], 'venta.en-transito', [
